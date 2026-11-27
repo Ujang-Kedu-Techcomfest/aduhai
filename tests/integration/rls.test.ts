@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { eq, sql } from "drizzle-orm";
 import { aduan, kategori, profil, riwayatStatus } from "@/db/schema";
-import { adminAuthClient, anonClient, closeTestDb, testDb } from "./helpers";
+import { adminAuthClient, anonClient, closeTestDb, hapusAduanUji, testDb } from "./helpers";
 
 const TABEL = [
   "aduan",
@@ -28,15 +28,7 @@ const EMAIL = "rls-test@aduhai.test";
 const auth = adminAuthClient();
 
 async function bersihkan() {
-  // riwayat_status append-only: matikan trigger hanya saat pembersihan.
-  await testDb.transaction(async (tx) => {
-    await tx.execute(sql`alter table riwayat_status disable trigger riwayat_status_append_only`);
-    await tx.execute(
-      sql`delete from riwayat_status where aduan_id in (select id from aduan where kode = ${KODE_ADUAN})`,
-    );
-    await tx.execute(sql`alter table riwayat_status enable trigger riwayat_status_append_only`);
-  });
-  await testDb.delete(aduan).where(eq(aduan.kode, KODE_ADUAN));
+  await hapusAduanUji([KODE_ADUAN]);
   await testDb.delete(kategori).where(eq(kategori.kode, KODE_KATEGORI));
   const { data } = await auth.listUsers({ perPage: 1000 });
   for (const u of data?.users ?? []) {

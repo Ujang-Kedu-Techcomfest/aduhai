@@ -1,13 +1,23 @@
 import type { PgTable } from "drizzle-orm/pg-core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { count, sql } from "drizzle-orm";
+import { count, inArray, sql } from "drizzle-orm";
 import { aduan, kategori, kecamatan, laporan, opd, pengaturan, profil } from "@/db/schema";
 import { AKUN_DEMO, AKUN_DEMO_TAMBAHAN } from "@/lib/akun-demo";
+import { ADUAN_CONTOH } from "../../scripts/data/semarang";
+import { formatKodeAduan } from "@/domain/kode";
 import { seed } from "../../scripts/seed";
 import { adminAuthClient, closeTestDb, testDb } from "./helpers";
 
+const KODE_SEED = ADUAN_CONTOH.map((c) => formatKodeAduan(c.n));
+
 async function hitung(tabel: PgTable): Promise<number> {
   const [r] = await testDb.select({ n: count() }).from(tabel);
+  return r.n;
+}
+
+// Suite lain menyisipkan aduan uji; hitung hanya aduan hasil seed.
+async function hitungSeed(): Promise<number> {
+  const [r] = await testDb.select({ n: count() }).from(aduan).where(inArray(aduan.kode, KODE_SEED));
   return r.n;
 }
 
@@ -16,7 +26,7 @@ describe("seed Kota Semarang", () => {
 
   beforeAll(async () => {
     await seed(testDb, adminAuthClient());
-    aduanSetelahPertama = await hitung(aduan);
+    aduanSetelahPertama = await hitungSeed();
     await seed(testDb, adminAuthClient());
   }, 60000);
 
@@ -42,12 +52,15 @@ describe("seed Kota Semarang", () => {
 
   it("idempoten: jumlah aduan sama setelah run kedua", async () => {
     expect(aduanSetelahPertama).toBeGreaterThanOrEqual(12);
-    expect(await hitung(aduan)).toBe(aduanSetelahPertama);
+    expect(await hitungSeed()).toBe(aduanSetelahPertama);
     expect(await hitung(laporan)).toBe(aduanSetelahPertama);
   });
 
   it("semua aduan.lokasi di dalam bounding box Semarang", async () => {
-    const rows = await testDb.select({ lokasi: aduan.lokasi }).from(aduan);
+    const rows = await testDb
+      .select({ lokasi: aduan.lokasi })
+      .from(aduan)
+      .where(inArray(aduan.kode, KODE_SEED));
     for (const { lokasi } of rows) {
       expect(lokasi.x).toBeGreaterThanOrEqual(110.35);
       expect(lokasi.x).toBeLessThanOrEqual(110.5);

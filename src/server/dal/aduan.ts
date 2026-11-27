@@ -1,0 +1,170 @@
+import "server-only";
+import { and, asc, desc, eq, exists, inArray, sql, type SQL } from "drizzle-orm";
+import { db } from "@/db";
+import { aduan, kategori, laporan, riwayatStatus } from "@/db/schema";
+import {
+  type Aktor,
+  type StatusAduan,
+  assertTransisi,
+} from "@/domain/status";
+import type { SesiPengguna } from "@/server/auth";
+
+export type AduanRingkas = {
+  id: string;
+  kode: string;
+  status: StatusAduan;
+  kategoriNama: string;
+  alamat: string | null;
+  skorPrioritas: number;
+  opdId: string | null;
+  petugasId: string | null;
+  dibuatPada: Date;
+};
+
+/** Aduan di luar cakupan role aktor. */
+export class AksesDitolakError extends Error {
+  constructor(message = "Akses ke aduan ditolak") {
+    super(message);
+    this.name = "AksesDitolakError";
+  }
+}
+
+const STATUS_NONAKTIF: StatusAduan[] = ["ditolak", "selesai", "selesai_terverifikasi"];
+const LIMIT_BAWAAN = 50;
+
+/**
+ * Kondisi cakupan per role. `undefined` = tanpa batas (admin).
+ * Fail-closed: operator tanpa opdId tidak melihat apa pun.
+ */
+function cakupan(sesi: SesiPengguna): SQL | undefined {
+  switch (sesi.role) {
+    case "admin":
+      return undefined;
+    case "operator":
+      return sesi.opdId ? eq(aduan.opdId, sesi.opdId) : sql`false`;
+    case "petugas":
+      return eq(aduan.petugasId, sesi.id);
+    case "warga":
+      return exists(
+        db
+          .select({ x: sql`1` })
+          .from(laporan)
+          .where(and(eq(laporan.aduanId, aduan.id), eq(laporan.pelaporId, sesi.id))),
+      );
+    default:
+      return sql`false`;
+  }
+}
+
+const kolomRingkas = {
+  id: aduan.id,
+  kode: aduan.kode,
+  status: aduan.status,
+  kategoriNama: kategori.nama,
+  alamat: aduan.alamat,
+  skorPrioritas: aduan.skorPrioritas,
+  opdId: aduan.opdId,
+  petugasId: aduan.petugasId,
+  dibuatPada: aduan.dibuatPada,
+};
+
+export async function listAduan(
+  sesi: SesiPengguna,
+  filter: { status?: StatusAduan[]; limit?: number } = {},
+): Promise<AduanRingkas[]> {
+  const where = and(
+    cakupan(sesi),
+    filter.status && filter.status.length > 0 ? inArray(aduan.status, filter.status) : undefined,
+  );
+  return db
+    .select(kolomRingkas)
+    .from(aduan)
+    .innerJoin(kategori, eq(kategori.id, aduan.kategoriId))
+    .where(where)
+    .orderBy(desc(aduan.skorPrioritas), asc(aduan.dibuatPada))
+    .limit(filter.limit ?? LIMIT_BAWAAN);
+}
+
+export async function getAduan(sesi: SesiPengguna, id: string): Promise<AduanRingkas | null> {
+  const [baris] = await db
+    .select(kolomRingkas)
+    .from(aduan)
+    .innerJoin(kategori, eq(kategori.id, aduan.kategoriId))
+    .where(and(eq(aduan.id, id), cakupan(sesi)))
+    .limit(1);
+  return baris ?? null;
+}
+
+/** Aduan dalam radius (meter) dari titik, urut jarak. Tanpa pembatasan role: untuk cek duplikat. */
+export async function cariAduanDalamRadius(
+  titik: { lat: number; lng: number },
+  radiusM: number,
+  opsi: { statusAktifSaja?: boolean } = {},
+): Promise<Array<{ id: string; kode: string; jarakM: number }>> {
+  const pusat = sql`ST_SetSRID(ST_MakePoint(${titik.lng}, ${titik.lat}), 4326)::geography`;
+  const jarak = sql<number>`ST_Distance(${aduan.lokasi}::geography, ${pusat})`;
+  const baris = await db
+    .select({ id: aduan.id, kode: aduan.kode, jarakM: jarak })
+    .from(aduan)
+    .where(
+      and(
+        sql`ST_DWithin(${aduan.lokasi}::geography, ${pusat}, ${radiusM})`,
+        opsi.statusAktifSaja
+          ? sql`${aduan.status} not in (${sql.join(
+              STATUS_NONAKTIF.map((s) => sql`${s}`),
+              sql`, `,
+            )})`
+          : undefined,
+      ),
+    )
+    .orderBy(jarak);
+  return baris.map((b) => ({ ...b, jarakM: Number(b.jarakM) }));
+}
+
+/**
+ * Ubah status dalam satu transaksi (baris dikunci), tegakkan cakupan dinas dan
+ * tabel transisi, lalu catat `riwayat_status`. `"sistem"` mencatat `oleh = null`.
+ */
+export async function ubahStatusAduan(
+  aktor: { sesi: SesiPengguna } | "sistem",
+  aduanId: string,
+  ke: StatusAduan,
+  catatan?: string,
+): Promise<void> {
+  const sesi = aktor === "sistem" ? null : aktor.sesi;
+  const peran: Aktor = sesi ? sesi.role : "sistem";
+
+  await db.transaction(async (tx) => {
+    const [a] = await tx
+      .select({ status: aduan.status, opdId: aduan.opdId, petugasId: aduan.petugasId })
+      .from(aduan)
+      .where(eq(aduan.id, aduanId))
+      .for("update");
+
+    const privilese = peran === "admin" || peran === "sistem";
+    if (!a) {
+      if (privilese) throw new Error(`Aduan tidak ditemukan: ${aduanId}`);
+      throw new AksesDitolakError();
+    }
+    if (sesi && !privilese) {
+      const boleh =
+        (peran === "operator" && sesi.opdId !== null && a.opdId === sesi.opdId) ||
+        (peran === "petugas" && a.petugasId === sesi.id);
+      if (!boleh) throw new AksesDitolakError();
+    }
+
+    assertTransisi(a.status, ke, peran);
+
+    await tx
+      .update(aduan)
+      .set({ status: ke, diperbaruiPada: new Date() })
+      .where(eq(aduan.id, aduanId));
+    await tx.insert(riwayatStatus).values({
+      aduanId,
+      dari: a.status,
+      ke,
+      oleh: sesi?.id ?? null,
+      catatan: catatan ?? null,
+    });
+  });
+}

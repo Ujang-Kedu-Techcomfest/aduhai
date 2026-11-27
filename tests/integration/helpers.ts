@@ -1,7 +1,9 @@
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import { createClient } from "@supabase/supabase-js";
+import { inArray, sql } from "drizzle-orm";
 import * as schema from "@/db/schema";
+import { aduan } from "@/db/schema";
 
 const client = postgres(process.env.DATABASE_URL!, { prepare: false, max: 2 });
 
@@ -27,4 +29,23 @@ export function adminAuthClient() {
     process.env.SUPABASE_SECRET_KEY!,
     opsi,
   ).auth.admin;
+}
+
+/**
+ * Hapus aduan uji beserta riwayatnya. riwayat_status append-only, jadi trigger
+ * dimatikan hanya di dalam transaksi pembersihan ini.
+ */
+export async function hapusAduanUji(kodes: string[]) {
+  if (kodes.length === 0) return;
+  await testDb.transaction(async (tx) => {
+    await tx.execute(sql`alter table riwayat_status disable trigger riwayat_status_append_only`);
+    await tx.execute(
+      sql`delete from riwayat_status where aduan_id in (select id from aduan where kode in (${sql.join(
+        kodes.map((k) => sql`${k}`),
+        sql`, `,
+      )}))`,
+    );
+    await tx.execute(sql`alter table riwayat_status enable trigger riwayat_status_append_only`);
+  });
+  await testDb.delete(aduan).where(inArray(aduan.kode, kodes));
 }
