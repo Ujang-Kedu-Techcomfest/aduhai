@@ -1,0 +1,77 @@
+export const STATUS_ADUAN = [
+  "menunggu_verifikasi",
+  "ditolak",
+  "didisposisikan",
+  "dikerjakan",
+  "menunggu_cek_bukti",
+  "perlu_tinjau_bukti",
+  "foto_ulang",
+  "selesai",
+  "selesai_terverifikasi",
+  "dibuka_kembali",
+] as const;
+
+export type StatusAduan = (typeof STATUS_ADUAN)[number];
+export type Aktor = "sistem" | "admin" | "operator" | "petugas" | "warga";
+
+type Transisi = [dari: StatusAduan | null, ke: StatusAduan];
+
+// Sumber kebenaran: spec §7. Transisi lain ditolak.
+const TABEL_TRANSISI: Record<Aktor, Transisi[]> = {
+  sistem: [
+    [null, "menunggu_verifikasi"],
+    ["menunggu_cek_bukti", "selesai"],
+    ["menunggu_cek_bukti", "perlu_tinjau_bukti"],
+    ["menunggu_cek_bukti", "dikerjakan"],
+    ["selesai", "dibuka_kembali"],
+    ["selesai", "selesai_terverifikasi"],
+  ],
+  admin: [
+    ["menunggu_verifikasi", "didisposisikan"],
+    ["menunggu_verifikasi", "ditolak"],
+    ["perlu_tinjau_bukti", "selesai"],
+    ["perlu_tinjau_bukti", "foto_ulang"],
+    ["selesai", "selesai_terverifikasi"],
+    ["selesai", "dibuka_kembali"],
+    ["dibuka_kembali", "selesai_terverifikasi"],
+  ],
+  operator: [
+    ["didisposisikan", "dikerjakan"],
+    ["didisposisikan", "menunggu_verifikasi"],
+  ],
+  petugas: [
+    ["dikerjakan", "menunggu_cek_bukti"],
+    ["foto_ulang", "menunggu_cek_bukti"],
+    ["dibuka_kembali", "menunggu_cek_bukti"],
+  ],
+  warga: [],
+};
+
+export class TransisiTidakSahError extends Error {
+  constructor(
+    readonly dari: StatusAduan | null,
+    readonly ke: StatusAduan,
+    readonly aktor: Aktor,
+  ) {
+    super(`Transisi tidak sah: ${dari ?? "(baru)"} -> ${ke} oleh ${aktor}`);
+    this.name = "TransisiTidakSahError";
+  }
+}
+
+export function bolehTransisi(
+  dari: StatusAduan | null,
+  ke: StatusAduan,
+  aktor: Aktor,
+): boolean {
+  return TABEL_TRANSISI[aktor].some(([d, k]) => d === dari && k === ke);
+}
+
+export function assertTransisi(
+  dari: StatusAduan | null,
+  ke: StatusAduan,
+  aktor: Aktor,
+): void {
+  if (!bolehTransisi(dari, ke, aktor)) {
+    throw new TransisiTidakSahError(dari, ke, aktor);
+  }
+}

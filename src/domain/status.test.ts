@@ -1,0 +1,66 @@
+import { describe, expect, it } from "vitest";
+import {
+  STATUS_ADUAN,
+  TransisiTidakSahError,
+  assertTransisi,
+  bolehTransisi,
+} from "./status";
+
+describe("bolehTransisi", () => {
+  it("mengizinkan transisi sesuai spec §7", () => {
+    expect(bolehTransisi(null, "menunggu_verifikasi", "sistem")).toBe(true);
+    expect(bolehTransisi("menunggu_verifikasi", "didisposisikan", "admin")).toBe(true);
+    expect(bolehTransisi("menunggu_verifikasi", "ditolak", "admin")).toBe(true);
+    expect(bolehTransisi("didisposisikan", "dikerjakan", "operator")).toBe(true);
+    expect(bolehTransisi("didisposisikan", "menunggu_verifikasi", "operator")).toBe(true);
+    for (const dari of ["dikerjakan", "foto_ulang", "dibuka_kembali"] as const) {
+      expect(bolehTransisi(dari, "menunggu_cek_bukti", "petugas")).toBe(true);
+    }
+    for (const ke of ["selesai", "perlu_tinjau_bukti", "dikerjakan"] as const) {
+      expect(bolehTransisi("menunggu_cek_bukti", ke, "sistem")).toBe(true);
+    }
+    expect(bolehTransisi("perlu_tinjau_bukti", "selesai", "admin")).toBe(true);
+    expect(bolehTransisi("perlu_tinjau_bukti", "foto_ulang", "admin")).toBe(true);
+    expect(bolehTransisi("selesai", "dibuka_kembali", "sistem")).toBe(true);
+    expect(bolehTransisi("selesai", "selesai_terverifikasi", "sistem")).toBe(true);
+    expect(bolehTransisi("selesai", "selesai_terverifikasi", "admin")).toBe(true);
+    expect(bolehTransisi("selesai", "dibuka_kembali", "admin")).toBe(true);
+    expect(bolehTransisi("dibuka_kembali", "selesai_terverifikasi", "admin")).toBe(true);
+  });
+
+  it("menolak transisi di luar tabel", () => {
+    expect(bolehTransisi("menunggu_verifikasi", "didisposisikan", "operator")).toBe(false);
+    expect(bolehTransisi("selesai", "dibuka_kembali", "warga")).toBe(false);
+    expect(bolehTransisi(null, "menunggu_verifikasi", "admin")).toBe(false);
+    expect(bolehTransisi("ditolak", "didisposisikan", "admin")).toBe(false);
+    expect(bolehTransisi("selesai_terverifikasi", "dibuka_kembali", "admin")).toBe(false);
+    expect(bolehTransisi("dikerjakan", "menunggu_cek_bukti", "operator")).toBe(false);
+  });
+
+  it("dinas tidak pernah ke selesai (Review Focus 2)", () => {
+    for (const dari of STATUS_ADUAN) {
+      expect(bolehTransisi(dari, "selesai", "operator")).toBe(false);
+      expect(bolehTransisi(dari, "selesai", "petugas")).toBe(false);
+    }
+    expect(bolehTransisi(null, "selesai", "operator")).toBe(false);
+    expect(bolehTransisi(null, "selesai", "petugas")).toBe(false);
+  });
+});
+
+describe("assertTransisi", () => {
+  it("tidak melempar untuk transisi sah", () => {
+    expect(() => assertTransisi("dikerjakan", "menunggu_cek_bukti", "petugas")).not.toThrow();
+  });
+
+  it("melempar TransisiTidakSahError dengan field dari, ke, aktor", () => {
+    expect(() => assertTransisi("dikerjakan", "selesai", "petugas")).toThrow(TransisiTidakSahError);
+    try {
+      assertTransisi("dikerjakan", "selesai", "petugas");
+    } catch (e) {
+      const err = e as TransisiTidakSahError;
+      expect(err.dari).toBe("dikerjakan");
+      expect(err.ke).toBe("selesai");
+      expect(err.aktor).toBe("petugas");
+    }
+  });
+});
