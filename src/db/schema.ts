@@ -1,2 +1,303 @@
-// Skema tabel ADUHAI ditulis di sini setelah dokumen desain disetujui.
-export {};
+import { sql } from "drizzle-orm";
+import {
+  type AnyPgColumn,
+  boolean,
+  check,
+  date,
+  index,
+  integer,
+  jsonb,
+  pgEnum,
+  pgPolicy,
+  pgTable,
+  primaryKey,
+  real,
+  smallint,
+  text,
+  timestamp,
+  uuid,
+} from "drizzle-orm/pg-core";
+import { authenticatedRole, authUsers } from "drizzle-orm/supabase";
+import { STATUS_ADUAN } from "@/domain/status";
+import { multipolygon4326, titik4326 } from "./geometri";
+
+// Konvensi: id uuid, waktu timestamptz, lokasi geometry(point, 4326) mode xy
+// (x = longitude, y = latitude). RLS aktif di semua tabel; koneksi Drizzle
+// melewati RLS, hak akses ditegakkan di src/server/dal/.
+
+export const statusAduan = pgEnum("status_aduan", STATUS_ADUAN);
+export const roleProfil = pgEnum("role_profil", ["warga", "admin", "operator", "petugas"]);
+export const jenisLokasiPenting = pgEnum("jenis_lokasi_penting", [
+  "sekolah",
+  "rumah_sakit",
+  "jalan_utama",
+  "lainnya",
+]);
+export const peranLaporan = pgEnum("peran_laporan", ["utama", "pendukung"]);
+export const statusLaporan = pgEnum("status_laporan", [
+  "menunggu_ai",
+  "menunggu_verifikasi",
+  "digabung",
+  "jadi_aduan",
+  "ditolak",
+]);
+export const keputusanBukti = pgEnum("keputusan_bukti", ["lolos", "perlu_tinjau", "gagal"]);
+export const nilaiTanggapan = pgEnum("nilai_tanggapan", ["beres", "belum_beres"]);
+export const jenisSengketa = pgEnum("jenis_sengketa", [
+  "keberatan_warga",
+  "bukti_ragu",
+  "banding_opd",
+]);
+export const statusSengketa = pgEnum("status_sengketa", ["terbuka", "diputuskan"]);
+export const statusPerpanjangan = pgEnum("status_perpanjangan", [
+  "diajukan",
+  "disetujui",
+  "ditolak",
+]);
+
+const waktu = (nama: string) => timestamp(nama, { withTimezone: true }).notNull().defaultNow();
+const titik = () => titik4326("lokasi");
+
+export const kabupatenKota = pgTable("kabupaten_kota", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  nama: text("nama").notNull(),
+}).enableRLS();
+
+export const kecamatan = pgTable("kecamatan", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  kabupatenKotaId: uuid("kabupaten_kota_id")
+    .notNull()
+    .references(() => kabupatenKota.id),
+  nama: text("nama").notNull(),
+  batas: multipolygon4326("batas"),
+}).enableRLS();
+
+export const kategori = pgTable("kategori", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  kode: text("kode").notNull().unique(),
+  nama: text("nama").notNull(),
+  batasWaktuHari: integer("batas_waktu_hari").notNull(),
+  aktif: boolean("aktif").notNull().default(true),
+}).enableRLS();
+
+export const opd = pgTable("opd", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  kabupatenKotaId: uuid("kabupaten_kota_id")
+    .notNull()
+    .references(() => kabupatenKota.id),
+  nama: text("nama").notNull(),
+  singkatan: text("singkatan").notNull(),
+  aktif: boolean("aktif").notNull().default(true),
+}).enableRLS();
+
+export const opdKategori = pgTable(
+  "opd_kategori",
+  {
+    opdId: uuid("opd_id")
+      .notNull()
+      .references(() => opd.id, { onDelete: "cascade" }),
+    kategoriId: uuid("kategori_id")
+      .notNull()
+      .references(() => kategori.id, { onDelete: "cascade" }),
+  },
+  (t) => [primaryKey({ columns: [t.opdId, t.kategoriId] })],
+).enableRLS();
+
+export const profil = pgTable("profil", {
+  id: uuid("id")
+    .primaryKey()
+    .references(() => authUsers.id, { onDelete: "cascade" }),
+  nama: text("nama").notNull(),
+  role: roleProfil("role").notNull().default("warga"),
+  opdId: uuid("opd_id").references(() => opd.id),
+  kecamatanId: uuid("kecamatan_id").references(() => kecamatan.id),
+  aktif: boolean("aktif").notNull().default(true),
+}).enableRLS();
+
+export const lokasiPenting = pgTable(
+  "lokasi_penting",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    nama: text("nama").notNull(),
+    jenis: jenisLokasiPenting("jenis").notNull(),
+    lokasi: titik().notNull(),
+    radiusM: integer("radius_m").notNull(),
+  },
+  (t) => [index("lokasi_penting_lokasi_gist").using("gist", t.lokasi)],
+).enableRLS();
+
+// Satu baris: kolom id boolean dengan check (id) menjamin hanya ada satu baris.
+export const pengaturan = pgTable(
+  "pengaturan",
+  {
+    id: boolean("id").primaryKey().default(true),
+    bobotKeparahan: smallint("bobot_keparahan").notNull().default(40),
+    bobotLokasiPenting: smallint("bobot_lokasi_penting").notNull().default(20),
+    bobotPelapor: smallint("bobot_pelapor").notNull().default(20),
+    bobotUmur: smallint("bobot_umur").notNull().default(20),
+    ambangKeyakinanAi: real("ambang_keyakinan_ai").notNull().default(0.75),
+    radiusDuplikatM: integer("radius_duplikat_m").notNull().default(20),
+    radiusBuktiM: integer("radius_bukti_m").notNull().default(30),
+    radiusVerifikasiWargaM: integer("radius_verifikasi_warga_m").notNull().default(500),
+    masaTanggapanHari: integer("masa_tanggapan_hari").notNull().default(14),
+    ambangBelumBeres: integer("ambang_belum_beres").notNull().default(2),
+  },
+  (t) => [check("pengaturan_satu_baris", sql`${t.id}`)],
+).enableRLS();
+
+export const aduan = pgTable(
+  "aduan",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    kode: text("kode").notNull().unique(),
+    kategoriId: uuid("kategori_id")
+      .notNull()
+      .references(() => kategori.id),
+    opdId: uuid("opd_id").references(() => opd.id),
+    petugasId: uuid("petugas_id").references(() => profil.id),
+    status: statusAduan("status").notNull(),
+    lokasi: titik().notNull(),
+    alamat: text("alamat"),
+    kecamatanId: uuid("kecamatan_id").references(() => kecamatan.id),
+    keparahan: smallint("keparahan").notNull(),
+    skorPrioritas: smallint("skor_prioritas").notNull().default(0),
+    targetSelesai: date("target_selesai"),
+    dibuatPada: waktu("dibuat_pada"),
+    diperbaruiPada: waktu("diperbarui_pada"),
+    aduanAsalId: uuid("aduan_asal_id").references((): AnyPgColumn => aduan.id),
+  },
+  (t) => [
+    index("aduan_lokasi_gist").using("gist", t.lokasi),
+    index("aduan_status_idx").on(t.status),
+    index("aduan_opd_id_idx").on(t.opdId),
+    index("aduan_petugas_id_idx").on(t.petugasId),
+    check("aduan_keparahan_1_5", sql`${t.keparahan} between 1 and 5`),
+    check("aduan_skor_0_100", sql`${t.skorPrioritas} between 0 and 100`),
+  ],
+).enableRLS();
+
+export const laporan = pgTable(
+  "laporan",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    kode: text("kode").notNull().unique(),
+    aduanId: uuid("aduan_id").references(() => aduan.id),
+    pelaporId: uuid("pelapor_id")
+      .notNull()
+      .references(() => profil.id),
+    peran: peranLaporan("peran").notNull(),
+    fotoPath: text("foto_path").notNull(),
+    lokasi: titik().notNull(),
+    deskripsi: text("deskripsi"),
+    hasilAi: jsonb("hasil_ai"),
+    statusLaporan: statusLaporan("status_laporan").notNull().default("menunggu_ai"),
+    alasanTolak: text("alasan_tolak"),
+    dibuatPada: waktu("dibuat_pada"),
+  },
+  (t) => [
+    index("laporan_lokasi_gist").using("gist", t.lokasi),
+    index("laporan_pelapor_id_idx").on(t.pelaporId),
+  ],
+).enableRLS();
+
+export const bukti = pgTable(
+  "bukti",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    aduanId: uuid("aduan_id")
+      .notNull()
+      .references(() => aduan.id),
+    petugasId: uuid("petugas_id")
+      .notNull()
+      .references(() => profil.id),
+    fotoPath: text("foto_path").notNull(),
+    lokasi: titik().notNull(),
+    jarakM: real("jarak_m"),
+    diambilPada: waktu("diambil_pada"),
+    catatan: text("catatan"),
+    hasilCek: jsonb("hasil_cek"),
+    keputusan: keputusanBukti("keputusan"),
+  },
+  (t) => [index("bukti_lokasi_gist").using("gist", t.lokasi)],
+).enableRLS();
+
+export const tanggapan = pgTable(
+  "tanggapan",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    aduanId: uuid("aduan_id")
+      .notNull()
+      .references(() => aduan.id),
+    wargaId: uuid("warga_id")
+      .notNull()
+      .references(() => profil.id),
+    nilai: nilaiTanggapan("nilai").notNull(),
+    bintang: smallint("bintang"),
+    komentar: text("komentar"),
+    fotoPath: text("foto_path"),
+    lokasi: titik(),
+    dibuatPada: waktu("dibuat_pada"),
+  },
+  (t) => [
+    index("tanggapan_lokasi_gist").using("gist", t.lokasi),
+    check("tanggapan_bintang_1_5", sql`${t.bintang} is null or ${t.bintang} between 1 and 5`),
+  ],
+).enableRLS();
+
+export const sengketa = pgTable("sengketa", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  aduanId: uuid("aduan_id")
+    .notNull()
+    .references(() => aduan.id),
+  jenis: jenisSengketa("jenis").notNull(),
+  alasan: text("alasan"),
+  status: statusSengketa("status").notNull().default("terbuka"),
+  keputusan: text("keputusan"),
+  catatanAdmin: text("catatan_admin"),
+}).enableRLS();
+
+export const perpanjangan = pgTable("perpanjangan", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  aduanId: uuid("aduan_id")
+    .notNull()
+    .references(() => aduan.id),
+  tambahanHari: integer("tambahan_hari").notNull(),
+  alasan: text("alasan"),
+  status: statusPerpanjangan("status").notNull().default("diajukan"),
+}).enableRLS();
+
+// Hanya ditambah, tidak diubah (ditegakkan di DAL). Juga dipakai sebagai Log Aktivitas.
+export const riwayatStatus = pgTable("riwayat_status", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  aduanId: uuid("aduan_id")
+    .notNull()
+    .references(() => aduan.id),
+  dari: statusAduan("dari"),
+  ke: statusAduan("ke").notNull(),
+  oleh: uuid("oleh").references(() => profil.id),
+  catatan: text("catatan"),
+  dibuatPada: waktu("dibuat_pada"),
+}).enableRLS();
+
+export const notifikasi = pgTable(
+  "notifikasi",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    penerimaId: uuid("penerima_id")
+      .notNull()
+      .references(() => profil.id, { onDelete: "cascade" }),
+    jenis: text("jenis").notNull(),
+    judul: text("judul").notNull(),
+    isi: text("isi"),
+    tautan: text("tautan"),
+    dibaca: boolean("dibaca").notNull().default(false),
+    dibuatPada: waktu("dibuat_pada"),
+  },
+  (t) => [
+    pgPolicy("notifikasi_milik_sendiri", {
+      for: "select",
+      to: authenticatedRole,
+      using: sql`${t.penerimaId} = (select auth.uid())`,
+    }),
+  ],
+).enableRLS();
