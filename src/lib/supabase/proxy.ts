@@ -1,5 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { perluLogin } from "@/lib/rute";
 
 // Memperbarui token login Supabase di setiap request.
 export async function updateSession(request: NextRequest) {
@@ -31,7 +32,20 @@ export async function updateSession(request: NextRequest) {
   );
 
   // Jangan taruh kode apa pun di antara createServerClient dan getClaims.
-  await supabase.auth.getClaims();
+  const { data } = await supabase.auth.getClaims();
+
+  // Cek optimistis saja (tanpa DB/role): tanpa sesi, area role diarahkan ke /masuk.
+  // Pengecekan role yang sebenarnya ada di setiap page lewat requireRole.
+  if (!data?.claims && perluLogin(request.nextUrl.pathname)) {
+    const redirect = NextResponse.redirect(new URL("/masuk", request.url), 307);
+    // Bawa cookie/header hasil refresh sesi agar tidak hilang.
+    supabaseResponse.cookies.getAll().forEach((c) => redirect.cookies.set(c));
+    supabaseResponse.headers.forEach((v, k) => {
+      if (k.toLowerCase() === "cache-control" || k.toLowerCase() === "expires" || k.toLowerCase() === "pragma")
+        redirect.headers.set(k, v);
+    });
+    return redirect;
+  }
 
   // Wajib mengembalikan supabaseResponse yang dibuat terakhir oleh setAll.
   return supabaseResponse;

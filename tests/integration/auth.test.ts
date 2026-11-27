@@ -64,10 +64,11 @@ describe.skipIf(!process.env.SEEDED)("akun demo (butuh seed Task 5)", () => {
   }
 
   it("petugas demo aktif=false → getSesiDariUserId null", async () => {
-    const { data } = await anonClient().auth.signInWithPassword({
+    const { data, error } = await anonClient().auth.signInWithPassword({
       email: AKUN_DEMO.petugas.email,
       password: AKUN_DEMO.petugas.password,
     });
+    expect(error).toBeNull();
     const id = data.user!.id;
     try {
       await testDb.update(profil).set({ aktif: false }).where(eq(profil.id, id));

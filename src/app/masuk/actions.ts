@@ -1,12 +1,15 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { AKUN_DEMO } from "@/lib/akun-demo";
 import { serverEnv } from "@/lib/env";
 import { BERANDA_ROLE, getSesiDariUserId, type Role } from "@/server/auth";
 
 export type HasilMasuk = { ok: false; pesan: string } | null;
+
+const ROLE_SCHEMA = z.enum(["warga", "admin", "operator", "petugas"]);
 
 const GAGAL = { ok: false, pesan: "Email atau password salah." } as const;
 
@@ -34,8 +37,9 @@ export async function masuk(_state: HasilMasuk, formData: FormData): Promise<Has
 /** Login cepat akun demo. Melempar error jika DEMO_LOGIN_ENABLED bukan true. */
 export async function masukCepat(role: Role): Promise<HasilMasuk> {
   if (!serverEnv.DEMO_LOGIN_ENABLED) throw new Error("Login cepat tidak aktif.");
-  const akun = AKUN_DEMO[role];
-  if (!akun) throw new Error("Role tidak dikenal.");
+  const cek = ROLE_SCHEMA.safeParse(role);
+  if (!cek.success) return { ok: false, pesan: "Role tidak dikenal." };
+  const akun = AKUN_DEMO[cek.data];
   return masukDenganPassword(akun.email, akun.password);
 }
 

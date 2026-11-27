@@ -1,21 +1,27 @@
 import { Suspense } from "react";
-import { getSesi } from "@/server/auth";
+import { requireRole } from "@/server/auth";
 import { keluar } from "@/app/masuk/actions";
 
-async function Sapaan() {
-  const sesi = await getSesi();
-  return <p>Selamat datang, {sesi?.nama}</p>;
+// Guard ada di page (bukan hanya layout): layout tidak mengontrol render segmen page.
+// Komponen yang membaca sesi harus di dalam Suspense (Cache Components).
+async function Isi() {
+  const sesi = await requireRole("operator");
+  return (
+    <>
+      <p>Selamat datang, {sesi.nama}</p>
+      <form action={keluar}>
+        <button type="submit">Keluar</button>
+      </form>
+    </>
+  );
 }
 
 export default function BerandaOpd() {
   return (
     <main>
       <Suspense fallback={null}>
-        <Sapaan />
+        <Isi />
       </Suspense>
-      <form action={keluar}>
-        <button type="submit">Keluar</button>
-      </form>
     </main>
   );
 }
