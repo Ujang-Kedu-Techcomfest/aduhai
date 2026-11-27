@@ -27,6 +27,7 @@ const TABEL_TRANSISI: Record<Aktor, Transisi[]> = {
     ["selesai", "selesai_terverifikasi"],
   ],
   admin: [
+    // Self-loop dibuka_kembali -> dibuka_kembali dari spec §7 sengaja dikecualikan (no-op, tidak mengubah status).
     ["menunggu_verifikasi", "didisposisikan"],
     ["menunggu_verifikasi", "ditolak"],
     ["perlu_tinjau_bukti", "selesai"],

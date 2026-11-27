@@ -37,6 +37,18 @@ describe("bolehTransisi", () => {
     expect(bolehTransisi("dikerjakan", "menunggu_cek_bukti", "operator")).toBe(false);
   });
 
+  it("menolak self-loop dibuka_kembali oleh admin (sengaja dikecualikan)", () => {
+    expect(bolehTransisi("dibuka_kembali", "dibuka_kembali", "admin")).toBe(false);
+  });
+
+  it("warga tidak punya transisi sama sekali", () => {
+    for (const dari of [null, ...STATUS_ADUAN]) {
+      for (const ke of STATUS_ADUAN) {
+        expect(bolehTransisi(dari, ke, "warga")).toBe(false);
+      }
+    }
+  });
+
   it("dinas tidak pernah ke selesai (Review Focus 2)", () => {
     for (const dari of STATUS_ADUAN) {
       expect(bolehTransisi(dari, "selesai", "operator")).toBe(false);
