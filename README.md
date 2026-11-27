@@ -1,36 +1,49 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# ADUHAI
 
-## Getting Started
+Aplikasi web untuk melaporkan kerusakan fasilitas umum dan mengawasi perbaikannya. Dibuat dengan Next.js 16, Supabase (Postgres + PostGIS + Auth), dan Drizzle ORM.
 
-First, run the development server:
+Dokumentasi lengkap ada di [`../docs`](../docs/README.md). README ini hanya ringkasan cara menjalankan.
+
+## Menjalankan di laptop
+
+Butuh Node.js 20+, Docker, dan Git.
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm i
+npm run db:start                  # Supabase lokal (Docker)
+npx supabase status               # lihat URL dan key
+cp .env.example .env.local        # isi dari keluaran supabase status
+npm run db:reset                  # migrasi + data contoh Kota Semarang
+npm run dev                       # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Variabel `.env.local` dijelaskan di [panduan-setup.md](../docs/panduan-setup.md).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Akun demo
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Password dari env `DEMO_PASSWORD`. Login cepat aktif jika `DEMO_LOGIN_ENABLED=true`.
 
-## Learn More
+| Role | Email |
+|---|---|
+| Warga | `warga@demo.aduhai.id` |
+| Admin | `admin@demo.aduhai.id` |
+| Operator DPU | `operator.dpu@demo.aduhai.id` |
+| Petugas DPU | `petugas.dpu@demo.aduhai.id` |
+| Operator Dishub | `operator.dishub@demo.aduhai.id` |
+| Petugas Dishub | `petugas.dishub@demo.aduhai.id` |
 
-To learn more about Next.js, take a look at the following resources:
+Akun dibuat oleh `scripts/seed.ts`. Detail di [api.md](../docs/api.md).
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Aturan penting
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+- Query database hanya lewat `src/server/dal/` (dan `scripts/`). Halaman dan komponen tidak boleh memanggil Drizzle langsung.
+- Fungsi DAL menegakkan cakupan role sendiri. Halaman tetap memanggil `requireRole`.
+- Perubahan fungsi DAL, tabel, atau script ikut memperbarui `docs/` di commit yang sama. Lihat [aturan-coding.md](../docs/aturan-coding.md).
 
-## Deploy on Vercel
+## Perintah
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+`npm test`, `npm run test:int`, `npm run typecheck`, `npm run lint`, `npm run build`. Daftar lengkap di [panduan-setup.md](../docs/panduan-setup.md).
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Status deploy
+
+Belum di-deploy. Project Supabase cloud (Singapura) dan Vercel belum disiapkan, jadi `supabase db push`, seed ke cloud, dan pengukuran TTFB belum dijalankan. Hasil pengukuran dicatat di [performa.md](../docs/performa.md).
