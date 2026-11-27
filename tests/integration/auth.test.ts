@@ -1,10 +1,11 @@
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import { profil } from "@/db/schema";
 import { AKUN_DEMO } from "@/lib/akun-demo";
 import type { Role } from "@/lib/role";
 import { getSesiDariUserId } from "@/server/auth";
 import { bacaProfil } from "@/server/dal/profil";
+import { seed } from "../../scripts/seed";
 import { adminAuthClient, anonClient, closeTestDb, testDb } from "./helpers";
 
 const auth = adminAuthClient();
@@ -50,7 +51,11 @@ describe("getSesiDariUserId (user sementara)", () => {
   });
 });
 
-describe.skipIf(!process.env.SEEDED)("akun demo (butuh seed Task 5)", () => {
+describe("akun demo (hasil seed)", () => {
+  beforeAll(async () => {
+    await seed(testDb, auth); // idempoten; membuat suite mandiri tanpa db:reset
+  }, 60000);
+
   for (const role of Object.keys(AKUN_DEMO) as Role[]) {
     it(`login ${role} dan profil berperan sama`, async () => {
       const { data, error } = await anonClient().auth.signInWithPassword({
