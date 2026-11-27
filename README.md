@@ -17,11 +17,15 @@ npm run db:reset                  # migrasi + data contoh Kota Semarang
 npm run dev                       # http://localhost:3000
 ```
 
+`npm run build` butuh `DATABASE_URL` yang bisa dijangkau (halaman `/` melakukan prerender data publik), jadi Supabase lokal harus menyala. Di Vercel, env build harus mengarah ke database cloud.
+
 Variabel `.env.local` dijelaskan di [panduan-setup.md](../docs/panduan-setup.md).
 
 ## Akun demo
 
-Password dari env `DEMO_PASSWORD`. Login cepat aktif jika `DEMO_LOGIN_ENABLED=true`.
+Password dari env `DEMO_PASSWORD`, bawaan `aduhai-demo-2026`. Login cepat aktif jika `DEMO_LOGIN_ENABLED=true`.
+
+`DEMO_LOGIN_ENABLED=false` hanya menyembunyikan tombol login cepat. Akun tetap ada dan bisa dipakai lewat login email/password biasa. Set `DEMO_PASSWORD` yang kuat sebelum seed ke database cloud (seed menolak berjalan ke Supabase non-lokal dengan password bawaan).
 
 | Role | Email |
 |---|---|

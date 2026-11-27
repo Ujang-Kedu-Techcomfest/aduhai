@@ -6,6 +6,7 @@ import { TransisiTidakSahError } from "@/domain/status";
 import { type SesiPengguna, getSesiDariUserId } from "@/server/auth";
 import {
   AksesDitolakError,
+  CatatanWajibError,
   cariAduanDalamRadius,
   getAduan,
   listAduan,
@@ -23,6 +24,7 @@ const K = {
   radiusDekat: "ADH-UJI-004",
   radiusJauh: "ADH-UJI-005",
   ditolakDekat: "ADH-UJI-006",
+  kembalikanDpu: "ADH-UJI-007",
 };
 const SEMUA_KODE = Object.values(K);
 
@@ -72,6 +74,10 @@ describe("DAL aduan ber-role", () => {
     id.menungguVerifikasi = await sisip(K.menungguVerifikasi, { status: "menunggu_verifikasi" });
     id.disposisiDishub = await sisip(K.disposisiDishub, {
       opdId: dishub.id,
+      status: "didisposisikan",
+    });
+    id.kembalikanDpu = await sisip(K.kembalikanDpu, {
+      opdId: dpu.id,
       status: "didisposisikan",
     });
     id.radiusDekat = await sisip(K.radiusDekat, { lokasi: { x: 110.42, y: -7.000135 } });
@@ -182,6 +188,28 @@ describe("DAL aduan ber-role", () => {
     ).rejects.toBeInstanceOf(AksesDitolakError);
     const [a] = await testDb.select().from(aduan).where(eq(aduan.id, id.disposisiDishub));
     expect(a.status).toBe("didisposisikan");
+  });
+
+  it("operator mengembalikan disposisi: tanpa catatan → CatatanWajibError, dengan catatan berhasil", async () => {
+    const sebelum = await jumlahRiwayat(id.kembalikanDpu);
+    for (const c of [undefined, "   "]) {
+      await expect(
+        ubahStatusAduan({ sesi: sesiOperatorDpu }, id.kembalikanDpu, "menunggu_verifikasi", c),
+      ).rejects.toBeInstanceOf(CatatanWajibError);
+    }
+    expect(await jumlahRiwayat(id.kembalikanDpu)).toBe(sebelum);
+    const [a1] = await testDb.select().from(aduan).where(eq(aduan.id, id.kembalikanDpu));
+    expect(a1.status).toBe("didisposisikan");
+
+    await ubahStatusAduan(
+      { sesi: sesiOperatorDpu },
+      id.kembalikanDpu,
+      "menunggu_verifikasi",
+      "Bukan kewenangan DPU",
+    );
+    expect(await jumlahRiwayat(id.kembalikanDpu)).toBe(sebelum + 1);
+    const [a2] = await testDb.select().from(aduan).where(eq(aduan.id, id.kembalikanDpu));
+    expect(a2.status).toBe("menunggu_verifikasi");
   });
 
   it("operator Dishub boleh mengerjakan aduan Dishub-nya", async () => {

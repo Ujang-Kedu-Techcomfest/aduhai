@@ -6,7 +6,7 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import * as schema from "../src/db/schema";
 import { BOBOT_BAWAAN, hitungSkorPrioritas } from "../src/domain/prioritas";
 import { formatKodeAduan, formatKodeLaporan } from "../src/domain/kode";
-import { AKUN_DEMO, AKUN_DEMO_TAMBAHAN } from "../src/lib/akun-demo";
+import { AKUN_DEMO, AKUN_DEMO_TAMBAHAN, PASSWORD_DEMO_BAWAAN } from "../src/lib/akun-demo";
 import {
   ADUAN_CONTOH,
   ALUR_STATUS,
@@ -15,6 +15,7 @@ import {
   KECAMATAN,
   LOKASI_PENTING,
   OPD,
+  PERAN_PELAKU,
 } from "./data/semarang";
 
 type Db = PostgresJsDatabase<typeof schema>;
@@ -133,7 +134,7 @@ export async function seed(db: Db, authAdmin: AuthAdmin): Promise<void> {
       .values({ id, nama: a.nama, role: a.role, opdId: opdIdAkun })
       .onConflictDoUpdate({
         target: profil.id,
-        set: { nama: a.nama, role: a.role, opdId: opdIdAkun },
+        set: { nama: a.nama, role: a.role, opdId: opdIdAkun, aktif: true },
       });
   }
   const wargaId = idPerEmail.get(AKUN_DEMO.warga.email)!;
@@ -202,8 +203,8 @@ export async function seed(db: Db, authAdmin: AuthAdmin): Promise<void> {
         lokasi,
         deskripsi: c.deskripsi,
         hasilAi: {
-          relevan: !ditolak,
-          alasan_tolak: ditolak ? "Foto bukan fasilitas umum" : null,
+          relevan: true,
+          alasan_tolak: null,
           kategori: c.kategori,
           jenis_kerusakan: c.jenisKerusakan,
           keparahan: c.keparahan,
@@ -215,16 +216,14 @@ export async function seed(db: Db, authAdmin: AuthAdmin): Promise<void> {
       });
 
       // Riwayat: langkah ke-i terjadi i jam setelah dibuat, pelaku sesuai peran.
-      const pelaku = (ke: string) =>
-        ke === "menunggu_verifikasi"
-          ? null
-          : ke === "didisposisikan" || ke === "ditolak" || ke === "selesai_terverifikasi"
-            ? adminId
-            : ke === "dikerjakan" && opdSingkatan
-              ? (operatorPerOpd.get(opdSingkatan) ?? null)
-              : ke === "menunggu_cek_bukti" && opdSingkatan
-                ? (petugasPerOpd.get(opdSingkatan) ?? null)
-                : null;
+      const pelaku = (ke: keyof typeof ALUR_STATUS) => {
+        const peran = PERAN_PELAKU[ke];
+        if (peran === "admin") return adminId;
+        if (!opdSingkatan) return null;
+        if (peran === "operator") return operatorPerOpd.get(opdSingkatan) ?? null;
+        if (peran === "petugas") return petugasPerOpd.get(opdSingkatan) ?? null;
+        return null;
+      };
       await tx.insert(schema.riwayatStatus).values(
         alur.map((ke, i) => ({
           aduanId: baru.id,
@@ -237,6 +236,23 @@ export async function seed(db: Db, authAdmin: AuthAdmin): Promise<void> {
       );
     });
   }
+}
+
+const HOST_LOKAL = new Set(["127.0.0.1", "localhost"]);
+
+/**
+ * Seed ke database non-lokal wajib memakai DEMO_PASSWORD sendiri, bukan
+ * password bawaan yang tercatat di repo.
+ */
+export function bolehSeedDenganPassword(url: string, password: string | undefined): boolean {
+  let host: string;
+  try {
+    host = new URL(url).hostname;
+  } catch {
+    return false;
+  }
+  if (HOST_LOKAL.has(host)) return true;
+  return !!password && password !== PASSWORD_DEMO_BAWAAN;
 }
 
 async function main() {
@@ -252,6 +268,11 @@ async function main() {
     if (!v) throw new Error(`Env ${k} belum diisi (lihat .env.example)`);
     return v;
   };
+  if (!bolehSeedDenganPassword(wajib("NEXT_PUBLIC_SUPABASE_URL"), process.env.DEMO_PASSWORD)) {
+    throw new Error(
+      "Seed ke Supabase non-lokal ditolak: set DEMO_PASSWORD yang kuat (bukan password bawaan) di env.",
+    );
+  }
   const client = postgres(wajib("DATABASE_URL"), { prepare: false, max: 1 });
   const db = drizzle({ client, schema });
   const authAdmin = createClient(

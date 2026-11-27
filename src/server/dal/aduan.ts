@@ -6,6 +6,7 @@ import {
   type Aktor,
   type StatusAduan,
   assertTransisi,
+  catatanWajib,
 } from "@/domain/status";
 import type { SesiPengguna } from "@/server/auth";
 
@@ -26,6 +27,13 @@ export class AksesDitolakError extends Error {
   constructor(message = "Akses ke aduan ditolak") {
     super(message);
     this.name = "AksesDitolakError";
+  }
+}
+
+export class CatatanWajibError extends Error {
+  constructor(message = "Catatan wajib diisi untuk perubahan status ini") {
+    super(message);
+    this.name = "CatatanWajibError";
   }
 }
 
@@ -154,6 +162,9 @@ export async function ubahStatusAduan(
     }
 
     assertTransisi(a.status, ke, peran);
+    if (catatanWajib(a.status, ke, peran) && !catatan?.trim()) {
+      throw new CatatanWajibError();
+    }
 
     await tx
       .update(aduan)

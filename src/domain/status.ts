@@ -76,3 +76,22 @@ export function assertTransisi(
     throw new TransisiTidakSahError(dari, ke, aktor);
   }
 }
+
+/**
+ * Spec §7: catatan wajib untuk operator yang mengembalikan disposisi
+ * (didisposisikan -> menunggu_verifikasi, alasan wajib) dan untuk keputusan
+ * sengketa admin (keluar dari selesai atau dibuka_kembali).
+ */
+export function catatanWajib(
+  dari: StatusAduan | null,
+  ke: StatusAduan,
+  aktor: Aktor,
+): boolean {
+  if (aktor === "operator") {
+    return dari === "didisposisikan" && ke === "menunggu_verifikasi";
+  }
+  if (aktor === "admin") {
+    return dari === "selesai" || dari === "dibuka_kembali";
+  }
+  return false;
+}

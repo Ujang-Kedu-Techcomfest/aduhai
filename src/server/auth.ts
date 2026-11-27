@@ -26,7 +26,7 @@ export const getSesi = cache(async (): Promise<SesiPengguna | null> => {
   return getSesiDariUserId(sub);
 });
 
-/** Guard role untuk layout. Tanpa sesi → /masuk, role salah → beranda role-nya. */
+/** Guard role, dipanggil di page dan server action (layout bukan batas akses). Tanpa sesi → /masuk, role salah → beranda role-nya. */
 export async function requireRole(...roles: Role[]): Promise<SesiPengguna> {
   const sesi = await getSesi();
   if (!sesi) redirect("/masuk");

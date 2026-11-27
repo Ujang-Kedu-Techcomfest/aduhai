@@ -4,6 +4,7 @@ import {
   TransisiTidakSahError,
   assertTransisi,
   bolehTransisi,
+  catatanWajib,
 } from "./status";
 
 describe("bolehTransisi", () => {
@@ -74,5 +75,31 @@ describe("assertTransisi", () => {
       expect(err.ke).toBe("selesai");
       expect(err.aktor).toBe("petugas");
     }
+  });
+});
+
+describe("catatanWajib", () => {
+  it("wajib: operator mengembalikan disposisi", () => {
+    expect(catatanWajib("didisposisikan", "menunggu_verifikasi", "operator")).toBe(true);
+  });
+
+  it("wajib: admin keluar dari selesai atau dibuka_kembali", () => {
+    expect(catatanWajib("selesai", "dibuka_kembali", "admin")).toBe(true);
+    expect(catatanWajib("selesai", "selesai_terverifikasi", "admin")).toBe(true);
+    expect(catatanWajib("dibuka_kembali", "selesai_terverifikasi", "admin")).toBe(true);
+  });
+
+  it("tidak wajib: transisi biasa", () => {
+    expect(catatanWajib("didisposisikan", "dikerjakan", "operator")).toBe(false);
+    expect(catatanWajib("menunggu_verifikasi", "didisposisikan", "admin")).toBe(false);
+    expect(catatanWajib("menunggu_verifikasi", "ditolak", "admin")).toBe(false);
+    expect(catatanWajib("perlu_tinjau_bukti", "selesai", "admin")).toBe(false);
+    expect(catatanWajib("dikerjakan", "menunggu_cek_bukti", "petugas")).toBe(false);
+    expect(catatanWajib(null, "menunggu_verifikasi", "sistem")).toBe(false);
+  });
+
+  it("tidak wajib untuk sistem meski keluar dari selesai", () => {
+    expect(catatanWajib("selesai", "dibuka_kembali", "sistem")).toBe(false);
+    expect(catatanWajib("selesai", "selesai_terverifikasi", "sistem")).toBe(false);
   });
 });

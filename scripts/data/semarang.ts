@@ -1,4 +1,4 @@
-import type { StatusAduan } from "../../src/domain/status";
+import type { Aktor, StatusAduan } from "../../src/domain/status";
 
 export const KABUPATEN_KOTA = "Kota Semarang";
 
@@ -90,8 +90,17 @@ export const ALUR_STATUS: Record<Ke, Ke[]> = {
   dikerjakan: ["menunggu_verifikasi", "didisposisikan", "dikerjakan"],
   menunggu_cek_bukti: ["menunggu_verifikasi", "didisposisikan", "dikerjakan", "menunggu_cek_bukti"],
   perlu_tinjau_bukti: ["menunggu_verifikasi", "didisposisikan", "dikerjakan", "menunggu_cek_bukti", "perlu_tinjau_bukti"],
-  foto_ulang: ["menunggu_verifikasi", "didisposisikan", "dikerjakan", "menunggu_cek_bukti", "foto_ulang"],
+  foto_ulang: ["menunggu_verifikasi", "didisposisikan", "dikerjakan", "menunggu_cek_bukti", "perlu_tinjau_bukti", "foto_ulang"],
   selesai: ["menunggu_verifikasi", "didisposisikan", "dikerjakan", "menunggu_cek_bukti", "selesai"],
   selesai_terverifikasi: ["menunggu_verifikasi", "didisposisikan", "dikerjakan", "menunggu_cek_bukti", "selesai", "selesai_terverifikasi"],
   dibuka_kembali: ["menunggu_verifikasi", "didisposisikan", "dikerjakan", "menunggu_cek_bukti", "selesai", "dibuka_kembali"],
+};
+
+// Pelaku riwayat per status tujuan. Status tanpa entri dicatat oleh sistem (oleh = null).
+export const PERAN_PELAKU: Partial<Record<StatusAduan, Aktor>> = {
+  didisposisikan: "admin",
+  ditolak: "admin",
+  selesai_terverifikasi: "admin",
+  dikerjakan: "operator",
+  menunggu_cek_bukti: "petugas",
 };
