@@ -128,6 +128,58 @@ export function FormMasuk() {
 }
 ```
 
+### `daftar(state, formData)`: pendaftaran warga
+
+- **Lokasi:** `@/app/daftar/actions`, server action. Logika di `daftarWarga` (`@/server/lapor/daftar`).
+- **Dipakai dengan:** `useActionState`. Halaman `/daftar` publik.
+- **Input (field form):**
+
+| Field | Tipe | Aturan |
+|---|---|---|
+| `nama` | string | 2 sampai 80 karakter, spasi di awal dan akhir dibuang |
+| `email` | string | Format email valid |
+| `password` | string | Minimal 8 karakter |
+
+- **Hasil:**
+
+| Kondisi | Yang terjadi |
+|---|---|
+| Berhasil, sesi langsung aktif (konfirmasi email mati) | Tidak ada nilai kembalian. Browser diarahkan ke `/warga` |
+| Berhasil, butuh konfirmasi email | `{ ok: true, perluKonfirmasi: true }`. Tampilkan pesan cek email |
+| Nama terlalu pendek | `{ ok: false, pesan: "Nama minimal 2 karakter." }` |
+| Nama lebih dari 80 karakter | `{ ok: false, pesan: "Nama maksimal 80 karakter." }` |
+| Email tidak valid | `{ ok: false, pesan: "Format email tidak valid." }` |
+| Password kurang dari 8 | `{ ok: false, pesan: "Password minimal 8 karakter." }` |
+| Email sudah terdaftar | `{ ok: false, pesan: "Email sudah terdaftar. Silakan masuk." }` |
+| Error lain | `{ ok: false, pesan: "Pendaftaran gagal. Coba lagi." }` |
+
+- **Contoh:**
+
+```tsx
+"use client";
+import { useActionState } from "react";
+import { daftar } from "@/app/daftar/actions";
+
+export function FormDaftar() {
+  const [hasil, kirim, proses] = useActionState(daftar, null);
+  return (
+    <form action={kirim}>
+      <input name="nama" required />
+      <input name="email" type="email" required />
+      <input name="password" type="password" minLength={8} required />
+      <button disabled={proses}>Daftar</button>
+      {hasil?.ok === false && <p role="alert">{hasil.pesan}</p>}
+      {hasil?.ok === true && <p>Cek email untuk konfirmasi.</p>}
+    </form>
+  );
+}
+```
+
+### `buatProfilWarga(id, nama)`: internal
+
+- **Lokasi:** `@/server/dal/profil`. Dipanggil `daftarWarga` setelah signUp berhasil. Frontend tidak memanggilnya.
+- **Efek:** insert profil `role warga`, `aktif true`. Diabaikan jika profil sudah ada (`on conflict do nothing`).
+
 ### `masukCepat(role)`: login akun demo untuk juri
 
 - **Lokasi:** `@/app/masuk/actions`, server action.

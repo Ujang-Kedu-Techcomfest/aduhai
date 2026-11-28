@@ -6,7 +6,7 @@ describe("perluLogin", () => {
     "%s perlu login",
     (p) => expect(perluLogin(p)).toBe(true),
   );
-  it.each(["/", "/masuk", "/administrasi", "/wargaku", "/opdx", "/publik"])(
+  it.each(["/", "/masuk", "/daftar", "/administrasi", "/wargaku", "/opdx", "/publik"])(
     "%s tidak perlu login",
     (p) => expect(perluLogin(p)).toBe(false),
   );
