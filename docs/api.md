@@ -12,9 +12,10 @@ Frontend dan backend ADUHAI ada di satu project Next.js, jadi tidak ada REST API
 6. [Aduan](#aduan)
 7. [Data publik](#data-publik)
 8. [Foto](#foto)
-9. [Domain (aman dipakai di komponen client)](#domain)
-10. [Daftar status aduan](#daftar-status-aduan)
-11. [Belum tersedia](#belum-tersedia)
+9. [AI](#ai)
+10. [Domain (aman dipakai di komponen client)](#domain)
+11. [Daftar status aduan](#daftar-status-aduan)
+12. [Belum tersedia](#belum-tersedia)
 
 ## Tiga jenis fungsi
 
@@ -340,6 +341,61 @@ Dipakai oleh `kirimLaporan` (sub-rencana 02), tidak dipanggil frontend.
 
 ---
 
+## AI
+
+Status: **Tersedia** (`@/server/ai/analisis-laporan`). **Server-only**: modul ini memakai kunci API Gemini dan tidak boleh diimpor dari komponen client. Frontend memakainya lewat action `analisisFoto` (dibuat di sub-rencana 02, Task 7), yang membungkus hasilnya.
+
+### `analisisFotoLaporan(foto)`: analisis foto untuk mengisi form laporan
+
+**Lokasi:** `src/server/ai/analisis-laporan.ts`
+
+**Input:** `foto: FotoValid` (hasil `validasiFoto`, lihat bagian Foto). Parameter kedua `deps` hanya untuk test (`generate`, `model`, `apiKey`).
+
+**Hasil:** tidak pernah melempar exception.
+
+| `status` | Arti |
+|---|---|
+| `"ok"` | `hasil` berisi `HasilAi` yang sudah divalidasi |
+| `"tidak_tersedia"` | AI tidak bisa dipakai, lihat `alasan`. Form tetap diisi manual oleh warga |
+
+`HasilAi`:
+
+| Field | Tipe | Arti |
+|---|---|---|
+| `relevan` | `boolean` | `false` bila foto selfie, buram atau gelap, tangkapan layar, atau bukan fasilitas umum. Penolakan diputuskan pemanggil, hasil tetap `status: "ok"` |
+| `alasanTolak` | `string \| null` | Satu kalimat untuk warga bila `relevan = false`, selain itu `null` |
+| `kategoriKode` | salah satu `KODE_KATEGORI` | Saran kategori untuk prefill |
+| `jenisKerusakan` | `string` (1-60 karakter) | Frasa singkat, mis. "Lubang di badan jalan" |
+| `keparahan` | `1 \| 2 \| 3 \| 4 \| 5` | 1 = kosmetik, 5 = membahayakan keselamatan |
+| `deskripsi` | `string` (1-500 karakter) | 1-2 kalimat faktual, tanpa identitas orang |
+
+Contoh `status: "ok"`:
+
+```json
+{
+  "status": "ok",
+  "hasil": {
+    "relevan": true,
+    "alasanTolak": null,
+    "kategoriKode": "jalan_jembatan",
+    "jenisKerusakan": "Lubang di badan jalan",
+    "keparahan": 4,
+    "deskripsi": "Terdapat lubang besar di badan jalan aspal yang berpotensi membahayakan pengendara."
+  }
+}
+```
+
+Nilai `alasan` pada `tidak_tersedia`:
+
+| `alasan` | Arti |
+|---|---|
+| `tanpa_kunci` | `GEMINI_API_KEY` tidak diisi (kosong dianggap tidak ada). Gemini tidak dipanggil |
+| `kuota` | Gemini membalas HTTP 429 atau `RESOURCE_EXHAUSTED` (kuota habis) |
+| `error` | Kegagalan lain saat memanggil Gemini (jaringan, 5xx, dll.) |
+| `format` | Balasan bukan JSON atau tidak lolos validasi skema (mis. kategori di luar 8 kode, keparahan di luar 1-5) |
+
+Setiap kegagalan dicatat satu kali dengan `console.warn` tanpa isi foto. Model dibaca dari `GEMINI_MODEL` (bawaan `gemini-flash-latest`).
+
 ## Domain
 
 Status: **Tersedia** (`@/domain/*`). Semua fungsi di bagian ini murni, tanpa akses database, sehingga aman dipakai di komponen client.
@@ -354,6 +410,7 @@ Status: **Tersedia** (`@/domain/*`). Semua fungsi di bagian ini murni, tanpa aks
 | `formatKodeAduan(n)` | `number` | `"ADH-000123"` | Dipakai backend |
 | `formatKodeLaporan(tahun, n)` | `number, number` | `"ADU-2026-0391"` | Dipakai backend |
 | `STATUS_ADUAN` | – | daftar semua status | Isi dropdown filter |
+| `KODE_KATEGORI` (`@/domain/kategori`) | – | tuple 8 kode: `jalan_jembatan`, `drainase`, `trotoar`, `lampu_penerangan`, `rambu_marka`, `pohon_taman`, `halte`, `taman_bermain` (tipe `KodeKategori`) | Validasi dan pilihan kategori |
 
 Batas tingkat prioritas: Kritis ≥ 80, Tinggi ≥ 60, Sedang ≥ 40, Rendah < 40.
 
