@@ -23,12 +23,11 @@ export {
 export {
   Input,
   Textarea,
-  Select,
   FormField,
   type InputProps,
   type TextareaProps,
-  type SelectProps,
 } from "./input";
+export { Select, type SelectProps, type OpsiSelect } from "./select";
 export { LencanaOpd, AvatarInisial } from "./lencana-opd";
 export { EmptyState } from "./empty-state";
 export {

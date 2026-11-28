@@ -1,0 +1,243 @@
+"use client";
+
+import * as React from "react";
+import { Check, ChevronDown } from "lucide-react";
+import { cn } from "@/lib/cn";
+
+export type OpsiSelect = {
+  value: string;
+  label: string;
+  disabled?: boolean;
+};
+
+export interface SelectProps {
+  id?: string;
+  name?: string;
+  value?: string;
+  defaultValue?: string;
+  onChange?: (e: { target: { value: string; name?: string } }) => void;
+  onValueChange?: (value: string) => void;
+  options?: OpsiSelect[];
+  placeholder?: string;
+  disabled?: boolean;
+  required?: boolean;
+  hasError?: boolean;
+  className?: string;
+  children?: React.ReactNode;
+}
+
+function ekstrakOpsiDariChildren(children: React.ReactNode): OpsiSelect[] {
+  const hasil: OpsiSelect[] = [];
+  React.Children.forEach(children, (child) => {
+    if (!React.isValidElement(child)) return;
+    if (child.type === "option") {
+      const props = child.props as React.OptionHTMLAttributes<HTMLOptionElement>;
+      const val = String(props.value ?? "");
+      const label =
+        typeof props.children === "string"
+          ? props.children
+          : React.Children.toArray(props.children).join("");
+      hasil.push({
+        value: val,
+        label,
+        disabled: Boolean(props.disabled),
+      });
+    }
+  });
+  return hasil;
+}
+
+/**
+ * Dropdown kustom yang rapi dan aksesibel (menggantikan popup OS bawaan <select>).
+ * Mendukung prop `options` maupun `<option>` children serta form Server Action.
+ */
+export function Select({
+  id,
+  name,
+  value: controlledValue,
+  defaultValue = "",
+  onChange,
+  onValueChange,
+  options,
+  placeholder = "Pilih…",
+  disabled = false,
+  required = false,
+  hasError = false,
+  className,
+  children,
+}: SelectProps) {
+  const daftarOpsi = React.useMemo(
+    () => options ?? ekstrakOpsiDariChildren(children),
+    [options, children],
+  );
+
+  const [internalValue, setInternalValue] = React.useState(defaultValue);
+  const isControlled = controlledValue !== undefined;
+  const nilaiAktif = isControlled ? controlledValue : internalValue;
+
+  const [terbuka, setTerbuka] = React.useState(false);
+  const [indeksFokus, setIndeksFokus] = React.useState<number>(-1);
+
+  const wadahRef = React.useRef<HTMLDivElement>(null);
+  const listboxId = React.useId();
+
+  const opsiTerpilih = daftarOpsi.find((o) => o.value === nilaiAktif);
+  const placeholderEfektif =
+    daftarOpsi.find((o) => o.value === "" && o.disabled)?.label ?? placeholder;
+  const opsiTampil = daftarOpsi.filter((o) => !(o.value === "" && o.disabled));
+
+  React.useEffect(() => {
+    if (!terbuka) return;
+    function handleKlikLuar(e: MouseEvent) {
+      if (wadahRef.current && !wadahRef.current.contains(e.target as Node)) {
+        setTerbuka(false);
+      }
+    }
+    document.addEventListener("mousedown", handleKlikLuar);
+    return () => document.removeEventListener("mousedown", handleKlikLuar);
+  }, [terbuka]);
+
+  function pilih(opsi: OpsiSelect) {
+    if (opsi.disabled) return;
+    if (!isControlled) {
+      setInternalValue(opsi.value);
+    }
+    onValueChange?.(opsi.value);
+    onChange?.({ target: { value: opsi.value, name } });
+    setTerbuka(false);
+  }
+
+  function handleKeyDown(e: React.KeyboardEvent<HTMLButtonElement>) {
+    if (disabled) return;
+    if (e.key === "Escape") {
+      setTerbuka(false);
+      return;
+    }
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      if (!terbuka) {
+        setTerbuka(true);
+        const awal = opsiTampil.findIndex((o) => o.value === nilaiAktif);
+        setIndeksFokus(awal >= 0 ? awal : 0);
+        return;
+      }
+      const delta = e.key === "ArrowDown" ? 1 : -1;
+      setIndeksFokus((prev) => {
+        const next = prev + delta;
+        if (next < 0) return opsiTampil.length - 1;
+        if (next >= opsiTampil.length) return 0;
+        return next;
+      });
+      return;
+    }
+    if (e.key === "Enter" || e.key === " ") {
+      if (terbuka && indeksFokus >= 0 && opsiTampil[indeksFokus]) {
+        e.preventDefault();
+        pilih(opsiTampil[indeksFokus]);
+      }
+    }
+  }
+
+  return (
+    <div ref={wadahRef} className={cn("relative w-full", className)}>
+      {name && (
+        <input
+          type="hidden"
+          name={name}
+          value={nilaiAktif}
+          required={required}
+        />
+      )}
+
+      <button
+        id={id}
+        type="button"
+        role="combobox"
+        aria-expanded={terbuka}
+        aria-controls={listboxId}
+        aria-haspopup="listbox"
+        aria-invalid={hasError || undefined}
+        disabled={disabled}
+        onClick={() => {
+          if (disabled) return;
+          setTerbuka((v) => !v);
+          const idx = opsiTampil.findIndex((o) => o.value === nilaiAktif);
+          setIndeksFokus(idx >= 0 ? idx : 0);
+        }}
+        onKeyDown={handleKeyDown}
+        className={cn(
+          "flex h-10 w-full cursor-pointer items-center justify-between gap-2 rounded-control bg-card px-3 text-left text-[14px] transition-colors",
+          "disabled:cursor-not-allowed disabled:bg-subtle disabled:opacity-60",
+          hasError
+            ? "border-[1.5px] border-status-bahaya-fg"
+            : terbuka
+              ? "border-[1.5px] border-brand"
+              : "border border-border-control hover:border-fg",
+        )}
+      >
+        <span
+          className={cn(
+            "truncate",
+            opsiTerpilih && opsiTerpilih.value !== ""
+              ? "text-fg"
+              : "text-fg-muted-strong",
+          )}
+        >
+          {opsiTerpilih && opsiTerpilih.value !== ""
+            ? opsiTerpilih.label
+            : placeholderEfektif}
+        </span>
+        <ChevronDown
+          className={cn(
+            "h-4 w-4 shrink-0 text-fg-muted transition-transform duration-150",
+            terbuka && "rotate-180 text-brand",
+          )}
+          strokeWidth={2}
+          aria-hidden="true"
+        />
+      </button>
+
+      {terbuka && (
+        <ul
+          id={listboxId}
+          role="listbox"
+          className="absolute z-50 mt-1.5 max-h-60 w-full overflow-auto rounded-control border border-border bg-card p-1 shadow-card"
+        >
+          {opsiTampil.map((opsi, idx) => {
+            const terpilih = opsi.value === nilaiAktif;
+            const disorot = idx === indeksFokus;
+            return (
+              <li
+                key={opsi.value}
+                role="option"
+                aria-selected={terpilih}
+                aria-disabled={opsi.disabled || undefined}
+                onMouseEnter={() => setIndeksFokus(idx)}
+                onClick={() => pilih(opsi)}
+                className={cn(
+                  "flex cursor-pointer items-center justify-between gap-2 rounded-[6px] px-3 py-2 text-[14px] transition-colors",
+                  opsi.disabled &&
+                    "cursor-not-allowed text-fg-muted opacity-50",
+                  terpilih
+                    ? "bg-selection-bg font-medium text-brand"
+                    : disorot
+                      ? "bg-subtle text-fg"
+                      : "text-fg hover:bg-subtle",
+                )}
+              >
+                <span className="truncate">{opsi.label}</span>
+                {terpilih && (
+                  <Check
+                    className="h-4 w-4 shrink-0 text-brand"
+                    strokeWidth={2}
+                    aria-hidden="true"
+                  />
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
+  );
+}

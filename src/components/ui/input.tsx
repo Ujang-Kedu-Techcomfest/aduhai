@@ -51,32 +51,6 @@ export const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(
 );
 Textarea.displayName = "Textarea";
 
-export interface SelectProps
-  extends React.SelectHTMLAttributes<HTMLSelectElement> {
-  hasError?: boolean;
-}
-
-export const Select = React.forwardRef<HTMLSelectElement, SelectProps>(
-  ({ className, hasError = false, children, ...props }, ref) => (
-    <select
-      ref={ref}
-      aria-invalid={hasError || undefined}
-      className={cn(
-        "h-10 w-full rounded-control bg-card px-3 text-[14px] text-fg",
-        "transition-colors disabled:cursor-not-allowed disabled:bg-subtle disabled:opacity-60",
-        hasError
-          ? "border-[1.5px] border-status-bahaya-fg"
-          : "border border-border-control hover:border-fg",
-        className,
-      )}
-      {...props}
-    >
-      {children}
-    </select>
-  ),
-);
-Select.displayName = "Select";
-
 export function FormField({
   label,
   htmlFor,
@@ -110,7 +84,11 @@ export function FormField({
           role="alert"
           className="flex items-center gap-1.5 text-[12px] font-medium text-status-bahaya-fg"
         >
-          <AlertCircle className="h-3.5 w-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
+          <AlertCircle
+            className="h-3.5 w-3.5 shrink-0"
+            strokeWidth={2}
+            aria-hidden="true"
+          />
           <span>{error}</span>
         </p>
       ) : hint ? (
