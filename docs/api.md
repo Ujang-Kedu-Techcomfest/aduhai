@@ -418,6 +418,7 @@ Hasil: `{ laporanKode: string; aduan: { id: string; kode: string } | null }`. Sa
 
 - **Penelepon wajib menolak `hasilAi.relevan === false` sebelum memanggil fungsi ini.** `buatLaporanBaru` membuat aduan untuk setiap `hasilAi` yang tidak `null`, tanpa memeriksa `relevan`.
 - `hasilAi` ada: membuat aduan `menunggu_verifikasi` (kode `ADH-000123`), riwayat `null → menunggu_verifikasi` oleh sistem, laporan `utama`/`jadi_aduan`, lalu menghitung skor prioritas.
+- `alamat` disimpan di kolom `laporan.alamat` pada kedua cabang (juga di `dukungAduan`).
 - `hasilAi` null: hanya laporan `utama`/`menunggu_ai` tanpa aduan (`aduan: null`); diproses ulang oleh cron.
 - Kode laporan `ADU-2026-0391` (tahun Asia/Jakarta) dari sequence, aman untuk permintaan serentak. Tidak ada `pesan`; error tak terduga dilempar sebagai exception.
 
@@ -484,12 +485,12 @@ Panggil dari halaman detail aduan warga (`requireRole("warga")`). Cakupan memaka
 
 Bukan untuk frontend. Dipakai cron (Task 7) untuk memproses laporan yang tersimpan saat AI tidak tersedia.
 
-- `listLaporanMenungguAi(limit)`: laporan `menunggu_ai`, terlama dulu, `{ id, kode, fotoPath, pelaporId, titik, alamat, deskripsi }`. `alamat` selalu `null` (tabel laporan tidak menyimpan alamat teks).
+- `listLaporanMenungguAi(limit)`: laporan `menunggu_ai`, terlama dulu, `{ id, kode, fotoPath, pelaporId, titik, alamat, deskripsi }`. `alamat` adalah alamat teks yang disimpan warga pada laporan.
 - `jadikanAduanDariLaporan(laporanId, hasil: HasilAi)`: satu transaksi, laporan dikunci `for update`.
 
 | Hasil | Kondisi |
 |---|---|
-| `{ aduanKode }` | `hasil.relevan` true: aduan `menunggu_verifikasi` + riwayat dibuat, laporan `jadi_aduan`, `hasil_ai` disimpan. Kategori dan keparahan dari kolom laporan (pilihan warga), bukan dari AI (AI hanya cadangan bila kolom null). Juga dikembalikan bila laporan sudah punya aduan |
+| `{ aduanKode }` | `hasil.relevan` true: aduan `menunggu_verifikasi` + riwayat dibuat, laporan `jadi_aduan`, `hasil_ai` disimpan. Kategori dan keparahan dari kolom laporan (pilihan warga), bukan dari AI (AI hanya cadangan bila kolom null). Alamat aduan diambil dari `laporan.alamat`. Juga dikembalikan bila laporan sudah punya aduan |
 | `{ ditolak: true }` | `hasil.relevan` false: laporan `ditolak` + `alasan_tolak = hasil.alasanTolak`. Juga dikembalikan bila laporan sudah `ditolak` |
 
 Idempoten: laporan yang sudah tidak `menunggu_ai` tidak diubah. Laporan tidak ada: exception. Pemanggil menjalankan `revalidateTag("aduan-publik")` bila hasilnya `aduanKode`.

@@ -147,6 +147,7 @@ export async function buatLaporanBaru(
       peran: "utama" as const,
       fotoPath: input.fotoPath,
       lokasi,
+      alamat: input.alamat,
       deskripsi: input.deskripsi,
       kategoriId,
       keparahan: input.keparahan,
@@ -226,6 +227,7 @@ export async function dukungAduan(
       peran: "pendukung",
       fotoPath: input.fotoPath,
       lokasi: { x: input.titik.lng, y: input.titik.lat },
+      alamat: input.alamat,
       deskripsi: input.deskripsi,
       hasilAi: input.hasilAi,
       statusLaporan: "digabung",
@@ -408,17 +410,16 @@ export async function listLaporanMenungguAi(limit: number): Promise<
       fotoPath: laporan.fotoPath,
       pelaporId: laporan.pelaporId,
       lokasi: laporan.lokasi,
+      alamat: laporan.alamat,
       deskripsi: laporan.deskripsi,
     })
     .from(laporan)
     .where(eq(laporan.statusLaporan, "menunggu_ai"))
     .orderBy(asc(laporan.dibuatPada))
     .limit(limit);
-  // Tabel laporan tidak menyimpan alamat teks; aduan dari laporan antrean tidak beralamat.
   return baris.map(({ lokasi, ...b }) => ({
     ...b,
     titik: { lat: lokasi.y, lng: lokasi.x },
-    alamat: null,
   }));
 }
 
@@ -436,6 +437,7 @@ export async function jadikanAduanDariLaporan(
         statusLaporan: laporan.statusLaporan,
         aduanId: laporan.aduanId,
         lokasi: laporan.lokasi,
+        alamat: laporan.alamat,
         kategoriId: laporan.kategoriId,
         keparahan: laporan.keparahan,
       })
@@ -471,7 +473,7 @@ export async function jadikanAduanDariLaporan(
         kategoriId: l.kategoriId ?? (await idKategori(tx, hasil.kategoriKode)),
         keparahan: l.keparahan ?? hasil.keparahan,
         lokasi: l.lokasi,
-        alamat: null,
+        alamat: l.alamat,
       },
       async (aduanId) => {
         await tx

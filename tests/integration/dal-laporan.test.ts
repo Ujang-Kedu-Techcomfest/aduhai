@@ -324,7 +324,7 @@ describe("DAL laporan", () => {
         fotoPath: "uji/foto.jpg",
         pelaporId: sesi.id,
         titik: JAUH,
-        alamat: null,
+        alamat: "Jl. Uji",
         deskripsi: "Lubang besar",
       });
       expect(await listLaporanMenungguAi(1)).toHaveLength(1);
@@ -348,6 +348,15 @@ describe("DAL laporan", () => {
       expect(riw[0]).toMatchObject({ dari: null, ke: "menunggu_verifikasi", oleh: null });
       expect(a.skorPrioritas).toBeGreaterThan(0);
       expect((await listLaporanMenungguAi(500)).some((x) => x.id === l.id)).toBe(false);
+    });
+
+    it("alamat laporan antrean dipakai untuk aduan baru", async () => {
+      const l = await antrean({ alamat: "Jl. Uji 1" });
+      const r = await jadikanAduanDariLaporan(l.id, hasilAi);
+      if (!("aduanKode" in r)) throw new Error("harus jadi aduan");
+      kodeAduan.push(r.aduanKode);
+      const [a] = await testDb.select().from(aduan).where(eq(aduan.kode, r.aduanKode));
+      expect(a.alamat).toBe("Jl. Uji 1");
     });
 
     it("relevan false menolak laporan tanpa membuat aduan", async () => {

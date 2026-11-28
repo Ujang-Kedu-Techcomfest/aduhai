@@ -188,6 +188,7 @@ export const laporan = pgTable(
     peran: peranLaporan("peran").notNull(),
     fotoPath: text("foto_path").notNull(),
     lokasi: titik().notNull(),
+    alamat: text("alamat"),
     deskripsi: text("deskripsi"),
     // Pilihan warga (bisa hasil edit dari saran AI); null untuk data lama.
     kategoriId: uuid("kategori_id").references(() => kategori.id),
