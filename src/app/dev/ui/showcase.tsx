@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Plus, Search, Send, Trash2 } from "lucide-react";
+import { ArrowRight, Plus, Search, Send, Trash2 } from "lucide-react";
 import { STATUS_ADUAN } from "@/domain/status";
 import {
   AvatarInisial,
@@ -108,18 +108,41 @@ export function ShowcaseUi() {
 
       {/* Kartu Sambutan */}
       <Card variant="welcome" className="p-6">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <h2 className="text-[26px] font-bold leading-tight">
-              Selamat pagi, Admin Kota
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -top-24 right-14 h-64 w-64 rounded-full border-[26px] border-white/[0.06]"
+        />
+        <div className="relative flex flex-wrap items-center justify-between gap-6">
+          <div className="flex flex-col gap-1">
+            <h2 className="text-[26px] font-bold leading-tight tracking-tight">
+              Selamat pagi, Nadia
             </h2>
-            <p className="mt-1 text-[14px] text-white/80">
-              Satu-satunya gradasi di dashboard (DESIGN.md §1.6 & §3).
+            <p className="text-[13px] text-white/70">
+              Jumat, 20 November 2026 · Kota Semarang
+            </p>
+            <p className="mt-2 text-[14px] text-white/90">
+              Ada 12 laporan menunggu verifikasi dan 1 bukti yang perlu ditinjau hari ini.
             </p>
           </div>
-          <div className="flex items-center gap-3">
-            <LencanaOpd singkatan="DPU" onDark />
-            <LencanaOpd singkatan="HUB" onDark />
+          <div className="flex flex-col items-end gap-3">
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-[12px] font-medium text-white">
+                <strong className="font-semibold tabular-nums">12</strong> Laporan baru
+              </span>
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-[12px] font-medium text-white">
+                <strong className="font-semibold tabular-nums">1</strong> Bukti perlu ditinjau
+              </span>
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-[12px] font-medium text-white">
+                <strong className="font-semibold tabular-nums">5</strong> Lewat batas waktu
+              </span>
+            </div>
+            <Button
+              variant="sekunder"
+              className="border-transparent bg-card font-semibold text-brand hover:bg-brand-soft"
+            >
+              Mulai Verifikasi
+              <ArrowRight className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+            </Button>
           </div>
         </div>
       </Card>
