@@ -1,101 +1,356 @@
-# API untuk Tim Frontend
+# API Backend untuk Tim Frontend
 
-ADUHAI tidak memakai REST API terpisah. Frontend memanggil backend lewat dua cara:
+Frontend dan backend ADUHAI ada di satu project Next.js, jadi tidak ada REST API, `fetch`, atau URL endpoint. Halaman memanggil fungsi backend langsung lewat `import`. Dokumen ini mencatat setiap fungsi yang tersedia: dipanggil dari mana, inputnya apa, hasilnya apa, dan error apa yang mungkin muncul.
 
-1. **Server action** dari form atau tombol (`"use server"`, di `src/app/**/actions.ts`).
-2. **Fungsi DAL** yang dipanggil langsung dari Server Component (`src/server/dal/`).
+## Daftar isi
 
-Route handler (`app/api/**/route.ts`) hanya dibuat untuk hal yang tidak bisa dilakukan dua cara di atas, misalnya endpoint yang dipanggil `pg_cron`.
+1. [Tiga jenis fungsi](#tiga-jenis-fungsi)
+2. [Aturan wajib](#aturan-wajib)
+3. [Pola halaman per role](#pola-halaman-per-role)
+4. [Tipe data bersama](#tipe-data-bersama)
+5. [Auth](#auth)
+6. [Aduan](#aduan)
+7. [Data publik](#data-publik)
+8. [Domain (aman dipakai di komponen client)](#domain)
+9. [Daftar status aduan](#daftar-status-aduan)
+10. [Belum tersedia](#belum-tersedia)
 
-Aturan untuk frontend:
-- Jangan query database atau Supabase (selain Auth, Storage, Realtime) dari komponen. Pakai fungsi di dokumen ini. Kalau yang dibutuhkan belum ada, minta ke backend.
-- Fungsi DAL yang membaca data per role menerima `SesiPengguna` dan membatasi data sesuai role. Pengecualian: `cariAduanDalamRadius` (tanpa batas role, untuk cek duplikat), `listAduanPublik`/`listAduanPublikTanpaCache` (data publik), dan `bacaProfil` (internal untuk auth). Frontend tidak perlu dan tidak boleh memfilter hak akses sendiri.
-- Layout BUKAN batas hak akses: Next.js merender segmen page terlepas dari layout. Setiap page dan server action yang menyentuh data per role wajib memanggil `requireRole(...)` atau `getSesi()` sendiri, lalu meneruskan sesinya ke DAL.
-- Server action mengembalikan objek hasil `{ ok: true, ... } | { ok: false, pesan: string }` untuk kesalahan yang perlu ditampilkan ke pengguna, misalnya password salah. Exception hanya dipakai untuk bug.
+## Tiga jenis fungsi
+
+| Jenis | Lokasi | Dipanggil dari | Contoh |
+|---|---|---|---|
+| **Server action** | `src/app/**/actions.ts` (`"use server"`) | Form atau tombol, termasuk dari komponen client | `masuk`, `keluar` |
+| **Fungsi DAL** (akses data) | `src/server/dal/*.ts` | Hanya Server Component atau server action. Tidak bisa diimpor dari komponen `"use client"` | `listAduan`, `getAduan` |
+| **Fungsi domain** | `src/domain/*.ts` | Di mana saja, termasuk komponen client | `bolehTransisi`, `tingkatPrioritas` |
+
+Cara mengalirkan data ke komponen client: ambil data di Server Component, lalu kirim lewat props. Objek `Date` ikut terkirim apa adanya.
+
+## Aturan wajib
+
+1. **Setiap halaman area login memanggil `requireRole` sendiri.** Layout tidak melindungi halaman, karena Next.js merender halaman terpisah dari layout. Lihat [pola halaman](#pola-halaman-per-role).
+2. **Komponen yang membaca sesi harus berada di dalam `<Suspense>`.** Project ini memakai Cache Components, dan build akan gagal kalau pembaca sesi atau cookie tidak dibungkus Suspense.
+3. **Jangan query database atau Supabase sendiri** dari komponen. Pengecualiannya Auth, Storage, dan Realtime lewat `src/lib/supabase/`. Kalau data yang dibutuhkan belum ada fungsinya, minta ke backend.
+4. **Jangan memfilter hak akses di frontend.** Fungsi DAL sudah membatasi data sesuai role dari sesi yang dikirim. Frontend cukup meneruskan `sesi` dari `requireRole`.
+5. **Kesalahan yang perlu ditampilkan ke pengguna dikembalikan sebagai nilai**, dalam bentuk `{ ok: false, pesan }`. Exception hanya untuk kondisi yang tidak seharusnya terjadi. Server action baru wajib mengikuti pola ini.
+
+## Pola halaman per role
+
+```tsx
+// src/app/opd/page.tsx
+import { Suspense } from "react";
+import { requireRole } from "@/server/auth";
+import { listAduan } from "@/server/dal/aduan";
+
+async function Isi() {
+  const sesi = await requireRole("operator");        // belum login → /masuk, role lain → berandanya
+  const daftar = await listAduan(sesi, { status: ["didisposisikan"] });
+  return <TabelTugasMasuk data={daftar} />;          // komponen client boleh menerima data lewat props
+}
+
+export default function Halaman() {
+  return (
+    <main>
+      <Suspense fallback={<p>Memuat…</p>}>
+        <Isi />
+      </Suspense>
+    </main>
+  );
+}
+```
+
+Kalau beberapa data tidak saling bergantung, ambil secara paralel dengan `Promise.all`. Lihat [performa.md](performa.md).
+
+## Tipe data bersama
+
+```ts
+type Role = "warga" | "admin" | "operator" | "petugas";          // @/lib/role
+
+type SesiPengguna = {                                             // @/server/auth
+  id: string;              // uuid, sama dengan id user Supabase Auth
+  role: Role;
+  opdId: string | null;    // terisi untuk operator dan petugas
+  nama: string;
+};
+
+type StatusAduan =                                                // @/domain/status
+  | "menunggu_verifikasi" | "ditolak" | "didisposisikan" | "dikerjakan"
+  | "menunggu_cek_bukti" | "perlu_tinjau_bukti" | "foto_ulang"
+  | "selesai" | "selesai_terverifikasi" | "dibuka_kembali";
+```
+
+Halaman beranda tiap role (`BERANDA_ROLE` dari `@/lib/role`): warga `/warga`, admin `/admin`, operator `/opd`, petugas `/petugas`. Halaman login ada di `/masuk`.
+
+---
 
 ## Auth
 
-Status: **Tersedia** (sub-rencana 01, Task 4).
+Status: **Tersedia**.
 
-| Fungsi | Lokasi | Keterangan |
+### `masuk(state, formData)`: login email + password
+
+- **Lokasi:** `@/app/masuk/actions`, server action.
+- **Dipakai dengan:** `useActionState`.
+- **Input (field form):**
+
+| Field | Tipe | Aturan |
 |---|---|---|
-| `masuk(state, formData)` | `app/masuk/actions.ts` | Dipakai dengan `useActionState`. Field `email`, `password`. Gagal → `{ ok: false, pesan }`. Berhasil → redirect ke beranda role |
-| `masukCepat(role)` | `app/masuk/actions.ts` | Login akun demo. Melempar error jika `DEMO_LOGIN_ENABLED` bukan `true`. Gagal login → `{ ok: false, pesan }` |
-| `keluar()` | `app/masuk/actions.ts` | Logout lalu redirect ke `/` |
-| `getSesi()` | `server/auth.ts` | `SesiPengguna \| null`. Di-cache per request. `null` juga jika profil `aktif=false` |
-| `getSesiDariUserId(id)` | `server/auth.ts` | Versi tanpa cookie, dipakai `getSesi` dan test |
-| `requireRole(...roles)` | `server/auth.ts` | Dipanggil di setiap `page.tsx` (dan server action) area role. Tanpa sesi → `/masuk`. Role salah → beranda role-nya |
-| `BERANDA_ROLE` | `server/auth.ts` | Peta role → path beranda |
-| `AKUN_DEMO`, `AKUN_DEMO_TAMBAHAN` | `lib/akun-demo.ts` | Kredensial akun demo (dipakai login cepat dan seed) |
+| `email` | string | Wajib. Spasi di awal dan akhir dibuang |
+| `password` | string | Wajib |
 
-```ts
-type Role = "warga" | "admin" | "operator" | "petugas";
-type SesiPengguna = { id: string; role: Role; opdId: string | null; nama: string };
-type HasilMasuk = { ok: false; pesan: string } | null;
+- **Hasil:**
+
+| Kondisi | Yang terjadi |
+|---|---|
+| Berhasil | Tidak ada nilai kembalian. Browser diarahkan ke beranda role pengguna |
+| Field kosong | `{ ok: false, pesan: "Email dan password wajib diisi." }` |
+| Email atau password salah | `{ ok: false, pesan: "Email atau password salah." }` |
+| Akun dinonaktifkan atau belum punya profil | `{ ok: false, pesan: "Akun tidak aktif atau belum memiliki profil." }`. Sesi langsung di-logout |
+
+- **Contoh:**
+
+```tsx
+"use client";
+import { useActionState } from "react";
+import { masuk } from "@/app/masuk/actions";
+
+export function FormMasuk() {
+  const [hasil, kirim, proses] = useActionState(masuk, null);
+  return (
+    <form action={kirim}>
+      <input name="email" type="email" required />
+      <input name="password" type="password" required />
+      <button disabled={proses}>{proses ? "Memproses…" : "Masuk"}</button>
+      {hasil?.ok === false && <p role="alert">{hasil.pesan}</p>}
+    </form>
+  );
+}
 ```
 
-Catatan untuk frontend:
-- Tiap `page.tsx` area role memanggil `await requireRole(<role>)` sendiri (di komponen dalam `<Suspense>`, syarat Cache Components). Layout tidak memberi proteksi, jadi tidak ada guard di layout.
-- `proxy.ts` hanya cek optimistis: tanpa sesi login, path `/warga`, `/admin`, `/opd`, `/petugas` dibalas 307 ke `/masuk` (`perluLogin` di `lib/rute.ts`). Cek role sebenarnya ada di page.
+### `masukCepat(role)`: login akun demo untuk juri
 
-Beranda per role: warga `/warga`, admin `/admin`, operator `/opd`, petugas `/petugas`.
+- **Lokasi:** `@/app/masuk/actions`, server action.
+- **Input:** `role: Role`.
+- **Hasil:** sama dengan `masuk`. Berhasil berarti redirect ke beranda role, gagal berarti `{ ok: false, pesan }`. Role yang tidak dikenal menghasilkan `{ ok: false, pesan: "Role tidak dikenal." }`.
+- **Melempar error** `"Login cepat tidak aktif."` jika env `DEMO_LOGIN_ENABLED` bukan `true`. Tombolnya hanya ditampilkan kalau fitur ini aktif. Contohnya ada di `src/app/masuk/page.tsx`, yang membaca `serverEnv.DEMO_LOGIN_ENABLED`.
+- **Contoh tombol:**
 
-Akun demo (data lokal dan demo juri):
+```tsx
+const [hasil, aksi, proses] = useActionState(
+  (_: Awaited<ReturnType<typeof masukCepat>>, role: Role) => masukCepat(role),
+  null,
+);
+<button disabled={proses} onClick={() => startTransition(() => aksi("admin"))}>
+  Masuk sebagai Admin
+</button>
+```
 
-| Role | Email |
-|---|---|
-| Warga | `warga@demo.aduhai.id` |
-| Admin | `admin@demo.aduhai.id` |
-| Operator DPU | `operator.dpu@demo.aduhai.id` |
-| Petugas DPU | `petugas.dpu@demo.aduhai.id` |
-| Operator Dishub | `operator.dishub@demo.aduhai.id` |
-| Petugas Dishub | `petugas.dishub@demo.aduhai.id` |
+Contoh lengkap ada di `src/app/masuk/form-masuk.tsx`.
 
-Password diambil dari env `DEMO_PASSWORD`. Akun dibuat oleh `scripts/seed.ts` (`seed(db, authAdmin)`, idempoten).
+### `keluar()`: logout
+
+- **Lokasi:** `@/app/masuk/actions`, server action.
+- **Input:** tidak ada.
+- **Hasil:** sesi dihapus, lalu diarahkan ke `/`.
+- **Contoh:** `<form action={keluar}><button>Keluar</button></form>`
+
+### `requireRole(...roles)`: guard halaman
+
+- **Lokasi:** `@/server/auth`, hanya di server.
+- **Input:** satu atau lebih `Role` yang boleh mengakses.
+- **Hasil:** `SesiPengguna`.
+- **Redirect:** kalau belum login, ke `/masuk`. Kalau role-nya tidak diizinkan, ke beranda role-nya sendiri.
+- **Contoh:** `const sesi = await requireRole("admin");`
+
+### `getSesi()`: sesi saat ini tanpa redirect
+
+- **Lokasi:** `@/server/auth`, hanya di server.
+- **Hasil:** `SesiPengguna | null`. Nilainya `null` kalau belum login atau akun dinonaktifkan. Hasilnya di-cache selama satu request, jadi aman dipanggil berkali-kali.
+- **Dipakai untuk:** halaman yang bisa dibuka tamu maupun pengguna login, misalnya header yang menampilkan "Masuk" atau nama pengguna.
+
+### Akun demo
+
+| Role | Email | Data |
+|---|---|---|
+| Warga | `warga@demo.aduhai.id` | Pelapor semua aduan contoh |
+| Admin | `admin@demo.aduhai.id` | Melihat semua aduan |
+| Operator DPU | `operator.dpu@demo.aduhai.id` | Aduan jalan, drainase, trotoar |
+| Petugas DPU | `petugas.dpu@demo.aduhai.id` | Aduan DPU yang ditugaskan kepadanya |
+| Operator Dishub | `operator.dishub@demo.aduhai.id` | Aduan lampu, rambu, halte |
+| Petugas Dishub | `petugas.dishub@demo.aduhai.id` | Aduan Dishub yang ditugaskan kepadanya |
+
+Password diambil dari env `DEMO_PASSWORD`. Untuk database lokal, nilai bawaannya `aduhai-demo-2026`. Untuk database cloud, tanyakan ke backend.
+
+---
 
 ## Aduan
 
-Status: **Tersedia** untuk `listAduan`, `getAduan`, `cariAduanDalamRadius`, `ubahStatusAduan` (`src/server/dal/aduan.ts`). `listAduanPublik` **Tersedia** di `src/server/dal/publik.ts`.
+Status: **Tersedia** sebagai fungsi DAL (`@/server/dal/aduan`). Belum ada server action untuk form atau tombol. Itu dibuat di sub-rencana 03–05.
 
-Fungsi yang membaca data per role (`listAduan`, `getAduan`, `ubahStatusAduan`) menerima `SesiPengguna` dan menegakkan cakupan sendiri; halaman tetap wajib memanggil `requireRole`. Yang tidak menerimanya: `cariAduanDalamRadius` (tidak dibatasi role, untuk cek duplikat), `listAduanPublik`/`listAduanPublikTanpaCache` (data publik), `bacaProfil` (internal auth).
-
-| Fungsi | Keterangan |
-|---|---|
-| `listAduan(sesi, { status?: StatusAduan[], limit? }): Promise<AduanRingkas[]>` | Urut `skor_prioritas desc, dibuat_pada asc`, `limit` default 50. Cakupan: admin semua; operator `opd_id` sendiri; petugas `petugas_id` sendiri; warga aduan yang punya laporannya |
-| `getAduan(sesi, id): Promise<AduanRingkas \| null>` | Cakupan sama; `null` jika tidak ada atau di luar cakupan |
-| `cariAduanDalamRadius({ lat, lng }, radiusM, { statusAktifSaja? }): Promise<{ id, kode, jarakM }[]>` | PostGIS `ST_DWithin` pada `geography`, urut jarak. Tanpa batas role (untuk cek duplikat 20 m). Status aktif = selain `ditolak`, `selesai`, `selesai_terverifikasi` |
-| `ubahStatusAduan(aktor: { sesi } \| "sistem", aduanId, ke, catatan?): Promise<void>` | Satu transaksi: kunci baris (`for update`), cek cakupan dinas, `assertTransisi`, cek `catatanWajib` (kosong/spasi saja → `CatatanWajibError`, tanpa perubahan), update status, insert `riwayat_status` (`oleh = null` untuk `"sistem"`) |
-| `listAduanPublik(limit): Promise<{ kode, kategoriNama, status, alamat, dibuatPada }[]>` | Aduan terbaru selain `ditolak`, urut `dibuat_pada desc`. Tanpa identitas pelapor/petugas dan tanpa `id`/`opdId`. Ter-cache: `"use cache"`, `cacheTag("aduan-publik")`, `cacheLife("minutes")`. Inti query tanpa cache: `listAduanPublikTanpaCache(limit)` (untuk test) |
-
-Cache publik: siapa pun yang mengubah status aduan harus memanggil `revalidateTag("aduan-publik")` (dari `next/cache`) setelah transaksi berhasil, supaya halaman publik tidak menampilkan status lama sampai cache kedaluwarsa. Pemanggilan ini dipasang di server action pada sub-rencana berikutnya.
-
-Error:
-
-- `TransisiTidakSahError` (dari `@/domain/status`): transisi tidak diizinkan untuk role itu.
-- `AksesDitolakError` (dari `@/server/dal/aduan`): operator/petugas/warga mengubah aduan di luar cakupannya, atau aduan tidak ada. Aduan tidak ada untuk admin/sistem melempar `Error` biasa.
+Bentuk data yang dikembalikan:
 
 ```ts
 type AduanRingkas = {
-  id: string; kode: string; status: StatusAduan; kategoriNama: string;
-  alamat: string | null; skorPrioritas: number;
-  opdId: string | null; petugasId: string | null; dibuatPada: Date;
+  id: string;               // uuid, dipakai untuk URL detail
+  kode: string;             // kode yang ditampilkan, mis. "ADH-000001"
+  status: StatusAduan;
+  kategoriNama: string;     // mis. "Jalan & Jembatan"
+  alamat: string | null;
+  skorPrioritas: number;    // 0–100, tampilkan dengan tingkatPrioritas()
+  opdId: string | null;     // null sebelum didisposisikan
+  petugasId: string | null; // null sebelum ditugaskan
+  dibuatPada: Date;
 };
 ```
 
-## Domain (bisa dipakai di mana saja, termasuk komponen client)
+Contoh isi (data seed):
 
-Status: **Tersedia** (`src/domain/`).
+```json
+{
+  "id": "3f6c1a2e-…",
+  "kode": "ADH-000001",
+  "status": "menunggu_verifikasi",
+  "kategoriNama": "Jalan & Jembatan",
+  "alamat": "Jl. Brigjen Sudiarto, Pedurungan",
+  "skorPrioritas": 51,
+  "opdId": null,
+  "petugasId": null,
+  "dibuatPada": "2026-11-27T07:02:09.607Z"
+}
+```
 
-| Fungsi | Keterangan |
+### `listAduan(sesi, filter?)`: daftar aduan sesuai role
+
+- **Input:**
+  - `sesi: SesiPengguna`, dari `requireRole`.
+  - `filter.status?: StatusAduan[]`, opsional. Kalau kosong, semua status ikut.
+  - `filter.limit?: number`, bawaan 50.
+- **Hasil:** `AduanRingkas[]`, diurutkan dari skor prioritas tertinggi, lalu aduan paling lama.
+- **Cakupan per role:**
+
+| Role | Aduan yang terlihat |
 |---|---|
-| `STATUS_ADUAN` | Daftar status aduan (urutan spec §7), juga `type StatusAduan` dan `type Aktor` |
-| `bolehTransisi(dari, ke, aktor)` | `true` jika transisi diizinkan. `dari` bernilai `null` untuk aduan baru. Bisa dipakai untuk menampilkan atau menyembunyikan tombol aksi |
-| `assertTransisi(dari, ke, aktor)` | Melempar `TransisiTidakSahError` (field `dari`, `ke`, `aktor`) jika transisi tidak diizinkan |
-| `catatanWajib(dari, ke, aktor)` | `true` jika transisi wajib disertai catatan (spec §7): operator `didisposisikan → menunggu_verifikasi` (alasan kembalikan disposisi) dan admin keluar dari `selesai`/`dibuka_kembali` (keputusan sengketa). Tombol aksi sebaiknya mewajibkan field catatan; DAL melempar `CatatanWajibError` jika kosong |
-| `hitungSkorPrioritas(input, bobot?)` | Skor 0–100. `bobot` bawaan `BOBOT_BAWAAN`; melempar error jika jumlah bobot ≤ 0 |
-| `tingkatPrioritas(skor)` | `"kritis" \| "tinggi" \| "sedang" \| "rendah"` |
-| `formatKodeAduan(n)`, `formatKodeLaporan(tahun, n)` | `ADH-000123`, `ADU-2026-0391` |
+| admin | Semua |
+| operator | Aduan dengan `opdId` sama dengan OPD-nya |
+| petugas | Aduan yang ditugaskan kepadanya |
+| warga | Aduan yang punya laporan darinya |
 
-## Belum dirancang detail
+- **Contoh:** `const tugasAktif = await listAduan(sesi, { status: ["dikerjakan", "foto_ulang", "dibuka_kembali"] });`
 
-Lapor + analisis AI, disposisi, bukti petugas, tanggapan warga, sengketa, statistik, dan notifikasi. Kontraknya ditambahkan di sini saat sub-rencana 02–07 ditulis.
+### `getAduan(sesi, id)`: satu aduan
+
+- **Input:** `sesi`, `id` (uuid).
+- **Hasil:** `AduanRingkas`, atau `null` kalau aduan tidak ada atau di luar cakupan role. Tampilkan `notFound()` kalau hasilnya `null`.
+- **Perhatian:** `id` yang bukan uuid, misalnya dari URL yang diketik manual, saat ini memicu error database. Validasi dulu dengan `z.string().uuid()` sebelum memanggil.
+
+### `cariAduanDalamRadius(titik, radiusM, opsi?)`: cari aduan di sekitar titik
+
+- **Input:**
+  - `titik: { lat: number; lng: number }`
+  - `radiusM: number`, dalam meter.
+  - `opsi.statusAktifSaja?: boolean`. Kalau `true`, status `ditolak`, `selesai`, dan `selesai_terverifikasi` tidak ikut.
+- **Hasil:** `{ id: string; kode: string; jarakM: number }[]`, diurutkan dari yang paling dekat.
+- **Tidak dibatasi role.** Fungsi ini dipakai untuk cek duplikat saat warga melapor (radius 20 m). Jangan tampilkan hasilnya sebagai daftar aduan, karena hanya berisi id, kode, dan jarak.
+- **Contoh:** `const dekat = await cariAduanDalamRadius({ lat: -7.0011, lng: 110.4792 }, 20, { statusAktifSaja: true });`
+
+### `ubahStatusAduan(aktor, aduanId, ke, catatan?)`: ubah status
+
+- **Input:**
+  - `aktor`: `{ sesi }` untuk pengguna, atau `"sistem"` untuk proses otomatis.
+  - `aduanId`: uuid aduan.
+  - `ke`: status tujuan.
+  - `catatan?`: teks, wajib untuk transisi tertentu (lihat `catatanWajib`).
+- **Hasil:** tidak ada nilai kembalian. Status berubah dan satu baris riwayat tercatat dalam satu transaksi. Kalau terjadi error, tidak ada yang berubah.
+- **Error yang mungkin dilempar:**
+
+| Error | Import | Kapan |
+|---|---|---|
+| `TransisiTidakSahError` | `@/domain/status` | Perubahan status tidak diizinkan untuk role itu |
+| `AksesDitolakError` | `@/server/dal/aduan` | Operator atau petugas mengubah aduan milik OPD atau petugas lain, warga mencoba mengubah status, atau aduan tidak ada (untuk non-admin) |
+| `CatatanWajibError` | `@/server/dal/aduan` | Catatan wajib tapi kosong atau hanya spasi |
+| `Error` biasa | – | Admin atau sistem mengubah aduan yang tidak ada |
+
+- **Catatan untuk frontend:** fungsi ini belum dibungkus server action. Saat server action-nya dibuat (sub-rencana 03), error di atas akan diubah menjadi `{ ok: false, pesan }`, dan cache halaman publik otomatis diperbarui. Sampai saat itu, jangan panggil fungsi ini langsung dari halaman.
+
+---
+
+## Data publik
+
+Status: **Tersedia** (`@/server/dal/publik`).
+
+### `listAduanPublik(limit)`: aduan terbaru untuk halaman tamu
+
+- **Input:** `limit: number`.
+- **Hasil:**
+
+```ts
+type AduanPublik = {
+  kode: string;
+  kategoriNama: string;
+  status: StatusAduan;
+  alamat: string | null;
+  dibuatPada: Date;
+};
+```
+
+- Aduan berstatus `ditolak` tidak ikut. Urutannya dari yang terbaru. Tidak ada identitas pelapor atau petugas, dan tidak ada `id`.
+- Hasilnya di-cache beberapa menit (tag `aduan-publik`), jadi tidak perlu login dan tidak perlu `requireRole`.
+
+---
+
+## Domain
+
+Status: **Tersedia** (`@/domain/*`). Semua fungsi di bagian ini murni, tanpa akses database, sehingga aman dipakai di komponen client.
+
+| Fungsi | Input | Hasil | Dipakai untuk |
+|---|---|---|---|
+| `bolehTransisi(dari, ke, aktor)` | status sekarang (`null` untuk aduan baru), status tujuan, role | `boolean` | Menampilkan atau menyembunyikan tombol aksi |
+| `catatanWajib(dari, ke, aktor)` | sama | `boolean` | Mewajibkan field catatan di modal aksi |
+| `assertTransisi(dari, ke, aktor)` | sama | – (melempar `TransisiTidakSahError`) | Validasi di server |
+| `tingkatPrioritas(skor)` | `number` 0–100 | `"kritis" \| "tinggi" \| "sedang" \| "rendah"` | Badge prioritas |
+| `hitungSkorPrioritas(input, bobot?)` | `{ keparahan: 1–5, dekatLokasiPenting, jumlahPelapor, umurHari }` | `number` 0–100 | Dipakai backend. Frontend cukup membaca `skorPrioritas` |
+| `formatKodeAduan(n)` | `number` | `"ADH-000123"` | Dipakai backend |
+| `formatKodeLaporan(tahun, n)` | `number, number` | `"ADU-2026-0391"` | Dipakai backend |
+| `STATUS_ADUAN` | – | daftar semua status | Isi dropdown filter |
+
+Batas tingkat prioritas: Kritis ≥ 80, Tinggi ≥ 60, Sedang ≥ 40, Rendah < 40.
+
+Contoh tombol aksi di halaman operator:
+
+```tsx
+import { bolehTransisi, catatanWajib } from "@/domain/status";
+
+{bolehTransisi(aduan.status, "dikerjakan", "operator") && <TombolTerimaTugaskan />}
+{bolehTransisi(aduan.status, "menunggu_verifikasi", "operator") && (
+  <TombolKembalikan wajibAlasan={catatanWajib(aduan.status, "menunggu_verifikasi", "operator")} />
+)}
+```
+
+## Daftar status aduan
+
+Label di kolom kedua mengikuti istilah di Figma. Alur lengkapnya ada di [arsitektur.md](arsitektur.md#status-aduan).
+
+| Status | Label tampilan | Artinya |
+|---|---|---|
+| `menunggu_verifikasi` | Menunggu Verifikasi | Laporan masuk, belum diperiksa admin |
+| `ditolak` | Ditolak | Admin menolak laporan |
+| `didisposisikan` | Didisposisikan | Sudah diteruskan ke OPD, belum diterima |
+| `dikerjakan` | Dalam Pengerjaan | OPD menerima dan menugaskan petugas |
+| `menunggu_cek_bukti` | Menunggu Hasil Cek | Petugas mengirim foto bukti, sistem dan AI sedang memeriksa |
+| `perlu_tinjau_bukti` | Bukti Perlu Ditinjau | AI ragu, admin yang memutuskan |
+| `foto_ulang` | Foto Ulang | Admin meminta petugas memotret ulang |
+| `selesai` | Selesai | Bukti lolos, warga punya waktu 14 hari untuk menilai |
+| `selesai_terverifikasi` | Selesai Terverifikasi | Masa tanggapan lewat tanpa keberatan, atau admin mengesahkan |
+| `dibuka_kembali` | Dibuka Kembali | Warga menilai belum beres, perbaikan diulang |
+
+## Belum tersedia
+
+Fungsi berikut belum dibuat. Kontraknya ditulis di sini saat sub-rencananya dikerjakan.
+
+| Fitur | Sub-rencana |
+|---|---|
+| Lapor (foto + GPS), analisis AI, cek duplikat, "Saya juga mengalami", Laporanku | 02 |
+| Admin: laporan masuk, gabung duplikat, disposisi. Operator: terima & tugaskan, kembalikan, tim petugas, perpanjangan | 03 |
+| Petugas: daftar dan peta tugas, unggah bukti, hasil cek | 04 |
+| Tanggapan warga, buka kembali otomatis, verifikasi bukti, keberatan, banding | 05 |
+| Peta publik, detail publik, statistik, titik rawan, papan transparansi, kinerja OPD | 06 |
+| Notifikasi realtime, pengaturan admin | 07 |
