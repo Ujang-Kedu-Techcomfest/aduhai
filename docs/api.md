@@ -130,7 +130,7 @@ export function FormMasuk() {
 
 ### `daftar(state, formData)`: pendaftaran warga
 
-- **Lokasi:** `@/app/daftar/actions`, server action. Logika di `daftarWarga` (`@/server/lapor/daftar`).
+- **Lokasi:** `@/app/daftar/actions`, server action. Logika di `daftarWarga` (`@/server/lapor/daftar`). Jika pembuatan profil gagal, user auth yang baru dibuat dihapus dan sesi di-logout, sehingga pendaftaran bisa diulang.
 - **Dipakai dengan:** `useActionState`. Halaman `/daftar` publik.
 - **Input (field form):**
 
@@ -151,7 +151,7 @@ export function FormMasuk() {
 | Email tidak valid | `{ ok: false, pesan: "Format email tidak valid." }` |
 | Password kurang dari 8 | `{ ok: false, pesan: "Password minimal 8 karakter." }` |
 | Email sudah terdaftar | `{ ok: false, pesan: "Email sudah terdaftar. Silakan masuk." }` |
-| Error lain | `{ ok: false, pesan: "Pendaftaran gagal. Coba lagi." }` |
+| Error lain, termasuk profil gagal dibuat | `{ ok: false, pesan: "Pendaftaran gagal. Coba lagi." }` |
 
 - **Contoh:**
 

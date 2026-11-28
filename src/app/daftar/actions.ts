@@ -1,8 +1,9 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
-import { daftarWarga } from "@/server/lapor/daftar";
+import { daftarWarga, petakanHasilSignUp } from "@/server/lapor/daftar";
 
 export type HasilDaftarAksi = { ok: false; pesan: string } | { ok: true; perluKonfirmasi: true } | null;
 
@@ -17,23 +18,21 @@ export async function daftar(_state: HasilDaftarAksi, formData: FormData): Promi
       password: String(formData.get("password") ?? ""),
     },
     {
-      signUp: async (email, password) => {
-        const nama = String(formData.get("nama") ?? "").trim();
+      signUp: async (email, password, nama) => {
         const { data, error } = await supabase.auth.signUp({ email, password, options: { data: { nama } } });
-        if (error) {
-          const sudahAda = error.code === "user_already_exists" || /already registered/i.test(error.message);
-          return { userId: null, sudahAda, perluKonfirmasi: false, error: error.message };
-        }
-        // Konfirmasi email aktif + email sudah ada: user palsu tanpa identities.
-        if (!data.user || (data.user.identities?.length ?? 1) === 0) {
-          return { userId: null, sudahAda: !!data.user, perluKonfirmasi: false, error: data.user ? null : "no user" };
-        }
-        adaSesi = !!data.session;
-        return { userId: data.user.id, sudahAda: false, perluKonfirmasi: !data.session, error: null };
+        adaSesi = !!data?.session;
+        return petakanHasilSignUp(data, error);
+      },
+      hapusUser: async (userId) => {
+        const { error } = await createAdminClient().auth.admin.deleteUser(userId);
+        if (error) throw error;
       },
     },
   );
-  if (!hasil.ok) return hasil;
+  if (!hasil.ok) {
+    if (adaSesi) await supabase.auth.signOut();
+    return hasil;
+  }
   if (adaSesi) redirect("/warga");
   return { ok: true, perluKonfirmasi: true };
 }

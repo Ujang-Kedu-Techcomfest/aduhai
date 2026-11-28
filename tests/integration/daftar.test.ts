@@ -1,7 +1,7 @@
 import { afterAll, describe, expect, it, vi } from "vitest";
 import { eq } from "drizzle-orm";
 import { profil } from "@/db/schema";
-import { daftarWarga } from "@/server/lapor/daftar";
+import { daftarWarga, petakanHasilSignUp } from "@/server/lapor/daftar";
 import { adminAuthClient, anonClient, closeTestDb, testDb } from "./helpers";
 
 const EMAIL = "daftar-test@aduhai.test";
@@ -17,18 +17,8 @@ async function hapusSisa() {
 // signUp nyata ke Supabase lokal (konfirmasi email off).
 async function signUp(email: string, password: string) {
   const { data, error } = await anonClient().auth.signUp({ email, password });
-  if (error) {
-    const sudahAda = error.code === "user_already_exists" || /already registered/i.test(error.message);
-    return { userId: null, sudahAda, perluKonfirmasi: false, error: error.message };
-  }
-  if (data.user) dibuat.push(data.user.id);
-  const sudahAda = (data.user?.identities?.length ?? 1) === 0;
-  return {
-    userId: sudahAda ? null : (data.user?.id ?? null),
-    sudahAda,
-    perluKonfirmasi: !data.session,
-    error: null,
-  };
+  if (data?.user) dibuat.push(data.user.id);
+  return petakanHasilSignUp(data, error);
 }
 
 afterAll(async () => {
@@ -76,5 +66,46 @@ describe("daftarWarga", () => {
       { signUp: async () => ({ userId: null, sudahAda: false, perluKonfirmasi: false, error: "boom" }) },
     );
     expect(hasil).toEqual({ ok: false, pesan: "Pendaftaran gagal. Coba lagi." });
+  });
+
+  it("profil gagal dibuat: user auth dihapus dan pesan umum", async () => {
+    await hapusSisa();
+    const hapusUser = vi.fn((id: string) => adminAuthClient().deleteUser(id).then(() => {}));
+    const hasil = await daftarWarga(
+      { nama: "Budi", email: EMAIL, password: "rahasia-123456" },
+      {
+        signUp,
+        hapusUser,
+        buatProfil: async () => {
+          throw new Error("db mati");
+        },
+      },
+    );
+    expect(hasil).toEqual({ ok: false, pesan: "Pendaftaran gagal. Coba lagi." });
+    expect(hapusUser).toHaveBeenCalledTimes(1);
+    const { data } = await adminAuthClient().listUsers({ perPage: 1000 });
+    expect(data.users.some((u) => u.email === EMAIL)).toBe(false);
+  });
+});
+
+describe("petakanHasilSignUp", () => {
+  it("identities kosong → sudahAda", () => {
+    expect(petakanHasilSignUp({ user: { id: "u", identities: [] }, session: null }, null)).toMatchObject({
+      userId: null,
+      sudahAda: true,
+    });
+  });
+  it("user_already_exists → sudahAda", () => {
+    expect(petakanHasilSignUp(null, { code: "user_already_exists", message: "x" })).toMatchObject({
+      sudahAda: true,
+    });
+  });
+  it("sukses tanpa sesi → perluKonfirmasi", () => {
+    expect(petakanHasilSignUp({ user: { id: "u", identities: [{}] }, session: null }, null)).toEqual({
+      userId: "u",
+      sudahAda: false,
+      perluKonfirmasi: true,
+      error: null,
+    });
   });
 });
