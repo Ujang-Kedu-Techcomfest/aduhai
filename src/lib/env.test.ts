@@ -18,4 +18,12 @@ describe("parseServerEnv", () => {
   it("menolak DATABASE_URL kosong dengan pesan yang menyebut nama variabel", () => {
     expect(() => parseServerEnv({ ...valid, DATABASE_URL: undefined })).toThrow(/DATABASE_URL/);
   });
+  it("GEMINI_MODEL default gemini-flash-latest dan bisa diganti", () => {
+    expect(parseServerEnv(valid).GEMINI_MODEL).toBe("gemini-flash-latest");
+    expect(parseServerEnv({ ...valid, GEMINI_MODEL: "x" }).GEMINI_MODEL).toBe("x");
+  });
+  it("CRON_SECRET opsional", () => {
+    expect(parseServerEnv(valid).CRON_SECRET).toBeUndefined();
+    expect(parseServerEnv({ ...valid, CRON_SECRET: "s" }).CRON_SECRET).toBe("s");
+  });
 });

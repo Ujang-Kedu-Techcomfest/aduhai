@@ -6,6 +6,8 @@ const schema = z.object({
   NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: z.string().min(1),
   SUPABASE_SECRET_KEY: z.string().min(1),
   GEMINI_API_KEY: z.string().optional(),
+  GEMINI_MODEL: z.string().min(1).default("gemini-flash-latest"),
+  CRON_SECRET: z.string().optional(),
   DEMO_LOGIN_ENABLED: z
     .enum(["true", "false"])
     .optional()

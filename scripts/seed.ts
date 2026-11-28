@@ -1,5 +1,5 @@
 import { pathToFileURL } from "node:url";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { drizzle, type PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
@@ -235,6 +235,19 @@ export async function seed(db: Db, authAdmin: AuthAdmin): Promise<void> {
         })),
       );
     });
+  }
+
+  // Seed menyisipkan kode eksplisit setelah migrasi menginisialisasi sequence,
+  // jadi sinkronkan lagi agar nextval berikutnya tidak bentrok.
+  for (const [seq, tabel] of [
+    ["kode_aduan_seq", "aduan"],
+    ["kode_laporan_seq", "laporan"],
+  ] as const) {
+    await db.execute(
+      sql.raw(
+        `select setval('public.${seq}', greatest(coalesce(max(substring(kode from '[0-9]+$')::int), 0), 1), max(substring(kode from '[0-9]+$')::int) is not null) from public.${tabel}`,
+      ),
+    );
   }
 }
 

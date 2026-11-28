@@ -108,7 +108,7 @@ erDiagram
 | `lokasi_penting` | Sekolah, rumah sakit, jalan utama + radius pengaruh | Menaikkan skor prioritas aduan di sekitarnya |
 | `pengaturan` | Satu baris: bobot prioritas, ambang AI, radius | Diubah admin. Kolom: `bobot_keparahan` 40, `bobot_lokasi_penting` 20, `bobot_pelapor` 20, `bobot_umur` 20, `ambang_keyakinan_ai` 0,75, `radius_duplikat_m` 20, `radius_bukti_m` 30, `radius_verifikasi_warga_m` 500, `masa_tanggapan_hari` 14, `ambang_belum_beres` 2. Kolom `id` boolean dengan `check (id)` menjaga hanya ada satu baris |
 | `aduan` | Tiket yang ditangani OPD | Satu aduan bisa berisi banyak laporan |
-| `laporan` | Laporan dari warga | Laporan pertama = `utama`, laporan berikutnya dalam 20 m = `pendukung` |
+| `laporan` | Laporan dari warga | Laporan pertama = `utama`, laporan berikutnya dalam 20 m = `pendukung`. `kategori_id` (FK `kategori`, null) dan `keparahan` (smallint 1-5, null) adalah pilihan warga, bisa hasil edit saran AI; data seed lama boleh null |
 | `bukti` | Foto bukti perbaikan dari petugas | Hasil cek sistem dan AI disimpan di `hasil_cek` |
 | `tanggapan` | Penilaian warga "beres / belum beres" | "Belum beres" wajib foto |
 | `sengketa` | Keberatan warga, bukti yang diragukan AI, banding OPD | Diputuskan admin, catatan wajib |
@@ -117,3 +117,11 @@ erDiagram
 | `notifikasi` | Notifikasi di dalam web | Direncanakan (sub-rencana 07): satu-satunya tabel yang bisa dibaca lewat Realtime (pemilik saja). Publication Realtime belum disiapkan; policy RLS pemilik sudah ada |
 
 Nilai `status_aduan` dan artinya ada di [arsitektur.md](arsitektur.md#status-aduan).
+
+## Sequence kode
+
+`public.kode_aduan_seq` dan `public.kode_laporan_seq` menghasilkan nomor urut untuk kode `ADU-<tahun>-NNNN` dan `ADH-NNNNNN`. Nilai awal dihitung di migrasi `kode_sequence_dan_bucket` dari angka terbesar di akhir kode yang sudah ada, jadi `nextval` pertama = angka terbesar + 1 (seed ADH-000013 berarti 14). `scripts/seed.ts` menyinkronkan ulang kedua sequence di akhir seed karena seed menyisipkan kode eksplisit.
+
+## Storage
+
+Bucket `laporan` (migrasi `kode_sequence_dan_bucket`, idempoten): `public = false`, `file_size_limit = 2097152` (2 MB), `allowed_mime_types = {image/jpeg,image/webp}`. Foto diakses lewat server (admin client / signed URL), bukan publik.
