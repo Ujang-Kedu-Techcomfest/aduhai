@@ -396,6 +396,61 @@ Nilai `alasan` pada `tidak_tersedia`:
 
 Setiap kegagalan dicatat satu kali dengan `console.warn` tanpa isi foto. Model dibaca dari `GEMINI_MODEL` (bawaan `gemini-flash-latest`).
 
+## Laporan (DAL)
+
+Status: **Tersedia** (`@/server/dal/laporan`, `@/server/dal/pengaturan`). **Server-only, internal**: frontend tidak memanggil fungsi ini langsung. Semuanya dipanggil oleh action `kirimLaporan` (sub-rencana 02, Task 7), yang juga memanggil `revalidateTag("aduan-publik")` setelah aduan dibuat atau skornya berubah.
+
+### `buatLaporanBaru(sesi, input)`: buat laporan, dan aduan bila AI sudah menilai
+
+Input `InputLaporan`:
+
+| Field | Tipe | Aturan |
+|---|---|---|
+| `fotoPath` | `string` | Path dari `simpanFotoLaporan` |
+| `titik` | `{ lat, lng }` | Titik GPS |
+| `alamat` | `string \| null` | Alamat teks |
+| `deskripsi` | `string` | Pilihan warga |
+| `kategoriKode` | `KodeKategori` | Pilihan warga (bisa hasil edit dari saran AI) |
+| `keparahan` | `1 \| 2 \| 3 \| 4 \| 5` | Pilihan warga |
+| `hasilAi` | `HasilAi \| null` | `null` jika AI tidak tersedia |
+
+Hasil: `{ laporanKode: string; aduan: { id: string; kode: string } | null }`. Satu transaksi.
+
+- `hasilAi` ada: membuat aduan `menunggu_verifikasi` (kode `ADH-000123`), riwayat `null → menunggu_verifikasi` oleh sistem, laporan `utama`/`jadi_aduan`, lalu menghitung skor prioritas.
+- `hasilAi` null: hanya laporan `utama`/`menunggu_ai` tanpa aduan (`aduan: null`); diproses ulang oleh cron.
+- Kode laporan `ADU-2026-0391` (tahun Asia/Jakarta) dari sequence, aman untuk permintaan serentak. Tidak ada `pesan`; error tak terduga dilempar sebagai exception.
+
+### `dukungAduan(sesi, aduanId, input)`: "Saya juga mengalami"
+
+`input` adalah `InputLaporan` tanpa `kategoriKode` dan `keparahan`. Aduan dikunci selama transaksi.
+
+| Hasil | Kondisi |
+|---|---|
+| `{ ok: true, laporanKode, aduanKode }` | Laporan `pendukung`/`digabung` dibuat, skor dihitung ulang |
+| `{ ok: false, pesan: "Aduan ini sudah tidak menerima dukungan." }` | Aduan tidak ada, atau status `ditolak`, `selesai`, `selesai_terverifikasi` |
+| `{ ok: false, pesan: "Lokasi Anda terlalu jauh dari aduan ini." }` | Jarak titik ke aduan lebih dari `pengaturan.radius_duplikat_m` (20 m) |
+| `{ ok: false, pesan: "Anda sudah melaporkan aduan ini." }` | Warga sudah punya laporan pada aduan itu |
+
+### `hitungUlangSkor(tx, aduanId)`: internal
+
+Menghitung dan menyimpan `aduan.skor_prioritas` (keparahan, dekat lokasi penting, jumlah laporan, umur) dengan bobot dari `bacaPengaturan`. Mengembalikan skor 0–100. Harus dipanggil di dalam transaksi.
+
+### `hitungLaporanSejak(sesi, sejak)`: anti-spam
+
+Mengembalikan `number`, jumlah laporan warga itu sejak `sejak` (`Date`). Batas 10 laporan per 60 menit ditegakkan oleh `kirimLaporan`.
+
+### `bacaPengaturan(klien?)`: internal
+
+Mengembalikan `{ radiusDuplikatM: number; bobot: BobotPrioritas }` dari tabel `pengaturan`. Jika baris tidak ada: `20` dan `BOBOT_BAWAAN`. `klien` opsional (`db` atau `tx`).
+
+```ts
+// Hanya di dalam server action
+const hasil = await buatLaporanBaru(sesi, { ...input, hasilAi });
+if (hasil.aduan) revalidateTag("aduan-publik");
+```
+
+---
+
 ## Domain
 
 Status: **Tersedia** (`@/domain/*`). Semua fungsi di bagian ini murni, tanpa akses database, sehingga aman dipakai di komponen client.
