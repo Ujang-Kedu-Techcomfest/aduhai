@@ -1,0 +1,118 @@
+import "server-only";
+import { z } from "zod";
+import { KODE_KATEGORI } from "@/domain/kategori";
+import {
+  ALASAN_TOLAK_BAWAAN,
+  type HasilAi,
+  type analisisFotoLaporan,
+} from "@/server/ai/analisis-laporan";
+import type { SesiPengguna } from "@/server/auth";
+import { buatLaporanBaru, dukungAduan, hitungLaporanSejak } from "@/server/dal/laporan";
+import { type FotoValid, validasiFoto } from "@/server/foto";
+
+export const BATAS_LAPORAN_PER_JAM = 10;
+
+export type InputKirimLaporan = {
+  foto: File | null;
+  lat: number;
+  lng: number;
+  alamat: string;
+  deskripsi: string;
+  kategoriKode: string;
+  keparahan: number;
+  dukungAduanId: string | null;
+  dariAi: boolean;
+};
+
+export type HasilKirimLaporan =
+  | { ok: true; laporanKode: string; aduanKode: string | null; menungguAi: boolean }
+  | { ok: false; pesan: string };
+
+export type DepsKirimLaporan = {
+  analisis: typeof analisisFotoLaporan;
+  simpanFoto: (userId: string, foto: FotoValid) => Promise<string>;
+  hapusFoto: (path: string) => Promise<void>;
+  sekarang?: () => Date;
+};
+
+const skema = z.object({
+  lat: z.number("Lokasi tidak valid.").min(-90, "Lokasi tidak valid.").max(90, "Lokasi tidak valid."),
+  lng: z.number("Lokasi tidak valid.").min(-180, "Lokasi tidak valid.").max(180, "Lokasi tidak valid."),
+  alamat: z.string().trim().max(300, "Alamat maksimal 300 karakter."),
+  deskripsi: z.string().trim().min(10, "Deskripsi 10–500 karakter.").max(500, "Deskripsi 10–500 karakter."),
+  kategoriKode: z.enum(KODE_KATEGORI, "Kategori tidak dikenal."),
+  keparahan: z.literal([1, 2, 3, 4, 5], "Keparahan harus 1–5."),
+  dukungAduanId: z.uuid("Aduan yang dipilih tidak valid.").nullable(),
+});
+
+/** Urutan: anti-spam, validasi field, validasi foto, simpan foto, dukung atau buat laporan. */
+export async function prosesKirimLaporan(
+  sesi: SesiPengguna,
+  input: InputKirimLaporan,
+  deps: DepsKirimLaporan,
+): Promise<HasilKirimLaporan> {
+  const sekarang = (deps.sekarang ?? (() => new Date()))();
+  const sejak = new Date(sekarang.getTime() - 60 * 60 * 1000);
+  if ((await hitungLaporanSejak(sesi, sejak)) >= BATAS_LAPORAN_PER_JAM) {
+    return { ok: false, pesan: "Batas 10 laporan per jam tercapai. Coba lagi nanti." };
+  }
+
+  const v = skema.safeParse(input);
+  if (!v.success) return { ok: false, pesan: v.error.issues[0].message };
+  const data = v.data;
+
+  const fv = await validasiFoto(input.foto);
+  if (!fv.ok) return { ok: false, pesan: fv.pesan };
+
+  const fotoPath = await deps.simpanFoto(sesi.id, fv.foto);
+  const titik = { lat: data.lat, lng: data.lng };
+  const alamat = data.alamat === "" ? null : data.alamat;
+  try {
+    if (data.dukungAduanId) {
+      const r = await dukungAduan(sesi, data.dukungAduanId, {
+        fotoPath,
+        titik,
+        alamat,
+        deskripsi: data.deskripsi,
+        hasilAi: null,
+      });
+      if (!r.ok) {
+        await deps.hapusFoto(fotoPath);
+        return { ok: false, pesan: r.pesan };
+      }
+      return { ok: true, laporanKode: r.laporanKode, aduanKode: r.aduanKode, menungguAi: false };
+    }
+
+    let hasilAi: HasilAi | null = null;
+    // Hasil AI dari klien tidak dipercaya: analisis diulang di server dari foto yang sama.
+    if (input.dariAi) {
+      const a = await deps.analisis(fv.foto);
+      if (a.status === "ok") {
+        if (!a.hasil.relevan) {
+          await deps.hapusFoto(fotoPath);
+          return { ok: false, pesan: a.hasil.alasanTolak ?? ALASAN_TOLAK_BAWAAN };
+        }
+        hasilAi = a.hasil;
+      }
+    }
+    // Tanpa dariAi: warga mengisi manual (AI tidak tersedia saat analisisFoto), antre ke cron.
+    const r = await buatLaporanBaru(sesi, {
+      fotoPath,
+      titik,
+      alamat,
+      deskripsi: data.deskripsi,
+      kategoriKode: data.kategoriKode,
+      keparahan: data.keparahan,
+      hasilAi,
+    });
+    return {
+      ok: true,
+      laporanKode: r.laporanKode,
+      aduanKode: r.aduan?.kode ?? null,
+      menungguAi: r.aduan === null,
+    };
+  } catch (e) {
+    await deps.hapusFoto(fotoPath).catch(() => {});
+    throw e;
+  }
+}

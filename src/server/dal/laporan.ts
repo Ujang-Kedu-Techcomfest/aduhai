@@ -7,7 +7,7 @@ import { formatKodeAduan, formatKodeLaporan } from "@/domain/kode";
 import { hitungSkorPrioritas } from "@/domain/prioritas";
 import type { StatusAduan } from "@/domain/status";
 import type { Role } from "@/lib/role";
-import type { HasilAi } from "@/server/ai/analisis-laporan";
+import { ALASAN_TOLAK_BAWAAN, type HasilAi } from "@/server/ai/analisis-laporan";
 import type { SesiPengguna } from "@/server/auth";
 import { STATUS_NONAKTIF, cariAduanDalamRadius, getAduan } from "@/server/dal/aduan";
 import { bacaPengaturan } from "@/server/dal/pengaturan";
@@ -461,7 +461,7 @@ export async function jadikanAduanDariLaporan(
     if (!hasil.relevan) {
       await tx
         .update(laporan)
-        .set({ statusLaporan: "ditolak", alasanTolak: hasil.alasanTolak, hasilAi: hasil })
+        .set({ statusLaporan: "ditolak", alasanTolak: hasil.alasanTolak ?? ALASAN_TOLAK_BAWAAN, hasilAi: hasil })
         .where(eq(laporan.id, laporanId));
       return { ditolak: true as const };
     }
@@ -483,5 +483,18 @@ export async function jadikanAduanDariLaporan(
       },
     );
     return { aduanKode: a.kode };
+  });
+}
+
+/**
+ * Jalankan `fn` hanya bila tidak ada run cron lain yang sedang berjalan (kunci advisory
+ * transaksional). `null` jika run lain aktif, supaya Gemini tidak dipanggil dua kali.
+ */
+export async function denganKunciCronAi<T>(fn: () => Promise<T>): Promise<T | null> {
+  return db.transaction(async (tx) => {
+    const [{ ok }] = await tx.execute<{ ok: boolean }>(
+      sql`select pg_try_advisory_xact_lock(hashtextextended('aduhai:cron:proses-ai', 0)) as ok`,
+    );
+    return ok ? fn() : null;
   });
 }

@@ -60,6 +60,17 @@ Supabase Studio lokal ada di `http://127.0.0.1:54323`.
 
 Catatan build: `npm run build` memerlukan `DATABASE_URL` yang bisa dijangkau karena halaman `/` melakukan prerender data publik. Lokal: Supabase harus menyala. Di Vercel: env build harus mengarah ke database cloud.
 
+## Memicu cron proses AI
+
+Laporan yang tersimpan saat AI tidak tersedia (kuota habis atau tanpa kunci) diproses ulang oleh route `GET /api/cron/proses-ai`, maksimal 10 laporan per panggilan. Wajib header `Authorization: Bearer $CRON_SECRET`; tanpa `CRON_SECRET` di env (atau kosong) route menjawab `503`, header salah `401`.
+
+```bash
+curl -H "Authorization: Bearer $CRON_SECRET" http://localhost:3000/api/cron/proses-ai
+# {"diproses":2,"jadiAduan":1,"ditolak":1,"tertunda":0}
+```
+
+Penjadwalan (misalnya Vercel Cron atau penjadwal eksternal) dipasang saat deploy. Panggilan yang tumpang tindih aman: run kedua dilewati.
+
 ## Mengubah skema database
 
 1. Ubah `src/db/schema.ts`.

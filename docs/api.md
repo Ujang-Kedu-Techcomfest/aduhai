@@ -13,9 +13,11 @@ Frontend dan backend ADUHAI ada di satu project Next.js, jadi tidak ada REST API
 7. [Data publik](#data-publik)
 8. [Foto](#foto)
 9. [AI](#ai)
-10. [Domain (aman dipakai di komponen client)](#domain)
-11. [Daftar status aduan](#daftar-status-aduan)
-12. [Belum tersedia](#belum-tersedia)
+10. [Laporan (DAL)](#laporan-dal)
+11. [Lapor (warga)](#lapor-warga)
+12. [Domain (aman dipakai di komponen client)](#domain)
+13. [Daftar status aduan](#daftar-status-aduan)
+14. [Belum tersedia](#belum-tersedia)
 
 ## Tiga jenis fungsi
 
@@ -386,16 +388,20 @@ const path = await simpanFotoLaporan(sesi.id, hasil.foto);
 
 ### `simpanFotoLaporan` dan `hapusFotoLaporan`: internal server
 
-Dipakai oleh `kirimLaporan` (sub-rencana 02), tidak dipanggil frontend.
+Dipakai oleh `kirimLaporan`, tidak dipanggil frontend.
 
 - `simpanFotoLaporan(userId, foto): Promise<string>` menyimpan ke bucket privat `laporan` di path `${userId}/${uuid}.jpg|webp` dan mengembalikan path. Melempar error jika upload gagal.
 - `hapusFotoLaporan(path): Promise<void>` menghapus foto, untuk membatalkan jika penyimpanan laporan gagal. Melempar error jika gagal.
+
+### `unduhFotoLaporan(path)`: internal (cron)
+
+`unduhFotoLaporan(path): Promise<FotoValid>` mengunduh foto dari bucket `laporan`; `mimeType` ditentukan dari isi file (magic bytes). Melempar error jika unduhan gagal atau isinya bukan JPEG atau WebP. Hanya dipakai cron `prosesLaporanMenungguAi`, tidak dipanggil frontend.
 
 ---
 
 ## AI
 
-Status: **Tersedia** (`@/server/ai/analisis-laporan`). **Server-only**: modul ini memakai kunci API Gemini dan tidak boleh diimpor dari komponen client. Frontend memakainya lewat action `analisisFoto` (dibuat di sub-rencana 02, Task 7), yang membungkus hasilnya.
+Status: **Tersedia** (`@/server/ai/analisis-laporan`). **Server-only**: modul ini memakai kunci API Gemini dan tidak boleh diimpor dari komponen client. Frontend memakainya lewat action `analisisFoto` (lihat [Lapor (warga)](#lapor-warga)), yang membungkus hasilnya.
 
 ### `analisisFotoLaporan(foto)`: analisis foto untuk mengisi form laporan
 
@@ -450,7 +456,7 @@ Setiap kegagalan dicatat satu kali dengan `console.warn` tanpa isi foto. Model d
 
 ## Laporan (DAL)
 
-Status: **Tersedia** (`@/server/dal/laporan`, `@/server/dal/pengaturan`). **Server-only, internal**: frontend tidak memanggil fungsi ini langsung. Semuanya dipanggil oleh action `kirimLaporan` (sub-rencana 02, Task 7), yang juga memanggil `revalidateTag("aduan-publik")` setelah aduan dibuat atau skornya berubah.
+Status: **Tersedia** (`@/server/dal/laporan`, `@/server/dal/pengaturan`). **Server-only, internal**: frontend tidak memanggil fungsi ini langsung. Semuanya dipanggil oleh action `kirimLaporan` (lewat `prosesKirimLaporan`) dan cron, yang juga memanggil `revalidateTag("aduan-publik")` setelah aduan dibuat atau skornya berubah.
 
 ### `buatLaporanBaru(sesi, input)`: buat laporan, dan aduan bila AI sudah menilai
 
@@ -535,7 +541,7 @@ Panggil dari halaman detail aduan warga (`requireRole("warga")`). Cakupan memaka
 
 ### `listLaporanMenungguAi(limit)` dan `jadikanAduanDariLaporan(laporanId, hasil)`: internal (cron)
 
-Bukan untuk frontend. Dipakai cron (Task 7) untuk memproses laporan yang tersimpan saat AI tidak tersedia.
+Bukan untuk frontend. Dipakai cron (`prosesLaporanMenungguAi`) untuk memproses laporan yang tersimpan saat AI tidak tersedia.
 
 - `listLaporanMenungguAi(limit)`: laporan `menunggu_ai`, terlama dulu, `{ id, kode, fotoPath, pelaporId, titik, alamat, deskripsi }`. `alamat` adalah alamat teks yang disimpan warga pada laporan.
 - `jadikanAduanDariLaporan(laporanId, hasil: HasilAi)`: satu transaksi, laporan dikunci `for update`.
@@ -543,9 +549,11 @@ Bukan untuk frontend. Dipakai cron (Task 7) untuk memproses laporan yang tersimp
 | Hasil | Kondisi |
 |---|---|
 | `{ aduanKode }` | `hasil.relevan` true: aduan `menunggu_verifikasi` + riwayat dibuat, laporan `jadi_aduan`, `hasil_ai` disimpan. Kategori dan keparahan dari kolom laporan (pilihan warga), bukan dari AI (AI hanya cadangan bila kolom null). Alamat aduan diambil dari `laporan.alamat`. Juga dikembalikan bila laporan sudah punya aduan |
-| `{ ditolak: true }` | `hasil.relevan` false: laporan `ditolak` + `alasan_tolak = hasil.alasanTolak`. Juga dikembalikan bila laporan sudah `ditolak` |
+| `{ ditolak: true }` | `hasil.relevan` false: laporan `ditolak` + `alasan_tolak = hasil.alasanTolak`, atau "Foto tidak menunjukkan kerusakan fasilitas umum." bila AI tidak menulis alasan. Juga dikembalikan bila laporan sudah `ditolak` |
 
 Idempoten: laporan yang sudah tidak `menunggu_ai` tidak diubah. Laporan tidak ada: exception. Pemanggil menjalankan `revalidateTag("aduan-publik")` bila hasilnya `aduanKode`.
+
+`denganKunciCronAi(fn)`: internal. Menjalankan `fn` dalam transaksi yang memegang kunci advisory `pg_try_advisory_xact_lock`; mengembalikan `null` tanpa menjalankan `fn` bila run cron lain sedang berjalan.
 
 ### `hitungUlangSkor(tx, aduanId)`: internal
 
@@ -564,6 +572,126 @@ Mengembalikan `{ radiusDuplikatM: number; bobot: BobotPrioritas }` dari tabel `p
 const hasil = await buatLaporanBaru(sesi, { ...input, hasilAi });
 if (hasil.aduan) revalidateTag("aduan-publik");
 ```
+
+---
+
+## Lapor (warga)
+
+Status: **Tersedia**. Server action di `@/app/warga/lapor/actions` (`"use server"`), logika di `@/server/lapor/kirim` dan `@/server/lapor/proses-ai`. Semua action memanggil `requireRole("warga")` sendiri (bukan warga: redirect).
+
+**Urutan pemanggilan dari halaman lapor:**
+
+1. Warga memilih atau memotret foto (kompres ke 2 MB atau kurang, buramkan wajah, di sisi klien) dan mengambil lokasi GPS.
+2. `analisisFoto(formData)` dengan field `foto`: hasilnya dipakai untuk mengisi awal form (kategori, keparahan, deskripsi). Foto belum disimpan.
+3. Warga mengisi atau mengedit form. Begitu lokasi diketahui (dan setiap kali pin digeser), panggil `cekDuplikat({ lat, lng })`. Bila ada aduan dekat, tawarkan "Saya juga mengalami".
+4. `kirimLaporan(state, formData)` dengan seluruh field form, termasuk foto yang sama. Server menganalisis ulang foto, hasil AI dari klien tidak dipercaya.
+
+### `analisisFoto(formData)`: analisis foto untuk mengisi form
+
+- **Input:** field `foto` (File). Aturan sama dengan `validasiFoto`.
+- **Hasil:**
+
+| Hasil | Kapan |
+|---|---|
+| `{ ok: true, ai: { kategoriKode, jenisKerusakan, keparahan, deskripsi }, pesanAi: null }` | AI menilai foto relevan. Isi form dengan `ai` |
+| `{ ok: true, ai: null, pesanAi: "Analisis otomatis sedang tidak tersedia. Silakan isi data laporan secara manual." }` | AI tidak tersedia (kuota, error, tanpa kunci). Tampilkan `pesanAi`, form diisi manual, kirim dengan `dariAi=false` |
+| `{ ok: false, pesan }` | `pesan` dari `validasiFoto` (lihat bagian Foto), atau alasan AI menolak foto, atau "Foto tidak menunjukkan kerusakan fasilitas umum." bila AI tidak menulis alasan |
+
+### `cekDuplikat(titik)`: aduan aktif di sekitar lokasi
+
+- **Input:** `{ lat: number, lng: number }`. `lat` antara -90 dan 90, `lng` antara -180 dan 180.
+- **Hasil:**
+
+| Hasil | Kapan |
+|---|---|
+| `{ ok: true, aduan: AduanDekat[] }` | Aduan aktif dalam radius pengaturan (bawaan 20 m), terdekat dulu. Bentuk `AduanDekat` ada di `listAduanDekat`. Bisa kosong |
+| `{ ok: false, pesan: "Lokasi tidak valid." }` | `lat` atau `lng` di luar rentang atau bukan angka |
+
+Pakai `aduan[].id` sebagai `dukungAduanId` pada `kirimLaporan`.
+
+### `kirimLaporan(state, formData)`: kirim laporan
+
+Dipakai dengan `useActionState`. Pemanggilan tanpa `useActionState` cukup mengirim `null` sebagai `state`.
+
+- **Input (field form):**
+
+| Field | Tipe | Aturan |
+|---|---|---|
+| `foto` | File | JPEG atau WebP, maks 2 MB |
+| `lat`, `lng` | angka (string) | `lat` -90..90, `lng` -180..180 |
+| `alamat` | string | Maks 300 karakter, boleh kosong |
+| `deskripsi` | string | 10 sampai 500 karakter (spasi di awal dan akhir dibuang) |
+| `kategoriKode` | string | Salah satu dari 8 kode kategori |
+| `keparahan` | angka (string) | Bilangan bulat 1 sampai 5 |
+| `dukungAduanId` | uuid | Opsional. Isi bila warga memilih "Saya juga mengalami" |
+| `dariAi` | `"true"` | Kirim `"true"` bila `analisisFoto` mengembalikan `ai` (server analisis ulang). Selain itu laporan masuk antrean AI |
+
+- **Urutan pemeriksaan:** batas 10 laporan per jam, validasi field, validasi foto, simpan foto, lalu dukung aduan atau buat laporan.
+- **Hasil:**
+
+| Hasil | Kapan |
+|---|---|
+| `{ ok: true, laporanKode, aduanKode: "ADH-000123", menungguAi: false }` | Aduan baru dibuat (AI menilai relevan), atau dukungan pada aduan berhasil (`aduanKode` aduan itu) |
+| `{ ok: true, laporanKode, aduanKode: null, menungguAi: true }` | AI tidak tersedia atau `dariAi` bukan `"true"`. Laporan tersimpan, diproses cron nanti. Tampilkan "Laporan diterima, sedang menunggu verifikasi otomatis" |
+| `{ ok: false, pesan: "Batas 10 laporan per jam tercapai. Coba lagi nanti." }` | 10 laporan atau lebih dalam 60 menit terakhir |
+| `{ ok: false, pesan: "Lokasi tidak valid." }` | `lat` atau `lng` salah atau bukan angka |
+| `{ ok: false, pesan: "Alamat maksimal 300 karakter." }` | Alamat terlalu panjang |
+| `{ ok: false, pesan: "Deskripsi 10–500 karakter." }` | Deskripsi di luar rentang |
+| `{ ok: false, pesan: "Kategori tidak dikenal." }` | `kategoriKode` bukan salah satu dari 8 kode |
+| `{ ok: false, pesan: "Keparahan harus 1–5." }` | Bukan bilangan bulat 1 sampai 5 |
+| `{ ok: false, pesan: "Aduan yang dipilih tidak valid." }` | `dukungAduanId` bukan uuid |
+| `{ ok: false, pesan }` dari `validasiFoto` | "Foto wajib diunggah.", "Ukuran foto maksimal 2 MB.", "Foto harus berformat JPEG atau WebP." |
+| `{ ok: false, pesan }` alasan AI | AI menilai foto tidak relevan saat dianalisis ulang. Foto tidak disimpan |
+| `{ ok: false, pesan: "Aduan ini sudah tidak menerima dukungan." }` | Aduan yang didukung sudah ditolak, selesai, atau tidak ada. Foto dihapus |
+| `{ ok: false, pesan: "Lokasi Anda terlalu jauh dari aduan ini." }` | Titik di luar radius duplikat dari aduan |
+| `{ ok: false, pesan: "Anda sudah melaporkan aduan ini." }` | Warga sudah punya laporan pada aduan itu |
+
+Error tak terduga (misalnya database mati) dilempar sebagai exception setelah foto dihapus. Setelah sukses yang membuat atau mengubah aduan, action memanggil `revalidateTag("aduan-publik")`.
+
+- **Contoh:**
+
+```tsx
+"use client";
+import { useActionState } from "react";
+import { kirimLaporan } from "@/app/warga/lapor/actions";
+
+export function FormLapor({ dariAi }: { dariAi: boolean }) {
+  const [hasil, kirim, proses] = useActionState(kirimLaporan, null);
+  return (
+    <form action={kirim}>
+      <input type="file" name="foto" accept="image/jpeg,image/webp" required />
+      <input type="hidden" name="lat" value="-7.0074" />
+      <input type="hidden" name="lng" value="110.4237" />
+      <input name="alamat" />
+      <textarea name="deskripsi" minLength={10} maxLength={500} required />
+      <select name="kategoriKode"><option value="jalan_jembatan">Jalan dan jembatan</option></select>
+      <input type="number" name="keparahan" min={1} max={5} defaultValue={3} />
+      <input type="hidden" name="dariAi" value={String(dariAi)} />
+      <button disabled={proses}>Kirim</button>
+      {hasil?.ok === false && <p role="alert">{hasil.pesan}</p>}
+      {hasil?.ok === true && (
+        <p>{hasil.menungguAi ? "Laporan diterima, menunggu verifikasi otomatis." : `Aduan ${hasil.aduanKode}`}</p>
+      )}
+    </form>
+  );
+}
+```
+
+Catatan: input file tidak bisa diisi ulang setelah action selesai; simpan `File` di state klien bila foto perlu dikirim ulang.
+
+### `prosesLaporanMenungguAi(limit, deps)` dan route cron: internal
+
+- **Lokasi:** `@/server/lapor/proses-ai` dan `GET /api/cron/proses-ai`. Bukan untuk frontend.
+- `prosesLaporanMenungguAi` memproses laporan `menunggu_ai` (terlama dulu): unduh foto (`unduhFotoLaporan`), analisis, lalu `jadikanAduanDariLaporan`. Berhenti di laporan pertama yang AI-nya tidak tersedia (kuota). Mengembalikan `{ diproses, jadiAduan, ditolak, tertunda }`. Bila run lain sedang berjalan (kunci advisory), mengembalikan semua `0` tanpa memanggil AI.
+- Route: header `Authorization: Bearer ${CRON_SECRET}` wajib.
+
+| Status | Kapan |
+|---|---|
+| `503` | `CRON_SECRET` tidak diset atau kosong |
+| `401` | Header tidak ada atau salah |
+| `200` | JSON `{ diproses, jadiAduan, ditolak, tertunda }`. Memicu `revalidateTag("aduan-publik")` bila `jadiAduan > 0` |
+
+Cara memicu: lihat [panduan-setup.md](panduan-setup.md#memicu-cron-proses-ai).
 
 ---
 
@@ -619,7 +747,6 @@ Fungsi berikut belum dibuat. Kontraknya ditulis di sini saat sub-rencananya dike
 
 | Fitur | Sub-rencana |
 |---|---|
-| Lapor (foto + GPS), analisis AI, cek duplikat, "Saya juga mengalami", Laporanku | 02 |
 | Admin: laporan masuk, gabung duplikat, disposisi. Operator: terima & tugaskan, kembalikan, tim petugas, perpanjangan | 03 |
 | Petugas: daftar dan peta tugas, unggah bukti, hasil cek | 04 |
 | Tanggapan warga, buka kembali otomatis, verifikasi bukti, keberatan, banding | 05 |

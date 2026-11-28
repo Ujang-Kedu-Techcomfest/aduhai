@@ -16,6 +16,9 @@ export const hasilAiSchema = z.object({
 
 export type HasilAi = z.infer<typeof hasilAiSchema>;
 
+/** Alasan bila AI menilai foto tidak relevan tanpa menulis alasan. */
+export const ALASAN_TOLAK_BAWAAN = "Foto tidak menunjukkan kerusakan fasilitas umum.";
+
 export type GenerateFn = (args: {
   model: string;
   foto: FotoValid;

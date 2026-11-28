@@ -46,3 +46,13 @@ export async function hapusFotoLaporan(path: string): Promise<void> {
   const { error } = await createAdminClient().storage.from(BUCKET).remove([path]);
   if (error) throw new Error(`Gagal menghapus foto laporan: ${error.message}`);
 }
+
+/** Unduh foto laporan dari bucket (untuk cron). Mime dari magic bytes. Melempar jika gagal atau bukan JPEG/WebP. */
+export async function unduhFotoLaporan(path: string): Promise<FotoValid> {
+  const { data, error } = await createAdminClient().storage.from(BUCKET).download(path);
+  if (error || !data) throw new Error(`Gagal mengunduh foto laporan: ${error?.message ?? "kosong"}`);
+  const bytes = new Uint8Array(await data.arrayBuffer());
+  const mimeType = deteksiMime(bytes);
+  if (!mimeType) throw new Error(`Foto laporan bukan JPEG atau WebP: ${path}`);
+  return { data: bytes, mimeType };
+}
