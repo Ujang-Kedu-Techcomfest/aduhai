@@ -11,9 +11,13 @@ Frontend dan backend ADUHAI ada di satu project Next.js, jadi tidak ada REST API
 5. [Auth](#auth)
 6. [Aduan](#aduan)
 7. [Data publik](#data-publik)
-8. [Domain (aman dipakai di komponen client)](#domain)
-9. [Daftar status aduan](#daftar-status-aduan)
-10. [Belum tersedia](#belum-tersedia)
+8. [Foto](#foto)
+9. [AI](#ai)
+10. [Laporan (DAL)](#laporan-dal)
+11. [Lapor (warga)](#lapor-warga)
+12. [Domain (aman dipakai di komponen client)](#domain)
+13. [Daftar status aduan](#daftar-status-aduan)
+14. [Belum tersedia](#belum-tersedia)
 
 ## Tiga jenis fungsi
 
@@ -125,6 +129,58 @@ export function FormMasuk() {
   );
 }
 ```
+
+### `daftar(state, formData)`: pendaftaran warga
+
+- **Lokasi:** `@/app/daftar/actions`, server action. Logika di `daftarWarga` (`@/server/lapor/daftar`). Jika pembuatan profil gagal, user auth yang baru dibuat dihapus dan sesi di-logout, sehingga pendaftaran bisa diulang.
+- **Dipakai dengan:** `useActionState`. Halaman `/daftar` publik.
+- **Input (field form):**
+
+| Field | Tipe | Aturan |
+|---|---|---|
+| `nama` | string | 2 sampai 80 karakter, spasi di awal dan akhir dibuang |
+| `email` | string | Format email valid |
+| `password` | string | Minimal 8 karakter |
+
+- **Hasil:**
+
+| Kondisi | Yang terjadi |
+|---|---|
+| Berhasil, sesi langsung aktif (konfirmasi email mati) | Tidak ada nilai kembalian. Browser diarahkan ke `/warga` |
+| Berhasil, butuh konfirmasi email | `{ ok: true, perluKonfirmasi: true }`. Tampilkan pesan cek email |
+| Nama terlalu pendek | `{ ok: false, pesan: "Nama minimal 2 karakter." }` |
+| Nama lebih dari 80 karakter | `{ ok: false, pesan: "Nama maksimal 80 karakter." }` |
+| Email tidak valid | `{ ok: false, pesan: "Format email tidak valid." }` |
+| Password kurang dari 8 | `{ ok: false, pesan: "Password minimal 8 karakter." }` |
+| Email sudah terdaftar | `{ ok: false, pesan: "Email sudah terdaftar. Silakan masuk." }` |
+| Error lain, termasuk profil gagal dibuat | `{ ok: false, pesan: "Pendaftaran gagal. Coba lagi." }` |
+
+- **Contoh:**
+
+```tsx
+"use client";
+import { useActionState } from "react";
+import { daftar } from "@/app/daftar/actions";
+
+export function FormDaftar() {
+  const [hasil, kirim, proses] = useActionState(daftar, null);
+  return (
+    <form action={kirim}>
+      <input name="nama" required />
+      <input name="email" type="email" required />
+      <input name="password" type="password" minLength={8} required />
+      <button disabled={proses}>Daftar</button>
+      {hasil?.ok === false && <p role="alert">{hasil.pesan}</p>}
+      {hasil?.ok === true && <p>Cek email untuk konfirmasi.</p>}
+    </form>
+  );
+}
+```
+
+### `buatProfilWarga(id, nama)`: internal
+
+- **Lokasi:** `@/server/dal/profil`. Dipanggil `daftarWarga` setelah signUp berhasil. Frontend tidak memanggilnya.
+- **Efek:** insert profil `role warga`, `aktif true`. Diabaikan jika profil sudah ada (`on conflict do nothing`).
 
 ### `masukCepat(role)`: login akun demo untuk juri
 
@@ -297,6 +353,355 @@ type AduanPublik = {
 
 ---
 
+## Foto
+
+Status: **Tersedia** (`@/server/foto`, hanya kode server).
+
+**Tugas frontend sebelum unggah:** kompres foto ke **2 MB atau kurang** (JPEG atau WebP) dan **buramkan wajah** di foto. Server hanya memvalidasi, tidak mengompres dan tidak memburamkan.
+
+Batas body server action dinaikkan ke 3 MB di `next.config.ts` (`experimental.serverActions.bodySizeLimit`), karena bawaan Next.js hanya 1 MB. Batas foto 2 MB tetap ditegakkan oleh `validasiFoto`.
+
+### `validasiFoto(file)`: validasi foto dari form
+
+- **Lokasi:** `src/server/foto.ts`. Dipanggil dari server action (misalnya `kirimLaporan`), bukan dari komponen client.
+- **Input:**
+
+| Field | Tipe | Aturan |
+|---|---|---|
+| `file` | `File \| null` | Dari `formData.get("foto")`. Boleh `null`. |
+
+- Format dicek dari isi file (magic bytes), bukan nama atau `file.type`: JPEG diawali `FF D8 FF`, WebP berisi `RIFF` dan `WEBP`. PNG yang diberi nama `.jpg` ditolak.
+- **Hasil:**
+
+| Hasil | Kapan |
+|---|---|
+| `{ ok: true, foto: { data: Uint8Array, mimeType: "image/jpeg" \| "image/webp" } }` | Foto sah. `mimeType` diambil dari isi file. |
+| `{ ok: false, pesan: "Foto wajib diunggah." }` | `file` `null` atau 0 byte |
+| `{ ok: false, pesan: "Ukuran foto maksimal 2 MB." }` | Lebih dari 2 MB (2 MB pas masih diterima) |
+| `{ ok: false, pesan: "Foto harus berformat JPEG atau WebP." }` | Isi file bukan JPEG atau WebP |
+
+- **Contoh:**
+
+```ts
+const hasil = await validasiFoto(formData.get("foto") as File | null);
+if (!hasil.ok) return { ok: false, pesan: hasil.pesan };
+const path = await simpanFotoLaporan(sesi.id, hasil.foto);
+```
+
+### `simpanFotoLaporan` dan `hapusFotoLaporan`: internal server
+
+Dipakai oleh `kirimLaporan`, tidak dipanggil frontend.
+
+- `simpanFotoLaporan(userId, foto): Promise<string>` menyimpan ke bucket privat `laporan` di path `${userId}/${uuid}.jpg|webp` dan mengembalikan path. Melempar error jika upload gagal.
+- `hapusFotoLaporan(path): Promise<void>` menghapus foto, untuk membatalkan jika penyimpanan laporan gagal. Melempar error jika gagal.
+
+### `unduhFotoLaporan(path)`: internal (cron)
+
+`unduhFotoLaporan(path): Promise<FotoValid>` mengunduh foto dari bucket `laporan`; `mimeType` ditentukan dari isi file (magic bytes). Melempar error jika unduhan gagal atau isinya bukan JPEG atau WebP. Melempar `FotoTidakDapatDibacaError` bila foto tidak ada atau bukan JPEG/WebP. Hanya dipakai cron `prosesLaporanMenungguAi`, tidak dipanggil frontend.
+
+---
+
+## AI
+
+Status: **Tersedia** (`@/server/ai/analisis-laporan`). **Server-only**: modul ini memakai kunci API Gemini dan tidak boleh diimpor dari komponen client. Frontend memakainya lewat action `analisisFoto` (lihat [Lapor (warga)](#lapor-warga)), yang membungkus hasilnya.
+
+### `analisisFotoLaporan(foto)`: analisis foto untuk mengisi form laporan
+
+**Lokasi:** `src/server/ai/analisis-laporan.ts`
+
+**Input:** `foto: FotoValid` (hasil `validasiFoto`, lihat bagian Foto). Parameter kedua `deps` hanya untuk test (`generate`, `model`, `apiKey`).
+
+**Hasil:** tidak pernah melempar exception.
+
+| `status` | Arti |
+|---|---|
+| `"ok"` | `hasil` berisi `HasilAi` yang sudah divalidasi |
+| `"tidak_tersedia"` | AI tidak bisa dipakai, lihat `alasan`. Form tetap diisi manual oleh warga |
+
+`HasilAi`:
+
+| Field | Tipe | Arti |
+|---|---|---|
+| `relevan` | `boolean` | `false` bila foto selfie, buram atau gelap, tangkapan layar, atau bukan fasilitas umum. Penolakan diputuskan pemanggil, hasil tetap `status: "ok"` |
+| `alasanTolak` | `string \| null` | Satu kalimat untuk warga bila `relevan = false`, selain itu `null` |
+| `kategoriKode` | salah satu `KODE_KATEGORI` | Saran kategori untuk prefill |
+| `jenisKerusakan` | `string` (1-60 karakter) | Frasa singkat, mis. "Lubang di badan jalan" |
+| `keparahan` | `1 \| 2 \| 3 \| 4 \| 5` | 1 = kosmetik, 5 = membahayakan keselamatan |
+| `deskripsi` | `string` (1-500 karakter) | 1-2 kalimat faktual, tanpa identitas orang |
+
+Contoh `status: "ok"`:
+
+```json
+{
+  "status": "ok",
+  "hasil": {
+    "relevan": true,
+    "alasanTolak": null,
+    "kategoriKode": "jalan_jembatan",
+    "jenisKerusakan": "Lubang di badan jalan",
+    "keparahan": 4,
+    "deskripsi": "Terdapat lubang besar di badan jalan aspal yang berpotensi membahayakan pengendara."
+  }
+}
+```
+
+Nilai `alasan` pada `tidak_tersedia`:
+
+| `alasan` | Arti |
+|---|---|
+| `tanpa_kunci` | `GEMINI_API_KEY` tidak diisi (kosong dianggap tidak ada). Gemini tidak dipanggil |
+| `kuota` | Gemini membalas HTTP 429 atau `RESOURCE_EXHAUSTED` (kuota habis) |
+| `error` | Kegagalan lain saat memanggil Gemini (jaringan, 5xx, dll.) |
+| `format` | Balasan bukan JSON atau tidak lolos validasi skema (mis. kategori di luar 8 kode, keparahan di luar 1-5) |
+
+Setiap kegagalan dicatat satu kali dengan `console.warn` tanpa isi foto. Model dibaca dari `GEMINI_MODEL` (bawaan `gemini-3.5-flash`).
+
+## Laporan (DAL)
+
+Status: **Tersedia** (`@/server/dal/laporan`, `@/server/dal/pengaturan`). **Server-only.** Untuk Server Component (dipanggil frontend lewat `requireRole` + `<Suspense>`): `listLaporanSaya`, `getTimelineAduan`, `listAduanDekat`. Fungsi lain (`buatLaporanBaru`, `dukungAduan`, `hitungLaporanSejak`, `listLaporanMenungguAi`, `jadikanAduanDariLaporan`, `tolakLaporanMenungguAi`, `catatPercobaanAiGagal`, `denganKunciCronAi`) internal: dipanggil oleh action `kirimLaporan` (lewat `prosesKirimLaporan`) dan cron, yang juga memanggil `revalidateTag("aduan-publik", "max")` setelah aduan dibuat atau skornya berubah.
+
+### `buatLaporanBaru(sesi, input)`: buat laporan, dan aduan bila AI sudah menilai
+
+Input `InputLaporan`:
+
+| Field | Tipe | Aturan |
+|---|---|---|
+| `fotoPath` | `string` | Path dari `simpanFotoLaporan` |
+| `titik` | `{ lat, lng }` | Titik GPS |
+| `alamat` | `string \| null` | Alamat teks |
+| `deskripsi` | `string` | Pilihan warga |
+| `kategoriKode` | `KodeKategori` | Pilihan warga (bisa hasil edit dari saran AI) |
+| `keparahan` | `1 \| 2 \| 3 \| 4 \| 5` | Pilihan warga |
+| `hasilAi` | `HasilAi \| null` | `null` jika AI tidak tersedia |
+
+Hasil: `{ laporanKode: string; aduan: { id: string; kode: string } | null }`. Satu transaksi.
+
+- **Penelepon wajib menolak `hasilAi.relevan === false` sebelum memanggil fungsi ini.** `buatLaporanBaru` membuat aduan untuk setiap `hasilAi` yang tidak `null`, tanpa memeriksa `relevan`.
+- `hasilAi` ada: membuat aduan `menunggu_verifikasi` (kode `ADH-000123`), riwayat `null → menunggu_verifikasi` oleh sistem, laporan `utama`/`jadi_aduan`, lalu menghitung skor prioritas.
+- `alamat` disimpan di kolom `laporan.alamat` pada kedua cabang (juga di `dukungAduan`).
+- `hasilAi` null: hanya laporan `utama`/`menunggu_ai` tanpa aduan (`aduan: null`); diproses ulang oleh cron.
+- Kode laporan `ADU-2026-0391` (tahun Asia/Jakarta) dari sequence, aman untuk permintaan serentak. Tidak ada `pesan`; error tak terduga dilempar sebagai exception.
+
+### `dukungAduan(sesi, aduanId, input)`: "Saya juga mengalami"
+
+`input` adalah `InputLaporan` tanpa `kategoriKode` dan `keparahan`. Aduan dikunci selama transaksi.
+
+| Hasil | Kondisi |
+|---|---|
+| `{ ok: true, laporanKode, aduanKode }` | Laporan `pendukung`/`digabung` dibuat, skor dihitung ulang |
+| `{ ok: false, pesan: "Aduan ini sudah tidak menerima dukungan." }` | Aduan tidak ada, atau status `ditolak`, `selesai`, `selesai_terverifikasi` |
+| `{ ok: false, pesan: "Lokasi Anda terlalu jauh dari aduan ini." }` | Jarak titik ke aduan lebih dari `pengaturan.radius_duplikat_m` (20 m) |
+| `{ ok: false, pesan: "Anda sudah melaporkan aduan ini." }` | Warga sudah punya laporan pada aduan itu |
+
+### `listAduanDekat(titik, radiusM)`: aduan di sekitar titik (cek duplikat)
+
+Dipakai Server Component/action form lapor setelah warga memilih lokasi, untuk menawarkan "Saya juga mengalami". Pakai `requireRole("warga")` di halaman; fungsi ini tidak membatasi role dan tidak memuat identitas pelapor.
+
+- Input: `titik: { lat, lng }`, `radiusM: number` (meter; pakai `radiusDuplikatM` dari `bacaPengaturan`, bawaan 20).
+- Hasil: `AduanDekat[]`, hanya status aktif (bukan `ditolak`, `selesai`, `selesai_terverifikasi`), urut jarak terdekat. Kosong jika tidak ada.
+
+```json
+[
+  { "id": "5b1c...", "kode": "ADH-000042", "kategoriNama": "Jalan & Jembatan", "status": "menunggu_verifikasi",
+    "alamat": "Jl. Pandanaran", "jarakM": 6.4, "jumlahPelapor": 3 }
+]
+```
+
+```tsx
+await requireRole("warga");
+const dekat = await listAduanDekat({ lat, lng }, radiusDuplikatM);
+```
+
+### `listLaporanSaya(sesi)`: halaman Laporanku
+
+Hanya laporan milik `sesi.id`, terbaru dulu, maksimal 100. Panggil dari Server Component setelah `const sesi = await requireRole("warga")`.
+
+- Hasil: `LaporanSaya[]`. `aduan` bernilai `null` selama laporan masih `menunggu_ai` atau `ditolak`. `alasanTolak` terisi hanya untuk `ditolak`. `statusLaporan`: `menunggu_ai`, `menunggu_verifikasi`, `digabung`, `jadi_aduan`, `ditolak`. `peran`: `utama` atau `pendukung`.
+
+```json
+[
+  { "kode": "ADU-2026-0391", "peran": "utama", "statusLaporan": "jadi_aduan", "alasanTolak": null,
+    "dibuatPada": "2026-11-28T08:15:00.000Z",
+    "aduan": { "id": "5b1c...", "kode": "ADH-000042", "status": "didisposisikan", "kategoriNama": "Jalan & Jembatan", "alamat": "Jl. Pandanaran" } },
+  { "kode": "ADU-2026-0392", "peran": "utama", "statusLaporan": "menunggu_ai", "alasanTolak": null,
+    "dibuatPada": "2026-11-28T08:20:00.000Z", "aduan": null }
+]
+```
+
+### `getTimelineAduan(sesi, aduanId)`: timeline status satu aduan
+
+Panggil dari halaman detail aduan warga (`requireRole("warga")`). Cakupan memakai `getAduan`: hasil `null` jika aduan tidak ada atau bukan milik warga itu (tampilkan `notFound()`). Validasi `aduanId` sebagai uuid dulu.
+
+- Hasil: `LangkahTimeline[]` urut lama ke baru; langkah pertama `dari: null`. `olehRole` adalah role pelaku (`null` = sistem); id dan nama pelaku tidak pernah ikut.
+
+```json
+[
+  { "dari": null, "ke": "menunggu_verifikasi", "catatan": null, "olehRole": null, "dibuatPada": "2026-11-28T08:15:00.000Z" },
+  { "dari": "menunggu_verifikasi", "ke": "didisposisikan", "catatan": "Diteruskan ke Dinas PU", "olehRole": "operator", "dibuatPada": "2026-11-28T09:02:00.000Z" }
+]
+```
+
+### `listLaporanMenungguAi(limit)` dan `jadikanAduanDariLaporan(laporanId, hasil)`: internal (cron)
+
+Bukan untuk frontend. Dipakai cron (`prosesLaporanMenungguAi`) untuk memproses laporan yang tersimpan saat AI tidak tersedia.
+
+- `listLaporanMenungguAi(limit)`: laporan `menunggu_ai`, urut `percobaan_ai` terkecil lalu terlama (laporan baru tidak kelaparan oleh yang berulang gagal), `{ id, kode, fotoPath, pelaporId, titik, alamat, deskripsi }`. `alamat` adalah alamat teks yang disimpan warga pada laporan.
+- `jadikanAduanDariLaporan(laporanId, hasil: HasilAi)`: satu transaksi, laporan dikunci `for update`.
+
+| Hasil | Kondisi |
+|---|---|
+| `{ aduanKode }` | `hasil.relevan` true: aduan `menunggu_verifikasi` + riwayat dibuat, laporan `jadi_aduan`, `hasil_ai` disimpan. Kategori dan keparahan dari kolom laporan (pilihan warga), bukan dari AI (AI hanya cadangan bila kolom null). Alamat aduan diambil dari `laporan.alamat`. Juga dikembalikan bila laporan sudah punya aduan |
+| `{ ditolak: true }` | `hasil.relevan` false: laporan `ditolak` + `alasan_tolak = hasil.alasanTolak`, atau "Foto tidak menunjukkan kerusakan fasilitas umum." bila AI tidak menulis alasan. Juga dikembalikan bila laporan sudah `ditolak` |
+
+Idempoten: laporan yang sudah tidak `menunggu_ai` tidak diubah. Laporan tidak ada: exception. Pemanggil menjalankan `revalidateTag("aduan-publik", "max")` bila hasilnya `aduanKode`.
+
+`catatPercobaanAiGagal(laporanId): Promise<number | null>`: internal (cron). Menambah `percobaan_ai` satu dan mengembalikan nilai baru; `null` bila laporan bukan `menunggu_ai`.
+
+`tolakLaporanMenungguAi(laporanId, alasan): Promise<boolean>`: internal (cron). Menolak laporan `menunggu_ai` dengan `alasan`; `false` bila laporan sudah bukan `menunggu_ai` (idempoten).
+
+`denganKunciCronAi(fn)`: internal. Menjalankan `fn` dalam transaksi yang memegang kunci advisory `pg_try_advisory_xact_lock`; mengembalikan `null` tanpa menjalankan `fn` bila run cron lain sedang berjalan.
+
+### `hitungUlangSkor(tx, aduanId)`: internal
+
+Menghitung dan menyimpan `aduan.skor_prioritas` (keparahan, dekat lokasi penting, jumlah laporan, umur) dengan bobot dari `bacaPengaturan`. Mengembalikan skor 0–100. Harus dipanggil di dalam transaksi.
+
+### `hitungLaporanSejak(sesi, sejak)`: anti-spam
+
+Mengembalikan `number`, jumlah laporan warga itu sejak `sejak` (`Date`). Batas 10 laporan per 60 menit ditegakkan oleh `kirimLaporan`.
+
+### `bacaPengaturan(klien?)`: internal
+
+Mengembalikan `{ radiusDuplikatM: number; bobot: BobotPrioritas }` dari tabel `pengaturan`. Jika baris tidak ada: `20` dan `BOBOT_BAWAAN`. `klien` opsional (`db` atau `tx`).
+
+```ts
+// Hanya di dalam server action
+const hasil = await buatLaporanBaru(sesi, { ...input, hasilAi });
+if (hasil.aduan) revalidateTag("aduan-publik", "max");
+```
+
+---
+
+## Lapor (warga)
+
+Status: **Tersedia**. Server action di `@/app/warga/lapor/actions` (`"use server"`), logika di `@/server/lapor/kirim` dan `@/server/lapor/proses-ai`. Semua action memanggil `requireRole("warga")` sendiri (bukan warga: redirect).
+
+**Urutan pemanggilan dari halaman lapor:**
+
+1. Warga memilih atau memotret foto (kompres ke 2 MB atau kurang, buramkan wajah, di sisi klien) dan mengambil lokasi GPS.
+2. `analisisFoto(formData)` dengan field `foto`: hasilnya dipakai untuk mengisi awal form (kategori, keparahan, deskripsi). Foto belum disimpan.
+3. Warga mengisi atau mengedit form. Begitu lokasi diketahui (dan setiap kali pin digeser), panggil `cekDuplikat({ lat, lng })`. Bila ada aduan dekat, tawarkan "Saya juga mengalami".
+4. `kirimLaporan(state, formData)` dengan seluruh field form, termasuk foto yang sama. Server menganalisis ulang foto, hasil AI dari klien tidak dipercaya.
+
+### `analisisFoto(formData)`: analisis foto untuk mengisi form
+
+- **Input:** field `foto` (File). Aturan sama dengan `validasiFoto`.
+- **Hasil:**
+
+| Hasil | Kapan |
+|---|---|
+| `{ ok: true, ai: { kategoriKode, jenisKerusakan, keparahan, deskripsi }, pesanAi: null }` | AI menilai foto relevan. Isi form dengan `ai` |
+| `{ ok: true, ai: null, pesanAi: "Analisis otomatis sedang tidak tersedia. Silakan isi data laporan secara manual." }` | AI tidak tersedia (kuota, error, tanpa kunci). Tampilkan `pesanAi`, form diisi manual, kirim dengan `dariAi=false` |
+| `{ ok: false, pesan }` | `pesan` dari `validasiFoto` (lihat bagian Foto), atau alasan AI menolak foto, atau "Foto tidak menunjukkan kerusakan fasilitas umum." bila AI tidak menulis alasan |
+
+### `cekDuplikat(titik)`: aduan aktif di sekitar lokasi
+
+- **Input:** `{ lat: number, lng: number }`. `lat` antara -90 dan 90, `lng` antara -180 dan 180.
+- **Hasil:**
+
+| Hasil | Kapan |
+|---|---|
+| `{ ok: true, aduan: AduanDekat[] }` | Aduan aktif dalam radius pengaturan (bawaan 20 m), terdekat dulu. Bentuk `AduanDekat` ada di `listAduanDekat`. Bisa kosong |
+| `{ ok: false, pesan: "Lokasi tidak valid." }` | `lat` atau `lng` di luar rentang atau bukan angka |
+
+Pakai `aduan[].id` sebagai `dukungAduanId` pada `kirimLaporan`.
+
+### `kirimLaporan(state, formData)`: kirim laporan
+
+Dipakai dengan `useActionState`. Pemanggilan tanpa `useActionState` cukup mengirim `null` sebagai `state`.
+
+- **Input (field form):**
+
+| Field | Tipe | Aturan |
+|---|---|---|
+| `foto` | File | JPEG atau WebP, maks 2 MB |
+| `lat`, `lng` | angka (string) | `lat` -90..90, `lng` -180..180 |
+| `alamat` | string | Maks 300 karakter, boleh kosong |
+| `deskripsi` | string | 10 sampai 500 karakter (spasi di awal dan akhir dibuang). Wajib di semua jalur, termasuk dukung |
+| `kategoriKode` | string | Salah satu dari 8 kode kategori. **Wajib kecuali `dukungAduanId` diisi** (jalur dukung mengabaikannya) |
+| `keparahan` | angka (string) | Bilangan bulat 1 sampai 5. **Wajib kecuali `dukungAduanId` diisi** |
+| `dukungAduanId` | uuid | Opsional. Isi bila warga memilih "Saya juga mengalami" |
+| `dariAi` | `"true"` | Kirim `"true"` bila `analisisFoto` mengembalikan `ai` (server analisis ulang). Selain itu laporan masuk antrean AI |
+
+- **Urutan pemeriksaan:** batas 10 laporan per jam, validasi field, validasi foto, simpan foto, lalu dukung aduan atau buat laporan. Bila `dukungAduanId` diisi dan `dariAi` `"true"`, server menjalankan pemeriksaan relevansi AI yang sama sebelum mendukung; foto tidak relevan ditolak (foto dihapus), AI tidak tersedia tidak menghalangi dukungan.
+- **Hasil:**
+
+| Hasil | Kapan |
+|---|---|
+| `{ ok: true, laporanKode, aduanKode: "ADH-000123", menungguAi: false }` | Aduan baru dibuat (AI menilai relevan), atau dukungan pada aduan berhasil (`aduanKode` aduan itu) |
+| `{ ok: true, laporanKode, aduanKode: null, menungguAi: true }` | AI tidak tersedia atau `dariAi` bukan `"true"`. Laporan tersimpan, diproses cron nanti. Tampilkan "Laporan diterima, sedang menunggu verifikasi otomatis" |
+| `{ ok: false, pesan: "Batas 10 laporan per jam tercapai. Coba lagi nanti." }` | 10 laporan atau lebih dalam 60 menit terakhir |
+| `{ ok: false, pesan: "Lokasi tidak valid." }` | `lat` atau `lng` salah atau bukan angka |
+| `{ ok: false, pesan: "Alamat maksimal 300 karakter." }` | Alamat terlalu panjang |
+| `{ ok: false, pesan: "Deskripsi 10–500 karakter." }` | Deskripsi di luar rentang |
+| `{ ok: false, pesan: "Kategori tidak dikenal." }` | `kategoriKode` bukan salah satu dari 8 kode |
+| `{ ok: false, pesan: "Keparahan harus 1–5." }` | Bukan bilangan bulat 1 sampai 5 |
+| `{ ok: false, pesan: "Aduan yang dipilih tidak valid." }` | `dukungAduanId` bukan uuid |
+| `{ ok: false, pesan }` dari `validasiFoto` | "Foto wajib diunggah.", "Ukuran foto maksimal 2 MB.", "Foto harus berformat JPEG atau WebP." |
+| `{ ok: false, pesan }` alasan AI | AI menilai foto tidak relevan saat dianalisis ulang (juga pada jalur dukung). `pesan` = alasan AI, atau "Foto tidak menunjukkan kerusakan fasilitas umum." bila AI tidak menulis alasan. Foto dihapus |
+| `{ ok: false, pesan: "Gagal menyimpan foto. Coba lagi." }` | Penyimpanan foto ke storage gagal |
+| `{ ok: false, pesan: "Aduan ini sudah tidak menerima dukungan." }` | Aduan yang didukung sudah ditolak, selesai, atau tidak ada. Foto dihapus |
+| `{ ok: false, pesan: "Lokasi Anda terlalu jauh dari aduan ini." }` | Titik di luar radius duplikat dari aduan |
+| `{ ok: false, pesan: "Anda sudah melaporkan aduan ini." }` | Warga sudah punya laporan pada aduan itu |
+
+Error tak terduga (misalnya database mati) dilempar sebagai exception setelah foto dihapus. Setelah sukses yang membuat atau mengubah aduan, action memanggil `revalidateTag("aduan-publik", "max")`.
+
+- **Contoh:**
+
+```tsx
+"use client";
+import { useActionState } from "react";
+import { kirimLaporan } from "@/app/warga/lapor/actions";
+
+export function FormLapor({ dariAi }: { dariAi: boolean }) {
+  const [hasil, kirim, proses] = useActionState(kirimLaporan, null);
+  return (
+    <form action={kirim}>
+      <input type="file" name="foto" accept="image/jpeg,image/webp" required />
+      <input type="hidden" name="lat" value="-7.0074" />
+      <input type="hidden" name="lng" value="110.4237" />
+      <input name="alamat" />
+      <textarea name="deskripsi" minLength={10} maxLength={500} required />
+      <select name="kategoriKode"><option value="jalan_jembatan">Jalan dan jembatan</option></select>
+      <input type="number" name="keparahan" min={1} max={5} defaultValue={3} />
+      <input type="hidden" name="dariAi" value={String(dariAi)} />
+      <button disabled={proses}>Kirim</button>
+      {hasil?.ok === false && <p role="alert">{hasil.pesan}</p>}
+      {hasil?.ok === true && (
+        <p>{hasil.menungguAi ? "Laporan diterima, menunggu verifikasi otomatis." : `Aduan ${hasil.aduanKode}`}</p>
+      )}
+    </form>
+  );
+}
+```
+
+Catatan: input file tidak bisa diisi ulang setelah action selesai; simpan `File` di state klien bila foto perlu dikirim ulang.
+
+### `prosesLaporanMenungguAi(limit, deps)` dan route cron: internal
+
+- **Lokasi:** `@/server/lapor/proses-ai` dan `GET /api/cron/proses-ai`. Bukan untuk frontend.
+- `prosesLaporanMenungguAi` memproses laporan `menunggu_ai` (terlama dulu): unduh foto (`unduhFotoLaporan`), analisis, lalu `jadikanAduanDariLaporan`. Berhenti di laporan pertama yang tertunda karena `kuota` atau `tanpa_kunci` (dihitung `tertunda`). Kegagalan `format`/`error` dan error tak terduga dihitung `gagal`, loop lanjut ke laporan berikutnya, dan `percobaan_ai` bertambah; pada percobaan ke-3 laporan ditolak dengan alasan "Foto tidak dapat dianalisis otomatis. Silakan kirim ulang laporan dengan foto lain." (dihitung `diproses` dan `ditolak`). Mengembalikan `{ diproses, jadiAduan, ditolak, tertunda, gagal }`. Bila run lain sedang berjalan (kunci advisory), mengembalikan semua `0` tanpa memanggil AI.
+- Route: header `Authorization: Bearer ${CRON_SECRET}` wajib.
+
+| Status | Kapan |
+|---|---|
+| `503` | `CRON_SECRET` tidak diset atau kosong |
+| `401` | Header tidak ada atau salah |
+| `200` | JSON `{ diproses, jadiAduan, ditolak, tertunda, gagal }`. Memicu `revalidateTag("aduan-publik", "max")` bila `jadiAduan > 0` |
+
+Cara memicu: lihat [panduan-setup.md](panduan-setup.md#memicu-cron-proses-ai).
+
+---
+
 ## Domain
 
 Status: **Tersedia** (`@/domain/*`). Semua fungsi di bagian ini murni, tanpa akses database, sehingga aman dipakai di komponen client.
@@ -311,6 +716,7 @@ Status: **Tersedia** (`@/domain/*`). Semua fungsi di bagian ini murni, tanpa aks
 | `formatKodeAduan(n)` | `number` | `"ADH-000123"` | Dipakai backend |
 | `formatKodeLaporan(tahun, n)` | `number, number` | `"ADU-2026-0391"` | Dipakai backend |
 | `STATUS_ADUAN` | – | daftar semua status | Isi dropdown filter |
+| `KODE_KATEGORI` (`@/domain/kategori`) | – | tuple 8 kode: `jalan_jembatan`, `drainase`, `trotoar`, `lampu_penerangan`, `rambu_marka`, `pohon_taman`, `halte`, `taman_bermain` (tipe `KodeKategori`) | Validasi dan pilihan kategori |
 
 Batas tingkat prioritas: Kritis ≥ 80, Tinggi ≥ 60, Sedang ≥ 40, Rendah < 40.
 
@@ -348,7 +754,6 @@ Fungsi berikut belum dibuat. Kontraknya ditulis di sini saat sub-rencananya dike
 
 | Fitur | Sub-rencana |
 |---|---|
-| Lapor (foto + GPS), analisis AI, cek duplikat, "Saya juga mengalami", Laporanku | 02 |
 | Admin: laporan masuk, gabung duplikat, disposisi. Operator: terima & tugaskan, kembalikan, tim petugas, perpanjangan | 03 |
 | Petugas: daftar dan peta tugas, unggah bukti, hasil cek | 04 |
 | Tanggapan warga, buka kembali otomatis, verifikasi bukti, keberatan, banding | 05 |

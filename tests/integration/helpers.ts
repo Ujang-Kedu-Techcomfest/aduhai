@@ -3,7 +3,7 @@ import postgres from "postgres";
 import { createClient } from "@supabase/supabase-js";
 import { inArray, sql } from "drizzle-orm";
 import * as schema from "@/db/schema";
-import { aduan } from "@/db/schema";
+import { aduan, laporan } from "@/db/schema";
 
 const client = postgres(process.env.DATABASE_URL!, { prepare: false, max: 2 });
 
@@ -37,6 +37,13 @@ export function adminAuthClient() {
  */
 export async function hapusAduanUji(kodes: string[]) {
   if (kodes.length === 0) return;
+  // laporan merujuk aduan; hapus dulu.
+  await testDb.execute(
+    sql`delete from laporan where aduan_id in (select id from aduan where kode in (${sql.join(
+      kodes.map((k) => sql`${k}`),
+      sql`, `,
+    )}))`,
+  );
   await testDb.transaction(async (tx) => {
     await tx.execute(sql`alter table riwayat_status disable trigger riwayat_status_append_only`);
     await tx.execute(
@@ -48,4 +55,10 @@ export async function hapusAduanUji(kodes: string[]) {
     await tx.execute(sql`alter table riwayat_status enable trigger riwayat_status_append_only`);
   });
   await testDb.delete(aduan).where(inArray(aduan.kode, kodes));
+}
+
+/** Hapus laporan uji berdasarkan kode laporan. */
+export async function hapusLaporanUji(kodes: string[]) {
+  if (kodes.length === 0) return;
+  await testDb.delete(laporan).where(inArray(laporan.kode, kodes));
 }

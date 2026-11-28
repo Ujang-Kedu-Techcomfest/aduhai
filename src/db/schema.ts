@@ -188,16 +188,23 @@ export const laporan = pgTable(
     peran: peranLaporan("peran").notNull(),
     fotoPath: text("foto_path").notNull(),
     lokasi: titik().notNull(),
+    alamat: text("alamat"),
     deskripsi: text("deskripsi"),
+    // Pilihan warga (bisa hasil edit dari saran AI); null untuk data lama.
+    kategoriId: uuid("kategori_id").references(() => kategori.id),
+    keparahan: smallint("keparahan"),
     hasilAi: jsonb("hasil_ai"),
     statusLaporan: statusLaporan("status_laporan").notNull().default("menunggu_ai"),
     alasanTolak: text("alasan_tolak"),
+    // Jumlah percobaan analisis AI cron yang gagal (format/error); 3 = ditolak otomatis.
+    percobaanAi: smallint("percobaan_ai").notNull().default(0),
     dibuatPada: waktu("dibuat_pada"),
   },
   (t) => [
     index("laporan_lokasi_gist").using("gist", t.lokasi),
     index("laporan_pelapor_id_idx").on(t.pelaporId),
     index("laporan_aduan_id_idx").on(t.aduanId),
+    check("laporan_keparahan_1_5", sql`${t.keparahan} between 1 and 5`),
   ],
 ).enableRLS();
 

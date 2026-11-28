@@ -1,0 +1,1 @@
+ALTER TABLE "laporan" ADD COLUMN "percobaan_ai" smallint DEFAULT 0 NOT NULL;

@@ -1,0 +1,73 @@
+import { describe, expect, it, vi } from "vitest";
+import { KODE_KATEGORI } from "@/domain/kategori";
+import type { FotoValid } from "@/server/foto";
+import { analisisFotoLaporan, type GenerateFn } from "./analisis-laporan";
+
+const foto: FotoValid = { data: new Uint8Array([0xff, 0xd8, 0xff]), mimeType: "image/jpeg" };
+
+const valid = {
+  relevan: true,
+  alasanTolak: null,
+  kategoriKode: "jalan_jembatan",
+  jenisKerusakan: "Lubang di jalan",
+  keparahan: 4,
+  deskripsi: "Terdapat lubang besar di badan jalan.",
+};
+
+const balas = (obj: unknown): GenerateFn => vi.fn(async () => (typeof obj === "string" ? obj : JSON.stringify(obj)));
+const gagal = (e: unknown): GenerateFn => vi.fn(async () => { throw e; });
+const jalankan = (generate: GenerateFn) => analisisFotoLaporan(foto, { generate, model: "m" });
+
+describe("analisisFotoLaporan", () => {
+  it("JSON valid -> ok", async () => {
+    expect(await jalankan(balas(valid))).toEqual({ status: "ok", hasil: valid });
+  });
+  it("relevan=false dengan alasanTolak tetap ok", async () => {
+    const h = { ...valid, relevan: false, alasanTolak: "Foto buram." };
+    expect(await jalankan(balas(h))).toEqual({ status: "ok", hasil: h });
+  });
+  it("kategori tidak dikenal -> format", async () => {
+    expect(await jalankan(balas({ ...valid, kategoriKode: "jembatan_gantung" }))).toEqual({ status: "tidak_tersedia", alasan: "format" });
+  });
+  it("keparahan 7 -> format", async () => {
+    expect(await jalankan(balas({ ...valid, keparahan: 7 }))).toEqual({ status: "tidak_tersedia", alasan: "format" });
+  });
+  it("bukan JSON -> format", async () => {
+    expect(await jalankan(balas("bukan json"))).toEqual({ status: "tidak_tersedia", alasan: "format" });
+  });
+  it("status 429 -> kuota", async () => {
+    expect(await jalankan(gagal({ status: 429 }))).toEqual({ status: "tidak_tersedia", alasan: "kuota" });
+  });
+  it("RESOURCE_EXHAUSTED -> kuota", async () => {
+    expect(await jalankan(gagal(new Error("RESOURCE_EXHAUSTED")))).toEqual({ status: "tidak_tersedia", alasan: "kuota" });
+  });
+  it("error lain -> error", async () => {
+    expect(await jalankan(gagal(new Error("boom")))).toEqual({ status: "tidak_tersedia", alasan: "error" });
+  });
+  it("tanpa kunci (kosong/spasi) -> tanpa_kunci, generate tidak dipanggil", async () => {
+    for (const apiKey of [undefined, "", "  "]) {
+      const generate = balas(valid);
+      const r = await analisisFotoLaporan(foto, { generate, apiKey });
+      expect(r).toEqual({ status: "tidak_tersedia", alasan: "tanpa_kunci" });
+      expect(generate).not.toHaveBeenCalled();
+    }
+  });
+  it("mengirim jsonSchema dengan enum 8 kategori, model, foto, dan prompt", async () => {
+    const generate = vi.fn<GenerateFn>(async () => JSON.stringify(valid));
+    await analisisFotoLaporan(foto, { generate, model: "model-uji" });
+    const arg = generate.mock.calls[0][0];
+    expect(arg.model).toBe("model-uji");
+    expect(arg.foto).toBe(foto);
+    expect(arg.prompt).toContain("relevan");
+    const json = JSON.stringify(arg.jsonSchema);
+    for (const k of KODE_KATEGORI) expect(json).toContain(`"${k}"`);
+    expect(json).toContain('"enum"');
+    expect(json).not.toContain("$schema");
+  });
+  it("console.warn sekali saat gagal", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    await jalankan(gagal(new Error("boom")));
+    expect(warn).toHaveBeenCalledTimes(1);
+    warn.mockRestore();
+  });
+});

@@ -26,6 +26,8 @@ Isi `.env.local` dengan nilai dari `supabase status`:
 | `SUPABASE_SECRET_KEY` | Secret key. Hanya untuk server dan seed |
 | `DATABASE_URL` | `postgresql://postgres:postgres@127.0.0.1:54322/postgres` |
 | `GEMINI_API_KEY` | Dari Google AI Studio |
+| `GEMINI_MODEL` | Model Gemini untuk analisis foto. Opsional, bawaan `gemini-3.5-flash` |
+| `CRON_SECRET` | Rahasia untuk endpoint cron (header `Authorization: Bearer ...`). Opsional di lokal, wajib di produksi |
 | `DEMO_LOGIN_ENABLED` | `true` untuk menampilkan tombol login cepat |
 | `DEMO_PASSWORD` | Password akun demo. Opsional di lokal (bawaan `aduhai-demo-2026`), wajib kuat untuk database cloud |
 
@@ -58,6 +60,19 @@ Supabase Studio lokal ada di `http://127.0.0.1:54323`.
 
 Catatan build: `npm run build` memerlukan `DATABASE_URL` yang bisa dijangkau karena halaman `/` melakukan prerender data publik. Lokal: Supabase harus menyala. Di Vercel: env build harus mengarah ke database cloud.
 
+## Memicu cron proses AI
+
+Laporan yang tersimpan saat AI tidak tersedia (kuota habis atau tanpa kunci) diproses ulang oleh route `GET /api/cron/proses-ai`, maksimal 10 laporan per panggilan. Wajib header `Authorization: Bearer $CRON_SECRET`; tanpa `CRON_SECRET` di env (atau kosong) route menjawab `503`, header salah `401`.
+
+```bash
+curl -H "Authorization: Bearer $CRON_SECRET" http://localhost:3000/api/cron/proses-ai
+# {"diproses":2,"jadiAduan":1,"ditolak":1,"tertunda":0,"gagal":0}
+```
+
+`gagal` menghitung laporan yang gagal dianalisis (`format`/`error` Gemini atau error tak terduga; lihat log server). Tiap kegagalan menambah `percobaan_ai`; di percobaan ke-3 laporan ditolak otomatis (dihitung `ditolak`). Laporan dengan foto hilang atau rusak ditolak otomatis dengan alasan "Foto laporan tidak dapat dibaca.", dihitung di `ditolak`.
+
+Penjadwalan dipasang saat deploy (lihat bagian Deploy: Vercel Hobby hanya sekali sehari, pakai penjadwal eksternal). Panggilan yang tumpang tindih aman: run kedua dilewati.
+
 ## Mengubah skema database
 
 1. Ubah `src/db/schema.ts`.
@@ -74,4 +89,6 @@ Migrasi hanya diterapkan lewat Supabase CLI: `npx supabase db reset` (lokal) ata
 3. Isi environment variable di Vercel. Untuk `DATABASE_URL`, pakai connection string **Transaction pooler** (port 6543).
 4. Set `DEMO_PASSWORD` yang kuat sebelum seed ke database cloud. Password bawaan (`aduhai-demo-2026`) tercatat di repo, dan `scripts/seed.ts` menolak berjalan ke Supabase non-lokal jika `DEMO_PASSWORD` kosong atau masih bawaan. `DEMO_LOGIN_ENABLED=false` hanya menyembunyikan tombol login cepat; akun demo tetap ada dan bisa login lewat email/password.
 5. Env build di Vercel harus mengarah ke database cloud: `npm run build` melakukan prerender halaman `/` yang membaca data publik.
-6. Setelah deploy, ukur performa sesuai [performa.md](performa.md) dan catat hasilnya.
+6. **Konfirmasi email:** Supabase cloud mengaktifkan "Confirm email" secara bawaan dengan SMTP bawaan yang sangat terbatas. Untuk demo, matikan di Authentication → Sign In / Providers → Email → Confirm email; `daftar` lalu langsung redirect ke `/warga`. Alternatifnya, pasang SMTP kustom.
+7. **Cron proses AI:** Vercel Hobby hanya menjalankan cron paling banyak sekali sehari. Gunakan penjadwal eksternal (misalnya cron-job.org) atau Supabase `pg_cron` + `pg_net` untuk memanggil `GET /api/cron/proses-ai` tiap 5 menit dengan header `Authorization: Bearer $CRON_SECRET`.
+8. Setelah deploy, ukur performa sesuai [performa.md](performa.md) dan catat hasilnya.
