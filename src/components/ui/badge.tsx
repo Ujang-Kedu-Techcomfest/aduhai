@@ -1,0 +1,112 @@
+import * as React from "react";
+import type { StatusAduan } from "@/domain/status";
+import { tingkatPrioritas, type TingkatPrioritas } from "@/domain/prioritas";
+import { getTampilanStatus, type VarianStatus } from "@/lib/status-tampilan";
+import { cn } from "@/lib/cn";
+
+export type BadgeTone = VarianStatus | "attention" | "netral";
+
+const TONE_CLASSES: Record<BadgeTone, string> = {
+  sukses: "bg-status-sukses-bg text-status-sukses-fg",
+  menunggu: "bg-status-menunggu-bg text-status-menunggu-fg",
+  info: "bg-status-info-bg text-status-info-fg",
+  dikerjakan: "bg-status-dikerjakan-bg text-status-dikerjakan-fg",
+  bahaya: "bg-status-bahaya-bg text-status-bahaya-fg",
+  eskalasi: "bg-status-eskalasi-bg text-status-eskalasi-fg",
+  attention:
+    "bg-attention-bg text-attention-fg border border-attention-border",
+  netral: "bg-subtle text-fg-muted-strong",
+};
+
+export interface BadgeProps extends React.HTMLAttributes<HTMLSpanElement> {
+  tone?: BadgeTone;
+}
+
+/** Pill badge dasar (±24px, teks 12px) sesuai DESIGN.md §3. */
+export function Badge({
+  className,
+  tone = "netral",
+  ...props
+}: BadgeProps) {
+  return (
+    <span
+      className={cn(
+        "inline-flex h-6 items-center gap-1.5 rounded-full px-2.5 text-[12px] font-medium leading-none whitespace-nowrap",
+        TONE_CLASSES[tone],
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
+/** Badge status aduan menggunakan pemetaan resmi di src/lib/status-tampilan.ts. */
+export function StatusBadge({
+  status,
+  className,
+}: {
+  status: StatusAduan;
+  className?: string;
+}) {
+  const { label, varian } = getTampilanStatus(status);
+  return (
+    <Badge tone={varian} className={className}>
+      {label}
+    </Badge>
+  );
+}
+
+const KONFIG_PRIORITAS: Record<
+  TingkatPrioritas,
+  { label: string; classes: string }
+> = {
+  kritis: {
+    label: "Kritis",
+    classes: "bg-prioritas-kritis-bg text-prioritas-kritis-fg",
+  },
+  tinggi: {
+    label: "Tinggi",
+    classes: "bg-prioritas-tinggi-bg text-prioritas-tinggi-fg",
+  },
+  sedang: {
+    label: "Sedang",
+    classes: "bg-prioritas-sedang-bg text-prioritas-sedang-fg",
+  },
+  rendah: {
+    label: "Rendah",
+    classes: "bg-prioritas-rendah-bg text-prioritas-rendah-fg",
+  },
+};
+
+/**
+ * Badge skor prioritas dalam format "Kritis · 91/100" atau
+ * "Prioritas Kritis · 91/100" (tanpa %, sesuai DESIGN.md §9).
+ */
+export function PrioritasBadge({
+  skor,
+  awalan = false,
+  className,
+}: {
+  skor: number;
+  awalan?: boolean;
+  className?: string;
+}) {
+  const tingkat = tingkatPrioritas(skor);
+  const { label, classes } = KONFIG_PRIORITAS[tingkat];
+  const nilai = Math.round(skor);
+  const teks = awalan
+    ? `Prioritas ${label} · ${nilai}/100`
+    : `${label} · ${nilai}/100`;
+
+  return (
+    <span
+      className={cn(
+        "inline-flex h-6 items-center rounded-full px-2.5 text-[12px] font-semibold leading-none tabular-nums whitespace-nowrap",
+        classes,
+        className,
+      )}
+    >
+      {teks}
+    </span>
+  );
+}
