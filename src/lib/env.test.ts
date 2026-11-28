@@ -18,8 +18,8 @@ describe("parseServerEnv", () => {
   it("menolak DATABASE_URL kosong dengan pesan yang menyebut nama variabel", () => {
     expect(() => parseServerEnv({ ...valid, DATABASE_URL: undefined })).toThrow(/DATABASE_URL/);
   });
-  it("GEMINI_MODEL default gemini-flash-latest dan bisa diganti", () => {
-    expect(parseServerEnv(valid).GEMINI_MODEL).toBe("gemini-flash-latest");
+  it("GEMINI_MODEL default gemini-3.5-flash dan bisa diganti", () => {
+    expect(parseServerEnv(valid).GEMINI_MODEL).toBe("gemini-3.5-flash");
     expect(parseServerEnv({ ...valid, GEMINI_MODEL: "x" }).GEMINI_MODEL).toBe("x");
   });
   it("CRON_SECRET opsional", () => {
@@ -34,7 +34,7 @@ describe("parseServerEnv", () => {
       CRON_SECRET: "",
       DEMO_LOGIN_ENABLED: "",
     });
-    expect(e.GEMINI_MODEL).toBe("gemini-flash-latest");
+    expect(e.GEMINI_MODEL).toBe("gemini-3.5-flash");
     expect(e.GEMINI_API_KEY).toBeUndefined();
     expect(e.CRON_SECRET).toBeUndefined();
     expect(e.DEMO_LOGIN_ENABLED).toBe(false);

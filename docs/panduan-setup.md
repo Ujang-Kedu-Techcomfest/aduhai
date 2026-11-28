@@ -26,7 +26,7 @@ Isi `.env.local` dengan nilai dari `supabase status`:
 | `SUPABASE_SECRET_KEY` | Secret key. Hanya untuk server dan seed |
 | `DATABASE_URL` | `postgresql://postgres:postgres@127.0.0.1:54322/postgres` |
 | `GEMINI_API_KEY` | Dari Google AI Studio |
-| `GEMINI_MODEL` | Model Gemini untuk analisis foto. Opsional, bawaan `gemini-flash-latest` |
+| `GEMINI_MODEL` | Model Gemini untuk analisis foto. Opsional, bawaan `gemini-3.5-flash` |
 | `CRON_SECRET` | Rahasia untuk endpoint cron (header `Authorization: Bearer ...`). Opsional di lokal, wajib di produksi |
 | `DEMO_LOGIN_ENABLED` | `true` untuk menampilkan tombol login cepat |
 | `DEMO_PASSWORD` | Password akun demo. Opsional di lokal (bawaan `aduhai-demo-2026`), wajib kuat untuk database cloud |

@@ -454,7 +454,7 @@ Nilai `alasan` pada `tidak_tersedia`:
 | `error` | Kegagalan lain saat memanggil Gemini (jaringan, 5xx, dll.) |
 | `format` | Balasan bukan JSON atau tidak lolos validasi skema (mis. kategori di luar 8 kode, keparahan di luar 1-5) |
 
-Setiap kegagalan dicatat satu kali dengan `console.warn` tanpa isi foto. Model dibaca dari `GEMINI_MODEL` (bawaan `gemini-flash-latest`).
+Setiap kegagalan dicatat satu kali dengan `console.warn` tanpa isi foto. Model dibaca dari `GEMINI_MODEL` (bawaan `gemini-3.5-flash`).
 
 ## Laporan (DAL)
 
