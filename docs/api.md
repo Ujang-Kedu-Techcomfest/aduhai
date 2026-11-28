@@ -11,9 +11,10 @@ Frontend dan backend ADUHAI ada di satu project Next.js, jadi tidak ada REST API
 5. [Auth](#auth)
 6. [Aduan](#aduan)
 7. [Data publik](#data-publik)
-8. [Domain (aman dipakai di komponen client)](#domain)
-9. [Daftar status aduan](#daftar-status-aduan)
-10. [Belum tersedia](#belum-tersedia)
+8. [Foto](#foto)
+9. [Domain (aman dipakai di komponen client)](#domain)
+10. [Daftar status aduan](#daftar-status-aduan)
+11. [Belum tersedia](#belum-tersedia)
 
 ## Tiga jenis fungsi
 
@@ -294,6 +295,48 @@ type AduanPublik = {
 
 - Aduan berstatus `ditolak` tidak ikut. Urutannya dari yang terbaru. Tidak ada identitas pelapor atau petugas, dan tidak ada `id`.
 - Hasilnya di-cache beberapa menit (tag `aduan-publik`), jadi tidak perlu login dan tidak perlu `requireRole`.
+
+---
+
+## Foto
+
+Status: **Tersedia** (`@/server/foto`, hanya kode server).
+
+**Tugas frontend sebelum unggah:** kompres foto ke **2 MB atau kurang** (JPEG atau WebP) dan **buramkan wajah** di foto. Server hanya memvalidasi, tidak mengompres dan tidak memburamkan.
+
+### `validasiFoto(file)`: validasi foto dari form
+
+- **Lokasi:** `src/server/foto.ts`. Dipanggil dari server action (misalnya `kirimLaporan`), bukan dari komponen client.
+- **Input:**
+
+| Field | Tipe | Aturan |
+|---|---|---|
+| `file` | `File \| null` | Dari `formData.get("foto")`. Boleh `null`. |
+
+- Format dicek dari isi file (magic bytes), bukan nama atau `file.type`: JPEG diawali `FF D8 FF`, WebP berisi `RIFF` dan `WEBP`. PNG yang diberi nama `.jpg` ditolak.
+- **Hasil:**
+
+| Hasil | Kapan |
+|---|---|
+| `{ ok: true, foto: { data: Uint8Array, mimeType: "image/jpeg" \| "image/webp" } }` | Foto sah. `mimeType` diambil dari isi file. |
+| `{ ok: false, pesan: "Foto wajib diunggah." }` | `file` `null` atau 0 byte |
+| `{ ok: false, pesan: "Ukuran foto maksimal 2 MB." }` | Lebih dari 2 MB (2 MB pas masih diterima) |
+| `{ ok: false, pesan: "Foto harus berformat JPEG atau WebP." }` | Isi file bukan JPEG atau WebP |
+
+- **Contoh:**
+
+```ts
+const hasil = await validasiFoto(formData.get("foto") as File | null);
+if (!hasil.ok) return { ok: false, pesan: hasil.pesan };
+const path = await simpanFotoLaporan(sesi.id, hasil.foto);
+```
+
+### `simpanFotoLaporan` dan `hapusFotoLaporan`: internal server
+
+Dipakai oleh `kirimLaporan` (sub-rencana 02), tidak dipanggil frontend.
+
+- `simpanFotoLaporan(userId, foto): Promise<string>` menyimpan ke bucket privat `laporan` di path `${userId}/${uuid}.jpg|webp` dan mengembalikan path. Melempar error jika upload gagal.
+- `hapusFotoLaporan(path): Promise<void>` menghapus foto, untuk membatalkan jika penyimpanan laporan gagal. Melempar error jika gagal.
 
 ---
 
