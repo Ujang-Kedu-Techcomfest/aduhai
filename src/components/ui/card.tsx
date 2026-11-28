@@ -22,7 +22,7 @@ export function Card({
         variant === "subtle" &&
           "rounded-card border border-border bg-subtle",
         variant === "welcome" &&
-          "rounded-large bg-gradient-to-br from-[#14386F] to-[#0A1F40] text-fg-inverse shadow-card",
+          "rounded-large bg-gradient-to-br from-brand-hover to-brand-dark text-fg-inverse shadow-card",
         className,
       )}
       {...props}

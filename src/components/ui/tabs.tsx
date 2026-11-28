@@ -29,7 +29,7 @@ export function FilterTabs({
 }) {
   return (
     <div
-      role="tablist"
+      role="group"
       aria-label={labelAria}
       className={cn("flex flex-wrap items-center gap-2", className)}
     >
@@ -39,8 +39,7 @@ export function FilterTabs({
           <button
             key={item.id}
             type="button"
-            role="tab"
-            aria-selected={isAktif}
+            aria-pressed={isAktif}
             onClick={() => onUbah?.(item.id)}
             className={cn(
               "inline-flex h-10 cursor-pointer items-center gap-2 rounded-full px-3.5 text-[13px] font-medium transition-colors whitespace-nowrap",

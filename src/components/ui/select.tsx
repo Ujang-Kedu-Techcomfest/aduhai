@@ -24,6 +24,7 @@ export interface SelectProps {
   hasError?: boolean;
   className?: string;
   children?: React.ReactNode;
+  "aria-describedby"?: string;
 }
 
 function ekstrakOpsiDariChildren(children: React.ReactNode): OpsiSelect[] {
@@ -65,6 +66,7 @@ export function Select({
   hasError = false,
   className,
   children,
+  "aria-describedby": ariaDescribedBy,
 }: SelectProps) {
   const daftarOpsi = React.useMemo(
     () => options ?? ekstrakOpsiDariChildren(children),
@@ -79,6 +81,7 @@ export function Select({
   const [indeksFokus, setIndeksFokus] = React.useState<number>(-1);
 
   const wadahRef = React.useRef<HTMLDivElement>(null);
+  const tombolRef = React.useRef<HTMLButtonElement>(null);
   const listboxId = React.useId();
 
   const opsiTerpilih = daftarOpsi.find((o) => o.value === nilaiAktif);
@@ -109,6 +112,10 @@ export function Select({
 
   function handleKeyDown(e: React.KeyboardEvent<HTMLButtonElement>) {
     if (disabled) return;
+    if (e.key === "Tab") {
+      setTerbuka(false);
+      return;
+    }
     if (e.key === "Escape") {
       setTerbuka(false);
       return;
@@ -141,15 +148,21 @@ export function Select({
   return (
     <div ref={wadahRef} className={cn("relative w-full", className)}>
       {name && (
+        // Bukan type="hidden": input hidden dilewati validasi `required` browser.
         <input
-          type="hidden"
+          tabIndex={-1}
+          aria-hidden="true"
           name={name}
           value={nilaiAktif}
           required={required}
+          onChange={() => {}}
+          onFocus={() => tombolRef.current?.focus()}
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-px opacity-0"
         />
       )}
 
       <button
+        ref={tombolRef}
         id={id}
         type="button"
         role="combobox"
@@ -157,7 +170,14 @@ export function Select({
         aria-controls={listboxId}
         aria-haspopup="listbox"
         aria-invalid={hasError || undefined}
+        aria-describedby={ariaDescribedBy}
+        aria-activedescendant={
+          terbuka && indeksFokus >= 0 ? `${listboxId}-${indeksFokus}` : undefined
+        }
         disabled={disabled}
+        onBlur={(e) => {
+          if (!wadahRef.current?.contains(e.relatedTarget as Node)) setTerbuka(false);
+        }}
         onClick={() => {
           if (disabled) return;
           setTerbuka((v) => !v);
@@ -209,10 +229,12 @@ export function Select({
             return (
               <li
                 key={opsi.value}
+                id={`${listboxId}-${idx}`}
                 role="option"
                 aria-selected={terpilih}
                 aria-disabled={opsi.disabled || undefined}
                 onMouseEnter={() => setIndeksFokus(idx)}
+                onMouseDown={(e) => e.preventDefault()}
                 onClick={() => pilih(opsi)}
                 className={cn(
                   "flex cursor-pointer items-center justify-between gap-2 rounded-[6px] px-3 py-2 text-[14px] transition-colors",

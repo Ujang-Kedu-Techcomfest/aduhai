@@ -68,6 +68,13 @@ export function FormField({
   children: React.ReactNode;
   className?: string;
 }) {
+  // Tautkan pesan error/hint ke kontrol agar dibacakan screen reader.
+  const idKeterangan = error || hint ? `${htmlFor}-keterangan` : undefined;
+  const kontrol =
+    idKeterangan && React.isValidElement<{ "aria-describedby"?: string }>(children)
+      ? React.cloneElement(children, { "aria-describedby": idKeterangan })
+      : children;
+
   return (
     <div className={cn("flex flex-col gap-1.5", className)}>
       <label htmlFor={htmlFor} className="text-[13px] font-medium text-fg">
@@ -78,9 +85,10 @@ export function FormField({
           </span>
         )}
       </label>
-      {children}
+      {kontrol}
       {error ? (
         <p
+          id={idKeterangan}
           role="alert"
           className="flex items-center gap-1.5 text-[12px] font-medium text-status-bahaya-fg"
         >
@@ -92,7 +100,7 @@ export function FormField({
           <span>{error}</span>
         </p>
       ) : hint ? (
-        <p className="text-[12px] text-fg-muted">{hint}</p>
+        <p id={idKeterangan} className="text-[12px] text-fg-muted">{hint}</p>
       ) : null}
     </div>
   );

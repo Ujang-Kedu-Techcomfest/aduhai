@@ -40,6 +40,7 @@ export function LencanaOpd({
 
   return (
     <span
+      role="img"
       aria-label={`Lencana ${kode}`}
       className={cn(
         "inline-flex shrink-0 items-center justify-center rounded-full bg-gradient-to-br font-bold tracking-tight text-fg-inverse select-none",

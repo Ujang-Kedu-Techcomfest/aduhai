@@ -18,7 +18,7 @@ const VARIANT_CLASSES: Record<ButtonVariant, string> = {
   sekunder:
     "bg-card text-fg border border-border-control hover:bg-subtle active:bg-border",
   bahaya:
-    "bg-status-eskalasi-bg text-fg-inverse hover:bg-[#991B1B] active:bg-[#7F1D1D] border border-transparent",
+    "bg-status-eskalasi-bg text-fg-inverse hover:bg-bahaya-hover active:bg-bahaya-active border border-transparent",
   ghost:
     "bg-transparent text-fg hover:bg-subtle active:bg-border border border-transparent",
 };

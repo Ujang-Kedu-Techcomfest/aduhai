@@ -2,7 +2,7 @@
 
 @theme {
   /* Font (DESIGN.md §2.2) */
-  --font-sans: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
 
   /* Skala teks (DESIGN.md §2.2: 28/26/20/16/14/13/12/11) */
   --text-page-title: 1.75rem;
@@ -19,6 +19,8 @@
   --color-brand-hover: #14386f;
   --color-brand-dark: #0a1f40;
   --color-brand-soft: #e8eef7;
+  --color-bahaya-hover: #991b1b;
+  --color-bahaya-active: #7f1d1d;
   --color-selection-bg: #eaf1fb;
   --color-selection-border: #9db8e3;
 
