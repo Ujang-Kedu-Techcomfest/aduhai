@@ -66,8 +66,10 @@ Laporan yang tersimpan saat AI tidak tersedia (kuota habis atau tanpa kunci) dip
 
 ```bash
 curl -H "Authorization: Bearer $CRON_SECRET" http://localhost:3000/api/cron/proses-ai
-# {"diproses":2,"jadiAduan":1,"ditolak":1,"tertunda":0}
+# {"diproses":2,"jadiAduan":1,"ditolak":1,"tertunda":0,"gagal":0}
 ```
+
+`gagal` menghitung laporan yang error tak terduga (dicoba lagi di run berikutnya, lihat log server). Laporan dengan foto hilang atau rusak ditolak otomatis dengan alasan "Foto laporan tidak dapat dibaca.", dihitung di `ditolak`.
 
 Penjadwalan (misalnya Vercel Cron atau penjadwal eksternal) dipasang saat deploy. Panggilan yang tumpang tindih aman: run kedua dilewati.
 

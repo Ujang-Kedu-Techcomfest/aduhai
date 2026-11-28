@@ -395,7 +395,7 @@ Dipakai oleh `kirimLaporan`, tidak dipanggil frontend.
 
 ### `unduhFotoLaporan(path)`: internal (cron)
 
-`unduhFotoLaporan(path): Promise<FotoValid>` mengunduh foto dari bucket `laporan`; `mimeType` ditentukan dari isi file (magic bytes). Melempar error jika unduhan gagal atau isinya bukan JPEG atau WebP. Hanya dipakai cron `prosesLaporanMenungguAi`, tidak dipanggil frontend.
+`unduhFotoLaporan(path): Promise<FotoValid>` mengunduh foto dari bucket `laporan`; `mimeType` ditentukan dari isi file (magic bytes). Melempar error jika unduhan gagal atau isinya bukan JPEG atau WebP. Melempar `FotoTidakDapatDibacaError` bila foto tidak ada atau bukan JPEG/WebP. Hanya dipakai cron `prosesLaporanMenungguAi`, tidak dipanggil frontend.
 
 ---
 
@@ -456,7 +456,7 @@ Setiap kegagalan dicatat satu kali dengan `console.warn` tanpa isi foto. Model d
 
 ## Laporan (DAL)
 
-Status: **Tersedia** (`@/server/dal/laporan`, `@/server/dal/pengaturan`). **Server-only, internal**: frontend tidak memanggil fungsi ini langsung. Semuanya dipanggil oleh action `kirimLaporan` (lewat `prosesKirimLaporan`) dan cron, yang juga memanggil `revalidateTag("aduan-publik")` setelah aduan dibuat atau skornya berubah.
+Status: **Tersedia** (`@/server/dal/laporan`, `@/server/dal/pengaturan`). **Server-only, internal**: frontend tidak memanggil fungsi ini langsung. Semuanya dipanggil oleh action `kirimLaporan` (lewat `prosesKirimLaporan`) dan cron, yang juga memanggil `revalidateTag("aduan-publik", "max")` setelah aduan dibuat atau skornya berubah.
 
 ### `buatLaporanBaru(sesi, input)`: buat laporan, dan aduan bila AI sudah menilai
 
@@ -551,7 +551,9 @@ Bukan untuk frontend. Dipakai cron (`prosesLaporanMenungguAi`) untuk memproses l
 | `{ aduanKode }` | `hasil.relevan` true: aduan `menunggu_verifikasi` + riwayat dibuat, laporan `jadi_aduan`, `hasil_ai` disimpan. Kategori dan keparahan dari kolom laporan (pilihan warga), bukan dari AI (AI hanya cadangan bila kolom null). Alamat aduan diambil dari `laporan.alamat`. Juga dikembalikan bila laporan sudah punya aduan |
 | `{ ditolak: true }` | `hasil.relevan` false: laporan `ditolak` + `alasan_tolak = hasil.alasanTolak`, atau "Foto tidak menunjukkan kerusakan fasilitas umum." bila AI tidak menulis alasan. Juga dikembalikan bila laporan sudah `ditolak` |
 
-Idempoten: laporan yang sudah tidak `menunggu_ai` tidak diubah. Laporan tidak ada: exception. Pemanggil menjalankan `revalidateTag("aduan-publik")` bila hasilnya `aduanKode`.
+Idempoten: laporan yang sudah tidak `menunggu_ai` tidak diubah. Laporan tidak ada: exception. Pemanggil menjalankan `revalidateTag("aduan-publik", "max")` bila hasilnya `aduanKode`.
+
+`tolakLaporanMenungguAi(laporanId, alasan): Promise<boolean>`: internal (cron). Menolak laporan `menunggu_ai` dengan `alasan`; `false` bila laporan sudah bukan `menunggu_ai` (idempoten).
 
 `denganKunciCronAi(fn)`: internal. Menjalankan `fn` dalam transaksi yang memegang kunci advisory `pg_try_advisory_xact_lock`; mengembalikan `null` tanpa menjalankan `fn` bila run cron lain sedang berjalan.
 
@@ -570,7 +572,7 @@ Mengembalikan `{ radiusDuplikatM: number; bobot: BobotPrioritas }` dari tabel `p
 ```ts
 // Hanya di dalam server action
 const hasil = await buatLaporanBaru(sesi, { ...input, hasilAi });
-if (hasil.aduan) revalidateTag("aduan-publik");
+if (hasil.aduan) revalidateTag("aduan-publik", "max");
 ```
 
 ---
@@ -646,7 +648,7 @@ Dipakai dengan `useActionState`. Pemanggilan tanpa `useActionState` cukup mengir
 | `{ ok: false, pesan: "Lokasi Anda terlalu jauh dari aduan ini." }` | Titik di luar radius duplikat dari aduan |
 | `{ ok: false, pesan: "Anda sudah melaporkan aduan ini." }` | Warga sudah punya laporan pada aduan itu |
 
-Error tak terduga (misalnya database mati) dilempar sebagai exception setelah foto dihapus. Setelah sukses yang membuat atau mengubah aduan, action memanggil `revalidateTag("aduan-publik")`.
+Error tak terduga (misalnya database mati) dilempar sebagai exception setelah foto dihapus. Setelah sukses yang membuat atau mengubah aduan, action memanggil `revalidateTag("aduan-publik", "max")`.
 
 - **Contoh:**
 
@@ -682,14 +684,14 @@ Catatan: input file tidak bisa diisi ulang setelah action selesai; simpan `File`
 ### `prosesLaporanMenungguAi(limit, deps)` dan route cron: internal
 
 - **Lokasi:** `@/server/lapor/proses-ai` dan `GET /api/cron/proses-ai`. Bukan untuk frontend.
-- `prosesLaporanMenungguAi` memproses laporan `menunggu_ai` (terlama dulu): unduh foto (`unduhFotoLaporan`), analisis, lalu `jadikanAduanDariLaporan`. Berhenti di laporan pertama yang AI-nya tidak tersedia (kuota). Mengembalikan `{ diproses, jadiAduan, ditolak, tertunda }`. Bila run lain sedang berjalan (kunci advisory), mengembalikan semua `0` tanpa memanggil AI.
+- `prosesLaporanMenungguAi` memproses laporan `menunggu_ai` (terlama dulu): unduh foto (`unduhFotoLaporan`), analisis, lalu `jadikanAduanDariLaporan`. Berhenti di laporan pertama yang AI-nya tidak tersedia (kuota). Mengembalikan `{ diproses, jadiAduan, ditolak, tertunda, gagal }`. Bila run lain sedang berjalan (kunci advisory), mengembalikan semua `0` tanpa memanggil AI.
 - Route: header `Authorization: Bearer ${CRON_SECRET}` wajib.
 
 | Status | Kapan |
 |---|---|
 | `503` | `CRON_SECRET` tidak diset atau kosong |
 | `401` | Header tidak ada atau salah |
-| `200` | JSON `{ diproses, jadiAduan, ditolak, tertunda }`. Memicu `revalidateTag("aduan-publik")` bila `jadiAduan > 0` |
+| `200` | JSON `{ diproses, jadiAduan, ditolak, tertunda, gagal }`. Memicu `revalidateTag("aduan-publik", "max")` bila `jadiAduan > 0` |
 
 Cara memicu: lihat [panduan-setup.md](panduan-setup.md#memicu-cron-proses-ai).
 

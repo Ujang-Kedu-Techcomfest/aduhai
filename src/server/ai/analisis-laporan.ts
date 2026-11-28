@@ -51,6 +51,8 @@ function bangunJsonSchema(): unknown {
   return schema;
 }
 
+const WAKTU_HABIS_MS = 20_000;
+
 function buatGenerateBawaan(apiKey: string): GenerateFn {
   return async ({ model, foto, prompt, jsonSchema }) => {
     const ai = new GoogleGenAI({ apiKey });
@@ -65,7 +67,12 @@ function buatGenerateBawaan(apiKey: string): GenerateFn {
           ],
         },
       ],
-      config: { responseMimeType: "application/json", responseJsonSchema: jsonSchema },
+      config: {
+        responseMimeType: "application/json",
+        responseJsonSchema: jsonSchema,
+        // Timeout dianggap error (tidak_tersedia) oleh pemanggil.
+        abortSignal: AbortSignal.timeout(WAKTU_HABIS_MS),
+      },
     });
     return response.text ?? "";
   };

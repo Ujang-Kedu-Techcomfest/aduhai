@@ -269,7 +269,7 @@ describe("prosesLaporanMenungguAi dan cron", () => {
     await new Promise((r) => setTimeout(r, 500));
     const analisis2 = vi.fn(async () => tidakTersedia);
     const kedua = await prosesLaporanMenungguAi(50, { analisis: analisis2, unduhFoto: unduhFotoLaporan });
-    expect(kedua).toEqual({ diproses: 0, jadiAduan: 0, ditolak: 0, tertunda: 0 });
+    expect(kedua).toEqual({ diproses: 0, jadiAduan: 0, ditolak: 0, tertunda: 0, gagal: 0 });
     expect(analisis2).not.toHaveBeenCalled();
     lepas();
     await pertama;
@@ -300,6 +300,46 @@ describe("prosesLaporanMenungguAi dan cron", () => {
       statusLaporan: "ditolak",
       alasanTolak: "Foto tidak menunjukkan kerusakan fasilitas umum.",
     });
+  });
+
+  it("foto hilang ditolak, laporan baik tetap jadi aduan, error lain dihitung gagal", async () => {
+    // Bersihkan antrean sisa lebih dulu supaya urutan deterministik.
+    await prosesLaporanMenungguAi(50, { analisis: async () => ok(), unduhFoto: unduhFotoLaporan });
+    const buruk = await kirim(sesi, { lat: -8.1, lng: 112.1 }, async () => tidakTersedia);
+    if (!buruk.ok) throw new Error();
+    const baik = await kirim(sesi, { lat: -8.2, lng: 112.2 }, async () => tidakTersedia);
+    if (!baik.ok) throw new Error();
+    const lb = await fotoLaporan(buruk.laporanKode);
+    await createAdminClient().storage.from("laporan").remove([lb.fotoPath]);
+    const r = await prosesLaporanMenungguAi(50, { analisis: async () => ok(), unduhFoto: unduhFotoLaporan });
+    expect(r).toEqual({ diproses: 2, jadiAduan: 1, ditolak: 1, tertunda: 0, gagal: 0 });
+    expect(await fotoLaporan(buruk.laporanKode)).toMatchObject({
+      statusLaporan: "ditolak",
+      alasanTolak: "Foto laporan tidak dapat dibaca.",
+    });
+    const lbaik = await fotoLaporan(baik.laporanKode);
+    expect(lbaik.statusLaporan).toBe("jadi_aduan");
+    const [a] = await testDb.select().from(aduan).where(eq(aduan.id, lbaik.aduanId!));
+    kodeAduan.push(a.kode);
+
+    // Error tak terduga: dihitung gagal, loop lanjut ke item berikutnya.
+    const x1 = await kirim(sesi, { lat: -8.3, lng: 112.3 }, async () => tidakTersedia);
+    const x2 = await kirim(sesi, { lat: -8.4, lng: 112.4 }, async () => tidakTersedia);
+    if (!x1.ok || !x2.ok) throw new Error();
+    let n = 0;
+    const r2 = await prosesLaporanMenungguAi(50, {
+      analisis: async () => ok(),
+      unduhFoto: async (p) => {
+        if (n++ === 0) throw new Error("jaringan");
+        return unduhFotoLaporan(p);
+      },
+    });
+    expect(r2).toEqual({ diproses: 1, jadiAduan: 1, ditolak: 0, tertunda: 0, gagal: 1 });
+    const [l1, l2] = await Promise.all([fotoLaporan(x1.laporanKode), fotoLaporan(x2.laporanKode)]);
+    expect(l1.statusLaporan).toBe("menunggu_ai");
+    expect(l2.statusLaporan).toBe("jadi_aduan");
+    const [a2] = await testDb.select().from(aduan).where(eq(aduan.id, l2.aduanId!));
+    kodeAduan.push(a2.kode);
   });
 
   it("jadikanAduanDariLaporan menyimpan alasan bawaan saat alasanTolak null", async () => {
@@ -334,7 +374,7 @@ describe("prosesLaporanMenungguAi dan cron", () => {
       const res = await GET(req("Bearer rahasia-uji"));
       expect(res.status).toBe(200);
       const j = await res.json();
-      expect(Object.keys(j).sort()).toEqual(["diproses", "ditolak", "jadiAduan", "tertunda"]);
+      expect(Object.keys(j).sort()).toEqual(["diproses", "ditolak", "gagal", "jadiAduan", "tertunda"]);
     });
   });
 });

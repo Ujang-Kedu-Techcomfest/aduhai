@@ -498,3 +498,13 @@ export async function denganKunciCronAi<T>(fn: () => Promise<T>): Promise<T | nu
     return ok ? fn() : null;
   });
 }
+
+/** Tolak laporan `menunggu_ai` yang tidak mungkin diproses (mis. foto hilang). Idempoten: `false` bila sudah bukan `menunggu_ai`. */
+export async function tolakLaporanMenungguAi(laporanId: string, alasan: string): Promise<boolean> {
+  const r = await db
+    .update(laporan)
+    .set({ statusLaporan: "ditolak", alasanTolak: alasan })
+    .where(and(eq(laporan.id, laporanId), eq(laporan.statusLaporan, "menunggu_ai")))
+    .returning({ id: laporan.id });
+  return r.length > 0;
+}

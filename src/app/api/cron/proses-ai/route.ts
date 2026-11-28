@@ -6,6 +6,9 @@ import { prosesLaporanMenungguAi } from "@/server/lapor/proses-ai";
 
 const BATAS_PER_RUN = 10;
 
+// Sampai 10 panggilan Gemini berurutan.
+export const maxDuration = 60;
+
 function samaAman(a: string, b: string): boolean {
   const x = Buffer.from(a);
   const y = Buffer.from(b);

@@ -2,12 +2,11 @@
 
 import { revalidateTag } from "next/cache";
 import { KODE_KATEGORI } from "@/domain/kategori";
-import { analisisFotoLaporan } from "@/server/ai/analisis-laporan";
+import { ALASAN_TOLAK_BAWAAN, analisisFotoLaporan } from "@/server/ai/analisis-laporan";
 import { requireRole } from "@/server/auth";
 import { listAduanDekat, type AduanDekat } from "@/server/dal/laporan";
 import { bacaPengaturan } from "@/server/dal/pengaturan";
 import { hapusFotoLaporan, simpanFotoLaporan, validasiFoto } from "@/server/foto";
-import { ALASAN_TOLAK_BAWAAN } from "@/server/ai/analisis-laporan";
 import { prosesKirimLaporan, type HasilKirimLaporan } from "@/server/lapor/kirim";
 
 export type HasilAnalisisFoto =
