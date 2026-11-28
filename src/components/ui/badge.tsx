@@ -7,15 +7,19 @@ import { cn } from "@/lib/cn";
 export type BadgeTone = VarianStatus | "attention" | "netral";
 
 const TONE_CLASSES: Record<BadgeTone, string> = {
-  sukses: "bg-status-sukses-bg text-status-sukses-fg",
-  menunggu: "bg-status-menunggu-bg text-status-menunggu-fg",
-  info: "bg-status-info-bg text-status-info-fg",
-  dikerjakan: "bg-status-dikerjakan-bg text-status-dikerjakan-fg",
-  bahaya: "bg-status-bahaya-bg text-status-bahaya-fg",
+  sukses:
+    "bg-status-sukses-bg text-status-sukses-fg ring-1 ring-inset ring-current/15",
+  menunggu:
+    "bg-status-menunggu-bg text-status-menunggu-fg ring-1 ring-inset ring-current/15",
+  info: "bg-status-info-bg text-status-info-fg ring-1 ring-inset ring-current/15",
+  dikerjakan:
+    "bg-status-dikerjakan-bg text-status-dikerjakan-fg ring-1 ring-inset ring-current/15",
+  bahaya:
+    "bg-status-bahaya-bg text-status-bahaya-fg ring-1 ring-inset ring-current/15",
   eskalasi: "bg-status-eskalasi-bg text-status-eskalasi-fg",
   attention:
     "bg-attention-bg text-attention-fg border border-attention-border",
-  netral: "bg-subtle text-fg-muted-strong",
+  netral: "bg-subtle text-fg-muted-strong ring-1 ring-inset ring-current/15",
 };
 
 export interface BadgeProps extends React.HTMLAttributes<HTMLSpanElement> {
@@ -101,7 +105,7 @@ export function PrioritasBadge({
   return (
     <span
       className={cn(
-        "inline-flex h-6 items-center rounded-full px-2.5 text-[12px] font-semibold leading-none tabular-nums whitespace-nowrap",
+        "inline-flex h-6 items-center rounded-full px-2.5 text-[12px] font-semibold leading-none tabular-nums whitespace-nowrap ring-1 ring-inset ring-current/15",
         classes,
         className,
       )}
