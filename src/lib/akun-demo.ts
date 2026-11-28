@@ -3,7 +3,7 @@ import type { Role } from "./role";
 /** Password bawaan akun demo. Jangan dipakai di database cloud. */
 export const PASSWORD_DEMO_BAWAAN = "aduhai-demo-2026";
 
-const PASSWORD_DEMO = process.env.DEMO_PASSWORD ?? PASSWORD_DEMO_BAWAAN;
+const PASSWORD_DEMO = process.env.DEMO_PASSWORD || PASSWORD_DEMO_BAWAAN;
 
 /** Akun demo per role (OPD default: DPU). Dipakai login cepat dan seed. */
 export const AKUN_DEMO: Record<Role, { email: string; password: string; nama: string }> = {

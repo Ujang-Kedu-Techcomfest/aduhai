@@ -1,0 +1,119 @@
+# Database
+
+Postgres di Supabase dengan ekstensi PostGIS. Skema ditulis di `src/db/schema.ts` (Drizzle). Migrasi dibuat dengan `npm run db:generate` dan disimpan di `supabase/migrations/`.
+
+Konvensi:
+- Nama tabel dan kolom memakai snake_case di database dan camelCase di TypeScript.
+- Semua id memakai `uuid`. Semua waktu memakai `timestamptz`.
+- Lokasi memakai `geometry(point, 4326)` dengan index GiST. **x = longitude, y = latitude.** Jarak dalam meter dihitung dengan cast ke `geography`.
+- RLS aktif di semua tabel `public`. Satu-satunya policy: `notifikasi_milik_sendiri` (select, role `authenticated`, hanya baris milik `auth.uid()`). Koneksi Drizzle melewati RLS, jadi hak akses per role ditegakkan di `src/server/dal/`.
+- Kolom nilai terbatas (role, status, jenis, keputusan, dan sejenisnya) memakai enum Postgres dengan nilai persis spec §6/§7.
+- Tipe `geometry(point, 4326)` dan `geometry(multipolygon, 4326)` ditulis lewat `src/db/geometri.ts`, karena `geometry()` bawaan Drizzle tidak menyimpan SRID dan tidak mendukung multipolygon.
+- Index: GiST di setiap kolom `lokasi`. Btree di `aduan(status)`, `aduan(opd_id)`, `aduan(petugas_id)`, `laporan(pelapor_id)`.
+- Index btree tambahan di `aduan_id` pada `laporan`, `bukti`, `tanggapan`, `riwayat_status`, `sengketa`, `perpanjangan`, dan di `notifikasi(penerima_id)`.
+- `riwayat_status` append-only di level database: trigger `riwayat_status_append_only` menolak UPDATE, DELETE, dan TRUNCATE (migrasi `*_riwayat_status_append_only.sql`).
+- `sengketa` dan `perpanjangan` punya `dibuat_pada` (timestamptz, default now()).
+- Migrasi pertama (`*_enable_postgis.sql`) membuat ekstensi PostGIS di schema `extensions`. Migrasi tabel berikutnya.
+
+Status: **Tersedia** (sub-rencana 01, Task 3).
+
+## ERD
+
+```mermaid
+erDiagram
+    kabupaten_kota ||--o{ kecamatan : punya
+    kabupaten_kota ||--o{ opd : punya
+    opd ||--o{ opd_kategori : menangani
+    kategori ||--o{ opd_kategori : ditangani
+    opd ||--o{ profil : "operator/petugas"
+    kecamatan ||--o{ profil : domisili
+    kategori ||--o{ aduan : jenis
+    opd ||--o{ aduan : menangani
+    profil ||--o{ aduan : "petugas"
+    kecamatan ||--o{ aduan : lokasi
+    aduan ||--o{ aduan : "laporan ulang (aduan_asal_id)"
+    aduan ||--o{ laporan : terdiri_dari
+    profil ||--o{ laporan : pelapor
+    aduan ||--o{ bukti : punya
+    profil ||--o{ bukti : petugas
+    aduan ||--o{ tanggapan : dinilai
+    profil ||--o{ tanggapan : warga
+    aduan ||--o{ sengketa : punya
+    aduan ||--o{ perpanjangan : punya
+    aduan ||--o{ riwayat_status : tercatat
+    profil ||--o{ riwayat_status : oleh
+    profil ||--o{ notifikasi : penerima
+
+    aduan {
+        uuid id PK
+        text kode UK "ADH-000123"
+        uuid kategori_id FK
+        uuid opd_id FK "null sampai disposisi"
+        uuid petugas_id FK "null sampai ditugaskan"
+        status_aduan status
+        geometry lokasi
+        text alamat
+        uuid kecamatan_id FK
+        smallint keparahan "1-5"
+        smallint skor_prioritas "0-100"
+        date target_selesai
+        uuid aduan_asal_id FK "null"
+        timestamptz dibuat_pada
+        timestamptz diperbarui_pada
+    }
+    laporan {
+        uuid id PK
+        text kode UK "ADU-2026-0391"
+        uuid aduan_id FK "null sebelum digabung"
+        uuid pelapor_id FK
+        text peran "utama | pendukung"
+        text foto_path
+        geometry lokasi
+        text deskripsi
+        jsonb hasil_ai
+        text status_laporan
+        text alasan_tolak
+    }
+    bukti {
+        uuid id PK
+        uuid aduan_id FK
+        uuid petugas_id FK
+        text foto_path
+        geometry lokasi
+        real jarak_m
+        timestamptz diambil_pada "waktu server"
+        jsonb hasil_cek
+        text keputusan "lolos | perlu_tinjau | gagal"
+    }
+    profil {
+        uuid id PK "= auth.users.id"
+        text nama
+        text role "warga | admin | operator | petugas"
+        uuid opd_id FK
+        uuid kecamatan_id FK
+        boolean aktif
+    }
+```
+
+## Tabel
+
+| Tabel | Isi | Catatan |
+|---|---|---|
+| `kabupaten_kota` | Daftar kabupaten/kota | Saat ini hanya Kota Semarang. Disiapkan untuk cakupan nasional |
+| `kecamatan` | 16 kecamatan Semarang | Kolom batas wilayah boleh kosong |
+| `kategori` | 8 kategori aduan + batas waktu penanganan (hari) | Jalan & jembatan, drainase & saluran, trotoar, lampu penerangan, rambu & marka, pohon & taman, halte, taman bermain |
+| `opd` | Dinas (DPU, Dishub, DLH, Disperkim) | Terikat ke satu kabupaten/kota |
+| `opd_kategori` | Kategori yang ditangani tiap OPD | Dasar saran disposisi |
+| `profil` | Data pengguna dan role-nya | `id` sama dengan `auth.users.id`. `aktif = false` berarti tidak bisa masuk |
+| `lokasi_penting` | Sekolah, rumah sakit, jalan utama + radius pengaruh | Menaikkan skor prioritas aduan di sekitarnya |
+| `pengaturan` | Satu baris: bobot prioritas, ambang AI, radius | Diubah admin. Kolom: `bobot_keparahan` 40, `bobot_lokasi_penting` 20, `bobot_pelapor` 20, `bobot_umur` 20, `ambang_keyakinan_ai` 0,75, `radius_duplikat_m` 20, `radius_bukti_m` 30, `radius_verifikasi_warga_m` 500, `masa_tanggapan_hari` 14, `ambang_belum_beres` 2. Kolom `id` boolean dengan `check (id)` menjaga hanya ada satu baris |
+| `aduan` | Tiket yang ditangani OPD | Satu aduan bisa berisi banyak laporan |
+| `laporan` | Laporan dari warga | Laporan pertama = `utama`, laporan berikutnya dalam 20 m = `pendukung` |
+| `bukti` | Foto bukti perbaikan dari petugas | Hasil cek sistem dan AI disimpan di `hasil_cek` |
+| `tanggapan` | Penilaian warga "beres / belum beres" | "Belum beres" wajib foto |
+| `sengketa` | Keberatan warga, bukti yang diragukan AI, banding OPD | Diputuskan admin, catatan wajib |
+| `perpanjangan` | Pengajuan tambahan waktu dari OPD | Disetujui atau ditolak admin |
+| `riwayat_status` | Setiap perubahan status | Hanya bisa ditambah (dijaga trigger). Dipakai sebagai log aktivitas |
+| `notifikasi` | Notifikasi di dalam web | Direncanakan (sub-rencana 07): satu-satunya tabel yang bisa dibaca lewat Realtime (pemilik saja). Publication Realtime belum disiapkan; policy RLS pemilik sudah ada |
+
+Nilai `status_aduan` dan artinya ada di [arsitektur.md](arsitektur.md#status-aduan).

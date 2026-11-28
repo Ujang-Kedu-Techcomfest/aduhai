@@ -1,0 +1,77 @@
+# Panduan Setup
+
+## Kebutuhan
+
+- Node.js 20 atau lebih baru (project dibuat dengan Node 26 dan npm 12)
+- Docker (untuk Supabase lokal)
+- Git
+
+## Menjalankan di laptop
+
+Perintah di bawah dijalankan dari root repo.
+
+```bash
+npm install
+npm run db:start          # menyalakan Supabase lokal (Docker). Pertama kali agak lama
+npx supabase status       # catat API URL, Publishable key, Secret key, DB URL
+cp .env.example .env.local
+```
+
+Isi `.env.local` dengan nilai dari `supabase status`:
+
+| Variabel | Isi |
+|---|---|
+| `NEXT_PUBLIC_SUPABASE_URL` | API URL, biasanya `http://127.0.0.1:54321` |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Publishable key |
+| `SUPABASE_SECRET_KEY` | Secret key. Hanya untuk server dan seed |
+| `DATABASE_URL` | `postgresql://postgres:postgres@127.0.0.1:54322/postgres` |
+| `GEMINI_API_KEY` | Dari Google AI Studio |
+| `DEMO_LOGIN_ENABLED` | `true` untuk menampilkan tombol login cepat |
+| `DEMO_PASSWORD` | Password akun demo. Opsional di lokal (bawaan `aduhai-demo-2026`), wajib kuat untuk database cloud |
+
+Lalu:
+
+```bash
+npm run db:reset          # terapkan migrasi + isi data contoh Kota Semarang
+npm run dev               # http://localhost:3000
+```
+
+Supabase Studio lokal ada di `http://127.0.0.1:54323`.
+
+`npm run seed` bisa dijalankan kapan saja dan idempoten (upsert berdasarkan nama/kode/email, tidak menghapus baris, karena `riwayat_status` append-only). Seed mengisi Kota Semarang (16 kecamatan, 8 kategori, 4 OPD), 5 lokasi penting, pengaturan bawaan, 6 akun demo, dan 13 aduan contoh. Integration test `auth` dan `seed` menjalankan seed sendiri, jadi tidak perlu `db:reset` dulu.
+
+## Perintah
+
+| Perintah | Fungsi |
+|---|---|
+| `npm run dev` | Server development |
+| `npm run build` | Build produksi. Butuh `DATABASE_URL` yang bisa dijangkau (halaman `/` prerender data publik) |
+| `npm run typecheck` | Cek tipe TypeScript |
+| `npm run lint` | ESLint |
+| `npm test` | Unit test |
+| `npm run test:int` | Integration test (Supabase lokal harus menyala) |
+| `npm run db:start` | Menyalakan Supabase lokal (Docker) |
+| `npm run db:generate` | Buat migrasi dari perubahan `src/db/schema.ts` |
+| `npm run db:reset` | Reset database lokal: migrasi + seed |
+| `npm run seed` | Isi data contoh tanpa reset (idempoten) |
+| `npm run db:studio` | Drizzle Studio |
+
+Catatan build: `npm run build` memerlukan `DATABASE_URL` yang bisa dijangkau karena halaman `/` melakukan prerender data publik. Lokal: Supabase harus menyala. Di Vercel: env build harus mengarah ke database cloud.
+
+## Mengubah skema database
+
+1. Ubah `src/db/schema.ts`.
+2. `npm run db:generate`, lalu periksa file SQL baru di `supabase/migrations/`.
+3. `npm run db:reset`, lalu jalankan test.
+4. Perbarui [database.md](database.md).
+
+Migrasi hanya diterapkan lewat Supabase CLI: `npx supabase db reset` (lokal) atau `npx supabase db push` (cloud). Jangan pakai `drizzle-kit migrate` (script `db:migrate` sudah dihapus) karena bentrok dengan riwayat migrasi Supabase.
+
+## Deploy
+
+1. Buat project Supabase di region **Singapore**. Terapkan migrasi dengan `npx supabase link` lalu `npx supabase db push`.
+2. Hubungkan repo ke Vercel (root directory = root repo). Region function sudah diatur `sin1` lewat `vercel.json`.
+3. Isi environment variable di Vercel. Untuk `DATABASE_URL`, pakai connection string **Transaction pooler** (port 6543).
+4. Set `DEMO_PASSWORD` yang kuat sebelum seed ke database cloud. Password bawaan (`aduhai-demo-2026`) tercatat di repo, dan `scripts/seed.ts` menolak berjalan ke Supabase non-lokal jika `DEMO_PASSWORD` kosong atau masih bawaan. `DEMO_LOGIN_ENABLED=false` hanya menyembunyikan tombol login cepat; akun demo tetap ada dan bisa login lewat email/password.
+5. Env build di Vercel harus mengarah ke database cloud: `npm run build` melakukan prerender halaman `/` yang membaca data publik.
+6. Setelah deploy, ukur performa sesuai [performa.md](performa.md) dan catat hasilnya.
