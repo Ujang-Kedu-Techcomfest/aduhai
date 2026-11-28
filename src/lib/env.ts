@@ -1,17 +1,23 @@
 import { z } from "zod";
 
+/** String kosong atau spasi saja dianggap tidak diisi (undefined). */
+const kosongJadiUndefined = (v: unknown) => (typeof v === "string" && v.trim() === "" ? undefined : v);
+
 const schema = z.object({
   DATABASE_URL: z.string().min(1),
   NEXT_PUBLIC_SUPABASE_URL: z.string().min(1),
   NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: z.string().min(1),
   SUPABASE_SECRET_KEY: z.string().min(1),
-  GEMINI_API_KEY: z.string().optional(),
-  GEMINI_MODEL: z.string().min(1).default("gemini-flash-latest"),
-  CRON_SECRET: z.string().optional(),
-  DEMO_LOGIN_ENABLED: z
-    .enum(["true", "false"])
-    .optional()
-    .transform((v) => v === "true"),
+  GEMINI_API_KEY: z.preprocess(kosongJadiUndefined, z.string().optional()),
+  GEMINI_MODEL: z.preprocess(kosongJadiUndefined, z.string().min(1).default("gemini-flash-latest")),
+  CRON_SECRET: z.preprocess(kosongJadiUndefined, z.string().optional()),
+  DEMO_LOGIN_ENABLED: z.preprocess(
+    kosongJadiUndefined,
+    z
+      .enum(["true", "false"])
+      .optional()
+      .transform((v) => v === "true"),
+  ),
 });
 
 export type ServerEnv = z.infer<typeof schema>;

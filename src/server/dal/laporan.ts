@@ -415,7 +415,7 @@ export async function listLaporanMenungguAi(limit: number): Promise<
     })
     .from(laporan)
     .where(eq(laporan.statusLaporan, "menunggu_ai"))
-    .orderBy(asc(laporan.dibuatPada))
+    .orderBy(asc(laporan.percobaanAi), asc(laporan.dibuatPada))
     .limit(limit);
   return baris.map(({ lokasi, ...b }) => ({
     ...b,
@@ -507,4 +507,14 @@ export async function tolakLaporanMenungguAi(laporanId: string, alasan: string):
     .where(and(eq(laporan.id, laporanId), eq(laporan.statusLaporan, "menunggu_ai")))
     .returning({ id: laporan.id });
   return r.length > 0;
+}
+
+/** Catat satu percobaan analisis AI yang gagal; mengembalikan jumlah terbaru (null bila bukan `menunggu_ai`). */
+export async function catatPercobaanAiGagal(laporanId: string): Promise<number | null> {
+  const r = await db
+    .update(laporan)
+    .set({ percobaanAi: sql`${laporan.percobaanAi} + 1` })
+    .where(and(eq(laporan.id, laporanId), eq(laporan.statusLaporan, "menunggu_ai")))
+    .returning({ n: laporan.percobaanAi });
+  return r.length > 0 ? r[0].n : null;
 }

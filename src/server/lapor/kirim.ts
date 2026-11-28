@@ -45,6 +45,18 @@ const skema = z.object({
   dukungAduanId: z.uuid("Aduan yang dipilih tidak valid.").nullable(),
 });
 
+// Jalur dukung mengabaikan kategori dan keparahan, jadi tidak wajib.
+const skemaDukung = skema.extend({ kategoriKode: z.unknown(), keparahan: z.unknown() });
+
+/** Hapus foto tanpa pernah melempar, supaya pesan asli tetap sampai ke pengguna. */
+async function hapusFotoAman(deps: DepsKirimLaporan, path: string): Promise<void> {
+  try {
+    await deps.hapusFoto(path);
+  } catch (e) {
+    console.error(`[kirim-laporan] gagal menghapus foto: ${e instanceof Error ? e.name : typeof e}`);
+  }
+}
+
 /** Urutan: anti-spam, validasi field, validasi foto, simpan foto, dukung atau buat laporan. */
 export async function prosesKirimLaporan(
   sesi: SesiPengguna,
@@ -57,18 +69,32 @@ export async function prosesKirimLaporan(
     return { ok: false, pesan: "Batas 10 laporan per jam tercapai. Coba lagi nanti." };
   }
 
-  const v = skema.safeParse(input);
+  const v = (input.dukungAduanId ? skemaDukung : skema).safeParse(input);
   if (!v.success) return { ok: false, pesan: v.error.issues[0].message };
-  const data = v.data;
+  const data = v.data as z.infer<typeof skema>;
 
   const fv = await validasiFoto(input.foto);
   if (!fv.ok) return { ok: false, pesan: fv.pesan };
 
-  const fotoPath = await deps.simpanFoto(sesi.id, fv.foto);
+  let fotoPath: string;
+  try {
+    fotoPath = await deps.simpanFoto(sesi.id, fv.foto);
+  } catch (e) {
+    console.error(`[kirim-laporan] gagal menyimpan foto: ${e instanceof Error ? e.name : typeof e}`);
+    return { ok: false, pesan: "Gagal menyimpan foto. Coba lagi." };
+  }
   const titik = { lat: data.lat, lng: data.lng };
   const alamat = data.alamat === "" ? null : data.alamat;
   try {
     if (data.dukungAduanId) {
+      // Hasil AI dari klien tidak dipercaya; jalur dukung hanya memeriksa relevansi di server.
+      if (input.dariAi) {
+        const a = await deps.analisis(fv.foto);
+        if (a.status === "ok" && !a.hasil.relevan) {
+          await hapusFotoAman(deps, fotoPath);
+          return { ok: false, pesan: a.hasil.alasanTolak ?? ALASAN_TOLAK_BAWAAN };
+        }
+      }
       const r = await dukungAduan(sesi, data.dukungAduanId, {
         fotoPath,
         titik,
@@ -77,7 +103,7 @@ export async function prosesKirimLaporan(
         hasilAi: null,
       });
       if (!r.ok) {
-        await deps.hapusFoto(fotoPath);
+        await hapusFotoAman(deps, fotoPath);
         return { ok: false, pesan: r.pesan };
       }
       return { ok: true, laporanKode: r.laporanKode, aduanKode: r.aduanKode, menungguAi: false };
@@ -89,7 +115,7 @@ export async function prosesKirimLaporan(
       const a = await deps.analisis(fv.foto);
       if (a.status === "ok") {
         if (!a.hasil.relevan) {
-          await deps.hapusFoto(fotoPath);
+          await hapusFotoAman(deps, fotoPath);
           return { ok: false, pesan: a.hasil.alasanTolak ?? ALASAN_TOLAK_BAWAAN };
         }
         hasilAi = a.hasil;
@@ -112,7 +138,7 @@ export async function prosesKirimLaporan(
       menungguAi: r.aduan === null,
     };
   } catch (e) {
-    await deps.hapusFoto(fotoPath).catch(() => {});
+    await hapusFotoAman(deps, fotoPath);
     throw e;
   }
 }

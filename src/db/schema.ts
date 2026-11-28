@@ -196,6 +196,8 @@ export const laporan = pgTable(
     hasilAi: jsonb("hasil_ai"),
     statusLaporan: statusLaporan("status_laporan").notNull().default("menunggu_ai"),
     alasanTolak: text("alasan_tolak"),
+    // Jumlah percobaan analisis AI cron yang gagal (format/error); 3 = ditolak otomatis.
+    percobaanAi: smallint("percobaan_ai").notNull().default(0),
     dibuatPada: waktu("dibuat_pada"),
   },
   (t) => [

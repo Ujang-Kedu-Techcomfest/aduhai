@@ -30,7 +30,13 @@ export async function daftar(_state: HasilDaftarAksi, formData: FormData): Promi
     },
   );
   if (!hasil.ok) {
-    if (adaSesi) await supabase.auth.signOut();
+    if (adaSesi) {
+      try {
+        await supabase.auth.signOut();
+      } catch (e) {
+        console.error(`[daftar] signOut gagal: ${e instanceof Error ? e.name : typeof e}`);
+      }
+    }
     return hasil;
   }
   if (adaSesi) redirect("/warga");

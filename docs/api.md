@@ -359,6 +359,8 @@ Status: **Tersedia** (`@/server/foto`, hanya kode server).
 
 **Tugas frontend sebelum unggah:** kompres foto ke **2 MB atau kurang** (JPEG atau WebP) dan **buramkan wajah** di foto. Server hanya memvalidasi, tidak mengompres dan tidak memburamkan.
 
+Batas body server action dinaikkan ke 3 MB di `next.config.ts` (`experimental.serverActions.bodySizeLimit`), karena bawaan Next.js hanya 1 MB. Batas foto 2 MB tetap ditegakkan oleh `validasiFoto`.
+
 ### `validasiFoto(file)`: validasi foto dari form
 
 - **Lokasi:** `src/server/foto.ts`. Dipanggil dari server action (misalnya `kirimLaporan`), bukan dari komponen client.
@@ -456,7 +458,7 @@ Setiap kegagalan dicatat satu kali dengan `console.warn` tanpa isi foto. Model d
 
 ## Laporan (DAL)
 
-Status: **Tersedia** (`@/server/dal/laporan`, `@/server/dal/pengaturan`). **Server-only, internal**: frontend tidak memanggil fungsi ini langsung. Semuanya dipanggil oleh action `kirimLaporan` (lewat `prosesKirimLaporan`) dan cron, yang juga memanggil `revalidateTag("aduan-publik", "max")` setelah aduan dibuat atau skornya berubah.
+Status: **Tersedia** (`@/server/dal/laporan`, `@/server/dal/pengaturan`). **Server-only.** Untuk Server Component (dipanggil frontend lewat `requireRole` + `<Suspense>`): `listLaporanSaya`, `getTimelineAduan`, `listAduanDekat`. Fungsi lain (`buatLaporanBaru`, `dukungAduan`, `hitungLaporanSejak`, `listLaporanMenungguAi`, `jadikanAduanDariLaporan`, `tolakLaporanMenungguAi`, `catatPercobaanAiGagal`, `denganKunciCronAi`) internal: dipanggil oleh action `kirimLaporan` (lewat `prosesKirimLaporan`) dan cron, yang juga memanggil `revalidateTag("aduan-publik", "max")` setelah aduan dibuat atau skornya berubah.
 
 ### `buatLaporanBaru(sesi, input)`: buat laporan, dan aduan bila AI sudah menilai
 
@@ -543,7 +545,7 @@ Panggil dari halaman detail aduan warga (`requireRole("warga")`). Cakupan memaka
 
 Bukan untuk frontend. Dipakai cron (`prosesLaporanMenungguAi`) untuk memproses laporan yang tersimpan saat AI tidak tersedia.
 
-- `listLaporanMenungguAi(limit)`: laporan `menunggu_ai`, terlama dulu, `{ id, kode, fotoPath, pelaporId, titik, alamat, deskripsi }`. `alamat` adalah alamat teks yang disimpan warga pada laporan.
+- `listLaporanMenungguAi(limit)`: laporan `menunggu_ai`, urut `percobaan_ai` terkecil lalu terlama (laporan baru tidak kelaparan oleh yang berulang gagal), `{ id, kode, fotoPath, pelaporId, titik, alamat, deskripsi }`. `alamat` adalah alamat teks yang disimpan warga pada laporan.
 - `jadikanAduanDariLaporan(laporanId, hasil: HasilAi)`: satu transaksi, laporan dikunci `for update`.
 
 | Hasil | Kondisi |
@@ -552,6 +554,8 @@ Bukan untuk frontend. Dipakai cron (`prosesLaporanMenungguAi`) untuk memproses l
 | `{ ditolak: true }` | `hasil.relevan` false: laporan `ditolak` + `alasan_tolak = hasil.alasanTolak`, atau "Foto tidak menunjukkan kerusakan fasilitas umum." bila AI tidak menulis alasan. Juga dikembalikan bila laporan sudah `ditolak` |
 
 Idempoten: laporan yang sudah tidak `menunggu_ai` tidak diubah. Laporan tidak ada: exception. Pemanggil menjalankan `revalidateTag("aduan-publik", "max")` bila hasilnya `aduanKode`.
+
+`catatPercobaanAiGagal(laporanId): Promise<number | null>`: internal (cron). Menambah `percobaan_ai` satu dan mengembalikan nilai baru; `null` bila laporan bukan `menunggu_ai`.
 
 `tolakLaporanMenungguAi(laporanId, alasan): Promise<boolean>`: internal (cron). Menolak laporan `menunggu_ai` dengan `alasan`; `false` bila laporan sudah bukan `menunggu_ai` (idempoten).
 
@@ -622,13 +626,13 @@ Dipakai dengan `useActionState`. Pemanggilan tanpa `useActionState` cukup mengir
 | `foto` | File | JPEG atau WebP, maks 2 MB |
 | `lat`, `lng` | angka (string) | `lat` -90..90, `lng` -180..180 |
 | `alamat` | string | Maks 300 karakter, boleh kosong |
-| `deskripsi` | string | 10 sampai 500 karakter (spasi di awal dan akhir dibuang) |
-| `kategoriKode` | string | Salah satu dari 8 kode kategori |
-| `keparahan` | angka (string) | Bilangan bulat 1 sampai 5 |
+| `deskripsi` | string | 10 sampai 500 karakter (spasi di awal dan akhir dibuang). Wajib di semua jalur, termasuk dukung |
+| `kategoriKode` | string | Salah satu dari 8 kode kategori. **Wajib kecuali `dukungAduanId` diisi** (jalur dukung mengabaikannya) |
+| `keparahan` | angka (string) | Bilangan bulat 1 sampai 5. **Wajib kecuali `dukungAduanId` diisi** |
 | `dukungAduanId` | uuid | Opsional. Isi bila warga memilih "Saya juga mengalami" |
 | `dariAi` | `"true"` | Kirim `"true"` bila `analisisFoto` mengembalikan `ai` (server analisis ulang). Selain itu laporan masuk antrean AI |
 
-- **Urutan pemeriksaan:** batas 10 laporan per jam, validasi field, validasi foto, simpan foto, lalu dukung aduan atau buat laporan.
+- **Urutan pemeriksaan:** batas 10 laporan per jam, validasi field, validasi foto, simpan foto, lalu dukung aduan atau buat laporan. Bila `dukungAduanId` diisi dan `dariAi` `"true"`, server menjalankan pemeriksaan relevansi AI yang sama sebelum mendukung; foto tidak relevan ditolak (foto dihapus), AI tidak tersedia tidak menghalangi dukungan.
 - **Hasil:**
 
 | Hasil | Kapan |
@@ -643,7 +647,8 @@ Dipakai dengan `useActionState`. Pemanggilan tanpa `useActionState` cukup mengir
 | `{ ok: false, pesan: "Keparahan harus 1–5." }` | Bukan bilangan bulat 1 sampai 5 |
 | `{ ok: false, pesan: "Aduan yang dipilih tidak valid." }` | `dukungAduanId` bukan uuid |
 | `{ ok: false, pesan }` dari `validasiFoto` | "Foto wajib diunggah.", "Ukuran foto maksimal 2 MB.", "Foto harus berformat JPEG atau WebP." |
-| `{ ok: false, pesan }` alasan AI | AI menilai foto tidak relevan saat dianalisis ulang. Foto tidak disimpan |
+| `{ ok: false, pesan }` alasan AI | AI menilai foto tidak relevan saat dianalisis ulang (juga pada jalur dukung). `pesan` = alasan AI, atau "Foto tidak menunjukkan kerusakan fasilitas umum." bila AI tidak menulis alasan. Foto dihapus |
+| `{ ok: false, pesan: "Gagal menyimpan foto. Coba lagi." }` | Penyimpanan foto ke storage gagal |
 | `{ ok: false, pesan: "Aduan ini sudah tidak menerima dukungan." }` | Aduan yang didukung sudah ditolak, selesai, atau tidak ada. Foto dihapus |
 | `{ ok: false, pesan: "Lokasi Anda terlalu jauh dari aduan ini." }` | Titik di luar radius duplikat dari aduan |
 | `{ ok: false, pesan: "Anda sudah melaporkan aduan ini." }` | Warga sudah punya laporan pada aduan itu |
@@ -684,7 +689,7 @@ Catatan: input file tidak bisa diisi ulang setelah action selesai; simpan `File`
 ### `prosesLaporanMenungguAi(limit, deps)` dan route cron: internal
 
 - **Lokasi:** `@/server/lapor/proses-ai` dan `GET /api/cron/proses-ai`. Bukan untuk frontend.
-- `prosesLaporanMenungguAi` memproses laporan `menunggu_ai` (terlama dulu): unduh foto (`unduhFotoLaporan`), analisis, lalu `jadikanAduanDariLaporan`. Berhenti di laporan pertama yang AI-nya tidak tersedia (kuota). Mengembalikan `{ diproses, jadiAduan, ditolak, tertunda, gagal }`. Bila run lain sedang berjalan (kunci advisory), mengembalikan semua `0` tanpa memanggil AI.
+- `prosesLaporanMenungguAi` memproses laporan `menunggu_ai` (terlama dulu): unduh foto (`unduhFotoLaporan`), analisis, lalu `jadikanAduanDariLaporan`. Berhenti di laporan pertama yang tertunda karena `kuota` atau `tanpa_kunci` (dihitung `tertunda`). Kegagalan `format`/`error` dan error tak terduga dihitung `gagal`, loop lanjut ke laporan berikutnya, dan `percobaan_ai` bertambah; pada percobaan ke-3 laporan ditolak dengan alasan "Foto tidak dapat dianalisis otomatis. Silakan kirim ulang laporan dengan foto lain." (dihitung `diproses` dan `ditolak`). Mengembalikan `{ diproses, jadiAduan, ditolak, tertunda, gagal }`. Bila run lain sedang berjalan (kunci advisory), mengembalikan semua `0` tanpa memanggil AI.
 - Route: header `Authorization: Bearer ${CRON_SECRET}` wajib.
 
 | Status | Kapan |

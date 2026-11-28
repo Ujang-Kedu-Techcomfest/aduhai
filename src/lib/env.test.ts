@@ -26,4 +26,17 @@ describe("parseServerEnv", () => {
     expect(parseServerEnv(valid).CRON_SECRET).toBeUndefined();
     expect(parseServerEnv({ ...valid, CRON_SECRET: "s" }).CRON_SECRET).toBe("s");
   });
+  it("string kosong atau spasi untuk var opsional dianggap tidak diisi", () => {
+    const e = parseServerEnv({
+      ...valid,
+      GEMINI_MODEL: "",
+      GEMINI_API_KEY: "  ",
+      CRON_SECRET: "",
+      DEMO_LOGIN_ENABLED: "",
+    });
+    expect(e.GEMINI_MODEL).toBe("gemini-flash-latest");
+    expect(e.GEMINI_API_KEY).toBeUndefined();
+    expect(e.CRON_SECRET).toBeUndefined();
+    expect(e.DEMO_LOGIN_ENABLED).toBe(false);
+  });
 });

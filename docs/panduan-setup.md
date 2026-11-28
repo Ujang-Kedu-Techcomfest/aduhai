@@ -69,9 +69,9 @@ curl -H "Authorization: Bearer $CRON_SECRET" http://localhost:3000/api/cron/pros
 # {"diproses":2,"jadiAduan":1,"ditolak":1,"tertunda":0,"gagal":0}
 ```
 
-`gagal` menghitung laporan yang error tak terduga (dicoba lagi di run berikutnya, lihat log server). Laporan dengan foto hilang atau rusak ditolak otomatis dengan alasan "Foto laporan tidak dapat dibaca.", dihitung di `ditolak`.
+`gagal` menghitung laporan yang gagal dianalisis (`format`/`error` Gemini atau error tak terduga; lihat log server). Tiap kegagalan menambah `percobaan_ai`; di percobaan ke-3 laporan ditolak otomatis (dihitung `ditolak`). Laporan dengan foto hilang atau rusak ditolak otomatis dengan alasan "Foto laporan tidak dapat dibaca.", dihitung di `ditolak`.
 
-Penjadwalan (misalnya Vercel Cron atau penjadwal eksternal) dipasang saat deploy. Panggilan yang tumpang tindih aman: run kedua dilewati.
+Penjadwalan dipasang saat deploy (lihat bagian Deploy: Vercel Hobby hanya sekali sehari, pakai penjadwal eksternal). Panggilan yang tumpang tindih aman: run kedua dilewati.
 
 ## Mengubah skema database
 
@@ -89,4 +89,6 @@ Migrasi hanya diterapkan lewat Supabase CLI: `npx supabase db reset` (lokal) ata
 3. Isi environment variable di Vercel. Untuk `DATABASE_URL`, pakai connection string **Transaction pooler** (port 6543).
 4. Set `DEMO_PASSWORD` yang kuat sebelum seed ke database cloud. Password bawaan (`aduhai-demo-2026`) tercatat di repo, dan `scripts/seed.ts` menolak berjalan ke Supabase non-lokal jika `DEMO_PASSWORD` kosong atau masih bawaan. `DEMO_LOGIN_ENABLED=false` hanya menyembunyikan tombol login cepat; akun demo tetap ada dan bisa login lewat email/password.
 5. Env build di Vercel harus mengarah ke database cloud: `npm run build` melakukan prerender halaman `/` yang membaca data publik.
-6. Setelah deploy, ukur performa sesuai [performa.md](performa.md) dan catat hasilnya.
+6. **Konfirmasi email:** Supabase cloud mengaktifkan "Confirm email" secara bawaan dengan SMTP bawaan yang sangat terbatas. Untuk demo, matikan di Authentication → Sign In / Providers → Email → Confirm email; `daftar` lalu langsung redirect ke `/warga`. Alternatifnya, pasang SMTP kustom.
+7. **Cron proses AI:** Vercel Hobby hanya menjalankan cron paling banyak sekali sehari. Gunakan penjadwal eksternal (misalnya cron-job.org) atau Supabase `pg_cron` + `pg_net` untuk memanggil `GET /api/cron/proses-ai` tiap 5 menit dengan header `Authorization: Bearer $CRON_SECRET`.
+8. Setelah deploy, ukur performa sesuai [performa.md](performa.md) dan catat hasilnya.

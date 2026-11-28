@@ -174,7 +174,7 @@ describe("prosesKirimLaporan", () => {
     const analisis = vi.fn(async () => ok());
     const r = await kirim(warga2, { lat: -7.6, lng: 111.6, dukungAduanId: a.id }, analisis);
     expect(r).toMatchObject({ ok: true, aduanKode: awal.aduanKode, menungguAi: false });
-    expect(analisis).not.toHaveBeenCalled();
+    expect(analisis).toHaveBeenCalledTimes(1); // pemeriksaan relevansi di server
   });
 
   it("dukung aduan ditolak: pesan DAL, foto dihapus", async () => {
@@ -191,6 +191,70 @@ describe("prosesKirimLaporan", () => {
     );
     expect(r).toEqual({ ok: false, pesan: "Aduan ini sudah tidak menerima dukungan." });
     expect(await adaDiStorage(await simpan.mock.results[0].value)).toBe(false);
+  });
+
+  it("dukung dengan dariAi dan AI menilai tidak relevan: foto dihapus, pesan alasan", async () => {
+    const awal = await kirim(sesi, { lat: -7.61, lng: 111.61 }, async () => ok());
+    if (!awal.ok) throw new Error();
+    const [a] = await testDb.select().from(aduan).where(eq(aduan.kode, awal.aduanKode!));
+    const warga2 = await userBaru();
+    const simpan = vi.fn(simpanFotoLaporan);
+    const r = await prosesKirimLaporan(
+      warga2,
+      masukan({ lat: -7.61, lng: 111.61, dukungAduanId: a.id }),
+      { ...deps(async () => ok({ relevan: false, alasanTolak: "Bukan fasilitas umum." })), simpanFoto: simpan },
+    );
+    expect(r).toEqual({ ok: false, pesan: "Bukan fasilitas umum." });
+    expect(await adaDiStorage(await simpan.mock.results[0].value)).toBe(false);
+    const r2 = await kirim(warga2, { lat: -7.61, lng: 111.61, dukungAduanId: a.id }, async () => ok({ relevan: false, alasanTolak: null }));
+    expect(r2).toEqual({ ok: false, pesan: "Foto tidak menunjukkan kerusakan fasilitas umum." });
+  });
+
+  it("dukung dengan dariAi dan AI tidak tersedia: dukungan tetap diproses", async () => {
+    const awal = await kirim(sesi, { lat: -7.62, lng: 111.62 }, async () => ok());
+    if (!awal.ok) throw new Error();
+    const [a] = await testDb.select().from(aduan).where(eq(aduan.kode, awal.aduanKode!));
+    const warga2 = await userBaru();
+    const r = await kirim(warga2, { lat: -7.62, lng: 111.62, dukungAduanId: a.id }, async () => tidakTersedia);
+    expect(r).toMatchObject({ ok: true, aduanKode: awal.aduanKode, menungguAi: false });
+  });
+
+  it("dukung tanpa kategoriKode dan keparahan: diterima", async () => {
+    const awal = await kirim(sesi, { lat: -7.63, lng: 111.63 }, async () => ok());
+    if (!awal.ok) throw new Error();
+    const [a] = await testDb.select().from(aduan).where(eq(aduan.kode, awal.aduanKode!));
+    const warga2 = await userBaru();
+    const r = await kirim(
+      warga2,
+      { lat: -7.63, lng: 111.63, dukungAduanId: a.id, kategoriKode: "", keparahan: 0, dariAi: false },
+      async () => ok(),
+    );
+    expect(r).toMatchObject({ ok: true, aduanKode: awal.aduanKode });
+  });
+
+  it("simpanFoto gagal: pesan khusus", async () => {
+    const r = await prosesKirimLaporan(sesi, masukan(), {
+      ...deps(async () => ok()),
+      simpanFoto: async () => {
+        throw new Error("storage mati");
+      },
+    });
+    expect(r).toEqual({ ok: false, pesan: "Gagal menyimpan foto. Coba lagi." });
+  });
+
+  it("hapusFoto gagal saat dukungan ditolak: pesan asli tetap dikembalikan", async () => {
+    const awal = await kirim(sesi, { lat: -7.64, lng: 111.64 }, async () => ok());
+    if (!awal.ok) throw new Error();
+    await testDb.update(aduan).set({ status: "ditolak" }).where(eq(aduan.kode, awal.aduanKode!));
+    const [a] = await testDb.select().from(aduan).where(eq(aduan.kode, awal.aduanKode!));
+    const warga2 = await userBaru();
+    const r = await prosesKirimLaporan(warga2, masukan({ lat: -7.64, lng: 111.64, dukungAduanId: a.id }), {
+      ...deps(async () => ok()),
+      hapusFoto: async () => {
+        throw new Error("hapus gagal");
+      },
+    });
+    expect(r).toEqual({ ok: false, pesan: "Aduan ini sudah tidak menerima dukungan." });
   });
 
   it("anti-spam: laporan ke-11 dalam 60 menit ditolak", async () => {
@@ -340,6 +404,25 @@ describe("prosesLaporanMenungguAi dan cron", () => {
     expect(l2.statusLaporan).toBe("jadi_aduan");
     const [a2] = await testDb.select().from(aduan).where(eq(aduan.id, l2.aduanId!));
     kodeAduan.push(a2.kode);
+  });
+
+  it("format tidak menghentikan loop; tiga kali gagal menolak laporan", async () => {
+    await prosesLaporanMenungguAi(50, { analisis: async () => ok(), unduhFoto: unduhFotoLaporan });
+    const x = await kirim(sesi, { lat: -8.51, lng: 112.51 }, async () => tidakTersedia);
+    const y = await kirim(sesi, { lat: -8.52, lng: 112.52 }, async () => tidakTersedia);
+    if (!x.ok || !y.ok) throw new Error();
+    const analisis = vi.fn(async (): Promise<HasilAnalisis> => ({ status: "tidak_tersedia", alasan: "format" }));
+    const r1 = await prosesLaporanMenungguAi(50, { analisis, unduhFoto: unduhFotoLaporan });
+    expect(analisis).toHaveBeenCalledTimes(2); // item kedua tetap diproses
+    expect(r1).toMatchObject({ gagal: 2, tertunda: 0 });
+    expect((await fotoLaporan(x.laporanKode)).statusLaporan).toBe("menunggu_ai");
+    await prosesLaporanMenungguAi(50, { analisis, unduhFoto: unduhFotoLaporan });
+    const r3 = await prosesLaporanMenungguAi(50, { analisis, unduhFoto: unduhFotoLaporan });
+    expect(r3).toMatchObject({ ditolak: 2, gagal: 0 });
+    expect(await fotoLaporan(x.laporanKode)).toMatchObject({
+      statusLaporan: "ditolak",
+      alasanTolak: "Foto tidak dapat dianalisis otomatis. Silakan kirim ulang laporan dengan foto lain.",
+    });
   });
 
   it("jadikanAduanDariLaporan menyimpan alasan bawaan saat alasanTolak null", async () => {
