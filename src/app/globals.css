@@ -1,26 +1,135 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+@theme {
+  /* Font (DESIGN.md §2.2) */
+  --font-sans: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
+
+  /* Skala teks (DESIGN.md §2.2: 28/26/20/16/14/13/12/11) */
+  --text-page-title: 1.75rem;
+  --text-welcome: 1.625rem;
+  --text-section: 1.25rem;
+  --text-card: 1rem;
+  --text-body: 0.875rem;
+  --text-table: 0.8125rem;
+  --text-meta: 0.75rem;
+  --text-sidebar-group: 0.6875rem;
+
+  /* Brand & Selection (DESIGN.md §2.1) */
+  --color-brand: #0f2c59;
+  --color-brand-hover: #14386f;
+  --color-brand-dark: #0a1f40;
+  --color-brand-soft: #e8eef7;
+  --color-selection-bg: #eaf1fb;
+  --color-selection-border: #9db8e3;
+
+  /* Accent & Attention */
+  --color-accent-gold: #ca8a04;
+  --color-accent-gold-strong: #a16207;
+  --color-attention-bg: #fef3c7;
+  --color-attention-border: #fcd34d;
+  --color-attention-fg: #854d0e;
+
+  /* Surface & Borders */
+  --color-page: #f8fafc;
+  --color-card: #ffffff;
+  --color-subtle: #f1f5f9;
+  --color-border: #e2e8f0;
+  --color-border-control: #8a94a6;
+
+  /* Text */
+  --color-fg: #1e293b;
+  --color-fg-muted: #64748b;
+  --color-fg-muted-strong: #475569;
+  --color-fg-inverse: #ffffff;
+
+  /* Status */
+  --color-status-sukses-bg: #dcfce7;
+  --color-status-sukses-fg: #15803d;
+  --color-status-menunggu-bg: #fef3c7;
+  --color-status-menunggu-fg: #854d0e;
+  --color-status-info-bg: #e0e7f1;
+  --color-status-info-fg: #0f2c59;
+  --color-status-dikerjakan-bg: #dbeafe;
+  --color-status-dikerjakan-fg: #1d4ed8;
+  --color-status-bahaya-bg: #fee2e2;
+  --color-status-bahaya-fg: #b91c1c;
+  --color-status-eskalasi-bg: #b91c1c;
+  --color-status-eskalasi-fg: #ffffff;
+
+  /* Prioritas (AUDIT.md WCAG 2.2 AA) */
+  --color-prioritas-kritis-bg: #fee2e2;
+  --color-prioritas-kritis-fg: #b91c1c;
+  --color-prioritas-tinggi-bg: #ffedd5;
+  --color-prioritas-tinggi-fg: #9a3412;
+  --color-prioritas-sedang-bg: #fef3c7;
+  --color-prioritas-sedang-fg: #854d0e;
+  --color-prioritas-rendah-bg: #f1f5f9;
+  --color-prioritas-rendah-fg: #475569;
+
+  /* Kinerja OPD (DESIGN.md §4.5) */
+  --color-kinerja-tinggi-bar: #1f4a8a;
+  --color-kinerja-tinggi-bg: #e7eef8;
+  --color-kinerja-tinggi-fg: #2c4a7a;
+  --color-kinerja-sedang-bar: #7c93b8;
+  --color-kinerja-sedang-bg: #f1f5f9;
+  --color-kinerja-sedang-fg: #475569;
+  --color-kinerja-rendah-bar: #d2694f;
+  --color-kinerja-rendah-bg: #fbe7e3;
+  --color-kinerja-rendah-fg: #a5422f;
+
+  /* Sidebar Operator / Petugas (DESIGN.md §5) */
+  --color-sidebar-dark-from: #1a3d78;
+  --color-sidebar-dark-to: #050f24;
+  --color-sidebar-dark-text: #d9e1ee;
+  --color-sidebar-dark-icon: #a9b8d3;
+  --color-badge-champagne-bg: #fde68a;
+  --color-badge-champagne-fg: #0b1f3f;
+
+  /* Lencana OPD (gradasi) */
+  --color-opd-dpu-from: #2f57c2;
+  --color-opd-dpu-to: #0f2c59;
+  --color-opd-hub-from: #0ea5e9;
+  --color-opd-hub-to: #1d4ed8;
+  --color-opd-dlh-from: #22c55e;
+  --color-opd-dlh-to: #047857;
+  --color-opd-pkm-from: #f59e0b;
+  --color-opd-pkm-to: #c2410c;
+  --color-opd-tru-from: #14b8a6;
+  --color-opd-tru-to: #0f766e;
+  --color-opd-bpbd-from: #fb7185;
+  --color-opd-bpbd-to: #be123c;
+
+  /* Radius (DESIGN.md §2.3) */
+  --radius-control: 8px;
+  --radius-card: 12px;
+  --radius-large: 16px;
+  --radius-full: 9999px;
+
+  /* Bayangan kartu */
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.05), 0 8px 24px -6px rgb(0 0 0 / 0.08);
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+@layer base {
+  body {
+    background-color: var(--color-page);
+    color: var(--color-fg);
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   }
-}
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  /* WCAG 2.2 AA Focus ring (AUDIT.md B.2) */
+  :focus-visible {
+    outline: 2px solid var(--color-brand);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
 }
