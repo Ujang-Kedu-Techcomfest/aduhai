@@ -37,7 +37,8 @@ export class CatatanWajibError extends Error {
   }
 }
 
-const STATUS_NONAKTIF: StatusAduan[] = ["ditolak", "selesai", "selesai_terverifikasi"];
+/** Status akhir: aduan tidak lagi aktif (tidak menerima dukungan, tidak muncul di daftar dekat). */
+export const STATUS_NONAKTIF: StatusAduan[] = ["ditolak", "selesai", "selesai_terverifikasi"];
 const LIMIT_BAWAAN = 50;
 
 /**

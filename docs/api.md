@@ -416,6 +416,7 @@ Input `InputLaporan`:
 
 Hasil: `{ laporanKode: string; aduan: { id: string; kode: string } | null }`. Satu transaksi.
 
+- **Penelepon wajib menolak `hasilAi.relevan === false` sebelum memanggil fungsi ini.** `buatLaporanBaru` membuat aduan untuk setiap `hasilAi` yang tidak `null`, tanpa memeriksa `relevan`.
 - `hasilAi` ada: membuat aduan `menunggu_verifikasi` (kode `ADH-000123`), riwayat `null → menunggu_verifikasi` oleh sistem, laporan `utama`/`jadi_aduan`, lalu menghitung skor prioritas.
 - `hasilAi` null: hanya laporan `utama`/`menunggu_ai` tanpa aduan (`aduan: null`); diproses ulang oleh cron.
 - Kode laporan `ADU-2026-0391` (tahun Asia/Jakarta) dari sequence, aman untuk permintaan serentak. Tidak ada `pesan`; error tak terduga dilempar sebagai exception.
@@ -430,6 +431,68 @@ Hasil: `{ laporanKode: string; aduan: { id: string; kode: string } | null }`. Sa
 | `{ ok: false, pesan: "Aduan ini sudah tidak menerima dukungan." }` | Aduan tidak ada, atau status `ditolak`, `selesai`, `selesai_terverifikasi` |
 | `{ ok: false, pesan: "Lokasi Anda terlalu jauh dari aduan ini." }` | Jarak titik ke aduan lebih dari `pengaturan.radius_duplikat_m` (20 m) |
 | `{ ok: false, pesan: "Anda sudah melaporkan aduan ini." }` | Warga sudah punya laporan pada aduan itu |
+
+### `listAduanDekat(titik, radiusM)`: aduan di sekitar titik (cek duplikat)
+
+Dipakai Server Component/action form lapor setelah warga memilih lokasi, untuk menawarkan "Saya juga mengalami". Pakai `requireRole("warga")` di halaman; fungsi ini tidak membatasi role dan tidak memuat identitas pelapor.
+
+- Input: `titik: { lat, lng }`, `radiusM: number` (meter; pakai `radiusDuplikatM` dari `bacaPengaturan`, bawaan 20).
+- Hasil: `AduanDekat[]`, hanya status aktif (bukan `ditolak`, `selesai`, `selesai_terverifikasi`), urut jarak terdekat. Kosong jika tidak ada.
+
+```json
+[
+  { "id": "5b1c...", "kode": "ADH-000042", "kategoriNama": "Jalan & Jembatan", "status": "menunggu_verifikasi",
+    "alamat": "Jl. Pandanaran", "jarakM": 6.4, "jumlahPelapor": 3 }
+]
+```
+
+```tsx
+await requireRole("warga");
+const dekat = await listAduanDekat({ lat, lng }, radiusDuplikatM);
+```
+
+### `listLaporanSaya(sesi)`: halaman Laporanku
+
+Hanya laporan milik `sesi.id`, terbaru dulu, maksimal 100. Panggil dari Server Component setelah `const sesi = await requireRole("warga")`.
+
+- Hasil: `LaporanSaya[]`. `aduan` bernilai `null` selama laporan masih `menunggu_ai` atau `ditolak`. `alasanTolak` terisi hanya untuk `ditolak`. `statusLaporan`: `menunggu_ai`, `menunggu_verifikasi`, `digabung`, `jadi_aduan`, `ditolak`. `peran`: `utama` atau `pendukung`.
+
+```json
+[
+  { "kode": "ADU-2026-0391", "peran": "utama", "statusLaporan": "jadi_aduan", "alasanTolak": null,
+    "dibuatPada": "2026-11-28T08:15:00.000Z",
+    "aduan": { "id": "5b1c...", "kode": "ADH-000042", "status": "didisposisikan", "kategoriNama": "Jalan & Jembatan", "alamat": "Jl. Pandanaran" } },
+  { "kode": "ADU-2026-0392", "peran": "utama", "statusLaporan": "menunggu_ai", "alasanTolak": null,
+    "dibuatPada": "2026-11-28T08:20:00.000Z", "aduan": null }
+]
+```
+
+### `getTimelineAduan(sesi, aduanId)`: timeline status satu aduan
+
+Panggil dari halaman detail aduan warga (`requireRole("warga")`). Cakupan memakai `getAduan`: hasil `null` jika aduan tidak ada atau bukan milik warga itu (tampilkan `notFound()`). Validasi `aduanId` sebagai uuid dulu.
+
+- Hasil: `LangkahTimeline[]` urut lama ke baru; langkah pertama `dari: null`. `olehRole` adalah role pelaku (`null` = sistem); id dan nama pelaku tidak pernah ikut.
+
+```json
+[
+  { "dari": null, "ke": "menunggu_verifikasi", "catatan": null, "olehRole": null, "dibuatPada": "2026-11-28T08:15:00.000Z" },
+  { "dari": "menunggu_verifikasi", "ke": "didisposisikan", "catatan": "Diteruskan ke Dinas PU", "olehRole": "operator", "dibuatPada": "2026-11-28T09:02:00.000Z" }
+]
+```
+
+### `listLaporanMenungguAi(limit)` dan `jadikanAduanDariLaporan(laporanId, hasil)`: internal (cron)
+
+Bukan untuk frontend. Dipakai cron (Task 7) untuk memproses laporan yang tersimpan saat AI tidak tersedia.
+
+- `listLaporanMenungguAi(limit)`: laporan `menunggu_ai`, terlama dulu, `{ id, kode, fotoPath, pelaporId, titik, alamat, deskripsi }`. `alamat` selalu `null` (tabel laporan tidak menyimpan alamat teks).
+- `jadikanAduanDariLaporan(laporanId, hasil: HasilAi)`: satu transaksi, laporan dikunci `for update`.
+
+| Hasil | Kondisi |
+|---|---|
+| `{ aduanKode }` | `hasil.relevan` true: aduan `menunggu_verifikasi` + riwayat dibuat, laporan `jadi_aduan`, `hasil_ai` disimpan. Kategori dan keparahan dari kolom laporan (pilihan warga), bukan dari AI (AI hanya cadangan bila kolom null). Juga dikembalikan bila laporan sudah punya aduan |
+| `{ ditolak: true }` | `hasil.relevan` false: laporan `ditolak` + `alasan_tolak = hasil.alasanTolak`. Juga dikembalikan bila laporan sudah `ditolak` |
+
+Idempoten: laporan yang sudah tidak `menunggu_ai` tidak diubah. Laporan tidak ada: exception. Pemanggil menjalankan `revalidateTag("aduan-publik")` bila hasilnya `aduanKode`.
 
 ### `hitungUlangSkor(tx, aduanId)`: internal
 

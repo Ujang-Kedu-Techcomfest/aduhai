@@ -1,12 +1,15 @@
 import "server-only";
-import { and, count, eq, gte, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, inArray, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { aduan, kategori, laporan, riwayatStatus } from "@/db/schema";
+import { aduan, kategori, laporan, profil, riwayatStatus } from "@/db/schema";
 import type { KodeKategori } from "@/domain/kategori";
 import { formatKodeAduan, formatKodeLaporan } from "@/domain/kode";
 import { hitungSkorPrioritas } from "@/domain/prioritas";
+import type { StatusAduan } from "@/domain/status";
+import type { Role } from "@/lib/role";
 import type { HasilAi } from "@/server/ai/analisis-laporan";
 import type { SesiPengguna } from "@/server/auth";
+import { STATUS_NONAKTIF, cariAduanDalamRadius, getAduan } from "@/server/dal/aduan";
 import { bacaPengaturan } from "@/server/dal/pengaturan";
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
@@ -20,8 +23,6 @@ export type InputLaporan = {
   keparahan: 1 | 2 | 3 | 4 | 5;
   hasilAi: HasilAi | null;
 };
-
-const STATUS_TUTUP = ["ditolak", "selesai", "selesai_terverifikasi"];
 
 function tahunJakarta(): number {
   return Number(
@@ -59,6 +60,8 @@ export async function hitungUlangSkor(
     .select({
       keparahan: aduan.keparahan,
       umurHari: sql<number>`floor(extract(epoch from (now() - ${aduan.dibuatPada})) / 86400)`,
+      // Nama tabel ditulis manual: Drizzle membuang nama tabel dari kolom pada select satu tabel,
+      // jadi `${aduan.lokasi}` di subquery ini akan terikat ke `lp.lokasi` (selalu true).
       dekat: sql<boolean>`exists (
         select 1 from lokasi_penting lp
         where ST_DWithin("aduan"."lokasi"::geography, lp.lokasi::geography, lp.radius_m))`,
@@ -95,6 +98,40 @@ async function idKategori(tx: Tx, kode: KodeKategori): Promise<string> {
   return k.id;
 }
 
+/**
+ * Buat aduan baru + riwayat `null -> menunggu_verifikasi` (oleh sistem), tautkan laporan
+ * lewat `tautkanLaporan`, lalu hitung skor. Dipakai `buatLaporanBaru` dan `jadikanAduanDariLaporan`.
+ */
+async function buatAduanBaru(
+  tx: Tx,
+  data: {
+    kategoriId: string;
+    keparahan: number;
+    lokasi: { x: number; y: number };
+    alamat: string | null;
+  },
+  tautkanLaporan: (aduanId: string) => Promise<void>,
+): Promise<{ id: string; kode: string }> {
+  const kode = formatKodeAduan(await nextval(tx, "kode_aduan_seq"));
+  const [a] = await tx
+    .insert(aduan)
+    .values({
+      kode,
+      kategoriId: data.kategoriId,
+      keparahan: data.keparahan,
+      status: "menunggu_verifikasi",
+      lokasi: data.lokasi,
+      alamat: data.alamat,
+    })
+    .returning({ id: aduan.id });
+  await tx
+    .insert(riwayatStatus)
+    .values({ aduanId: a.id, dari: null, ke: "menunggu_verifikasi", oleh: null });
+  await tautkanLaporan(a.id);
+  await hitungUlangSkor(tx, a.id);
+  return { id: a.id, kode };
+}
+
 export async function buatLaporanBaru(
   sesi: SesiPengguna,
   input: InputLaporan,
@@ -115,46 +152,25 @@ export async function buatLaporanBaru(
       keparahan: input.keparahan,
       hasilAi: input.hasilAi,
     };
+    const kode = await kodeLaporanBaru(tx);
 
     if (input.hasilAi === null) {
-      const kode = await kodeLaporanBaru(tx);
       await tx
         .insert(laporan)
-        .values({
-          ...dasar,
-          kode,
-          aduanId: null,
-          statusLaporan: "menunggu_ai",
-        });
+        .values({ ...dasar, kode, aduanId: null, statusLaporan: "menunggu_ai" });
       return { laporanKode: kode, aduan: null };
     }
 
-    const kodeAduan = formatKodeAduan(await nextval(tx, "kode_aduan_seq"));
-    const [a] = await tx
-      .insert(aduan)
-      .values({
-        kode: kodeAduan,
-        kategoriId,
-        keparahan: input.keparahan,
-        status: "menunggu_verifikasi",
-        lokasi,
-        alamat: input.alamat,
-      })
-      .returning({ id: aduan.id });
-    await tx
-      .insert(riwayatStatus)
-      .values({
-        aduanId: a.id,
-        dari: null,
-        ke: "menunggu_verifikasi",
-        oleh: null,
-      });
-    const kode = await kodeLaporanBaru(tx);
-    await tx
-      .insert(laporan)
-      .values({ ...dasar, kode, aduanId: a.id, statusLaporan: "jadi_aduan" });
-    await hitungUlangSkor(tx, a.id);
-    return { laporanKode: kode, aduan: { id: a.id, kode: kodeAduan } };
+    const a = await buatAduanBaru(
+      tx,
+      { kategoriId, keparahan: input.keparahan, lokasi, alamat: input.alamat },
+      async (aduanId) => {
+        await tx
+          .insert(laporan)
+          .values({ ...dasar, kode, aduanId, statusLaporan: "jadi_aduan" });
+      },
+    );
+    return { laporanKode: kode, aduan: a };
   });
 }
 
@@ -172,7 +188,7 @@ export async function dukungAduan(
       .from(aduan)
       .where(eq(aduan.id, aduanId))
       .for("update");
-    if (!a || STATUS_TUTUP.includes(a.status)) {
+    if (!a || STATUS_NONAKTIF.includes(a.status)) {
       return {
         ok: false as const,
         pesan: "Aduan ini sudah tidak menerima dukungan.",
@@ -229,4 +245,241 @@ export async function hitungLaporanSejak(
     .from(laporan)
     .where(and(eq(laporan.pelaporId, sesi.id), gte(laporan.dibuatPada, sejak)));
   return Number(n);
+}
+
+export type AduanDekat = {
+  id: string;
+  kode: string;
+  kategoriNama: string;
+  status: StatusAduan;
+  alamat: string | null;
+  jarakM: number;
+  jumlahPelapor: number;
+};
+
+/** Aduan aktif dalam radius titik (urut jarak) untuk cek duplikat. Tanpa identitas pelapor. */
+export async function listAduanDekat(
+  titik: { lat: number; lng: number },
+  radiusM: number,
+): Promise<AduanDekat[]> {
+  const dekat = await cariAduanDalamRadius(titik, radiusM, { statusAktifSaja: true });
+  if (dekat.length === 0) return [];
+  const ids = dekat.map((d) => d.id);
+  const [rincian, jumlah] = await Promise.all([
+    db
+      .select({
+        id: aduan.id,
+        kode: aduan.kode,
+        status: aduan.status,
+        alamat: aduan.alamat,
+        kategoriNama: kategori.nama,
+      })
+      .from(aduan)
+      .innerJoin(kategori, eq(kategori.id, aduan.kategoriId))
+      .where(inArray(aduan.id, ids)),
+    db
+      .select({ aduanId: laporan.aduanId, n: count() })
+      .from(laporan)
+      .where(inArray(laporan.aduanId, ids))
+      .groupBy(laporan.aduanId),
+  ]);
+  const byId = new Map(rincian.map((r) => [r.id, r]));
+  const n = new Map(jumlah.map((j) => [j.aduanId, Number(j.n)]));
+  return dekat.flatMap((d) => {
+    const r = byId.get(d.id);
+    if (!r) return [];
+    return [
+      {
+        id: r.id,
+        kode: r.kode,
+        kategoriNama: r.kategoriNama,
+        status: r.status,
+        alamat: r.alamat,
+        jarakM: d.jarakM,
+        jumlahPelapor: n.get(d.id) ?? 0,
+      },
+    ];
+  });
+}
+
+export type StatusLaporan = (typeof laporan.$inferSelect)["statusLaporan"];
+
+export type LaporanSaya = {
+  kode: string;
+  peran: "utama" | "pendukung";
+  statusLaporan: StatusLaporan;
+  alasanTolak: string | null;
+  dibuatPada: Date;
+  aduan: {
+    id: string;
+    kode: string;
+    status: StatusAduan;
+    kategoriNama: string;
+    alamat: string | null;
+  } | null;
+};
+
+const BATAS_LAPORAN_SAYA = 100;
+
+/** Laporan milik warga ini (terbaru dulu, maks 100) beserta ringkasan aduannya. */
+export async function listLaporanSaya(sesi: SesiPengguna): Promise<LaporanSaya[]> {
+  const baris = await db
+    .select({
+      kode: laporan.kode,
+      peran: laporan.peran,
+      statusLaporan: laporan.statusLaporan,
+      alasanTolak: laporan.alasanTolak,
+      dibuatPada: laporan.dibuatPada,
+      aduanId: aduan.id,
+      aduanKode: aduan.kode,
+      aduanStatus: aduan.status,
+      aduanAlamat: aduan.alamat,
+      kategoriNama: kategori.nama,
+    })
+    .from(laporan)
+    .leftJoin(aduan, eq(aduan.id, laporan.aduanId))
+    .leftJoin(kategori, eq(kategori.id, aduan.kategoriId))
+    .where(eq(laporan.pelaporId, sesi.id))
+    .orderBy(desc(laporan.dibuatPada))
+    .limit(BATAS_LAPORAN_SAYA);
+  return baris.map((b) => ({
+    kode: b.kode,
+    peran: b.peran,
+    statusLaporan: b.statusLaporan,
+    alasanTolak: b.alasanTolak,
+    dibuatPada: b.dibuatPada,
+    aduan:
+      b.aduanId && b.aduanKode && b.aduanStatus && b.kategoriNama
+        ? {
+            id: b.aduanId,
+            kode: b.aduanKode,
+            status: b.aduanStatus,
+            kategoriNama: b.kategoriNama,
+            alamat: b.aduanAlamat,
+          }
+        : null,
+  }));
+}
+
+export type LangkahTimeline = {
+  dari: StatusAduan | null;
+  ke: StatusAduan;
+  catatan: string | null;
+  olehRole: Role | null;
+  dibuatPada: Date;
+};
+
+/** Riwayat status aduan (lama ke baru). `null` jika aduan di luar cakupan sesi. Tanpa id/nama pelaku. */
+export async function getTimelineAduan(
+  sesi: SesiPengguna,
+  aduanId: string,
+): Promise<LangkahTimeline[] | null> {
+  if (!(await getAduan(sesi, aduanId))) return null;
+  return db
+    .select({
+      dari: riwayatStatus.dari,
+      ke: riwayatStatus.ke,
+      catatan: riwayatStatus.catatan,
+      olehRole: profil.role,
+      dibuatPada: riwayatStatus.dibuatPada,
+    })
+    .from(riwayatStatus)
+    .leftJoin(profil, eq(profil.id, riwayatStatus.oleh))
+    .where(eq(riwayatStatus.aduanId, aduanId))
+    .orderBy(asc(riwayatStatus.dibuatPada), asc(riwayatStatus.ke));
+}
+
+/** Laporan `menunggu_ai` (terlama dulu) untuk diproses ulang oleh cron. Internal. */
+export async function listLaporanMenungguAi(limit: number): Promise<
+  Array<{
+    id: string;
+    kode: string;
+    fotoPath: string;
+    pelaporId: string;
+    titik: { lat: number; lng: number };
+    alamat: string | null;
+    deskripsi: string | null;
+  }>
+> {
+  const baris = await db
+    .select({
+      id: laporan.id,
+      kode: laporan.kode,
+      fotoPath: laporan.fotoPath,
+      pelaporId: laporan.pelaporId,
+      lokasi: laporan.lokasi,
+      deskripsi: laporan.deskripsi,
+    })
+    .from(laporan)
+    .where(eq(laporan.statusLaporan, "menunggu_ai"))
+    .orderBy(asc(laporan.dibuatPada))
+    .limit(limit);
+  // Tabel laporan tidak menyimpan alamat teks; aduan dari laporan antrean tidak beralamat.
+  return baris.map(({ lokasi, ...b }) => ({
+    ...b,
+    titik: { lat: lokasi.y, lng: lokasi.x },
+    alamat: null,
+  }));
+}
+
+/**
+ * Proses laporan `menunggu_ai` dengan hasil AI: tolak bila tidak relevan, selain itu buat aduan
+ * (kategori dan keparahan dari pilihan warga di kolom laporan). Idempoten lewat `for update`.
+ */
+export async function jadikanAduanDariLaporan(
+  laporanId: string,
+  hasil: HasilAi,
+): Promise<{ aduanKode: string } | { ditolak: true }> {
+  return db.transaction(async (tx) => {
+    const [l] = await tx
+      .select({
+        statusLaporan: laporan.statusLaporan,
+        aduanId: laporan.aduanId,
+        lokasi: laporan.lokasi,
+        kategoriId: laporan.kategoriId,
+        keparahan: laporan.keparahan,
+      })
+      .from(laporan)
+      .where(eq(laporan.id, laporanId))
+      .for("update");
+    if (!l) throw new Error(`Laporan tidak ditemukan: ${laporanId}`);
+
+    if (l.statusLaporan !== "menunggu_ai") {
+      if (l.aduanId) {
+        const [a] = await tx
+          .select({ kode: aduan.kode })
+          .from(aduan)
+          .where(eq(aduan.id, l.aduanId));
+        return { aduanKode: a.kode };
+      }
+      if (l.statusLaporan === "ditolak") return { ditolak: true as const };
+      throw new Error(`Laporan ${laporanId} berstatus ${l.statusLaporan} tanpa aduan`);
+    }
+
+    if (!hasil.relevan) {
+      await tx
+        .update(laporan)
+        .set({ statusLaporan: "ditolak", alasanTolak: hasil.alasanTolak, hasilAi: hasil })
+        .where(eq(laporan.id, laporanId));
+      return { ditolak: true as const };
+    }
+
+    const a = await buatAduanBaru(
+      tx,
+      {
+        // Pilihan warga; saran AI hanya cadangan untuk baris lama tanpa kolom ini.
+        kategoriId: l.kategoriId ?? (await idKategori(tx, hasil.kategoriKode)),
+        keparahan: l.keparahan ?? hasil.keparahan,
+        lokasi: l.lokasi,
+        alamat: null,
+      },
+      async (aduanId) => {
+        await tx
+          .update(laporan)
+          .set({ aduanId, statusLaporan: "jadi_aduan", hasilAi: hasil })
+          .where(eq(laporan.id, laporanId));
+      },
+    );
+    return { aduanKode: a.kode };
+  });
 }

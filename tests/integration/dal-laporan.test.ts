@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { eq } from "drizzle-orm";
-import { aduan, laporan, riwayatStatus } from "@/db/schema";
+import { and, eq, notInArray } from "drizzle-orm";
+import { aduan, laporan, profil, riwayatStatus } from "@/db/schema";
 import { AKUN_DEMO } from "@/lib/akun-demo";
 import { hitungSkorPrioritas } from "@/domain/prioritas";
 import { type SesiPengguna, getSesiDariUserId } from "@/server/auth";
@@ -8,7 +8,12 @@ import {
   type InputLaporan,
   buatLaporanBaru,
   dukungAduan,
+  getTimelineAduan,
   hitungLaporanSejak,
+  jadikanAduanDariLaporan,
+  listAduanDekat,
+  listLaporanMenungguAi,
+  listLaporanSaya,
 } from "@/server/dal/laporan";
 import { bacaPengaturan } from "@/server/dal/pengaturan";
 import { seed } from "../../scripts/seed";
@@ -189,5 +194,205 @@ describe("DAL laporan", () => {
     await buat(input(JAUH, { hasilAi: null }));
     expect(await hitungLaporanSejak(sesi, new Date(Date.now() - 60_000))).toBe(sebelum + 1);
     expect(await hitungLaporanSejak(sesi, new Date(Date.now() + 60_000))).toBe(0);
+  });
+
+  describe("aduan dekat, Laporanku, timeline", () => {
+    let sesiB: SesiPengguna;
+    let userB: string;
+
+    beforeAll(async () => {
+      const { data, error } = await auth.createUser({
+        email: `uji-b-${Date.now()}@uji.aduhai.id`,
+        password: "Uji-12345-abc",
+        email_confirm: true,
+      });
+      if (error) throw error;
+      userB = data.user.id;
+      await testDb.insert(profil).values({ id: userB, nama: "Warga Uji B", role: "warga" });
+      sesiB = (await getSesiDariUserId(userB))!;
+    });
+
+    afterAll(async () => {
+      await testDb.delete(laporan).where(eq(laporan.pelaporId, userB));
+      await auth.deleteUser(userB); // profil ikut terhapus (cascade)
+    });
+
+    it("listAduanDekat: aktif muncul urut jarak dengan jumlahPelapor, ditolak tidak", async () => {
+      const r = await buat(input(JAUH));
+      const hasil = await listAduanDekat(JAUH, 20);
+      const ini = hasil.find((x) => x.id === r.aduan!.id)!;
+      expect(ini).toMatchObject({
+        kode: r.aduan!.kode,
+        status: "menunggu_verifikasi",
+        jumlahPelapor: 1,
+        alamat: "Jl. Uji",
+      });
+      expect(typeof ini.kategoriNama).toBe("string");
+      expect(ini.jarakM).toBeLessThan(1);
+      expect(Object.keys(ini).sort()).toEqual(
+        ["alamat", "id", "jarakM", "jumlahPelapor", "kategoriNama", "kode", "status"],
+      );
+      const jarak = hasil.map((x) => x.jarakM);
+      expect(jarak).toEqual([...jarak].sort((a, b) => a - b));
+
+      await testDb.update(aduan).set({ status: "ditolak" }).where(eq(aduan.id, r.aduan!.id));
+      expect((await listAduanDekat(JAUH, 20)).some((x) => x.id === r.aduan!.id)).toBe(false);
+    });
+
+    it("listAduanDekat menemukan aduan seed aktif dengan jumlahPelapor >= 1", async () => {
+      const [s] = await testDb
+        .select({ lokasi: aduan.lokasi, id: aduan.id })
+        .from(aduan)
+        .where(notInArray(aduan.status, ["ditolak", "selesai", "selesai_terverifikasi"]))
+        .limit(1);
+      const hasil = await listAduanDekat({ lat: s.lokasi.y, lng: s.lokasi.x }, 20);
+      const ini = hasil.find((x) => x.id === s.id);
+      expect(ini).toBeDefined();
+      expect(ini!.jumlahPelapor).toBeGreaterThanOrEqual(1);
+    });
+
+    it("listLaporanSaya hanya laporan milik sesi, terbaru dulu, dengan ringkasan aduan", async () => {
+      const mine = await buat(input(JAUH));
+      const tunggu = await buat(input(JAUH, { hasilAi: null }));
+      const rB = await buatLaporanBaru(sesiB, input(JAUH, { hasilAi: null }));
+      kodeLaporan.push(rB.laporanKode);
+
+      const daftar = await listLaporanSaya(sesi);
+      const kode = daftar.map((x) => x.kode);
+      expect(kode).toContain(mine.laporanKode);
+      expect(kode).toContain(tunggu.laporanKode);
+      expect(kode).not.toContain(rB.laporanKode);
+      expect(daftar.length).toBeLessThanOrEqual(100);
+      const t = daftar.map((x) => x.dibuatPada.getTime());
+      expect(t).toEqual([...t].sort((a, b) => b - a));
+
+      const a = daftar.find((x) => x.kode === mine.laporanKode)!;
+      expect(a).toMatchObject({ peran: "utama", statusLaporan: "jadi_aduan", alasanTolak: null });
+      expect(a.aduan).toMatchObject({ id: mine.aduan!.id, kode: mine.aduan!.kode, alamat: "Jl. Uji" });
+      expect(daftar.find((x) => x.kode === tunggu.laporanKode)!.aduan).toBeNull();
+
+      // semua laporan seed warga demo ikut
+      const seedMilik = await testDb.select().from(laporan).where(eq(laporan.pelaporId, sesi.id));
+      expect(daftar.length).toBe(Math.min(seedMilik.length, 100));
+
+      const daftarB = await listLaporanSaya(sesiB);
+      expect(daftarB.map((x) => x.kode)).toEqual([rB.laporanKode]);
+    });
+
+    it("getTimelineAduan: null di luar cakupan, urut waktu, tanpa id pelaku", async () => {
+      const r = await buat(input(JAUH));
+      expect(await getTimelineAduan(sesiB, r.aduan!.id)).toBeNull();
+
+      const tl = (await getTimelineAduan(sesi, r.aduan!.id))!;
+      expect(tl).toHaveLength(1);
+      expect(tl[0]).toMatchObject({ dari: null, ke: "menunggu_verifikasi", olehRole: null, catatan: null });
+      expect(tl[0].dibuatPada).toBeInstanceOf(Date);
+      expect(Object.keys(tl[0]).sort()).toEqual(["catatan", "dari", "dibuatPada", "ke", "olehRole"]);
+
+      await testDb.insert(riwayatStatus).values({
+        aduanId: r.aduan!.id,
+        dari: "menunggu_verifikasi",
+        ke: "didisposisikan",
+        oleh: sesi.id,
+        catatan: "uji",
+      });
+      const tl2 = (await getTimelineAduan(sesi, r.aduan!.id))!;
+      expect(tl2.map((x) => x.ke)).toEqual(["menunggu_verifikasi", "didisposisikan"]);
+      expect(tl2[1].olehRole).toBe("warga");
+    });
+  });
+
+  describe("laporan menunggu AI", () => {
+    const sampai = (id: string) => testDb.select().from(laporan).where(eq(laporan.id, id));
+
+    async function antrean(o: Partial<InputLaporan> = {}) {
+      const r = await buat(input(JAUH, { hasilAi: null, ...o }));
+      const [l] = await testDb.select().from(laporan).where(eq(laporan.kode, r.laporanKode));
+      return l;
+    }
+
+    it("listLaporanMenungguAi memuat laporan menunggu_ai, terlama dulu, dalam limit", async () => {
+      const a = await antrean();
+      const b = await antrean();
+      const daftar = await listLaporanMenungguAi(500);
+      const ia = daftar.findIndex((x) => x.id === a.id);
+      const ib = daftar.findIndex((x) => x.id === b.id);
+      expect(ia).toBeGreaterThanOrEqual(0);
+      expect(ib).toBeGreaterThan(ia);
+      expect(daftar[ia]).toMatchObject({
+        kode: a.kode,
+        fotoPath: "uji/foto.jpg",
+        pelaporId: sesi.id,
+        titik: JAUH,
+        alamat: null,
+        deskripsi: "Lubang besar",
+      });
+      expect(await listLaporanMenungguAi(1)).toHaveLength(1);
+    });
+
+    it("hasil relevan membuat aduan dari pilihan warga dan menandai jadi_aduan", async () => {
+      const l = await antrean({ kategoriKode: "drainase", keparahan: 5 });
+      // AI menyarankan hal lain; pilihan warga yang dipakai
+      const r = await jadikanAduanDariLaporan(l.id, hasilAi);
+      expect(r).toEqual({ aduanKode: expect.stringMatching(/^ADH-\d{6}$/) });
+      if (!("aduanKode" in r)) return;
+      kodeAduan.push(r.aduanKode);
+
+      const [sesudah] = await sampai(l.id);
+      expect(sesudah.statusLaporan).toBe("jadi_aduan");
+      expect(sesudah.hasilAi).toMatchObject({ relevan: true });
+      const [a] = await testDb.select().from(aduan).where(eq(aduan.id, sesudah.aduanId!));
+      expect(a).toMatchObject({ kode: r.aduanKode, keparahan: 5, status: "menunggu_verifikasi", kategoriId: l.kategoriId });
+      const riw = await testDb.select().from(riwayatStatus).where(eq(riwayatStatus.aduanId, a.id));
+      expect(riw).toHaveLength(1);
+      expect(riw[0]).toMatchObject({ dari: null, ke: "menunggu_verifikasi", oleh: null });
+      expect(a.skorPrioritas).toBeGreaterThan(0);
+      expect((await listLaporanMenungguAi(500)).some((x) => x.id === l.id)).toBe(false);
+    });
+
+    it("relevan false menolak laporan tanpa membuat aduan", async () => {
+      const l = await antrean();
+      const sebelum = (await testDb.select().from(aduan)).length;
+      const r = await jadikanAduanDariLaporan(l.id, {
+        ...hasilAi,
+        relevan: false,
+        alasanTolak: "Bukan fasilitas umum",
+      });
+      expect(r).toEqual({ ditolak: true });
+      const [sesudah] = await sampai(l.id);
+      expect(sesudah).toMatchObject({
+        statusLaporan: "ditolak",
+        alasanTolak: "Bukan fasilitas umum",
+        aduanId: null,
+      });
+      expect((await testDb.select().from(aduan)).length).toBe(sebelum);
+    });
+
+    it("idempoten: dua kali (juga serentak) tidak membuat aduan ganda", async () => {
+      const l = await antrean();
+      const [x, y] = await Promise.all([
+        jadikanAduanDariLaporan(l.id, hasilAi),
+        jadikanAduanDariLaporan(l.id, hasilAi),
+      ]);
+      expect(x).toEqual(y);
+      if ("aduanKode" in x) kodeAduan.push(x.aduanKode);
+      const lagi = await jadikanAduanDariLaporan(l.id, hasilAi);
+      expect(lagi).toEqual(x);
+      const [s] = await sampai(l.id);
+      const banyak = await testDb
+        .select()
+        .from(aduan)
+        .where(and(eq(aduan.id, s.aduanId!)));
+      expect(banyak).toHaveLength(1);
+      const riw = await testDb.select().from(riwayatStatus).where(eq(riwayatStatus.aduanId, s.aduanId!));
+      expect(riw).toHaveLength(1);
+
+      const t = await antrean();
+      const tolak = { ...hasilAi, relevan: false, alasanTolak: "x" };
+      expect(await jadikanAduanDariLaporan(t.id, tolak)).toEqual({ ditolak: true });
+      // hasil berbeda pada panggilan kedua tidak mengubah apa pun
+      expect(await jadikanAduanDariLaporan(t.id, hasilAi)).toEqual({ ditolak: true });
+      expect((await sampai(t.id))[0].aduanId).toBeNull();
+    });
   });
 });
