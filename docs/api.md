@@ -1309,7 +1309,7 @@ Field `FormData` (role `petugas`):
 
 `mobile` tidak dikirim klien: diturunkan dari header request (`adalahPerangkatMobile(await headers())`). Inti `cekAwalBukti(sesi, { aduanId, foto, lat, lng, akurasiM, mobile })` menerima boolean `mobile`.
 
-Aduan harus milik petugas dengan status `dikerjakan`, `foto_ulang`, atau `dibuka_kembali`. Jarak dihitung geography (`ST_Distance`) dari titik aduan ke `(lng, lat)`. Ambang dari `pengaturan`: `radius_bukti_m` (30 m) dan `akurasi_gps_maks_m` (50 m). Angka pada pesan dibulatkan (`Math.round`).
+Aduan harus milik petugas dengan status `dikerjakan`, `foto_ulang`, atau `dibuka_kembali`. Jarak dihitung geography (`ST_Distance`) dari titik aduan ke `(lng, lat)`. Ambang dari `pengaturan`: `radius_bukti_m` (30 m) dan `akurasi_gps_maks_m` (50 m). Akurasi dan jarak dibulatkan ke meter terdekat (`Math.round`) **sebelum** dibandingkan dengan batas, dan angka bulat itu yang tampil di pesan (contoh: akurasi 50,4 m → 50 m, lolos; 50,6 m → 51 m, gagal; jarak 30,4 m lolos, 30,6 m gagal).
 
 Hasil: `{ ok: true, lolos, cek: CekBukti[] }` | `{ ok: false, pesan }`. `cek` selalu berisi 4 item berurutan `perangkat`, `akurasi`, `lokasi`, `waktu`; semuanya dievaluasi (tidak berhenti di kegagalan pertama) agar UI bisa menampilkan tiap baris. `lolos` = semua cek lolos. `waktu` selalu lolos (jam server, Asia/Jakarta).
 

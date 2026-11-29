@@ -24,10 +24,16 @@ function jamJakarta(d: Date): string {
   return `${ambil("hour")}.${ambil("minute")}`;
 }
 
-/** Pemeriksaan sistem murni untuk bukti. Semua cek dievaluasi (tanpa short-circuit); `lolos` = semuanya lolos. */
+/**
+ * Pemeriksaan sistem murni untuk bukti. Semua cek dievaluasi (tanpa short-circuit); `lolos` = semuanya lolos.
+ * Akurasi dan jarak dibulatkan ke meter terdekat sebelum dibandingkan dengan batas.
+ */
 export function periksaSistemBukti(i: InputPeriksaBukti): { lolos: boolean; cek: CekBukti[] } {
   const akurasi = Math.round(i.akurasiM);
   const jarak = Math.round(i.jarakM);
+  // Bandingkan nilai bulat yang ditampilkan, supaya pesan gagal tidak pernah berbunyi "50 m, maksimal 50 m".
+  const akurasiLolos = akurasi <= i.akurasiMaksM;
+  const lokasiLolos = jarak <= i.radiusM;
   const cek: CekBukti[] = [
     {
       kode: "perangkat",
@@ -36,17 +42,17 @@ export function periksaSistemBukti(i: InputPeriksaBukti): { lolos: boolean; cek:
     },
     {
       kode: "akurasi",
-      lolos: i.akurasiM <= i.akurasiMaksM,
+      lolos: akurasiLolos,
       pesan:
-        i.akurasiM <= i.akurasiMaksM
+        akurasiLolos
           ? `Akurasi GPS ${akurasi} m`
           : `Akurasi GPS terlalu rendah (${akurasi} m, maksimal ${i.akurasiMaksM} m). Tunggu sinyal GPS lebih baik lalu foto ulang.`,
     },
     {
       kode: "lokasi",
-      lolos: i.jarakM <= i.radiusM,
+      lolos: lokasiLolos,
       pesan:
-        i.jarakM <= i.radiusM
+        lokasiLolos
           ? `${jarak} m dari titik aduan (maks. ${i.radiusM} m)`
           : `Lokasi foto ${jarak} m dari titik aduan (maksimal ${i.radiusM} m). Pastikan Anda berada di lokasi kerusakan, lalu foto ulang.`,
     },
