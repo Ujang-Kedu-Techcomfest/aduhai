@@ -1,9 +1,11 @@
 import { eq, inArray, sql } from "drizzle-orm";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { db } from "@/db";
 import { aduan, kategori, opd, opdKategori, profil } from "@/db/schema";
 import { AKUN_DEMO } from "@/lib/akun-demo";
 import { type SesiPengguna, getSesiDariUserId } from "@/server/auth";
 import { disposisikanAduan, getDetailAduan } from "@/server/dal/admin-aduan";
+import { AksesDitolakError } from "@/server/dal/aduan";
 import { aturAktifOpd, buatOpd, listOpd, tambahOperatorOpd, ubahOpd } from "@/server/dal/opd";
 import { seed } from "../../scripts/seed";
 import { adminAuthClient, closeTestDb, hapusAduanUji, testDb } from "./helpers";
@@ -52,7 +54,7 @@ describe("admin: kelola OPD", () => {
   });
 
   it("buat OPD + kategori + operator yang bisa dipakai", async () => {
-    const h = await buatOpd(dataOpd("UJX"));
+    const h = await buatOpd(admin, dataOpd("UJX"));
     expect(h.ok).toBe(true);
     if (!h.ok) return;
     const sesi = await getSesiDariUserId(h.operatorId);
@@ -60,7 +62,7 @@ describe("admin: kelola OPD", () => {
     expect(sesi?.opdId).toBe(h.opdId);
     const [o] = await testDb.select().from(opd).where(eq(opd.id, h.opdId));
     expect(o.aktif).toBe(true);
-    const daftar = await listOpd();
+    const daftar = await listOpd(admin);
     const baris = daftar.find((x) => x.id === h.opdId)!;
     expect(baris.kategori.map((k) => k.kode).sort()).toEqual(["drainase", "jalan_jembatan"]);
     expect(baris.jumlahOperator).toBe(1);
@@ -69,16 +71,16 @@ describe("admin: kelola OPD", () => {
   });
 
   it("singkatan duplikat (tanpa membedakan huruf besar) ditolak", async () => {
-    const h = await buatOpd({ ...dataOpd("ujx", EM("dup")), singkatan: "ujx" });
+    const h = await buatOpd(admin, { ...dataOpd("ujx", EM("dup")), singkatan: "ujx" });
     expect(h).toEqual({ ok: false, pesan: "Singkatan OPD sudah dipakai." });
-    const h2 = await buatOpd({ ...dataOpd("dpu", EM("dup2")), singkatan: "dpu" });
+    const h2 = await buatOpd(admin, { ...dataOpd("dpu", EM("dup2")), singkatan: "dpu" });
     expect(h2).toEqual({ ok: false, pesan: "Singkatan OPD sudah dipakai." });
     const { data } = await auth.listUsers({ perPage: 1000 });
     expect(data.users.some((u) => u.email === EM("dup"))).toBe(false);
   });
 
   it("akun gagal: OPD baru dihapus lagi dan pesan akun dikembalikan", async () => {
-    const h = await buatOpd(dataOpd("UJY", EM("sama")), {
+    const h = await buatOpd(admin, dataOpd("UJY", EM("sama")), {
       buatAkun: async () => ({ ok: false, pesan: "Email sudah dipakai akun lain." }),
     });
     expect(h).toEqual({ ok: false, pesan: "Email sudah dipakai akun lain." });
@@ -86,25 +88,25 @@ describe("admin: kelola OPD", () => {
   });
 
   it("akun gagal sungguhan (email sudah ada) tidak menyisakan OPD", async () => {
-    const h = await buatOpd({ ...dataOpd("UJY"), operator: { nama: "Op", email: AKUN_DEMO.admin.email, password: PASS } });
+    const h = await buatOpd(admin, { ...dataOpd("UJY"), operator: { nama: "Op", email: AKUN_DEMO.admin.email, password: PASS } });
     expect(h).toEqual({ ok: false, pesan: "Email sudah dipakai akun lain." });
     expect(await testDb.select().from(opd).where(eq(opd.singkatan, "UJY"))).toHaveLength(0);
   });
 
   it("ubah OPD: nama, singkatan, kategori diganti penuh", async () => {
     const [o] = await testDb.select().from(opd).where(eq(opd.singkatan, "UJX"));
-    expect(await ubahOpd(o.id, { kategoriKode: ["pohon_taman"] })).toEqual({ ok: true });
-    let baris = (await listOpd()).find((x) => x.id === o.id)!;
+    expect(await ubahOpd(admin, o.id, { kategoriKode: ["pohon_taman"] })).toEqual({ ok: true });
+    let baris = (await listOpd(admin)).find((x) => x.id === o.id)!;
     expect(baris.kategori.map((k) => k.kode)).toEqual(["pohon_taman"]);
-    expect(await ubahOpd(o.id, { nama: "Dinas Uji Baru", singkatan: "UJZ" })).toEqual({ ok: true });
-    baris = (await listOpd()).find((x) => x.id === o.id)!;
+    expect(await ubahOpd(admin, o.id, { nama: "Dinas Uji Baru", singkatan: "UJZ" })).toEqual({ ok: true });
+    baris = (await listOpd(admin)).find((x) => x.id === o.id)!;
     expect(baris.nama).toBe("Dinas Uji Baru");
     expect(baris.singkatan).toBe("UJZ");
     // singkatan sendiri boleh dipakai ulang; milik OPD lain tidak
-    expect(await ubahOpd(o.id, { singkatan: "ujz" })).toEqual({ ok: true });
-    expect(await ubahOpd(o.id, { singkatan: "UJZ" })).toEqual({ ok: true });
-    expect(await ubahOpd(o.id, { singkatan: "Dishub" })).toEqual({ ok: false, pesan: "Singkatan OPD sudah dipakai." });
-    expect(await ubahOpd("00000000-0000-4000-8000-000000000000", { nama: "Xyz" })).toEqual({
+    expect(await ubahOpd(admin, o.id, { singkatan: "ujz" })).toEqual({ ok: true });
+    expect(await ubahOpd(admin, o.id, { singkatan: "UJZ" })).toEqual({ ok: true });
+    expect(await ubahOpd(admin, o.id, { singkatan: "Dishub" })).toEqual({ ok: false, pesan: "Singkatan OPD sudah dipakai." });
+    expect(await ubahOpd(admin, "00000000-0000-4000-8000-000000000000", { nama: "Xyz" })).toEqual({
       ok: false,
       pesan: "OPD tidak ditemukan.",
     });
@@ -114,11 +116,11 @@ describe("admin: kelola OPD", () => {
 
   it("tambah operator ke OPD", async () => {
     const [o] = await testDb.select().from(opd).where(eq(opd.singkatan, "UJZ"));
-    const h = await tambahOperatorOpd(o.id, { nama: "Operator Dua", email: EM("dua"), password: PASS });
+    const h = await tambahOperatorOpd(admin, o.id, { nama: "Operator Dua", email: EM("dua"), password: PASS });
     expect(h.ok).toBe(true);
     if (h.ok) expect((await getSesiDariUserId(h.userId))?.opdId).toBe(o.id);
-    expect((await listOpd()).find((x) => x.id === o.id)!.jumlahOperator).toBe(2);
-    expect(await tambahOperatorOpd("00000000-0000-4000-8000-000000000000", { nama: "Op", email: EM("tiga"), password: PASS })).toEqual({
+    expect((await listOpd(admin)).find((x) => x.id === o.id)!.jumlahOperator).toBe(2);
+    expect(await tambahOperatorOpd(admin, "00000000-0000-4000-8000-000000000000", { nama: "Op", email: EM("tiga"), password: PASS })).toEqual({
       ok: false,
       pesan: "OPD tidak ditemukan.",
     });
@@ -126,9 +128,9 @@ describe("admin: kelola OPD", () => {
 
   it("nonaktif OPD dengan aduan aktif ditolak; tanpa aduan berhasil dan hilang dari saran/disposisi", async () => {
     const dpu = (await testDb.select().from(opd).where(eq(opd.singkatan, "DPU")))[0];
-    const n = (await listOpd()).find((x) => x.id === dpu.id)!.aduanAktif;
+    const n = (await listOpd(admin)).find((x) => x.id === dpu.id)!.aduanAktif;
     expect(n).toBeGreaterThan(0);
-    expect(await aturAktifOpd(dpu.id, false)).toEqual({ ok: false, pesan: `OPD masih menangani ${n} aduan aktif.` });
+    expect(await aturAktifOpd(admin, dpu.id, false)).toEqual({ ok: false, pesan: `OPD masih menangani ${n} aduan aktif.` });
     expect((await testDb.select().from(opd).where(eq(opd.id, dpu.id)))[0].aktif).toBe(true);
 
     const [o] = await testDb.select().from(opd).where(eq(opd.singkatan, "UJZ"));
@@ -139,17 +141,54 @@ describe("admin: kelola OPD", () => {
     const [ad] = await testDb.select().from(aduan).where(eq(aduan.kode, KODE_ADUAN));
     expect((await getDetailAduan(admin, ad.id))!.saranOpd.some((s) => s.id === o.id)).toBe(true);
 
-    expect(await aturAktifOpd(o.id, false)).toEqual({ ok: true });
+    expect(await aturAktifOpd(admin, o.id, false)).toEqual({ ok: true });
     expect((await getDetailAduan(admin, ad.id))!.saranOpd.some((s) => s.id === o.id)).toBe(false);
     expect(await disposisikanAduan(admin, ad.id, { opdId: o.id })).toEqual({
       ok: false,
       pesan: "OPD tidak ditemukan atau nonaktif.",
     });
-    expect(await aturAktifOpd(o.id, true)).toEqual({ ok: true });
+    expect(await aturAktifOpd(admin, o.id, true)).toEqual({ ok: true });
     expect((await getDetailAduan(admin, ad.id))!.saranOpd.some((s) => s.id === o.id)).toBe(true);
-    expect(await aturAktifOpd("00000000-0000-4000-8000-000000000000", false)).toEqual({
+    expect(await aturAktifOpd(admin, "00000000-0000-4000-8000-000000000000", false)).toEqual({
       ok: false,
       pesan: "OPD tidak ditemukan.",
     });
+  });
+
+  it("OPD nonaktif saat transaksi disposisi ditolak (pra-cek dilewati)", async () => {
+    const [o] = await testDb.select().from(opd).where(eq(opd.singkatan, "UJZ"));
+    const [ad] = await testDb.select().from(aduan).where(eq(aduan.kode, KODE_ADUAN));
+    await testDb.update(opd).set({ aktif: false }).where(eq(opd.id, o.id));
+    // Simulasi pra-cek lolos lalu OPD dinonaktifkan: pra-cek membaca OPD aktif.
+    const spy = vi.spyOn(db, "select").mockImplementationOnce(
+      (() => ({ from: () => ({ where: () => ({ limit: async () => [{ aktif: true }] }) }) })) as never,
+    );
+    const h = await disposisikanAduan(admin, ad.id, { opdId: o.id });
+    spy.mockRestore();
+    expect(h).toEqual({ ok: false, pesan: "OPD tidak ditemukan atau nonaktif." });
+    const [sesudah] = await testDb.select().from(aduan).where(eq(aduan.id, ad.id));
+    expect(sesudah.status).toBe("menunggu_verifikasi");
+    expect(sesudah.opdId).toBeNull();
+    await testDb.update(opd).set({ aktif: true }).where(eq(opd.id, o.id));
+  });
+
+  it("buatOpd: OPD hasil akhir aktif; setelah akun gagal tidak tersisa", async () => {
+    const [o] = await testDb.select().from(opd).where(eq(opd.singkatan, "UJX"));
+    expect(o).toBeUndefined(); // sudah diganti nama jadi UJZ
+    const [z] = await testDb.select().from(opd).where(eq(opd.singkatan, "UJZ"));
+    expect(z.aktif).toBe(true);
+  });
+
+  it("non-admin ditolak di semua fungsi DAL OPD", async () => {
+    const { data } = await auth.listUsers({ perPage: 1000 });
+    const u = data.users.find((x) => x.email === AKUN_DEMO.operator.email)!;
+    const op = (await getSesiDariUserId(u.id))!;
+    const id = "00000000-0000-4000-8000-000000000000";
+    await expect(listOpd(op)).rejects.toThrow(AksesDitolakError);
+    await expect(buatOpd(op, dataOpd("UJY"))).rejects.toThrow(AksesDitolakError);
+    await expect(ubahOpd(op, id, { nama: "Xyz" })).rejects.toThrow(AksesDitolakError);
+    await expect(aturAktifOpd(op, id, false)).rejects.toThrow(AksesDitolakError);
+    await expect(tambahOperatorOpd(op, id, { nama: "Op", email: EM("x"), password: PASS })).rejects.toThrow(AksesDitolakError);
+    expect(await testDb.select().from(opd).where(eq(opd.singkatan, "UJY"))).toHaveLength(0);
   });
 });

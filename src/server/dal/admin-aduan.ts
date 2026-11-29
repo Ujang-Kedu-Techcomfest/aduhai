@@ -272,6 +272,8 @@ export async function getDetailAduan(
   };
 }
 
+class OpdTidakAktifError extends Error {}
+
 function pastikanAdmin(sesi: SesiPengguna): void {
   if (sesi.role !== "admin") throw new AksesDitolakError();
 }
@@ -309,10 +311,27 @@ export async function disposisikanAduan(
   } else if (target < hariIni) {
     return { ok: false, pesan: "Target selesai tidak boleh di masa lalu." };
   }
-  await ubahStatusAduan({ sesi }, aduanId, "didisposisikan", input.catatan, {
-    opdId: input.opdId,
-    targetSelesai: target,
-  });
+  try {
+    await ubahStatusAduan(
+      { sesi },
+      aduanId,
+      "didisposisikan",
+      input.catatan,
+      { opdId: input.opdId, targetSelesai: target },
+      async (tx) => {
+        // Cek ulang di transaksi yang sama: `for share` serial dengan `aturAktifOpd` (`for update`).
+        const [o2] = await tx
+          .select({ aktif: opd.aktif })
+          .from(opd)
+          .where(eq(opd.id, input.opdId))
+          .for("share");
+        if (!o2?.aktif) throw new OpdTidakAktifError();
+      },
+    );
+  } catch (e) {
+    if (e instanceof OpdTidakAktifError) return { ok: false, pesan: "OPD tidak ditemukan atau nonaktif." };
+    throw e;
+  }
   return { ok: true };
 }
 

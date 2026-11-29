@@ -3,7 +3,8 @@ import { and, asc, eq, inArray, ne, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { kabupatenKota, kategori, opd, opdKategori } from "@/db/schema";
 import { buatAkunDinas } from "@/server/akun-dinas";
-import { STATUS_NONAKTIF } from "@/server/dal/aduan";
+import type { SesiPengguna } from "@/server/auth";
+import { AksesDitolakError, STATUS_NONAKTIF } from "@/server/dal/aduan";
 import {
   type InputTambahOpd,
   type InputUbahOpd,
@@ -17,6 +18,10 @@ export type HasilBuatOpd = { ok: true; opdId: string; operatorId: string } | { o
 const PESAN_SINGKATAN_DUPLIKAT = "Singkatan OPD sudah dipakai.";
 const PESAN_TIDAK_ADA = "OPD tidak ditemukan.";
 const PESAN_KATEGORI = "Kategori tidak valid.";
+
+function pastikanAdmin(sesi: SesiPengguna): void {
+  if (sesi.role !== "admin") throw new AksesDitolakError();
+}
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
@@ -35,7 +40,8 @@ export type OpdAdmin = {
 };
 
 /** Semua OPD (aktif dan nonaktif), urut nama. Hanya dipanggil dari halaman/aksi admin. */
-export async function listOpd(): Promise<OpdAdmin[]> {
+export async function listOpd(sesi: SesiPengguna): Promise<OpdAdmin[]> {
+  pastikanAdmin(sesi);
   const [baris, kats] = await Promise.all([
     db
       .select({
@@ -92,9 +98,11 @@ async function idKategori(tx: Tx, kode: string[]): Promise<string[] | null> {
  * akun dikembalikan. `deps.buatAkun` hanya untuk uji.
  */
 export async function buatOpd(
+  sesi: SesiPengguna,
   input: InputTambahOpd,
   deps: { buatAkun?: typeof buatAkunDinas } = {},
 ): Promise<HasilBuatOpd> {
+  pastikanAdmin(sesi);
   const p = skemaTambahOpd.safeParse(input);
   if (!p.success) return { ok: false, pesan: p.error.issues[0].message };
   const v = p.data;
@@ -109,7 +117,7 @@ export async function buatOpd(
       if (!kota) throw new Error("kabupaten_kota kosong: jalankan seed");
       const [baru] = await tx
         .insert(opd)
-        .values({ kabupatenKotaId: kota.id, nama: v.nama, singkatan: v.singkatan })
+        .values({ kabupatenKotaId: kota.id, nama: v.nama, singkatan: v.singkatan, aktif: false })
         .returning({ id: opd.id });
       await tx.insert(opdKategori).values(idKat.map((kategoriId) => ({ opdId: baru.id, kategoriId })));
       return { id: baru.id };
@@ -130,11 +138,14 @@ export async function buatOpd(
     }
     return { ok: false, pesan: akun.pesan };
   }
+  // Baru aktif setelah akun operator ada: OPD setengah jadi tidak pernah muncul di saran/disposisi.
+  await db.update(opd).set({ aktif: true }).where(eq(opd.id, opdId));
   return { ok: true, opdId, operatorId: akun.userId };
 }
 
 /** Ubah nama/singkatan dan/atau ganti penuh daftar kategori OPD (satu transaksi, baris OPD dikunci). */
-export async function ubahOpd(opdId: string, input: InputUbahOpd): Promise<HasilOpd> {
+export async function ubahOpd(sesi: SesiPengguna, opdId: string, input: InputUbahOpd): Promise<HasilOpd> {
+  pastikanAdmin(sesi);
   const p = skemaUbahOpd.safeParse({ ...input, opdId });
   if (!p.success) return { ok: false, pesan: p.error.issues[0].message };
   const v = p.data;
@@ -169,9 +180,10 @@ export async function ubahOpd(opdId: string, input: InputUbahOpd): Promise<Hasil
 /**
  * Aktifkan/nonaktifkan OPD. Menonaktifkan ditolak bila OPD masih memiliki aduan aktif (status selain
  * ditolak/selesai/selesai_terverifikasi). Hitung + update dalam satu transaksi dengan baris OPD dikunci
- * `for update`. Akun operator/petugas OPD tidak ikut dinonaktifkan.
+ * `for update`; `disposisikanAduan` mengecek ulang OPD `for share` di transaksinya sehingga keduanya serial. Akun operator/petugas OPD tidak ikut dinonaktifkan.
  */
-export async function aturAktifOpd(opdId: string, aktif: boolean): Promise<HasilOpd> {
+export async function aturAktifOpd(sesi: SesiPengguna, opdId: string, aktif: boolean): Promise<HasilOpd> {
+  pastikanAdmin(sesi);
   return db.transaction(async (tx): Promise<HasilOpd> => {
     const [o] = await tx.select({ id: opd.id }).from(opd).where(eq(opd.id, opdId)).for("update");
     if (!o) return { ok: false, pesan: PESAN_TIDAK_ADA };
@@ -189,9 +201,11 @@ export async function aturAktifOpd(opdId: string, aktif: boolean): Promise<Hasil
 
 /** Tambah akun operator ke OPD yang sudah ada. */
 export async function tambahOperatorOpd(
+  sesi: SesiPengguna,
   opdId: string,
   input: { nama: string; email: string; password: string },
 ): Promise<{ ok: true; userId: string } | { ok: false; pesan: string }> {
+  pastikanAdmin(sesi);
   const [o] = await db.select({ id: opd.id }).from(opd).where(eq(opd.id, opdId)).limit(1);
   if (!o) return { ok: false, pesan: PESAN_TIDAK_ADA };
   return buatAkunDinas({ ...input, role: "operator", opdId });

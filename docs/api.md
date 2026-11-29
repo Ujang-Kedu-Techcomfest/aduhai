@@ -1116,9 +1116,9 @@ Label di kolom kedua mengikuti istilah di Figma. Alur lengkapnya ada di [arsitek
 
 ## Admin: kelola OPD
 
-Lokasi: DAL di `src/server/dal/opd.ts` (`listOpd`, `buatOpd`, `ubahOpd`, `aturAktifOpd`, `tambahOperatorOpd`), server action di `src/app/admin/actions.ts` (`tambahOpd`, `ubahOpdAksi`, `aturAktifOpdAksi`, `tambahOperator`; semuanya `requireRole("admin")`), skema zod di `src/server/skema-aksi.ts` (`skemaTambahOpd`, `skemaUbahOpd`, `skemaAturAktifOpd`, `skemaTambahOperator`). Akun operator dibuat lewat `buatAkunDinas` (lihat "Operator OPD: tim petugas"). Fungsi DAL tidak menerima `sesi`; penjaga akses ada di server action. Kabupaten/kota OPD baru = baris pertama `kabupaten_kota` (Kota Semarang). Tidak ada `revalidateTag`: OPD tidak tampil di data publik.
+Lokasi: DAL di `src/server/dal/opd.ts` (`listOpd`, `buatOpd`, `ubahOpd`, `aturAktifOpd`, `tambahOperatorOpd`), server action di `src/app/admin/actions.ts` (`tambahOpd`, `ubahOpdAksi`, `aturAktifOpdAksi`, `tambahOperator`; semuanya `requireRole("admin")`), skema zod di `src/server/skema-aksi.ts` (`skemaTambahOpd`, `skemaUbahOpd`, `skemaAturAktifOpd`, `skemaTambahOperator`). Akun operator dibuat lewat `buatAkunDinas` (lihat "Operator OPD: tim petugas"). Setiap fungsi DAL menerima `sesi` sebagai argumen pertama dan melempar `AksesDitolakError` bila bukan admin (server action juga memanggil `requireRole("admin")`).  Kabupaten/kota OPD baru = baris pertama `kabupaten_kota` (Kota Semarang). Tidak ada `revalidateTag`: OPD tidak tampil di data publik.
 
-`listOpd()`: semua OPD (aktif dan nonaktif), urut nama:
+`listOpd(sesi)`: semua OPD (aktif dan nonaktif), urut nama:
 
 ```ts
 { id; nama; singkatan; aktif; kategori: Array<{ kode; nama }>; // urut nama kategori
@@ -1126,13 +1126,13 @@ Lokasi: DAL di `src/server/dal/opd.ts` (`listOpd`, `buatOpd`, `ubahOpd`, `aturAk
   aduanAktif: number } // aduan OPD berstatus selain ditolak/selesai/selesai_terverifikasi
 ```
 
-`buatOpd({ nama, singkatan, kategoriKode, operator: { nama, email, password } })` mengembalikan `{ ok: true, opdId, operatorId }` atau `{ ok: false, pesan }`. Aturan: nama 3-120 karakter, singkatan 2-20, minimal satu kategori (kode dari `KODE_KATEGORI`), akun operator mengikuti aturan `buatAkunDinas`. OPD dan `opd_kategori` dibuat dalam satu transaksi, lalu akun operator dibuat; bila akun gagal, OPD baru dihapus lagi (`opd_kategori` ikut terhapus lewat cascade) dan pesan akun dikembalikan. Argumen kedua `deps.buatAkun` hanya untuk uji.
+`buatOpd(sesi, { nama, singkatan, kategoriKode, operator: { nama, email, password } })` mengembalikan `{ ok: true, opdId, operatorId }` atau `{ ok: false, pesan }`. Aturan: nama 3-120 karakter, singkatan 2-20, minimal satu kategori (kode dari `KODE_KATEGORI`), akun operator mengikuti aturan `buatAkunDinas`. OPD dan `opd_kategori` dibuat dalam satu transaksi dengan `aktif = false`, lalu akun operator dibuat dan OPD baru diaktifkan setelah akun berhasil (OPD setengah jadi tidak pernah muncul di saran/disposisi); bila akun gagal, OPD baru dihapus lagi (`opd_kategori` ikut terhapus lewat cascade) dan pesan akun dikembalikan. Argumen kedua `deps.buatAkun` hanya untuk uji.
 
-`ubahOpd(opdId, { nama?, singkatan?, kategoriKode? })`: minimal satu field. `kategoriKode` mengganti seluruh daftar kategori OPD. Satu transaksi dengan baris OPD dikunci `for update`. Singkatan milik OPD itu sendiri boleh dikirim ulang (termasuk beda huruf besar/kecil).
+`ubahOpd(sesi, opdId, { nama?, singkatan?, kategoriKode? })`: minimal satu field. `kategoriKode` mengganti seluruh daftar kategori OPD. Satu transaksi dengan baris OPD dikunci `for update`. Singkatan milik OPD itu sendiri boleh dikirim ulang (termasuk beda huruf besar/kecil).
 
-`aturAktifOpd(opdId, aktif)`: menonaktifkan ditolak bila OPD masih punya aduan berstatus selain `ditolak`/`selesai`/`selesai_terverifikasi`. Hitung dan update dalam satu transaksi dengan baris OPD dikunci `for update`. **Menonaktifkan OPD tidak menonaktifkan akun operator/petugasnya**; OPD nonaktif tidak muncul di `saranOpd` dan tidak bisa dipilih di `disposisikanAduan` ("OPD tidak ditemukan atau nonaktif."), sedangkan aduan lama tetap bisa diproses.
+`aturAktifOpd(sesi, opdId, aktif)`: menonaktifkan ditolak bila OPD masih punya aduan berstatus selain `ditolak`/`selesai`/`selesai_terverifikasi`. Hitung dan update dalam satu transaksi dengan baris OPD dikunci `for update`; `disposisikanAduan` mengecek ulang OPD (`for share`) di dalam transaksi perubahan statusnya, sehingga disposisi serentak dengan penonaktifan tidak bisa lolos ke OPD nonaktif (disposisi ditolak dengan "OPD tidak ditemukan atau nonaktif."). **Menonaktifkan OPD tidak menonaktifkan akun operator/petugasnya**; OPD nonaktif tidak muncul di `saranOpd` dan tidak bisa dipilih di `disposisikanAduan` ("OPD tidak ditemukan atau nonaktif."), sedangkan aduan lama tetap bisa diproses.
 
-`tambahOperatorOpd(opdId, { nama, email, password })` (action `tambahOperator({ opdId, nama, email, password })`): akun operator tambahan untuk OPD yang ada; hasil `{ ok: true, userId }` atau `{ ok: false, pesan }`.
+`tambahOperatorOpd(sesi, opdId, { nama, email, password })` (action `tambahOperator({ opdId, nama, email, password })`): akun operator tambahan untuk OPD yang ada; hasil `{ ok: true, userId }` atau `{ ok: false, pesan }`.
 
 | Fungsi | `pesan` kegagalan |
 |---|---|

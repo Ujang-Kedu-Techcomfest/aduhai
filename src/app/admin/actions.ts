@@ -109,10 +109,10 @@ export async function tambahOpd(input: {
   kategoriKode: string[];
   operator: { nama: string; email: string; password: string };
 }): Promise<HasilAksi<{ opdId: string; operatorId: string }>> {
-  await requireRole("admin");
+  const sesi = await requireRole("admin");
   const p = skemaTambahOpd.safeParse(input);
   if (!p.success) return { ok: false, pesan: p.error.issues[0].message };
-  const h = await jalankanAksi(() => buatOpd(p.data));
+  const h = await jalankanAksi(() => buatOpd(sesi, p.data));
   if (!h.ok) return h;
   return h.data;
 }
@@ -123,20 +123,20 @@ export async function ubahOpdAksi(input: {
   singkatan?: string;
   kategoriKode?: string[];
 }): Promise<HasilAksi> {
-  await requireRole("admin");
+  const sesi = await requireRole("admin");
   const p = skemaUbahOpd.safeParse(input);
   if (!p.success) return { ok: false, pesan: p.error.issues[0].message };
   const { opdId, ...data } = p.data;
-  const h = await jalankanAksi(() => ubahOpd(opdId, data));
+  const h = await jalankanAksi(() => ubahOpd(sesi, opdId, data));
   if (!h.ok) return h;
   return h.data;
 }
 
 export async function aturAktifOpdAksi(input: { opdId: string; aktif: boolean }): Promise<HasilAksi> {
-  await requireRole("admin");
+  const sesi = await requireRole("admin");
   const p = skemaAturAktifOpd.safeParse(input);
   if (!p.success) return { ok: false, pesan: p.error.issues[0].message };
-  const h = await jalankanAksi(() => aturAktifOpd(p.data.opdId, p.data.aktif));
+  const h = await jalankanAksi(() => aturAktifOpd(sesi, p.data.opdId, p.data.aktif));
   if (!h.ok) return h;
   return h.data;
 }
@@ -147,11 +147,11 @@ export async function tambahOperator(input: {
   email: string;
   password: string;
 }): Promise<HasilAksi<{ userId: string }>> {
-  await requireRole("admin");
+  const sesi = await requireRole("admin");
   const p = skemaTambahOperator.safeParse(input);
   if (!p.success) return { ok: false, pesan: p.error.issues[0].message };
   const { opdId, ...akun } = p.data;
-  const h = await jalankanAksi(() => tambahOperatorOpd(opdId, akun));
+  const h = await jalankanAksi(() => tambahOperatorOpd(sesi, opdId, akun));
   if (!h.ok) return h;
   return h.data;
 }
