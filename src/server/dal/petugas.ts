@@ -1,11 +1,13 @@
 import "server-only";
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { aduan, bukti, kategori, riwayatStatus } from "@/db/schema";
+import { aduan, bukti, kategori, kendala, riwayatStatus } from "@/db/schema";
 import type { StatusAduan } from "@/domain/status";
 import { hariIniJakarta, selisihHari } from "@/lib/tanggal";
 import type { SesiPengguna } from "@/server/auth";
 import { AksesDitolakError, type AduanRingkas, cakupan } from "@/server/dal/aduan";
+import { type DetailAduan, getDetailAduan } from "@/server/dal/admin-aduan";
+import { urlFoto } from "@/server/foto";
 
 export type TabTugas = "aktif" | "menunggu_cek" | "selesai";
 export type LabelTugas = "baru_diterima" | "laporan_ulang" | "foto_ulang" | "dibuka_kembali";
@@ -46,6 +48,14 @@ const KELOMPOK: Record<TabTugas, StatusAduan[]> = {
   selesai: ["selesai", "selesai_terverifikasi"],
 };
 const LIMIT = 500;
+const STATUS_BEKU: StatusAduan[] = ["menunggu_cek_bukti", "perlu_tinjau_bukti"];
+const STATUS_MULAI: StatusAduan[] = ["dikerjakan", "foto_ulang", "dibuka_kembali"];
+
+/** Hari sampai target; `null` saat dibekukan (menunggu cek) atau tanpa target. */
+function hitungSisaHari(status: StatusAduan, targetSelesai: string | null): number | null {
+  if (STATUS_BEKU.includes(status) || !targetSelesai) return null;
+  return selisihHari(targetSelesai, hariIniJakarta());
+}
 
 /** Hanya role `petugas`; selain itu `AksesDitolakError`. */
 export function pastikanPetugas(sesi: SesiPengguna): void {
@@ -88,9 +98,7 @@ export async function listTugasPetugas(
     )
     .limit(LIMIT);
 
-  const hari = hariIniJakarta();
   const hasil: TugasPetugas[] = baris.map(({ mulai, asal, jarakM, ...b }): TugasPetugas => {
-    const beku = b.status === "menunggu_cek_bukti" || b.status === "perlu_tinjau_bukti";
     const baruDiterima = b.status === "dikerjakan" && mulai === null;
     const label: LabelTugas | null =
       b.status === "foto_ulang"
@@ -104,7 +112,7 @@ export async function listTugasPetugas(
               : null;
     return {
       ...b,
-      sisaHari: beku || !b.targetSelesai ? null : selisihHari(b.targetSelesai, hari),
+      sisaHari: hitungSisaHari(b.status, b.targetSelesai),
       baruDiterima,
       label,
       jarakM: jarakM === null ? null : Number(jarakM),
@@ -219,4 +227,167 @@ export async function ringkasanBerandaPetugas(sesi: SesiPengguna): Promise<Ringk
     perluPerhatian,
     kinerjaBulanIni: kinerja,
   };
+}
+
+export type LangkahProgres = "diterima" | "dikerjakan" | "diperiksa" | "selesai";
+
+export type DetailTugasPetugas = DetailAduan & {
+  /** Laporan pendukung dengan jarak (meter, geography) dari titik laporan utama. */
+  laporanPendukung: Array<{
+    kode: string;
+    deskripsi: string | null;
+    fotoUrl: string | null;
+    jarakDariUtamaM: number;
+    dibuatPada: Date;
+  }>;
+  instruksiAdmin: { catatan: string; pada: Date } | null;
+  progres: {
+    diterimaPada: Date | null;
+    mulaiDikerjakanPada: Date | null;
+    targetSelesai: string | null;
+    sisaHari: number | null;
+    langkah: LangkahProgres;
+  };
+  riwayatBukti: Array<{
+    id: string;
+    fotoUrl: string | null;
+    jarakM: number | null;
+    akurasiM: number | null;
+    diambilPada: Date;
+    keputusan: "lolos" | "perlu_tinjau" | "gagal" | null;
+    hasilCek: unknown;
+    catatan: string | null;
+  }>;
+  kendala: Array<{
+    id: string;
+    alasan: "menunggu_material" | "cuaca" | "koordinasi_dinas" | "lainnya";
+    catatan: string;
+    usulanHari: number | null;
+    status: "baru" | "ditindaklanjuti";
+    dibuatPada: Date;
+  }>;
+};
+
+/**
+ * Langkah progres: `diterima` = status `dikerjakan` dan belum dimulai; `dikerjakan` = `dikerjakan`
+ * yang sudah dimulai, serta `foto_ulang`/`dibuka_kembali` (apa pun `mulai`); `diperiksa` =
+ * `menunggu_cek_bukti`/`perlu_tinjau_bukti`; `selesai` = `selesai`/`selesai_terverifikasi`.
+ */
+function langkahProgres(status: StatusAduan, mulai: Date | null): LangkahProgres {
+  if (STATUS_BEKU.includes(status)) return "diperiksa";
+  if (status === "selesai" || status === "selesai_terverifikasi") return "selesai";
+  if (status === "dikerjakan" && mulai === null) return "diterima";
+  return "dikerjakan";
+}
+
+/** Detail tugas petugas. Aduan bukan tugasnya: `null`. Non-petugas: `AksesDitolakError`. */
+export async function getDetailTugasPetugas(
+  sesi: SesiPengguna,
+  aduanId: string,
+): Promise<DetailTugasPetugas | null> {
+  pastikanPetugas(sesi);
+  const detail = await getDetailAduan(sesi, aduanId);
+  if (!detail) return null;
+
+  const [meta, riwayat, jarak, bkt, kdl] = await Promise.all([
+    db
+      .select({ mulai: aduan.mulaiDikerjakanPada })
+      .from(aduan)
+      .where(eq(aduan.id, aduanId))
+      .then((r) => r[0]),
+    db
+      .select({ ke: riwayatStatus.ke, catatan: riwayatStatus.catatan, pada: riwayatStatus.dibuatPada })
+      .from(riwayatStatus)
+      .where(and(eq(riwayatStatus.aduanId, aduanId), inArray(riwayatStatus.ke, ["didisposisikan", "dikerjakan"])))
+      .orderBy(desc(riwayatStatus.dibuatPada), desc(riwayatStatus.id)),
+    // SQL mentah: kolom luar di subquery Drizzle bisa kehilangan nama tabel.
+    db.execute<{ kode: string; jarak: number }>(sql`
+      select p.kode as kode,
+             ST_Distance(p.lokasi::geography, u.lokasi::geography)::float8 as jarak
+      from laporan p
+      join laporan u on u.aduan_id = p.aduan_id and u.peran = 'utama'
+      where p.aduan_id = ${aduanId} and p.peran = 'pendukung'`),
+    db
+      .select()
+      .from(bukti)
+      .where(eq(bukti.aduanId, aduanId))
+      .orderBy(desc(bukti.diambilPada)),
+    db.select().from(kendala).where(eq(kendala.aduanId, aduanId)).orderBy(desc(kendala.dibuatPada)),
+  ]);
+
+  const jarakPerKode = new Map(jarak.map((j) => [j.kode, Number(j.jarak)]));
+  const laporanPendukung = detail.laporan
+    .filter((l) => l.peran === "pendukung" && jarakPerKode.has(l.kode))
+    .map((l) => ({
+      kode: l.kode,
+      deskripsi: l.deskripsi,
+      fotoUrl: l.fotoUrl,
+      jarakDariUtamaM: jarakPerKode.get(l.kode)!,
+      dibuatPada: l.dibuatPada,
+    }));
+
+  let urls: Record<string, string> = {};
+  try {
+    urls = await urlFoto("bukti", bkt.map((b) => b.fotoPath));
+  } catch (e) {
+    console.error(`[getDetailTugasPetugas] gagal membuat URL foto bukti: ${e instanceof Error ? e.name : typeof e}`);
+  }
+
+  const instruksi = riwayat.find((r) => r.ke === "didisposisikan");
+  const diterima = riwayat.find((r) => r.ke === "dikerjakan");
+  return {
+    ...detail,
+    laporanPendukung,
+    instruksiAdmin: instruksi?.catatan ? { catatan: instruksi.catatan, pada: instruksi.pada } : null,
+    progres: {
+      diterimaPada: diterima?.pada ?? null,
+      mulaiDikerjakanPada: meta.mulai,
+      targetSelesai: detail.targetSelesai,
+      sisaHari: hitungSisaHari(detail.status, detail.targetSelesai),
+      langkah: langkahProgres(detail.status, meta.mulai),
+    },
+    riwayatBukti: bkt.map((b) => ({
+      id: b.id,
+      fotoUrl: urls[b.fotoPath] ?? null,
+      jarakM: b.jarakM,
+      akurasiM: b.akurasiM,
+      diambilPada: b.diambilPada,
+      keputusan: b.keputusan,
+      hasilCek: b.hasilCek,
+      catatan: b.catatan,
+    })),
+    kendala: kdl.map((k) => ({
+      id: k.id,
+      alasan: k.alasan,
+      catatan: k.catatan,
+      usulanHari: k.usulanHari,
+      status: k.status,
+      dibuatPada: k.dibuatPada,
+    })),
+  };
+}
+
+export type HasilMulai = { ok: true } | { ok: false; pesan: string };
+
+/**
+ * Catat mulai kerja (`mulai_dikerjakan_pada = now()` hanya bila masih null, idempoten).
+ * Status harus `dikerjakan|foto_ulang|dibuka_kembali` dan tugas milik petugas.
+ */
+export async function mulaiKerjakan(sesi: SesiPengguna, aduanId: string): Promise<HasilMulai> {
+  pastikanPetugas(sesi);
+  return db.transaction(async (tx): Promise<HasilMulai> => {
+    const [a] = await tx
+      .select({ status: aduan.status, petugasId: aduan.petugasId })
+      .from(aduan)
+      .where(eq(aduan.id, aduanId))
+      .for("update");
+    if (!a || a.petugasId !== sesi.id || !STATUS_MULAI.includes(a.status)) {
+      return { ok: false, pesan: "Tugas ini tidak dapat dimulai." };
+    }
+    await tx
+      .update(aduan)
+      .set({ mulaiDikerjakanPada: new Date(), diperbaruiPada: new Date() })
+      .where(and(eq(aduan.id, aduanId), sql`${aduan.mulaiDikerjakanPada} is null`));
+    return { ok: true };
+  });
 }

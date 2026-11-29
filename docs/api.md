@@ -1222,13 +1222,53 @@ const r = await ringkasanBerandaPetugas(sesi);
 const aktif = await listTugasPetugas(sesi, { tab: "aktif", posisi: { lat: -7.0, lng: 110.4 } });
 ```
 
+## Petugas — detail tugas & mulai kerjakan
+
+Lokasi: DAL di `src/server/dal/petugas.ts` (`getDetailTugasPetugas`, `mulaiKerjakan`), server action di `src/app/petugas/actions.ts` (`"use server"`, `mulaiKerjakanAksi`), skema zod `skemaMulaiKerjakan` di `src/server/skema-aksi.ts`. Hanya role `petugas` (lainnya `AksesDitolakError`); cakupan `aduan.petugas_id = sesi.id`.
+
+### `getDetailTugasPetugas(sesi, aduanId)`
+
+Hasil: `DetailAduan` (lihat detail aduan admin, dibaca lewat `getDetailAduan`, output-nya tidak diubah) ditambah field di bawah. Aduan bukan tugas petugas atau tidak ada: `null`.
+
+- `laporanPendukung`: laporan `peran = pendukung`, `jarakDariUtamaM` = jarak geography (meter) ke titik laporan utama; `fotoUrl` signed URL 600 s (`null` bila gagal).
+- `instruksiAdmin`: catatan riwayat terakhir `→ didisposisikan`; `null` bila tidak ada atau catatan kosong.
+- `progres.diterimaPada`: waktu riwayat terakhir `→ dikerjakan` (`null` bila belum). `sisaHari` = target dikurangi hari ini (Asia/Jakarta), `null` saat `menunggu_cek_bukti`/`perlu_tinjau_bukti` atau tanpa target (aturan sama dengan `listTugasPetugas`).
+- `progres.langkah`: `diterima` = status `dikerjakan` dan `mulai_dikerjakan_pada` kosong; `dikerjakan` = `dikerjakan` yang sudah dimulai, serta `foto_ulang` dan `dibuka_kembali` (apa pun nilai mulai); `diperiksa` = `menunggu_cek_bukti`/`perlu_tinjau_bukti`; `selesai` = `selesai`/`selesai_terverifikasi`.
+- `riwayatBukti`: bukti terbaru dulu; foto lewat `urlFoto("bukti")` (gagal = `null`).
+- `kendala`: terbaru dulu (kosong bila belum ada).
+
+```json
+{ "id": "…", "kode": "ADH-000120", "status": "dikerjakan", "laporan": [ /* … */ ], "riwayat": [ /* … */ ],
+  "laporanPendukung": [
+    { "kode": "LPR-000457", "deskripsi": "Lubang makin lebar", "fotoUrl": "https://…", "jarakDariUtamaM": 18.4, "dibuatPada": "2026-11-21T02:00:00.000Z" } ],
+  "instruksiAdmin": { "catatan": "Segera perbaiki", "pada": "2026-11-20T04:00:00.000Z" },
+  "progres": { "diterimaPada": "2026-11-20T06:00:00.000Z", "mulaiDikerjakanPada": null,
+    "targetSelesai": "2026-11-27", "sisaHari": 3, "langkah": "diterima" },
+  "riwayatBukti": [
+    { "id": "…", "fotoUrl": "https://…", "jarakM": 5.2, "akurasiM": 10, "diambilPada": "2026-11-25T03:00:00.000Z",
+      "keputusan": "gagal", "hasilCek": null, "catatan": "Sudah ditambal" } ],
+  "kendala": [
+    { "id": "…", "alasan": "cuaca", "catatan": "Hujan deras", "usulanHari": 3, "status": "baru", "dibuatPada": "2026-11-24T05:00:00.000Z" } ] }
+```
+
+### `mulaiKerjakan(sesi, aduanId)` / `mulaiKerjakanAksi({ aduanId })`
+
+Status aduan harus `dikerjakan`, `foto_ulang`, atau `dibuka_kembali` dan milik petugas. Mengisi `mulai_dikerjakan_pada = now()` hanya bila masih kosong (idempoten: panggilan kedua sukses tanpa mengubah waktu pertama). Status tidak berubah, jadi tanpa `revalidateTag`. Aduan dikunci `for update` dalam satu transaksi.
+
+Hasil: `{ ok: true }` | `{ ok: false, pesan }`. Pesan: `Aduan tidak valid.` (aduanId bukan uuid, hanya action) | `Tugas ini tidak dapat dimulai.` (status lain, bukan milik petugas, atau aduan tidak ada) | `Aduan tidak ditemukan atau bukan wewenang Anda.` (dari `jalankanAksi`).
+
+```ts
+const d = await getDetailTugasPetugas(sesi, aduanId);
+if (d?.progres.langkah === "diterima") await mulaiKerjakanAksi({ aduanId });
+```
+
 ## Belum tersedia
 
 Fungsi berikut belum dibuat. Kontraknya ditulis di sini saat sub-rencananya dikerjakan.
 
 | Fitur | Sub-rencana |
 |---|---|
-| Petugas: peta tugas, detail tugas, unggah bukti, kendala, hasil cek (daftar tugas dan beranda sudah ada, lihat "Petugas — beranda & daftar tugas") | 04 |
+| Petugas: peta tugas, unggah bukti, kendala, hasil cek (daftar tugas, beranda, detail tugas dan mulai kerjakan sudah ada) | 04 |
 | Tanggapan warga, buka kembali otomatis, verifikasi bukti, keberatan, banding | 05 |
 | Peta publik, detail publik, statistik, titik rawan, papan transparansi, kinerja OPD | 06 |
 | Notifikasi realtime, pengaturan admin | 07 |

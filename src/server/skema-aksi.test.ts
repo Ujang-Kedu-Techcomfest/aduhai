@@ -7,6 +7,7 @@ import {
   skemaDisposisi,
   skemaGabung,
   skemaGantiPetugas,
+  skemaMulaiKerjakan,
   skemaKembalikan,
   skemaKoreksi,
   skemaAturAktifOpd,
@@ -215,5 +216,12 @@ describe("skema admin kelola OPD", () => {
     expect(skemaTambahOperator.safeParse(ok).success).toBe(true);
     expect(pesan(skemaTambahOperator.safeParse({ ...ok, opdId: "x" }))).toBe("OPD tidak valid.");
     expect(pesan(skemaTambahOperator.safeParse({ ...ok, nama: "O" }))).toBe("Nama 2–80 karakter.");
+  });
+});
+
+describe("skemaMulaiKerjakan", () => {
+  it("uuid aduan wajib", () => {
+    expect(skemaMulaiKerjakan.safeParse({ aduanId: UUID }).success).toBe(true);
+    expect(pesan(skemaMulaiKerjakan.safeParse({ aduanId: "x" }))).toBe("Aduan tidak valid.");
   });
 });

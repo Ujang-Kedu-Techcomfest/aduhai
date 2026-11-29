@@ -100,6 +100,8 @@ export const skemaKembalikan = z.object({
 
 export const skemaGantiPetugas = skemaTerimaTugaskan;
 
+export const skemaMulaiKerjakan = z.object({ aduanId });
+
 const namaPetugas = z.string().trim().min(2, "Nama 2–80 karakter.").max(80, "Nama 2–80 karakter.");
 const petugasId = z.string().uuid("Petugas tidak valid.");
 const kecamatanId = z.string().uuid("Kecamatan tidak valid.");
