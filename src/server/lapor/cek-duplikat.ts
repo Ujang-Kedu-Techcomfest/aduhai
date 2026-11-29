@@ -1,0 +1,123 @@
+import "server-only";
+import { createHash } from "node:crypto";
+import { z } from "zod";
+import { KODE_KATEGORI } from "@/domain/kategori";
+import type { bandingkanFotoLaporan } from "@/server/ai/bandingkan-foto";
+import type { SesiPengguna } from "@/server/auth";
+import { listKandidatSerupa, simpanCekKemiripan } from "@/server/dal/duplikat";
+import { bacaPengaturan } from "@/server/dal/pengaturan";
+import { type FotoValid, validasiFoto } from "@/server/foto";
+
+export const MAKS_KANDIDAT_AI = 3;
+export const PESAN_BANDING_MATI = "Perbandingan foto otomatis sedang tidak tersedia.";
+
+export type InputCekDuplikat = {
+  foto: File | null;
+  lat: number;
+  lng: number;
+  kategoriKode: string;
+};
+
+export type KandidatCek = {
+  aduanId: string;
+  kode: string;
+  status: string;
+  alamat: string | null;
+  jarakM: number;
+  jumlahPelapor: number;
+  fotoUrl: string | null;
+  ai: { sama: boolean; keyakinan: number; alasan: string } | null;
+};
+
+export type HasilCekDuplikat =
+  | { ok: true; kandidat: KandidatCek[]; pesanAi: string | null }
+  | { ok: false; pesan: string };
+
+export type DepsCekDuplikat = {
+  bandingkan: typeof bandingkanFotoLaporan;
+  unduhFoto: (path: string) => Promise<FotoValid>;
+  urlFoto: (paths: string[]) => Promise<Record<string, string>>;
+};
+
+const skema = z.object({
+  lat: z.number("Lokasi tidak valid.").min(-90, "Lokasi tidak valid.").max(90, "Lokasi tidak valid."),
+  lng: z.number("Lokasi tidak valid.").min(-180, "Lokasi tidak valid.").max(180, "Lokasi tidak valid."),
+  kategoriKode: z.enum(KODE_KATEGORI, "Kategori tidak dikenal."),
+});
+
+export function sha256Foto(foto: FotoValid): string {
+  return createHash("sha256").update(foto.data).digest("hex");
+}
+
+/**
+ * Cari aduan serupa (sekategori, dalam radius) lalu minta AI membandingkan foto warga dengan
+ * foto aduan itu. Hasil AI disimpan di server (`cek_kemiripan`, berkunci hash foto); klien tidak
+ * pernah mengirim penilaian AI. AI tidak tersedia: kandidat tetap dikembalikan dengan `ai: null`.
+ */
+export async function prosesCekDuplikat(
+  sesi: SesiPengguna,
+  input: InputCekDuplikat,
+  deps: DepsCekDuplikat,
+): Promise<HasilCekDuplikat> {
+  const v = skema.safeParse(input);
+  if (!v.success) return { ok: false, pesan: v.error.issues[0].message };
+  const fv = await validasiFoto(input.foto);
+  if (!fv.ok) return { ok: false, pesan: fv.pesan };
+
+  const { radiusDuplikatM } = await bacaPengaturan();
+  const daftar = await listKandidatSerupa(
+    { lat: v.data.lat, lng: v.data.lng },
+    v.data.kategoriKode,
+    radiusDuplikatM,
+    MAKS_KANDIDAT_AI,
+  );
+  if (daftar.length === 0) return { ok: true, kandidat: [], pesanAi: null };
+
+  const urls = await deps.urlFoto(daftar.flatMap((d) => (d.fotoPath ? [d.fotoPath] : [])));
+
+  // Kandidat yang fotonya gagal diunduh tidak ikut dibandingkan (tetap ditampilkan tanpa AI).
+  const dibandingkan: Array<{ aduanId: string; foto: FotoValid }> = [];
+  for (const d of daftar) {
+    if (!d.fotoPath) continue;
+    try {
+      dibandingkan.push({ aduanId: d.aduanId, foto: await deps.unduhFoto(d.fotoPath) });
+    } catch (e) {
+      console.warn(`[cekDuplikat] foto kandidat dilewati: ${e instanceof Error ? e.name : typeof e}`);
+    }
+  }
+
+  const ai = new Map<string, { sama: boolean; keyakinan: number; alasan: string }>();
+  let pesanAi: string | null = null;
+  if (dibandingkan.length === 0) {
+    pesanAi = PESAN_BANDING_MATI;
+  } else {
+    const b = await deps.bandingkan(fv.foto, dibandingkan);
+    if (b.status === "ok") {
+      try {
+        await simpanCekKemiripan(sesi.id, sha256Foto(fv.foto), b.hasil);
+        for (const h of b.hasil) ai.set(h.aduanId, { sama: h.sama, keyakinan: h.keyakinan, alasan: h.alasan });
+      } catch (e) {
+        // Tanpa catatan, kandidat duplikat tidak bisa dicatat nanti; jangan tampilkan penilaian yang tidak tercatat.
+        console.error(`[cekDuplikat] gagal menyimpan cek kemiripan: ${e instanceof Error ? e.name : typeof e}`);
+        pesanAi = PESAN_BANDING_MATI;
+      }
+    } else {
+      pesanAi = PESAN_BANDING_MATI;
+    }
+  }
+
+  return {
+    ok: true,
+    pesanAi,
+    kandidat: daftar.map((d) => ({
+      aduanId: d.aduanId,
+      kode: d.kode,
+      status: d.status,
+      alamat: d.alamat,
+      jarakM: d.jarakM,
+      jumlahPelapor: d.jumlahPelapor,
+      fotoUrl: d.fotoPath ? (urls[d.fotoPath] ?? null) : null,
+      ai: ai.get(d.aduanId) ?? null,
+    })),
+  };
+}

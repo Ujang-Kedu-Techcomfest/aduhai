@@ -20,6 +20,8 @@ const TABEL = [
   "sengketa",
   "perpanjangan",
   "notifikasi",
+  "cek_kemiripan",
+  "kandidat_duplikat",
 ] as const;
 
 const KODE_KATEGORI = "rls-test";

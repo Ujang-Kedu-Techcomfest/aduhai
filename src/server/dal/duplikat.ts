@@ -1,0 +1,135 @@
+import "server-only";
+import { and, asc, count, eq, gte, inArray, sql } from "drizzle-orm";
+import { db } from "@/db";
+import { aduan, cekKemiripan, kandidatDuplikat, kategori, laporan } from "@/db/schema";
+import type { KodeKategori } from "@/domain/kategori";
+import type { StatusAduan } from "@/domain/status";
+import { STATUS_NONAKTIF } from "@/server/dal/aduan";
+
+/** Ambang keyakinan AI "sama" untuk dicatat sebagai kandidat duplikat. */
+export const AMBANG_KANDIDAT_DUPLIKAT = 0.7;
+/** Jendela waktu cek kemiripan yang masih dianggap berlaku saat laporan dikirim. */
+export const JENDELA_CEK_MENIT = 60;
+
+export type KandidatSerupa = {
+  aduanId: string;
+  kode: string;
+  status: StatusAduan;
+  alamat: string | null;
+  jarakM: number;
+  jumlahPelapor: number;
+  fotoPath: string | null;
+};
+
+/** Aduan aktif sekategori dalam radius titik (urut jarak, maks `limit`). Tanpa identitas pelapor. */
+export async function listKandidatSerupa(
+  titik: { lat: number; lng: number },
+  kategoriKode: KodeKategori,
+  radiusM: number,
+  limit = 3,
+): Promise<KandidatSerupa[]> {
+  const pusat = sql`ST_SetSRID(ST_MakePoint(${titik.lng}, ${titik.lat}), 4326)::geography`;
+  const jarak = sql<number>`ST_Distance(${aduan.lokasi}::geography, ${pusat})`;
+  const nonaktif = sql.join(
+    STATUS_NONAKTIF.map((s) => sql`${s}`),
+    sql`, `,
+  );
+  const baris = await db
+    .select({
+      aduanId: aduan.id,
+      kode: aduan.kode,
+      status: aduan.status,
+      alamat: aduan.alamat,
+      jarakM: jarak,
+    })
+    .from(aduan)
+    .innerJoin(kategori, eq(kategori.id, aduan.kategoriId))
+    .where(
+      and(
+        eq(kategori.kode, kategoriKode),
+        sql`${aduan.status}::text not in (${nonaktif})`,
+        sql`ST_DWithin(${aduan.lokasi}::geography, ${pusat}, ${radiusM})`,
+      ),
+    )
+    .orderBy(jarak, asc(aduan.kode))
+    .limit(limit);
+  if (baris.length === 0) return [];
+  const ids = baris.map((b) => b.aduanId);
+  const [jumlah, utama] = await Promise.all([
+    db
+      .select({ aduanId: laporan.aduanId, n: count() })
+      .from(laporan)
+      .where(inArray(laporan.aduanId, ids))
+      .groupBy(laporan.aduanId),
+    db
+      .select({ aduanId: laporan.aduanId, fotoPath: laporan.fotoPath })
+      .from(laporan)
+      .where(and(inArray(laporan.aduanId, ids), eq(laporan.peran, "utama")))
+      .orderBy(asc(laporan.dibuatPada)),
+  ]);
+  const n = new Map(jumlah.map((j) => [j.aduanId, Number(j.n)]));
+  const foto = new Map<string, string>();
+  for (const u of utama) if (u.aduanId && !foto.has(u.aduanId)) foto.set(u.aduanId, u.fotoPath);
+  return baris.map((b) => ({
+    ...b,
+    jarakM: Number(b.jarakM),
+    jumlahPelapor: n.get(b.aduanId) ?? 0,
+    fotoPath: foto.get(b.aduanId) ?? null,
+  }));
+}
+
+export type CekKemiripanBaru = { aduanId: string; sama: boolean; keyakinan: number; alasan: string };
+
+/** Simpan hasil perbandingan AI (dari server) untuk pelapor + hash foto ini. */
+export async function simpanCekKemiripan(
+  pelaporId: string,
+  fotoSha256: string,
+  hasil: CekKemiripanBaru[],
+): Promise<void> {
+  if (hasil.length === 0) return;
+  await db.insert(cekKemiripan).values(hasil.map((h) => ({ ...h, pelaporId, fotoSha256 })));
+}
+
+/**
+ * Setelah aduan baru dibuat: cek kemiripan milik pelapor + hash foto ini dalam 60 menit terakhir
+ * dengan `sama` dan keyakinan >= 0,7 menjadi `kandidat_duplikat` (terbuka). Pasangan yang sudah
+ * ada diabaikan. Mengembalikan jumlah kandidat yang dicatat.
+ */
+export async function catatKandidatDuplikat(
+  pelaporId: string,
+  fotoSha256: string,
+  aduanBaruId: string,
+  sekarang: Date = new Date(),
+): Promise<number> {
+  const sejak = new Date(sekarang.getTime() - JENDELA_CEK_MENIT * 60 * 1000);
+  const cek = await db
+    .select({
+      aduanId: cekKemiripan.aduanId,
+      keyakinan: cekKemiripan.keyakinan,
+      alasan: cekKemiripan.alasan,
+    })
+    .from(cekKemiripan)
+    .where(
+      and(
+        eq(cekKemiripan.pelaporId, pelaporId),
+        eq(cekKemiripan.fotoSha256, fotoSha256),
+        gte(cekKemiripan.dibuatPada, sejak),
+        eq(cekKemiripan.sama, true),
+        gte(cekKemiripan.keyakinan, AMBANG_KANDIDAT_DUPLIKAT),
+      ),
+    );
+  // Satu baris per aduan mirip: ambil keyakinan tertinggi bila dicek berulang.
+  const terbaik = new Map<string, (typeof cek)[number]>();
+  for (const c of cek) {
+    if (c.aduanId === aduanBaruId) continue;
+    const lama = terbaik.get(c.aduanId);
+    if (!lama || c.keyakinan > lama.keyakinan) terbaik.set(c.aduanId, c);
+  }
+  if (terbaik.size === 0) return 0;
+  const masuk = await db
+    .insert(kandidatDuplikat)
+    .values([...terbaik.values()].map((c) => ({ aduanId: aduanBaruId, aduanMiripId: c.aduanId, keyakinan: c.keyakinan, alasan: c.alasan })))
+    .onConflictDoNothing()
+    .returning({ id: kandidatDuplikat.id });
+  return masuk.length;
+}

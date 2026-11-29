@@ -1,7 +1,7 @@
 import "server-only";
 import { and, asc, count, desc, eq, gte, inArray, sql, type SQL } from "drizzle-orm";
 import { db } from "@/db";
-import { aduan, kategori, kecamatan, laporan, opd, opdKategori, profil } from "@/db/schema";
+import { aduan, kandidatDuplikat, kategori, kecamatan, laporan, opd, opdKategori, profil } from "@/db/schema";
 import type { KodeKategori } from "@/domain/kategori";
 import type { StatusAduan } from "@/domain/status";
 import type { SesiPengguna } from "@/server/auth";
@@ -46,9 +46,16 @@ function adaTetanggaSekategori(radiusM: number): SQL<boolean> {
       and ST_DWithin(d.lokasi::geography, "aduan"."lokasi"::geography, ${radiusM}))`;
 }
 
-/** Kondisi `kemungkinanDuplikat`. Task 4 menambahkan cabang `kandidat_duplikat` dengan `or`. */
+/** Cabang "aduan ini punya kandidat duplikat berstatus terbuka" (nama tabel luar ditulis manual). */
+function adaKandidatTerbuka(): SQL<boolean> {
+  return sql<boolean>`exists (
+    select 1 from kandidat_duplikat kd
+    where kd.aduan_id = "aduan"."id" and kd.status = 'terbuka')`;
+}
+
+/** Kondisi `kemungkinanDuplikat`: ada tetangga sekategori dalam radius, atau kandidat duplikat terbuka. */
 function kondisiDuplikat(radiusM: number): SQL<boolean> {
-  return adaTetanggaSekategori(radiusM);
+  return sql<boolean>`(${adaTetanggaSekategori(radiusM)} or ${adaKandidatTerbuka()})`;
 }
 
 /** Antrean verifikasi admin: aduan `menunggu_verifikasi`, skor tertinggi dulu. Selain admin: `[]`. */
@@ -125,6 +132,13 @@ export type DetailAduan = {
   }>;
   riwayat: LangkahTimeline[];
   saranOpd: Array<{ id: string; nama: string; singkatan: string }>;
+  /** Kandidat duplikat berstatus `terbuka` (dari penilaian AI saat warga lapor). Hanya untuk admin; selain itu `[]`. */
+  kandidatDuplikat: Array<{
+    id: string;
+    aduanMirip: { id: string; kode: string; status: StatusAduan; fotoUrl: string | null };
+    keyakinan: number;
+    alasan: string;
+  }>;
 };
 
 /** Detail aduan untuk admin/operator/petugas (sesuai cakupan). Warga dan di luar cakupan: `null`. Tanpa data pelapor. */
@@ -184,7 +198,32 @@ export async function getDetailAduan(
       .where(and(eq(opdKategori.kategoriId, a.kategoriId), eq(opd.aktif, true)))
       .orderBy(asc(opd.nama)),
   ]);
-  const urls = await urlFotoLaporan(lap.map((l) => l.fotoPath));
+  const kandidat =
+    sesi.role === "admin"
+      ? await db
+          .select({
+            id: kandidatDuplikat.id,
+            keyakinan: kandidatDuplikat.keyakinan,
+            alasan: kandidatDuplikat.alasan,
+            miripId: aduan.id,
+            miripKode: aduan.kode,
+            miripStatus: aduan.status,
+          })
+          .from(kandidatDuplikat)
+          .innerJoin(aduan, eq(aduan.id, kandidatDuplikat.aduanMiripId))
+          .where(and(eq(kandidatDuplikat.aduanId, aduanId), eq(kandidatDuplikat.status, "terbuka")))
+          .orderBy(desc(kandidatDuplikat.keyakinan), asc(kandidatDuplikat.dibuatPada))
+      : [];
+  const fotoMirip = kandidat.length
+    ? await db
+        .select({ aduanId: laporan.aduanId, fotoPath: laporan.fotoPath })
+        .from(laporan)
+        .where(and(inArray(laporan.aduanId, kandidat.map((k) => k.miripId)), eq(laporan.peran, "utama")))
+        .orderBy(asc(laporan.dibuatPada))
+    : [];
+  const pathMirip = new Map<string, string>();
+  for (const f of fotoMirip) if (f.aduanId && !pathMirip.has(f.aduanId)) pathMirip.set(f.aduanId, f.fotoPath);
+  const urls = await urlFotoLaporan([...lap.map((l) => l.fotoPath), ...pathMirip.values()]);
 
   return {
     id: a.id,
@@ -205,6 +244,17 @@ export async function getDetailAduan(
     laporan: lap.map(({ fotoPath, ...l }) => ({ ...l, fotoUrl: urls[fotoPath] ?? null })),
     riwayat: riwayat ?? [],
     saranOpd: saran,
+    kandidatDuplikat: kandidat.map((k) => ({
+      id: k.id,
+      aduanMirip: {
+        id: k.miripId,
+        kode: k.miripKode,
+        status: k.miripStatus,
+        fotoUrl: pathMirip.has(k.miripId) ? (urls[pathMirip.get(k.miripId)!] ?? null) : null,
+      },
+      keyakinan: k.keyakinan,
+      alasan: k.alasan,
+    })),
   };
 }
 

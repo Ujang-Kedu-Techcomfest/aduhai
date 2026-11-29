@@ -44,6 +44,17 @@ export async function hapusAduanUji(kodes: string[]) {
       sql`, `,
     )}))`,
   );
+  const daftarKode = sql.join(
+    kodes.map((k) => sql`${k}`),
+    sql`, `,
+  );
+  await testDb.execute(
+    sql`delete from kandidat_duplikat where aduan_id in (select id from aduan where kode in (${daftarKode}))
+      or aduan_mirip_id in (select id from aduan where kode in (${daftarKode}))`,
+  );
+  await testDb.execute(
+    sql`delete from cek_kemiripan where aduan_id in (select id from aduan where kode in (${daftarKode}))`,
+  );
   await testDb.transaction(async (tx) => {
     await tx.execute(sql`alter table riwayat_status disable trigger riwayat_status_append_only`);
     await tx.execute(

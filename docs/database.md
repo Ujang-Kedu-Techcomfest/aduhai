@@ -43,6 +43,10 @@ erDiagram
     aduan ||--o{ riwayat_status : tercatat
     profil ||--o{ riwayat_status : oleh
     profil ||--o{ notifikasi : penerima
+    profil ||--o{ cek_kemiripan : pelapor
+    aduan ||--o{ cek_kemiripan : kandidat
+    aduan ||--o{ kandidat_duplikat : "aduan baru"
+    aduan ||--o{ kandidat_duplikat : "aduan mirip"
 
     aduan {
         uuid id PK
@@ -115,6 +119,8 @@ erDiagram
 | `sengketa` | Keberatan warga, bukti yang diragukan AI, banding OPD | Diputuskan admin, catatan wajib |
 | `perpanjangan` | Pengajuan tambahan waktu dari OPD | Disetujui atau ditolak admin |
 | `riwayat_status` | Setiap perubahan status | Hanya bisa ditambah (dijaga trigger). Dipakai sebagai log aktivitas |
+| `cek_kemiripan` | Hasil perbandingan foto warga dengan foto aduan kandidat oleh AI (ditulis server saat `cekDuplikat`) | Kolom: `pelapor_id` (FK `profil`), `foto_sha256` (SHA-256 foto warga), `aduan_id` (FK `aduan`, kandidat yang dibandingkan), `sama` (boolean), `keyakinan` (real 0-1), `alasan`, `dibuat_pada`. Index `(pelapor_id, foto_sha256)`. Dibaca `catatKandidatDuplikat` (jendela 60 menit) saat laporan dikirim; klien tidak bisa menulisnya |
+| `kandidat_duplikat` | Aduan baru yang menurut AI sama dengan aduan lain, tetapi warga tetap membuat aduan baru: bahan cek silang admin | Kolom: `aduan_id` (aduan baru), `aduan_mirip_id` (aduan yang diduga sama), `keyakinan` (real), `alasan`, `status` (enum `status_kandidat_duplikat`: `terbuka` bawaan, `digabung`, `diabaikan`), `dibuat_pada`, `diputuskan_oleh` (FK `profil`, null), `diputuskan_pada` (null). Unique `(aduan_id, aduan_mirip_id)`. Keputusan admin (Task 5) mengubah `status` |
 | `notifikasi` | Notifikasi di dalam web | Direncanakan (sub-rencana 07): satu-satunya tabel yang bisa dibaca lewat Realtime (pemilik saja). Publication Realtime belum disiapkan; policy RLS pemilik sudah ada |
 
 Nilai `status_aduan` dan artinya ada di [arsitektur.md](arsitektur.md#status-aduan).

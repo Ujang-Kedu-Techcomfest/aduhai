@@ -494,6 +494,21 @@ Nilai `alasan` pada `tidak_tersedia`:
 
 Setiap kegagalan dicatat satu kali dengan `console.warn` tanpa isi foto. Model dibaca dari `GEMINI_MODEL` (bawaan `gemini-3.5-flash`).
 
+### `bandingkanFotoLaporan(fotoBaru, kandidat, deps?)`: internal (bandingkan foto dengan aduan serupa)
+
+**Lokasi:** `src/server/ai/bandingkan-foto.ts`. **Internal**: hanya dipanggil `cekDuplikat`; frontend tidak memanggilnya.
+
+**Input:** `fotoBaru: FotoValid`, `kandidat: Array<{ aduanId: string; foto: FotoValid }>`. `deps` hanya untuk test (`generate`, `model`, `apiKey`). Satu panggilan Gemini berisi semua foto: "FOTO BARU", lalu "KANDIDAT 1 (aduanId: ...)", dst., masing-masing label teks diikuti fotonya. Prompt bahasa Indonesia: `sama` hanya bila kerusakan yang sama di lokasi yang sama.
+
+**Hasil:** tidak pernah melempar. Tanpa kandidat: `{ status: "ok", hasil: [] }` tanpa memanggil AI.
+
+| `status` | Arti |
+|---|---|
+| `"ok"` | `hasil: Array<{ aduanId, sama: boolean, keyakinan: number (0-1), alasan: string (maks 200) }>`, tepat satu per kandidat |
+| `"tidak_tersedia"` | `alasan` sama seperti `analisisFotoLaporan` (`tanpa_kunci`, `kuota`, `error`, `format`). `format` juga bila jumlah hasil tidak sama dengan jumlah kandidat, `aduanId` tidak dikenal atau ganda, `keyakinan` di luar 0-1, atau `alasan` lebih dari 200 karakter |
+
+Timeout 20 detik (dihitung `error`). Kegagalan dicatat satu kali dengan `console.warn` tanpa isi foto.
+
 ## Laporan (DAL)
 
 Status: **Tersedia** (`@/server/dal/laporan`, `@/server/dal/pengaturan`). **Server-only.** Untuk Server Component (dipanggil frontend lewat `requireRole` + `<Suspense>`): `listLaporanSaya`, `getTimelineAduan`, `listAduanDekat`. Fungsi lain (`buatLaporanBaru`, `dukungAduan`, `hitungLaporanSejak`, `listLaporanMenungguAi`, `jadikanAduanDariLaporan`, `tolakLaporanMenungguAi`, `catatPercobaanAiGagal`, `denganKunciCronAi`) internal: dipanggil oleh action `kirimLaporan` (lewat `prosesKirimLaporan`) dan cron, yang juga memanggil `revalidateTag("aduan-publik", "max")` setelah aduan dibuat atau skornya berubah.
@@ -619,6 +634,16 @@ if (hasil.aduan) revalidateTag("aduan-publik", "max");
 
 ---
 
+### Deteksi laporan serupa (DAL, internal)
+
+Lokasi: `src/server/dal/duplikat.ts`. Dipanggil `cekDuplikat` dan `kirimLaporan`; bukan untuk frontend.
+
+- `listKandidatSerupa(titik, kategoriKode, radiusM, limit = 3)`: aduan **aktif** (bukan `ditolak`/`selesai`/`selesai_terverifikasi`) dengan **kategori sama** dalam `radiusM`, urut jarak. Hasil `Array<{ aduanId, kode, status, alamat, jarakM, jumlahPelapor, fotoPath: string | null }>`; `fotoPath` = foto laporan utama. Tanpa identitas pelapor. (`listAduanDekat` di atas tetap ada, hanya berdasar lokasi, tanpa kategori.)
+- `simpanCekKemiripan(pelaporId, fotoSha256, hasil[])`: simpan hasil AI per kandidat ke `cek_kemiripan`.
+- `catatKandidatDuplikat(pelaporId, fotoSha256, aduanBaruId, sekarang?)`: baca `cek_kemiripan` milik pelapor + hash itu dalam 60 menit terakhir dengan `sama = true` dan `keyakinan >= 0,7`, lalu insert `kandidat_duplikat` (`terbuka`; pasangan yang sudah ada diabaikan). Mengembalikan jumlah baris baru. Dipanggil `prosesKirimLaporan` hanya setelah **aduan baru** dibuat (bukan jalur dukung, bukan laporan `menunggu_ai`); kegagalan hanya dicatat di log dan tidak menggagalkan kirim.
+
+Penilaian AI tidak pernah datang dari klien: `kirimLaporan` tidak punya field semacam itu. Server mencocokkan lewat hash SHA-256 foto yang sama dengan yang dicek `cekDuplikat`.
+
 ## Lapor (warga)
 
 Status: **Tersedia**. Server action di `@/app/warga/lapor/actions` (`"use server"`), logika di `@/server/lapor/kirim` dan `@/server/lapor/proses-ai`. Semua action memanggil `requireRole("warga")` sendiri (bukan warga: redirect).
@@ -627,8 +652,10 @@ Status: **Tersedia**. Server action di `@/app/warga/lapor/actions` (`"use server
 
 1. Warga memilih atau memotret foto (kompres ke 2 MB atau kurang, buramkan wajah, di sisi klien) dan mengambil lokasi GPS.
 2. `analisisFoto(formData)` dengan field `foto`: hasilnya dipakai untuk mengisi awal form (kategori, keparahan, deskripsi). Foto belum disimpan.
-3. Warga mengisi atau mengedit form. Begitu lokasi diketahui (dan setiap kali pin digeser), panggil `cekDuplikat({ lat, lng })`. Bila ada aduan dekat, tawarkan "Saya juga mengalami".
-4. `kirimLaporan(state, formData)` dengan seluruh field form, termasuk foto yang sama. Server menganalisis ulang foto, hasil AI dari klien tidak dipercaya.
+3. Warga mengisi atau mengedit form. Begitu lokasi dan kategori diketahui (dan setiap kali pin atau kategori berubah), panggil `cekDuplikat(formData)` dengan `foto`, `lat`, `lng`, `kategoriKode`. Bila ada kandidat, tampilkan fotonya, penilaian AI (`ai`), dan pilihan "Saya juga mengalami" (kirim `dukungAduanId = aduanId`) atau "Laporan saya berbeda" (kirim biasa tanpa `dukungAduanId`).
+4. `kirimLaporan(state, formData)` dengan seluruh field form, termasuk foto yang **sama persis** dengan yang dicek. Server menganalisis ulang foto, hasil AI dari klien tidak dipercaya. Bila warga memilih "berbeda" padahal AI menilai `sama` dengan keyakinan >= 0,7, server mencatat kandidat duplikat untuk admin.
+
+> **Perubahan signature:** `cekDuplikat` dulu `cekDuplikat({ lat, lng })` dan mengembalikan `{ ok: true, aduan: AduanDekat[] }`. Sekarang `cekDuplikat(formData: FormData)` dan mengembalikan `{ ok: true, kandidat, pesanAi }`. Pemanggil lama harus diganti.
 
 ### `analisisFoto(formData)`: analisis foto untuk mengisi form
 
@@ -641,17 +668,31 @@ Status: **Tersedia**. Server action di `@/app/warga/lapor/actions` (`"use server
 | `{ ok: true, ai: null, pesanAi: "Analisis otomatis sedang tidak tersedia. Silakan isi data laporan secara manual." }` | AI tidak tersedia (kuota, error, tanpa kunci). Tampilkan `pesanAi`, form diisi manual, kirim dengan `dariAi=false` |
 | `{ ok: false, pesan }` | `pesan` dari `validasiFoto` (lihat bagian Foto), atau alasan AI menolak foto, atau "Foto tidak menunjukkan kerusakan fasilitas umum." bila AI tidak menulis alasan |
 
-### `cekDuplikat(titik)`: aduan aktif di sekitar lokasi
+### `cekDuplikat(formData)`: aduan serupa di sekitar lokasi + penilaian AI
 
-- **Input:** `{ lat: number, lng: number }`. `lat` antara -90 dan 90, `lng` antara -180 dan 180.
+- **Input (field form):** `foto` (File, aturan `validasiFoto`), `lat` (-90..90), `lng` (-180..180), `kategoriKode` (salah satu `KODE_KATEGORI`). Logika di `prosesCekDuplikat` (`src/server/lapor/cek-duplikat.ts`).
+- **Alur:** validasi, `listKandidatSerupa` (aduan aktif sekategori dalam `radius_duplikat_m`, maks 3), unduh foto kandidat (yang gagal diunduh tidak dibandingkan, tetap ditampilkan dengan `ai: null`), satu panggilan `bandingkanFotoLaporan`, simpan ke `cek_kemiripan` (hash SHA-256 foto), gabungkan. Tanpa kandidat AI tidak dipanggil.
 - **Hasil:**
 
 | Hasil | Kapan |
 |---|---|
-| `{ ok: true, aduan: AduanDekat[] }` | Aduan aktif dalam radius pengaturan (bawaan 20 m), terdekat dulu. Bentuk `AduanDekat` ada di `listAduanDekat`. Bisa kosong |
-| `{ ok: false, pesan: "Lokasi tidak valid." }` | `lat` atau `lng` di luar rentang atau bukan angka |
+| `{ ok: true, kandidat: [], pesanAi: null }` | Tidak ada aduan serupa |
+| `{ ok: true, kandidat, pesanAi: null }` | Ada kandidat dan AI menilai semuanya |
+| `{ ok: true, kandidat, pesanAi: "Perbandingan foto otomatis sedang tidak tersedia." }` | AI tidak tersedia (kuota, error, tanpa kunci, format salah), tidak ada foto kandidat yang bisa diunduh, atau penilaian gagal disimpan. Semua `ai` bernilai `null`; warga tetap boleh mendukung atau melapor baru |
+| `{ ok: false, pesan: "Lokasi tidak valid." }` | `lat`/`lng` bukan angka atau di luar rentang |
+| `{ ok: false, pesan: "Kategori tidak dikenal." }` | `kategoriKode` bukan salah satu 8 kode |
+| `{ ok: false, pesan }` | `pesan` dari `validasiFoto`: "Foto wajib diunggah.", "Ukuran foto maksimal 2 MB.", "Foto harus berformat JPEG atau WebP." |
 
-Pakai `aduan[].id` sebagai `dukungAduanId` pada `kirimLaporan`.
+`kandidat[]` = `{ aduanId, kode, status, alamat, jarakM, jumlahPelapor, fotoUrl: string | null, ai: { sama: boolean, keyakinan: number (0-1), alasan: string } | null }`. `fotoUrl` adalah signed URL 600 detik. Urutan terdekat dulu, maks 3.
+
+```json
+{ "ok": true, "pesanAi": null, "kandidat": [
+  { "aduanId": "5b1c...", "kode": "ADH-000042", "status": "menunggu_verifikasi", "alamat": "Jl. Pandanaran",
+    "jarakM": 6.4, "jumlahPelapor": 3, "fotoUrl": "https://.../laporan/...jpg?token=...",
+    "ai": { "sama": true, "keyakinan": 0.9, "alasan": "Lubang yang sama di depan toko." } } ] }
+```
+
+Pakai `kandidat[].aduanId` sebagai `dukungAduanId` pada `kirimLaporan`. Setiap pemanggilan dengan kandidat memakai satu panggilan Gemini; panggil saat foto, lokasi, atau kategori berubah, bukan setiap ketukan.
 
 ### `kirimLaporan(state, formData)`: kirim laporan
 
@@ -751,7 +792,7 @@ Lokasi: `src/server/dal/admin-aduan.ts`. Dipanggil langsung dari Server Componen
 - Hanya **admin**. Role lain (operator, petugas, warga) mendapat `[]`.
 - Hanya aduan `menunggu_verifikasi`, urut `skorPrioritas` menurun lalu `dibuatPada` menaik.
 - `prioritas_tinggi`: `skorPrioritas >= 60`. `kemungkinan_duplikat`: hanya yang `kemungkinanDuplikat` true.
-- `kemungkinanDuplikat` true bila ada aduan **aktif** lain (status bukan `ditolak`/`selesai`/`selesai_terverifikasi`) dengan **kategori sama** dalam `pengaturan.radius_duplikat_m` (bawaan 20 m). Cabang kandidat duplikat dari AI ditambahkan di sub-rencana ini (Task 4).
+- `kemungkinanDuplikat` true bila ada aduan **aktif** lain (status bukan `ditolak`/`selesai`/`selesai_terverifikasi`) dengan **kategori sama** dalam `pengaturan.radius_duplikat_m` (bawaan 20 m). Juga true bila aduan itu punya `kandidat_duplikat` berstatus `terbuka` (penilaian AI saat warga melapor, lihat `cekDuplikat`).
 - Hasil `AduanMasuk[]` = `AduanRingkas` + `keparahan`, `jumlahPelapor`, `kecamatanNama` (null bila belum terisi), `kemungkinanDuplikat`.
 
 ```json
@@ -769,6 +810,7 @@ Lokasi: `src/server/dal/admin-aduan.ts`. Dipanggil langsung dari Server Componen
 
 - Cakupan: admin semua; operator hanya aduan OPD-nya; petugas hanya aduan yang ditugaskan kepadanya; **warga selalu `null`** (warga memakai `getTimelineAduan`). Aduan tidak ada atau di luar cakupan: `null` (tampilkan `notFound()`).
 - Tanpa id/nama pelapor. `laporan[].fotoUrl` adalah signed URL berlaku 600 detik, `null` bila file tidak ada di Storage (mis. path contoh seed). Jangan disimpan atau di-cache lintas request.
+- `kandidatDuplikat` = kandidat duplikat berstatus `terbuka` untuk aduan ini (keyakinan tertinggi dulu): `{ id, aduanMirip: { id, kode, status, fotoUrl }, keyakinan, alasan }`, `fotoUrl` = foto laporan utama aduan mirip (signed URL 600 detik, bisa `null`). Hanya diisi untuk **admin**; role lain mendapat `[]`.
 - `riwayat` = `LangkahTimeline[]` (lama ke baru). `saranOpd` = OPD aktif yang menangani kategori aduan (`opd_kategori`), urut nama.
 
 ```json
@@ -785,7 +827,11 @@ Lokasi: `src/server/dal/admin-aduan.ts`. Dipanggil langsung dari Server Componen
   "riwayat": [
     { "dari": null, "ke": "menunggu_verifikasi", "catatan": null, "olehRole": null, "dibuatPada": "2026-11-28T08:15:00.000Z" }
   ],
-  "saranOpd": [ { "id": "c0...", "nama": "Dinas Pekerjaan Umum", "singkatan": "DPU" } ]
+  "saranOpd": [ { "id": "c0...", "nama": "Dinas Pekerjaan Umum", "singkatan": "DPU" } ],
+  "kandidatDuplikat": [
+    { "id": "d1...", "aduanMirip": { "id": "5b1d...", "kode": "ADH-000040", "status": "menunggu_verifikasi", "fotoUrl": "https://.../laporan/...jpg?token=..." },
+      "keyakinan": 0.9, "alasan": "Lubang yang sama di depan toko." }
+  ]
 }
 ```
 

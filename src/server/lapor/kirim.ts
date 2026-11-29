@@ -7,8 +7,10 @@ import {
   type analisisFotoLaporan,
 } from "@/server/ai/analisis-laporan";
 import type { SesiPengguna } from "@/server/auth";
+import { catatKandidatDuplikat } from "@/server/dal/duplikat";
 import { buatLaporanBaru, dukungAduan, hitungLaporanSejak } from "@/server/dal/laporan";
 import { type FotoValid, validasiFoto } from "@/server/foto";
+import { sha256Foto } from "@/server/lapor/cek-duplikat";
 
 export const BATAS_LAPORAN_PER_JAM = 10;
 
@@ -131,6 +133,15 @@ export async function prosesKirimLaporan(
       keparahan: data.keparahan,
       hasilAi,
     });
+    if (r.aduan) {
+      // Hanya aduan baru: bila AI (di server, saat cekDuplikat) menilai foto ini sama dengan aduan
+      // lain tetapi warga tetap membuat aduan baru, catat sebagai kandidat untuk cek silang admin.
+      try {
+        await catatKandidatDuplikat(sesi.id, sha256Foto(fv.foto), r.aduan.id);
+      } catch (e) {
+        console.error(`[kirim-laporan] gagal mencatat kandidat duplikat: ${e instanceof Error ? e.name : typeof e}`);
+      }
+    }
     return {
       ok: true,
       laporanKode: r.laporanKode,

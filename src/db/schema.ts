@@ -15,6 +15,7 @@ import {
   smallint,
   text,
   timestamp,
+  unique,
   uuid,
 } from "drizzle-orm/pg-core";
 import { authenticatedRole, authUsers } from "drizzle-orm/supabase";
@@ -53,6 +54,12 @@ export const statusPerpanjangan = pgEnum("status_perpanjangan", [
   "diajukan",
   "disetujui",
   "ditolak",
+]);
+
+export const statusKandidatDuplikat = pgEnum("status_kandidat_duplikat", [
+  "terbuka",
+  "digabung",
+  "diabaikan",
 ]);
 
 const waktu = (nama: string) => timestamp(nama, { withTimezone: true }).notNull().defaultNow();
@@ -327,4 +334,46 @@ export const notifikasi = pgTable(
       using: sql`${t.penerimaId} = (select auth.uid())`,
     }),
   ],
+).enableRLS();
+
+// Hasil perbandingan foto warga dengan aduan kandidat (server-side). Dibaca saat kirim laporan
+// untuk mencatat kandidat duplikat; klien tidak pernah mengirim penilaian ini.
+export const cekKemiripan = pgTable(
+  "cek_kemiripan",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    pelaporId: uuid("pelapor_id")
+      .notNull()
+      .references(() => profil.id),
+    fotoSha256: text("foto_sha256").notNull(),
+    aduanId: uuid("aduan_id")
+      .notNull()
+      .references(() => aduan.id),
+    sama: boolean("sama").notNull(),
+    keyakinan: real("keyakinan").notNull(),
+    alasan: text("alasan").notNull(),
+    dibuatPada: waktu("dibuat_pada"),
+  },
+  (t) => [index("cek_kemiripan_pelapor_foto_idx").on(t.pelaporId, t.fotoSha256)],
+).enableRLS();
+
+// Aduan baru yang menurut AI sama dengan aduan lain tetapi warga menyatakan beda: bahan cek silang admin.
+export const kandidatDuplikat = pgTable(
+  "kandidat_duplikat",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    aduanId: uuid("aduan_id")
+      .notNull()
+      .references(() => aduan.id),
+    aduanMiripId: uuid("aduan_mirip_id")
+      .notNull()
+      .references(() => aduan.id),
+    keyakinan: real("keyakinan").notNull(),
+    alasan: text("alasan").notNull(),
+    status: statusKandidatDuplikat("status").notNull().default("terbuka"),
+    dibuatPada: waktu("dibuat_pada"),
+    diputuskanOleh: uuid("diputuskan_oleh").references(() => profil.id),
+    diputuskanPada: timestamp("diputuskan_pada", { withTimezone: true }),
+  },
+  (t) => [unique("kandidat_duplikat_pasangan_unik").on(t.aduanId, t.aduanMiripId)],
 ).enableRLS();
