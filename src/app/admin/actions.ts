@@ -9,6 +9,7 @@ import {
   koreksiAduan,
   tolakAduan,
 } from "@/server/dal/admin-aduan";
+import { aturAktifOpd, buatOpd, tambahOperatorOpd, ubahOpd } from "@/server/dal/opd";
 import { putuskanPerpanjangan } from "@/server/dal/perpanjangan";
 import { abaikanKandidatDuplikat, gabungkanAduan } from "@/server/dal/duplikat";
 import {
@@ -16,8 +17,12 @@ import {
   skemaDisposisi,
   skemaGabung,
   skemaKoreksi,
+  skemaAturAktifOpd,
   skemaPutuskanPerpanjangan,
+  skemaTambahOperator,
+  skemaTambahOpd,
   skemaTolak,
+  skemaUbahOpd,
 } from "@/server/skema-aksi";
 
 type HasilDal = { ok: true } | { ok: false; pesan: string };
@@ -94,5 +99,59 @@ export async function putuskanPerpanjanganAksi(input: {
   );
   if (!h.ok) return h;
   // Target selesai belum tampil di data publik: tidak perlu revalidateTag("aduan-publik").
+  return h.data;
+}
+
+// OPD tidak tampil di data publik: tanpa revalidateTag("aduan-publik").
+export async function tambahOpd(input: {
+  nama: string;
+  singkatan: string;
+  kategoriKode: string[];
+  operator: { nama: string; email: string; password: string };
+}): Promise<HasilAksi<{ opdId: string; operatorId: string }>> {
+  await requireRole("admin");
+  const p = skemaTambahOpd.safeParse(input);
+  if (!p.success) return { ok: false, pesan: p.error.issues[0].message };
+  const h = await jalankanAksi(() => buatOpd(p.data));
+  if (!h.ok) return h;
+  return h.data;
+}
+
+export async function ubahOpdAksi(input: {
+  opdId: string;
+  nama?: string;
+  singkatan?: string;
+  kategoriKode?: string[];
+}): Promise<HasilAksi> {
+  await requireRole("admin");
+  const p = skemaUbahOpd.safeParse(input);
+  if (!p.success) return { ok: false, pesan: p.error.issues[0].message };
+  const { opdId, ...data } = p.data;
+  const h = await jalankanAksi(() => ubahOpd(opdId, data));
+  if (!h.ok) return h;
+  return h.data;
+}
+
+export async function aturAktifOpdAksi(input: { opdId: string; aktif: boolean }): Promise<HasilAksi> {
+  await requireRole("admin");
+  const p = skemaAturAktifOpd.safeParse(input);
+  if (!p.success) return { ok: false, pesan: p.error.issues[0].message };
+  const h = await jalankanAksi(() => aturAktifOpd(p.data.opdId, p.data.aktif));
+  if (!h.ok) return h;
+  return h.data;
+}
+
+export async function tambahOperator(input: {
+  opdId: string;
+  nama: string;
+  email: string;
+  password: string;
+}): Promise<HasilAksi<{ userId: string }>> {
+  await requireRole("admin");
+  const p = skemaTambahOperator.safeParse(input);
+  if (!p.success) return { ok: false, pesan: p.error.issues[0].message };
+  const { opdId, ...akun } = p.data;
+  const h = await jalankanAksi(() => tambahOperatorOpd(opdId, akun));
+  if (!h.ok) return h;
   return h.data;
 }

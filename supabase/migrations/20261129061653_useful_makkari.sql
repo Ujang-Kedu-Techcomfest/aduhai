@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX "opd_singkatan_lower_idx" ON "opd" USING btree (lower("singkatan"));

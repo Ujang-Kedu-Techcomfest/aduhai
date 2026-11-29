@@ -8,7 +8,11 @@ import {
   skemaGantiPetugas,
   skemaKembalikan,
   skemaKoreksi,
+  skemaAturAktifOpd,
   skemaAturAktifPetugas,
+  skemaTambahOperator,
+  skemaTambahOpd,
+  skemaUbahOpd,
   skemaTambahPetugas,
   skemaTerimaTugaskan,
   skemaUbahPetugas,
@@ -162,5 +166,47 @@ describe("skema perpanjangan", () => {
     expect(pesan(skemaPutuskanPerpanjangan.safeParse({ perpanjanganId: UUID, setujui: true, catatan: "a".repeat(501) }))).toBe("Catatan maksimal 500 karakter.");
     expect(pesan(skemaPutuskanPerpanjangan.safeParse({ perpanjanganId: "x", setujui: true }))).toBe("Pengajuan tidak valid.");
     expect(pesan(skemaPutuskanPerpanjangan.safeParse({ perpanjanganId: UUID, setujui: "ya" }))).toBe("Keputusan tidak valid.");
+  });
+});
+
+describe("skema admin kelola OPD", () => {
+  const okOpd = {
+    nama: "Dinas Uji",
+    singkatan: "DU",
+    kategoriKode: ["jalan_jembatan"],
+    operator: { nama: "Op Uji", email: "op@uji.test", password: "sementara123" },
+  };
+  it("tambah OPD: terima input sah dan tolak di luar batas", () => {
+    expect(skemaTambahOpd.safeParse(okOpd).success).toBe(true);
+    expect(pesan(skemaTambahOpd.safeParse({ ...okOpd, nama: "ab" }))).toBe("Nama OPD 3–120 karakter.");
+    expect(pesan(skemaTambahOpd.safeParse({ ...okOpd, nama: "a".repeat(121) }))).toBe("Nama OPD 3–120 karakter.");
+    expect(pesan(skemaTambahOpd.safeParse({ ...okOpd, singkatan: "A" }))).toBe("Singkatan 2–20 karakter.");
+    expect(pesan(skemaTambahOpd.safeParse({ ...okOpd, singkatan: "a".repeat(21) }))).toBe("Singkatan 2–20 karakter.");
+    expect(pesan(skemaTambahOpd.safeParse({ ...okOpd, kategoriKode: [] }))).toBe("Pilih minimal satu kategori.");
+    expect(pesan(skemaTambahOpd.safeParse({ ...okOpd, kategoriKode: ["bukan"] }))).toBe("Kategori tidak valid.");
+    expect(pesan(skemaTambahOpd.safeParse({ ...okOpd, operator: { ...okOpd.operator, password: "pendek" } }))).toBe(
+      "Password sementara minimal 8 karakter.",
+    );
+    expect(pesan(skemaTambahOpd.safeParse({ ...okOpd, operator: { ...okOpd.operator, email: "x" } }))).toBe(
+      "Format email tidak valid.",
+    );
+  });
+  it("ubah OPD", () => {
+    expect(skemaUbahOpd.safeParse({ opdId: UUID, nama: "Dinas Baru" }).success).toBe(true);
+    expect(skemaUbahOpd.safeParse({ opdId: UUID, kategoriKode: ["drainase"] }).success).toBe(true);
+    expect(pesan(skemaUbahOpd.safeParse({ opdId: "x", nama: "Dinas Baru" }))).toBe("OPD tidak valid.");
+    expect(pesan(skemaUbahOpd.safeParse({ opdId: UUID }))).toBe("Isi data OPD yang diubah.");
+    expect(pesan(skemaUbahOpd.safeParse({ opdId: UUID, singkatan: "A" }))).toBe("Singkatan 2–20 karakter.");
+  });
+  it("atur aktif OPD", () => {
+    expect(skemaAturAktifOpd.safeParse({ opdId: UUID, aktif: false }).success).toBe(true);
+    expect(pesan(skemaAturAktifOpd.safeParse({ opdId: "x", aktif: true }))).toBe("OPD tidak valid.");
+    expect(pesan(skemaAturAktifOpd.safeParse({ opdId: UUID, aktif: "ya" }))).toBe("Status aktif tidak valid.");
+  });
+  it("tambah operator", () => {
+    const ok = { opdId: UUID, nama: "Op", email: "a@b.test", password: "sementara123" };
+    expect(skemaTambahOperator.safeParse(ok).success).toBe(true);
+    expect(pesan(skemaTambahOperator.safeParse({ ...ok, opdId: "x" }))).toBe("OPD tidak valid.");
+    expect(pesan(skemaTambahOperator.safeParse({ ...ok, nama: "O" }))).toBe("Nama 2–80 karakter.");
   });
 });

@@ -107,7 +107,7 @@ erDiagram
 | `kabupaten_kota` | Daftar kabupaten/kota | Saat ini hanya Kota Semarang. Disiapkan untuk cakupan nasional |
 | `kecamatan` | 16 kecamatan Semarang | Kolom batas wilayah boleh kosong |
 | `kategori` | 8 kategori aduan + batas waktu penanganan (hari) | Jalan & jembatan, drainase & saluran, trotoar, lampu penerangan, rambu & marka, pohon & taman, halte, taman bermain |
-| `opd` | Dinas (DPU, Dishub, DLH, Disperkim) | Terikat ke satu kabupaten/kota |
+| `opd` | Dinas (DPU, Dishub, DLH, Disperkim) | Terikat ke satu kabupaten/kota. Indeks unik `opd_singkatan_lower_idx` pada `lower(singkatan)`: singkatan unik tanpa membedakan huruf besar/kecil |
 | `opd_kategori` | Kategori yang ditangani tiap OPD | Dasar saran disposisi |
 | `profil` | Data pengguna dan role-nya | `id` sama dengan `auth.users.id`. `aktif = false` berarti tidak bisa masuk |
 | `lokasi_penting` | Sekolah, rumah sakit, jalan utama + radius pengaruh | Menaikkan skor prioritas aduan di sekitarnya |

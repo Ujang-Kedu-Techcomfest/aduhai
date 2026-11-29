@@ -88,15 +88,20 @@ export const kategori = pgTable("kategori", {
   aktif: boolean("aktif").notNull().default(true),
 }).enableRLS();
 
-export const opd = pgTable("opd", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  kabupatenKotaId: uuid("kabupaten_kota_id")
-    .notNull()
-    .references(() => kabupatenKota.id),
-  nama: text("nama").notNull(),
-  singkatan: text("singkatan").notNull(),
-  aktif: boolean("aktif").notNull().default(true),
-}).enableRLS();
+export const opd = pgTable(
+  "opd",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    kabupatenKotaId: uuid("kabupaten_kota_id")
+      .notNull()
+      .references(() => kabupatenKota.id),
+    nama: text("nama").notNull(),
+    singkatan: text("singkatan").notNull(),
+    aktif: boolean("aktif").notNull().default(true),
+  },
+  // Singkatan unik tanpa membedakan huruf besar/kecil (menutup balapan antar pembuatan OPD).
+  (t) => [uniqueIndex("opd_singkatan_lower_idx").on(sql`lower(${t.singkatan})`)],
+).enableRLS();
 
 export const opdKategori = pgTable(
   "opd_kategori",

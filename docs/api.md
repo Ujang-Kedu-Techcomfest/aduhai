@@ -1114,13 +1114,49 @@ Label di kolom kedua mengikuti istilah di Figma. Alur lengkapnya ada di [arsitek
 | `selesai_terverifikasi` | Selesai Terverifikasi | Masa tanggapan lewat tanpa keberatan, atau admin mengesahkan |
 | `dibuka_kembali` | Dibuka Kembali | Warga menilai belum beres, perbaikan diulang |
 
+## Admin: kelola OPD
+
+Lokasi: DAL di `src/server/dal/opd.ts` (`listOpd`, `buatOpd`, `ubahOpd`, `aturAktifOpd`, `tambahOperatorOpd`), server action di `src/app/admin/actions.ts` (`tambahOpd`, `ubahOpdAksi`, `aturAktifOpdAksi`, `tambahOperator`; semuanya `requireRole("admin")`), skema zod di `src/server/skema-aksi.ts` (`skemaTambahOpd`, `skemaUbahOpd`, `skemaAturAktifOpd`, `skemaTambahOperator`). Akun operator dibuat lewat `buatAkunDinas` (lihat "Operator OPD: tim petugas"). Fungsi DAL tidak menerima `sesi`; penjaga akses ada di server action. Kabupaten/kota OPD baru = baris pertama `kabupaten_kota` (Kota Semarang). Tidak ada `revalidateTag`: OPD tidak tampil di data publik.
+
+`listOpd()`: semua OPD (aktif dan nonaktif), urut nama:
+
+```ts
+{ id; nama; singkatan; aktif; kategori: Array<{ kode; nama }>; // urut nama kategori
+  jumlahOperator: number; jumlahPetugas: number; // semua akun role itu, termasuk yang nonaktif
+  aduanAktif: number } // aduan OPD berstatus selain ditolak/selesai/selesai_terverifikasi
+```
+
+`buatOpd({ nama, singkatan, kategoriKode, operator: { nama, email, password } })` mengembalikan `{ ok: true, opdId, operatorId }` atau `{ ok: false, pesan }`. Aturan: nama 3-120 karakter, singkatan 2-20, minimal satu kategori (kode dari `KODE_KATEGORI`), akun operator mengikuti aturan `buatAkunDinas`. OPD dan `opd_kategori` dibuat dalam satu transaksi, lalu akun operator dibuat; bila akun gagal, OPD baru dihapus lagi (`opd_kategori` ikut terhapus lewat cascade) dan pesan akun dikembalikan. Argumen kedua `deps.buatAkun` hanya untuk uji.
+
+`ubahOpd(opdId, { nama?, singkatan?, kategoriKode? })`: minimal satu field. `kategoriKode` mengganti seluruh daftar kategori OPD. Satu transaksi dengan baris OPD dikunci `for update`. Singkatan milik OPD itu sendiri boleh dikirim ulang (termasuk beda huruf besar/kecil).
+
+`aturAktifOpd(opdId, aktif)`: menonaktifkan ditolak bila OPD masih punya aduan berstatus selain `ditolak`/`selesai`/`selesai_terverifikasi`. Hitung dan update dalam satu transaksi dengan baris OPD dikunci `for update`. **Menonaktifkan OPD tidak menonaktifkan akun operator/petugasnya**; OPD nonaktif tidak muncul di `saranOpd` dan tidak bisa dipilih di `disposisikanAduan` ("OPD tidak ditemukan atau nonaktif."), sedangkan aduan lama tetap bisa diproses.
+
+`tambahOperatorOpd(opdId, { nama, email, password })` (action `tambahOperator({ opdId, nama, email, password })`): akun operator tambahan untuk OPD yang ada; hasil `{ ok: true, userId }` atau `{ ok: false, pesan }`.
+
+| Fungsi | `pesan` kegagalan |
+|---|---|
+| semua | pesan validasi zod: `Nama OPD 3–120 karakter.`, `Singkatan 2–20 karakter.`, `Pilih minimal satu kategori.`, `Kategori tidak valid.`, `OPD tidak valid.` (id bukan uuid), `Isi data OPD yang diubah.`, `Status aktif tidak valid.`, serta pesan akun (`Nama 2–80 karakter.`, `Format email tidak valid.`, `Password sementara minimal 8 karakter.`) |
+| `buatOpd`, `ubahOpd` | `Singkatan OPD sudah dipakai.` (tanpa membedakan huruf besar/kecil; dicek dulu, dan indeks unik `opd_singkatan_lower_idx` menutup balapan, kode Postgres 23505 dipetakan ke pesan yang sama) |
+| `buatOpd`, `tambahOperatorOpd` | `Email sudah dipakai akun lain.`, `Akun gagal dibuat. Coba lagi.` (dari `buatAkunDinas`) |
+| `ubahOpd`, `aturAktifOpd`, `tambahOperatorOpd` | `OPD tidak ditemukan.` |
+| `aturAktifOpd` | `OPD masih menangani {n} aduan aktif.` |
+
+```ts
+const h = await tambahOpd({
+  nama: "Dinas Kebersihan", singkatan: "DK", kategoriKode: ["pohon_taman"],
+  operator: { nama: "Budi", email: "budi@dk.go.id", password: "sementara123" },
+});
+if (!h.ok) return h.pesan;
+await aturAktifOpdAksi({ opdId: h.opdId, aktif: false });
+```
+
 ## Belum tersedia
 
 Fungsi berikut belum dibuat. Kontraknya ditulis di sini saat sub-rencananya dikerjakan.
 
 | Fitur | Sub-rencana |
 |---|---|
-| Operator: perpanjangan | 03 |
 | Petugas: daftar dan peta tugas, unggah bukti, hasil cek | 04 |
 | Tanggapan warga, buka kembali otomatis, verifikasi bukti, keberatan, banding | 05 |
 | Peta publik, detail publik, statistik, titik rawan, papan transparansi, kinerja OPD | 06 |

@@ -115,3 +115,49 @@ export const skemaAturAktifPetugas = z.object({
   petugasId,
   aktif: z.boolean({ message: "Status aktif tidak valid." }),
 });
+
+const PESAN_NAMA_OPD = "Nama OPD 3–120 karakter.";
+const PESAN_SINGKATAN = "Singkatan 2–20 karakter.";
+const opdIdUuid = z.string().uuid("OPD tidak valid.");
+const namaOpd = z.string().trim().min(3, PESAN_NAMA_OPD).max(120, PESAN_NAMA_OPD);
+const singkatanOpd = z.string().trim().min(2, PESAN_SINGKATAN).max(20, PESAN_SINGKATAN);
+const kategoriOpd = z
+  .array(z.enum(KODE_KATEGORI, { message: "Kategori tidak valid." }), { message: "Kategori tidak valid." })
+  .min(1, "Pilih minimal satu kategori.");
+
+const namaAkun = z.string().trim().min(2, "Nama 2–80 karakter.").max(80, "Nama 2–80 karakter.");
+const emailAkun = z.string().trim().email("Format email tidak valid.");
+const passwordAkun = z.string().min(8, "Password sementara minimal 8 karakter.");
+
+export const skemaTambahOpd = z.object({
+  nama: namaOpd,
+  singkatan: singkatanOpd,
+  kategoriKode: kategoriOpd,
+  operator: z.object({ nama: namaAkun, email: emailAkun, password: passwordAkun }),
+});
+
+export const skemaUbahOpd = z
+  .object({
+    opdId: opdIdUuid,
+    nama: namaOpd.optional(),
+    singkatan: singkatanOpd.optional(),
+    kategoriKode: kategoriOpd.optional(),
+  })
+  .refine((v) => v.nama !== undefined || v.singkatan !== undefined || v.kategoriKode !== undefined, {
+    message: "Isi data OPD yang diubah.",
+  });
+
+export const skemaAturAktifOpd = z.object({
+  opdId: opdIdUuid,
+  aktif: z.boolean({ message: "Status aktif tidak valid." }),
+});
+
+export const skemaTambahOperator = z.object({
+  opdId: opdIdUuid,
+  nama: namaAkun,
+  email: emailAkun,
+  password: passwordAkun,
+});
+
+export type InputTambahOpd = z.infer<typeof skemaTambahOpd>;
+export type InputUbahOpd = Omit<z.infer<typeof skemaUbahOpd>, "opdId">;
