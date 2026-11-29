@@ -51,6 +51,13 @@ export const jenisSengketa = pgEnum("jenis_sengketa", [
   "banding_opd",
 ]);
 export const statusSengketa = pgEnum("status_sengketa", ["terbuka", "diputuskan"]);
+export const alasanKendala = pgEnum("alasan_kendala", [
+  "menunggu_material",
+  "cuaca",
+  "koordinasi_dinas",
+  "lainnya",
+]);
+export const statusKendala = pgEnum("status_kendala", ["baru", "ditindaklanjuti"]);
 export const statusPerpanjangan = pgEnum("status_perpanjangan", [
   "diajukan",
   "disetujui",
@@ -154,6 +161,7 @@ export const pengaturan = pgTable(
     radiusVerifikasiWargaM: integer("radius_verifikasi_warga_m").notNull().default(500),
     masaTanggapanHari: integer("masa_tanggapan_hari").notNull().default(14),
     ambangBelumBeres: integer("ambang_belum_beres").notNull().default(2),
+    akurasiGpsMaksM: integer("akurasi_gps_maks_m").notNull().default(50),
   },
   (t) => [check("pengaturan_satu_baris", sql`${t.id}`)],
 ).enableRLS();
@@ -178,6 +186,7 @@ export const aduan = pgTable(
     dibuatPada: waktu("dibuat_pada"),
     diperbaruiPada: waktu("diperbarui_pada"),
     aduanAsalId: uuid("aduan_asal_id").references((): AnyPgColumn => aduan.id),
+    mulaiDikerjakanPada: timestamp("mulai_dikerjakan_pada", { withTimezone: true }),
   },
   (t) => [
     index("aduan_lokasi_gist").using("gist", t.lokasi),
@@ -234,14 +243,43 @@ export const bukti = pgTable(
     fotoPath: text("foto_path").notNull(),
     lokasi: titik().notNull(),
     jarakM: real("jarak_m"),
+    akurasiM: real("akurasi_m"),
+    // Jumlah percobaan analisis AI cron yang gagal; 3 = gagal otomatis.
+    percobaanAi: smallint("percobaan_ai").notNull().default(0),
     diambilPada: waktu("diambil_pada"),
     catatan: text("catatan"),
     hasilCek: jsonb("hasil_cek"),
+    // null = menunggu AI; lolos|perlu_tinjau|gagal = sudah diputuskan.
     keputusan: keputusanBukti("keputusan"),
   },
   (t) => [
     index("bukti_lokasi_gist").using("gist", t.lokasi),
     index("bukti_aduan_id_idx").on(t.aduanId),
+  ],
+).enableRLS();
+
+export const kendala = pgTable(
+  "kendala",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    aduanId: uuid("aduan_id")
+      .notNull()
+      .references(() => aduan.id),
+    petugasId: uuid("petugas_id")
+      .notNull()
+      .references(() => profil.id),
+    alasan: alasanKendala("alasan").notNull(),
+    catatan: text("catatan").notNull(),
+    usulanHari: smallint("usulan_hari"),
+    fotoPath: text("foto_path"),
+    status: statusKendala("status").notNull().default("baru"),
+    dibuatPada: waktu("dibuat_pada"),
+    ditindaklanjutiOleh: uuid("ditindaklanjuti_oleh").references(() => profil.id),
+    ditindaklanjutiPada: timestamp("ditindaklanjuti_pada", { withTimezone: true }),
+  },
+  (t) => [
+    index("kendala_aduan_id_idx").on(t.aduanId),
+    check("kendala_usulan_hari_1_3_7", sql`${t.usulanHari} in (1, 3, 7)`),
   ],
 ).enableRLS();
 

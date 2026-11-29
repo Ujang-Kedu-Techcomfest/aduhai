@@ -434,6 +434,14 @@ Dipakai oleh `kirimLaporan`, tidak dipanggil frontend.
 - `simpanFotoLaporan(foto, sekarang?): Promise<string>` menyimpan ke bucket privat `laporan` di path `{yyyy}/{mm}/{uuid}.jpg|webp` (tahun dan bulan menurut Asia/Jakarta) dan mengembalikan path. Path **tidak memuat id pelapor**, sehingga signed URL yang dilihat admin/operator/petugas tidak membocorkannya. Foto lama dengan path `{userId}/{uuid}.jpg` tetap terbaca (path disimpan apa adanya di `laporan.foto_path`). Melempar error jika upload gagal.
 - `hapusFotoLaporan(path): Promise<void>` menghapus foto, untuk membatalkan jika penyimpanan laporan gagal. Melempar error jika gagal.
 
+### Fungsi foto per bucket: internal server
+
+`simpanFoto(bucket, foto, sekarang?)`, `hapusFoto(bucket, path)`, `unduhFoto(bucket, path)`, dan `urlFoto(bucket, paths)` di `src/server/foto.ts` adalah versi umum dari fungsi `...Laporan` di bawah. `bucket` bertipe `BucketFoto = "laporan" | "bukti"`. Perilaku identik (path `{yyyy}/{mm}/{uuid}.jpg|webp` menurut Asia/Jakarta, signed URL 600 detik, `FotoTidakDapatDibacaError` untuk foto hilang atau bukan JPEG/WebP). Bucket `bukti` dipakai untuk foto bukti perbaikan dan foto kendala petugas. `simpanFotoLaporan`, `hapusFotoLaporan`, `unduhFotoLaporan`, dan `urlFotoLaporan` tetap ada sebagai pembungkus bucket `laporan`. Tidak dipanggil frontend.
+
+### `adalahPerangkatMobile(headers)`: internal helper
+
+`src/lib/perangkat.ts`. Fungsi murni `adalahPerangkatMobile(headers: Headers): boolean`: `true` bila header `sec-ch-ua-mobile` bernilai `?1`, atau `user-agent` cocok `/Android|iPhone|iPad|iPod|Mobile/i`; selain itu (termasuk header kosong) `false`. Dipakai action kirim bukti (header dari `next/headers`); frontend tidak memanggilnya.
+
 ### `unduhFotoLaporan(path)`: internal (cron)
 
 `unduhFotoLaporan(path): Promise<FotoValid>` mengunduh foto dari bucket `laporan`; `mimeType` ditentukan dari isi file (magic bytes). Melempar error jika unduhan gagal atau isinya bukan JPEG atau WebP. Melempar `FotoTidakDapatDibacaError` bila foto tidak ada atau bukan JPEG/WebP. Hanya dipakai cron `prosesLaporanMenungguAi`, tidak dipanggil frontend.
@@ -629,7 +637,7 @@ Mengembalikan `number`, jumlah laporan warga itu sejak `sejak` (`Date`). Batas 1
 
 ### `bacaPengaturan(klien?)`: internal
 
-Mengembalikan `{ radiusDuplikatM: number; bobot: BobotPrioritas }` dari tabel `pengaturan`. Jika baris tidak ada: `20` dan `BOBOT_BAWAAN`. `klien` opsional (`db` atau `tx`).
+Mengembalikan `{ radiusDuplikatM, radiusBuktiM, akurasiGpsMaksM, ambangKeyakinanAi: number; bobot: BobotPrioritas }` dari tabel `pengaturan`. Jika baris tidak ada: `20`, `30`, `50`, `0.75`, dan `BOBOT_BAWAAN`. `klien` opsional (`db` atau `tx`).
 
 ```ts
 // Hanya di dalam server action
