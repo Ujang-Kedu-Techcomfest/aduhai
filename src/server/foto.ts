@@ -65,3 +65,20 @@ export async function unduhFotoLaporan(path: string): Promise<FotoValid> {
   if (!mimeType) throw new FotoTidakDapatDibacaError(`Foto laporan bukan JPEG atau WebP: ${path}`);
   return { data: bytes, mimeType };
 }
+
+/**
+ * Signed URL (berlaku 600 detik) untuk foto laporan. Path yang gagal ditandatangani
+ * tidak ada di hasil. Hanya dipakai di server (Server Component / action).
+ */
+export async function urlFotoLaporan(paths: string[]): Promise<Record<string, string>> {
+  if (paths.length === 0) return {};
+  const { data, error } = await createAdminClient()
+    .storage.from(BUCKET)
+    .createSignedUrls(paths, 600);
+  if (error) throw new Error(`Gagal membuat signed URL foto: ${error.message}`);
+  const hasil: Record<string, string> = {};
+  for (const d of data) {
+    if (!d.error && d.path && d.signedUrl) hasil[d.path] = d.signedUrl;
+  }
+  return hasil;
+}

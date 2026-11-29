@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, it } from "vitest";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { hapusFotoLaporan, simpanFotoLaporan, type FotoValid } from "@/server/foto";
+import { hapusFotoLaporan, simpanFotoLaporan, urlFotoLaporan, type FotoValid } from "@/server/foto";
 
 const userId = crypto.randomUUID();
 const dibuat: string[] = [];
@@ -34,5 +34,14 @@ describe("penyimpanan foto laporan", () => {
     const path = await simpanFotoLaporan(userId, { ...foto, mimeType: "image/webp" });
     dibuat.push(path);
     expect(path.endsWith(".webp")).toBe(true);
+  });
+
+  it("urlFotoLaporan: URL bertoken; path yang gagal tidak ada di hasil", async () => {
+    const path = await simpanFotoLaporan(userId, foto);
+    dibuat.push(path);
+    const hasil = await urlFotoLaporan([path, `${userId}/tidak-ada.jpg`]);
+    expect(hasil[path]).toContain("token=");
+    expect(hasil[`${userId}/tidak-ada.jpg`]).toBeUndefined();
+    expect(await urlFotoLaporan([])).toEqual({});
   });
 });

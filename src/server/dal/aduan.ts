@@ -30,6 +30,14 @@ export class AksesDitolakError extends Error {
   }
 }
 
+/** Aduan tidak ada (dilempar untuk admin/sistem; non-admin mendapat `AksesDitolakError`). */
+export class AduanTidakDitemukanError extends Error {
+  constructor(aduanId: string) {
+    super(`Aduan tidak ditemukan: ${aduanId}`);
+    this.name = "AduanTidakDitemukanError";
+  }
+}
+
 export class CatatanWajibError extends Error {
   constructor(message = "Catatan wajib diisi untuk perubahan status ini") {
     super(message);
@@ -130,15 +138,29 @@ export async function cariAduanDalamRadius(
   return baris.map((b) => ({ ...b, jarakM: Number(b.jarakM) }));
 }
 
+/** Tipe transaksi Drizzle yang diteruskan ke `efek` pada `ubahStatusAduan`. */
+export type Transaksi = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+/** Kolom penugasan yang ikut di-update dalam `update` yang sama dengan status. */
+export type SetPenugasan = {
+  opdId?: string | null;
+  petugasId?: string | null;
+  targetSelesai?: string | null;
+};
+
 /**
  * Ubah status dalam satu transaksi (baris dikunci), tegakkan cakupan dinas dan
  * tabel transisi, lalu catat `riwayat_status`. `"sistem"` mencatat `oleh = null`.
+ * `set` di-update bersama status; `efek` berjalan dalam transaksi yang sama
+ * setelah update + riwayat (error di `efek` membatalkan semuanya).
  */
 export async function ubahStatusAduan(
   aktor: { sesi: SesiPengguna } | "sistem",
   aduanId: string,
   ke: StatusAduan,
   catatan?: string,
+  set?: SetPenugasan,
+  efek?: (tx: Transaksi) => Promise<void>,
 ): Promise<void> {
   const sesi = aktor === "sistem" ? null : aktor.sesi;
   const peran: Aktor = sesi ? sesi.role : "sistem";
@@ -152,7 +174,7 @@ export async function ubahStatusAduan(
 
     const privilese = peran === "admin" || peran === "sistem";
     if (!a) {
-      if (privilese) throw new Error(`Aduan tidak ditemukan: ${aduanId}`);
+      if (privilese) throw new AduanTidakDitemukanError(aduanId);
       throw new AksesDitolakError();
     }
     if (sesi && !privilese) {
@@ -167,9 +189,16 @@ export async function ubahStatusAduan(
       throw new CatatanWajibError();
     }
 
+    if (ke === "dikerjakan" && a.status === "didisposisikan" && !set?.petugasId) {
+      throw new Error("petugasId wajib untuk dikerjakan");
+    }
+    if (ke === "didisposisikan" && !set?.opdId) {
+      throw new Error("opdId wajib untuk didisposisikan");
+    }
+
     await tx
       .update(aduan)
-      .set({ status: ke, diperbaruiPada: new Date() })
+      .set({ ...set, status: ke, diperbaruiPada: new Date() })
       .where(eq(aduan.id, aduanId));
     await tx.insert(riwayatStatus).values({
       aduanId,
@@ -178,5 +207,6 @@ export async function ubahStatusAduan(
       oleh: sesi?.id ?? null,
       catatan: catatan ?? null,
     });
+    if (efek) await efek(tx);
   });
 }

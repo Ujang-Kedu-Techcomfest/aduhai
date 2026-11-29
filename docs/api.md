@@ -308,18 +308,59 @@ Contoh isi (data seed):
 - **Tidak dibatasi role.** Fungsi ini dipakai untuk cek duplikat saat warga melapor (radius 20 m). Jangan tampilkan hasilnya sebagai daftar aduan, karena hanya berisi id, kode, dan jarak.
 - **Contoh:** `const dekat = await cariAduanDalamRadius({ lat: -7.0011, lng: 110.4792 }, 20, { statusAktifSaja: true });`
 
-### `ubahStatusAduan(aktor, aduanId, ke, catatan?)`: ubah status
+### `ubahStatusAduan(aktor, aduanId, ke, catatan?, set?, efek?)`: ubah status
 
 - **Input:**
   - `aktor`: `{ sesi }` untuk pengguna, atau `"sistem"` untuk proses otomatis.
   - `aduanId`: uuid aduan.
   - `ke`: status tujuan.
   - `catatan?`: teks, wajib untuk transisi tertentu (lihat `catatanWajib`).
+  - `set?: { opdId?: string | null; petugasId?: string | null; targetSelesai?: string | null }`: kolom penugasan yang di-update dalam `update` yang sama dengan status (`targetSelesai` berformat `YYYY-MM-DD`). Aturan: `ke = "didisposisikan"` mewajibkan `set.opdId` terisi; `ke = "dikerjakan"` dari `didisposisikan` mewajibkan `set.petugasId` terisi. Kalau tidak, dilempar `Error` biasa (`"opdId wajib untuk didisposisikan"` / `"petugasId wajib untuk dikerjakan"`), itu bug pemanggil, bukan input pengguna.
+  - `efek?: (tx: Transaksi) => Promise<void>`: dijalankan di transaksi yang sama, setelah update status dan insert riwayat. Kalau `efek` melempar error, status, riwayat, `set`, dan semua tulisan `efek` dibatalkan. Tipe `Transaksi` diekspor dari `@/server/dal/aduan`. Dipakai untuk aksi yang harus atomik dengan perubahan status (menolak aduan, menggabungkan aduan).
 - **Hasil:** tidak ada nilai kembalian. Status berubah dan satu baris riwayat tercatat dalam satu transaksi. Kalau terjadi error, tidak ada yang berubah.
 - **Error yang mungkin dilempar:**
 
 | Error | Import | Kapan |
 |---|---|---|
+| `TransisiTidakSahError` | `@/domain/status` | Perubahan status tidak diizinkan untuk role itu |
+| `AksesDitolakError` | `@/server/dal/aduan` | Operator atau petugas mengubah aduan milik OPD atau petugas lain, warga mencoba mengubah status, atau aduan tidak ada (untuk non-admin) |
+| `AduanTidakDitemukanError` | `@/server/dal/aduan` | Admin atau sistem mengubah aduan yang tidak ada |
+| `CatatanWajibError` | `@/server/dal/aduan` | Catatan wajib tapi kosong atau hanya spasi |
+| `Error` biasa | – | `set.opdId` / `set.petugasId` wajib tapi kosong (lihat di atas) |
+
+- **Catatan untuk frontend:** jangan panggil fungsi ini langsung dari halaman. Server action membungkusnya dengan `jalankanAksi` (lihat "Pola server action") dan memperbarui cache halaman publik.
+
+### Pola server action: `jalankanAksi`, `HasilAksi`, `idSchema`
+
+Lokasi: `src/server/aksi.ts` (modul server biasa, bukan `"use server"`).
+
+```ts
+type HasilAksi<T = {}> = ({ ok: true } & T) | { ok: false; pesan: string };
+jalankanAksi<T>(fn: () => Promise<T>): Promise<HasilAksi<{ data: T }>>;
+const idSchema = z.string().uuid();
+```
+
+`jalankanAksi` menjalankan `fn` dan memetakan error domain ke pesan untuk pengguna. Error lain (bug) dilempar ulang.
+
+| Error | `pesan` |
+|---|---|
+| `TransisiTidakSahError` | `Aksi ini tidak dapat dilakukan pada status aduan saat ini.` |
+| `AksesDitolakError`, `AduanTidakDitemukanError` | `Aduan tidak ditemukan atau bukan wewenang Anda.` |
+| `CatatanWajibError` | `Catatan wajib diisi untuk aksi ini.` |
+
+Pola tiap server action: `requireRole(...)` sendiri, validasi input dengan zod (id memakai `idSchema`; skema input action ditaruh di `src/server/skema-aksi.ts`, bukan di file `"use server"`), lalu `jalankanAksi(() => ubahStatusAduan(...))`, dan `revalidateTag("aduan-publik", "max")` bila berhasil.
+
+```ts
+const id = idSchema.safeParse(input.id);
+if (!id.success) return { ok: false, pesan: "Data tidak valid." };
+const hasil = await jalankanAksi(() =>
+  ubahStatusAduan({ sesi }, id.data, "dikerjakan", undefined, { petugasId }),
+);
+if (hasil.ok) revalidateTag("aduan-publik", "max");
+return hasil.ok ? { ok: true } : hasil;
+```
+
+---|---|---|
 | `TransisiTidakSahError` | `@/domain/status` | Perubahan status tidak diizinkan untuk role itu |
 | `AksesDitolakError` | `@/server/dal/aduan` | Operator atau petugas mengubah aduan milik OPD atau petugas lain, warga mencoba mengubah status, atau aduan tidak ada (untuk non-admin) |
 | `CatatanWajibError` | `@/server/dal/aduan` | Catatan wajib tapi kosong atau hanya spasi |
@@ -398,6 +439,10 @@ Dipakai oleh `kirimLaporan`, tidak dipanggil frontend.
 ### `unduhFotoLaporan(path)`: internal (cron)
 
 `unduhFotoLaporan(path): Promise<FotoValid>` mengunduh foto dari bucket `laporan`; `mimeType` ditentukan dari isi file (magic bytes). Melempar error jika unduhan gagal atau isinya bukan JPEG atau WebP. Melempar `FotoTidakDapatDibacaError` bila foto tidak ada atau bukan JPEG/WebP. Hanya dipakai cron `prosesLaporanMenungguAi`, tidak dipanggil frontend.
+
+### `urlFotoLaporan(paths)`: internal (signed URL)
+
+`urlFotoLaporan(paths: string[]): Promise<Record<string, string>>` membuat signed URL (berlaku 600 detik) untuk foto di bucket privat `laporan`. Kunci hasil = path; path yang gagal ditandatangani tidak ada di hasil, jadi tangani kunci yang hilang. `paths` kosong mengembalikan `{}`. Melempar error bila panggilan storage gagal. Dipakai server (Server Component atau action) untuk menampilkan foto ke admin/operator/petugas; jangan simpan URL-nya karena kedaluwarsa.
 
 ---
 
