@@ -797,6 +797,79 @@ const detail = await getDetailAduan(sesi, aduanId);
 if (!detail) notFound();
 ```
 
+## Admin: aksi verifikasi
+
+Lokasi: DAL di `src/server/dal/admin-aduan.ts`, server action di `src/app/admin/actions.ts` (`"use server"`), skema zod di `src/server/skema-aksi.ts` (`skemaDisposisi`, `skemaTolak`, `skemaKoreksi`). Semua aksi **hanya admin**: action memanggil `requireRole("admin")`, DAL melempar `AksesDitolakError` untuk role lain. Input action berupa **objek biasa** (bukan FormData). Setiap action mengembalikan `HasilAksi`: `{ ok: true }` atau `{ ok: false, pesan }`. Saat sukses, action memanggil `revalidateTag("aduan-publik", "max")`.
+
+### `disposisikan(input)`: disposisi aduan ke OPD
+
+| Field | Tipe | Aturan |
+| --- | --- | --- |
+| `aduanId` | string | uuid |
+| `opdId` | string | uuid, OPD harus aktif |
+| `targetSelesai` | string, opsional | `YYYY-MM-DD`, tidak sebelum hari ini (Asia/Jakarta). Bawaan: hari ini + `kategori.batas_waktu_hari` |
+| `catatan` | string, opsional | maks 500 karakter; dicatat di `riwayat_status` |
+
+Status `menunggu_verifikasi` menjadi `didisposisikan`, kolom `opd_id` dan `target_selesai` terisi (satu transaksi lewat `ubahStatusAduan`).
+
+Pesan `{ ok: false }`: `Aduan tidak valid.` | `OPD tidak valid.` | `Target selesai harus berformat YYYY-MM-DD.` | `Catatan maksimal 500 karakter.` | `OPD tidak ditemukan atau nonaktif.` | `Target selesai tidak boleh di masa lalu.` | `Aksi ini tidak dapat dilakukan pada status aduan saat ini.` | `Aduan tidak ditemukan atau bukan wewenang Anda.`
+
+### `tolak(input)`: tolak aduan
+
+| Field | Tipe | Aturan |
+| --- | --- | --- |
+| `aduanId` | string | uuid |
+| `alasan` | string | 5-500 karakter setelah di-trim; jadi catatan riwayat dan `alasan_tolak` |
+
+Status menjadi `ditolak`, dan semua laporan aduan itu `status_laporan = ditolak` dengan `alasan_tolak` terisi, dalam satu transaksi.
+
+Pesan: `Aduan tidak valid.` | `Alasan penolakan 5–500 karakter.` | `Aksi ini tidak dapat dilakukan pada status aduan saat ini.` | `Aduan tidak ditemukan atau bukan wewenang Anda.`
+
+### `koreksi(input)`: koreksi kategori dan keparahan
+
+| Field | Tipe | Aturan |
+| --- | --- | --- |
+| `aduanId` | string | uuid |
+| `kategoriKode` | string, opsional | salah satu `KODE_KATEGORI` |
+| `keparahan` | number, opsional | bilangan bulat 1-5 |
+
+Minimal salah satu dari `kategoriKode`/`keparahan` harus diisi. Hanya saat aduan `menunggu_verifikasi`; skor prioritas dihitung ulang (`hitungUlangSkor`). Status tidak berubah dan tidak ada baris riwayat.
+
+Pesan: `Aduan tidak valid.` | `Kategori tidak valid.` | `Keparahan harus 1–5.` | `Isi kategori atau keparahan yang dikoreksi.` | `Koreksi hanya untuk aduan yang menunggu verifikasi.` | `Aduan tidak ditemukan atau bukan wewenang Anda.`
+
+### Contoh dari client component
+
+```tsx
+"use client";
+import { useState, useTransition } from "react";
+import { disposisikan, tolak } from "@/app/admin/actions";
+
+export function AksiVerifikasi({ aduanId, opdId }: { aduanId: string; opdId: string }) {
+  const [pesan, setPesan] = useState<string | null>(null);
+  const [sibuk, mulai] = useTransition();
+
+  const kirim = (aksi: () => ReturnType<typeof disposisikan>) =>
+    mulai(async () => {
+      const h = await aksi();
+      setPesan(h.ok ? null : h.pesan); // sukses: refresh data halaman
+    });
+
+  return (
+    <>
+      <button disabled={sibuk} onClick={() => kirim(() => disposisikan({ aduanId, opdId, catatan: "Segera" }))}>
+        Disposisikan
+      </button>
+      <button disabled={sibuk} onClick={() => kirim(() => tolak({ aduanId, alasan: "Bukan wewenang pemkot" }))}>
+        Tolak
+      </button>
+      {pesan && <p role="alert">{pesan}</p>}
+    </>
+  );
+}
+```
+
+Fungsi DAL (`disposisikanAduan(sesi, aduanId, input)`, `tolakAduan(sesi, aduanId, alasan)`, `koreksiAduan(sesi, aduanId, input)`) mengembalikan `{ ok: true } | { ok: false, pesan }` untuk pelanggaran aturan bisnis dan melempar `AksesDitolakError` untuk non-admin. `tolakAduan` memakai parameter `efek` dari `ubahStatusAduan` agar update laporan satu transaksi.
+
 ## Domain
 
 Status: **Tersedia** (`@/domain/*`). Semua fungsi di bagian ini murni, tanpa akses database, sehingga aman dipakai di komponen client.

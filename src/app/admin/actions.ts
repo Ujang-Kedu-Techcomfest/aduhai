@@ -1,0 +1,54 @@
+"use server";
+
+import { revalidateTag } from "next/cache";
+import type { ZodType } from "zod";
+import { requireRole } from "@/server/auth";
+import { type HasilAksi, jalankanAksi } from "@/server/aksi";
+import {
+  disposisikanAduan,
+  koreksiAduan,
+  tolakAduan,
+} from "@/server/dal/admin-aduan";
+import { skemaDisposisi, skemaKoreksi, skemaTolak } from "@/server/skema-aksi";
+
+type HasilDal = { ok: true } | { ok: false; pesan: string };
+
+async function jalankan<T>(
+  skema: ZodType<T>,
+  input: unknown,
+  fn: (sesi: Awaited<ReturnType<typeof requireRole>>, v: T) => Promise<HasilDal>,
+): Promise<HasilAksi> {
+  const sesi = await requireRole("admin");
+  const p = skema.safeParse(input);
+  if (!p.success) return { ok: false, pesan: p.error.issues[0].message };
+  const h = await jalankanAksi(() => fn(sesi, p.data));
+  if (!h.ok) return h;
+  if (!h.data.ok) return h.data;
+  revalidateTag("aduan-publik", "max");
+  return { ok: true };
+}
+
+export async function disposisikan(input: {
+  aduanId: string;
+  opdId: string;
+  targetSelesai?: string;
+  catatan?: string;
+}): Promise<HasilAksi> {
+  return jalankan(skemaDisposisi, input, (s, v) =>
+    disposisikanAduan(s, v.aduanId, { opdId: v.opdId, targetSelesai: v.targetSelesai, catatan: v.catatan }),
+  );
+}
+
+export async function tolak(input: { aduanId: string; alasan: string }): Promise<HasilAksi> {
+  return jalankan(skemaTolak, input, (s, v) => tolakAduan(s, v.aduanId, v.alasan));
+}
+
+export async function koreksi(input: {
+  aduanId: string;
+  kategoriKode?: string;
+  keparahan?: number;
+}): Promise<HasilAksi> {
+  return jalankan(skemaKoreksi, input, (s, v) =>
+    koreksiAduan(s, v.aduanId, { kategoriKode: v.kategoriKode, keparahan: v.keparahan as 1 | 2 | 3 | 4 | 5 | undefined }),
+  );
+}

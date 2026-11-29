@@ -1,0 +1,49 @@
+import { z } from "zod";
+import { KODE_KATEGORI } from "@/domain/kategori";
+
+/** Skema input server action admin. Terpisah dari file `"use server"` (hanya boleh mengekspor fungsi async). */
+const aduanId = z.string().uuid("Aduan tidak valid.");
+
+function tanggalValid(s: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
+  const d = new Date(`${s}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s;
+}
+
+export const skemaDisposisi = z.object({
+  aduanId,
+  opdId: z.string().uuid("OPD tidak valid."),
+  targetSelesai: z
+    .string()
+    .refine(tanggalValid, "Target selesai harus berformat YYYY-MM-DD.")
+    .optional(),
+  catatan: z.string().trim().max(500, "Catatan maksimal 500 karakter.").optional(),
+});
+
+export const skemaTolak = z.object({
+  aduanId,
+  alasan: z
+    .string()
+    .trim()
+    .min(5, "Alasan penolakan 5–500 karakter.")
+    .max(500, "Alasan penolakan 5–500 karakter."),
+});
+
+export const skemaKoreksi = z
+  .object({
+    aduanId,
+    kategoriKode: z.enum(KODE_KATEGORI, { message: "Kategori tidak valid." }).optional(),
+    keparahan: z
+      .number({ message: "Keparahan harus 1–5." })
+      .int("Keparahan harus 1–5.")
+      .min(1, "Keparahan harus 1–5.")
+      .max(5, "Keparahan harus 1–5.")
+      .optional(),
+  })
+  .refine((v) => v.kategoriKode !== undefined || v.keparahan !== undefined, {
+    message: "Isi kategori atau keparahan yang dikoreksi.",
+  });
+
+export type InputDisposisi = z.infer<typeof skemaDisposisi>;
+export type InputTolak = z.infer<typeof skemaTolak>;
+export type InputKoreksi = z.infer<typeof skemaKoreksi>;

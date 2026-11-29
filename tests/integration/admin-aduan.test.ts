@@ -1,9 +1,17 @@
+import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { aduan, kategori, laporan, opd, riwayatStatus } from "@/db/schema";
 import { AKUN_DEMO } from "@/lib/akun-demo";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { type SesiPengguna, getSesiDariUserId } from "@/server/auth";
-import { getDetailAduan, listLaporanMasuk } from "@/server/dal/admin-aduan";
+import { AksesDitolakError } from "@/server/dal/aduan";
+import {
+  disposisikanAduan,
+  getDetailAduan,
+  koreksiAduan,
+  listLaporanMasuk,
+  tolakAduan,
+} from "@/server/dal/admin-aduan";
 import { simpanFotoLaporan } from "@/server/foto";
 import { seed } from "../../scripts/seed";
 import { adminAuthClient, closeTestDb, hapusAduanUji, testDb } from "./helpers";
@@ -36,6 +44,10 @@ async function sesiDari(email: string): Promise<SesiPengguna> {
   if (!s) throw new Error(`sesi demo tidak ditemukan: ${email}`);
   return s;
 }
+
+afterAll(async () => {
+  await closeTestDb();
+});
 
 describe("admin: laporan masuk dan detail aduan", () => {
   beforeAll(async () => {
@@ -111,7 +123,6 @@ describe("admin: laporan masuk dan detail aduan", () => {
   afterAll(async () => {
     await hapusAduanUji(SEMUA);
     if (fotoNyata) await createAdminClient().storage.from("laporan").remove([fotoNyata]);
-    await closeTestDb();
   });
 
   it("admin melihat antrean menunggu_verifikasi urut skor desc", async () => {
@@ -186,5 +197,167 @@ describe("admin: laporan masuk dan detail aduan", () => {
     expect(await getDetailAduan(sesiPetugas, id[K.tinggi])).toBeNull();
     expect(await getDetailAduan(sesiWarga, id[K.detail])).toBeNull();
     expect(await getDetailAduan(sesiAdmin, crypto.randomUUID())).toBeNull();
+  });
+});
+
+describe("admin: disposisi, tolak, koreksi", () => {
+  const KD = {
+    disp: "ADH-UJB-001",
+    dispTanggal: "ADH-UJB-002",
+    tolak: "ADH-UJB-003",
+    koreksi: "ADH-UJB-004",
+    koreksiLanjut: "ADH-UJB-005",
+    operator: "ADH-UJB-006",
+  };
+  const LB = ["LAP-UJB-001", "LAP-UJB-002"];
+  const ids: Record<string, string> = {};
+  let admin: SesiPengguna;
+  let operator: SesiPengguna;
+  let warga: SesiPengguna;
+  let dpuId = "";
+  let jalan: typeof kategori.$inferSelect;
+  let drainase: typeof kategori.$inferSelect;
+  let opdMati = "";
+
+  beforeAll(async () => {
+    await seed(testDb, auth);
+    await hapusAduanUji(Object.values(KD));
+    admin = await sesiDari(AKUN_DEMO.admin.email);
+    operator = await sesiDari(AKUN_DEMO.operator.email);
+    warga = await sesiDari(AKUN_DEMO.warga.email);
+    const kats = await testDb.select().from(kategori);
+    jalan = kats.find((k) => k.kode === "jalan_jembatan")!;
+    drainase = kats.find((k) => k.kode === "drainase")!;
+    const opds = await testDb.select().from(opd);
+    const dpuRow = opds.find((o) => o.singkatan === "DPU")!;
+    dpuId = dpuRow.id;
+    const [mati] = await testDb
+      .insert(opd)
+      .values({ kabupatenKotaId: dpuRow.kabupatenKotaId, nama: "OPD Uji Nonaktif", singkatan: "UJBN", aktif: false })
+      .returning();
+    opdMati = mati.id;
+    let n = 0;
+    for (const kode of Object.values(KD)) {
+      const [a] = await testDb
+        .insert(aduan)
+        .values({
+          kode,
+          kategoriId: jalan.id,
+          keparahan: 2,
+          skorPrioritas: 10,
+          status: "menunggu_verifikasi",
+          lokasi: { x: 110.6 + 0.01 * n++, y: -7.6 },
+        })
+        .returning();
+      ids[kode] = a.id;
+      await testDb.insert(riwayatStatus).values({ aduanId: a.id, dari: null, ke: "menunggu_verifikasi", oleh: null });
+    }
+    await testDb.insert(laporan).values(
+      LB.map((kode, i) => ({
+        kode,
+        aduanId: ids[KD.tolak],
+        pelaporId: warga.id,
+        peran: i === 0 ? ("utama" as const) : ("pendukung" as const),
+        fotoPath: "contoh/x.jpg",
+        lokasi: { x: 110.62, y: -7.6 },
+        statusLaporan: "jadi_aduan" as const,
+      })),
+    );
+  }, 60000);
+
+  afterAll(async () => {
+    await hapusAduanUji(Object.values(KD));
+    await testDb.delete(opd).where(eq(opd.id, opdMati));
+  });
+
+  const hariIni = () =>
+    new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta" }).format(new Date());
+  const tambahHari = (iso: string, n: number) => {
+    const d = new Date(`${iso}T00:00:00Z`);
+    d.setUTCDate(d.getUTCDate() + n);
+    return d.toISOString().slice(0, 10);
+  };
+  const baca = async (kode: string) =>
+    (await testDb.select().from(aduan).where(eq(aduan.id, ids[kode])))[0];
+  const riwayatDari = (kode: string) =>
+    testDb.select().from(riwayatStatus).where(eq(riwayatStatus.aduanId, ids[kode]));
+
+  it("disposisi menyimpan opd, target default sesuai kategori, dan riwayat bercatatan", async () => {
+    const h = await disposisikanAduan(admin, ids[KD.disp], { opdId: dpuId, catatan: "Tangani segera" });
+    expect(h).toEqual({ ok: true });
+    const a = await baca(KD.disp);
+    expect(a.status).toBe("didisposisikan");
+    expect(a.opdId).toBe(dpuId);
+    expect(a.targetSelesai).toBe(tambahHari(hariIni(), jalan.batasWaktuHari));
+    const r = (await riwayatDari(KD.disp)).find((x) => x.ke === "didisposisikan")!;
+    expect(r.dari).toBe("menunggu_verifikasi");
+    expect(r.catatan).toBe("Tangani segera");
+  });
+
+  it("disposisi memakai targetSelesai eksplisit (hari ini boleh)", async () => {
+    const t = tambahHari(hariIni(), 3);
+    expect(await disposisikanAduan(admin, ids[KD.dispTanggal], { opdId: dpuId, targetSelesai: t })).toEqual({ ok: true });
+    expect((await baca(KD.dispTanggal)).targetSelesai).toBe(t);
+  });
+
+  it("disposisi: OPD nonaktif atau tidak ada ditolak, status tak berubah", async () => {
+    const pesan = "OPD tidak ditemukan atau nonaktif.";
+    expect(await disposisikanAduan(admin, ids[KD.tolak], { opdId: opdMati })).toEqual({ ok: false, pesan });
+    expect(
+      await disposisikanAduan(admin, ids[KD.tolak], { opdId: "00000000-0000-4000-8000-000000000000" }),
+    ).toEqual({ ok: false, pesan });
+    expect((await baca(KD.tolak)).status).toBe("menunggu_verifikasi");
+  });
+
+  it("disposisi: target di masa lalu ditolak", async () => {
+    const h = await disposisikanAduan(admin, ids[KD.tolak], {
+      opdId: dpuId,
+      targetSelesai: tambahHari(hariIni(), -1),
+    });
+    expect(h).toEqual({ ok: false, pesan: "Target selesai tidak boleh di masa lalu." });
+    expect((await baca(KD.tolak)).status).toBe("menunggu_verifikasi");
+  });
+
+  it("operator tidak boleh disposisi, tolak, atau koreksi", async () => {
+    await expect(disposisikanAduan(operator, ids[KD.operator], { opdId: dpuId })).rejects.toBeInstanceOf(AksesDitolakError);
+    await expect(tolakAduan(operator, ids[KD.operator], "alasan sah")).rejects.toBeInstanceOf(AksesDitolakError);
+    await expect(koreksiAduan(operator, ids[KD.operator], { keparahan: 4 })).rejects.toBeInstanceOf(AksesDitolakError);
+    expect((await baca(KD.operator)).status).toBe("menunggu_verifikasi");
+  });
+
+  it("tolak mengubah status, riwayat, dan semua laporan aduan", async () => {
+    expect(await tolakAduan(admin, ids[KD.tolak], "Bukan kewenangan pemerintah kota")).toEqual({ ok: true });
+    expect((await baca(KD.tolak)).status).toBe("ditolak");
+    const r = (await riwayatDari(KD.tolak)).find((x) => x.ke === "ditolak")!;
+    expect(r.catatan).toBe("Bukan kewenangan pemerintah kota");
+    const ls = await testDb.select().from(laporan).where(eq(laporan.aduanId, ids[KD.tolak]));
+    expect(ls).toHaveLength(2);
+    for (const l of ls) {
+      expect(l.statusLaporan).toBe("ditolak");
+      expect(l.alasanTolak).toBe("Bukan kewenangan pemerintah kota");
+    }
+  });
+
+  it("tolak pada status tak sah melempar dan tidak mengubah laporan", async () => {
+    await expect(tolakAduan(admin, ids[KD.tolak], "alasan lagi")).rejects.toThrow();
+  });
+
+  it("koreksi mengubah kategori dan keparahan serta menghitung ulang skor", async () => {
+    const sebelum = (await baca(KD.koreksi)).skorPrioritas;
+    expect(await koreksiAduan(admin, ids[KD.koreksi], { kategoriKode: "drainase", keparahan: 5 })).toEqual({ ok: true });
+    const a = await baca(KD.koreksi);
+    expect(a.kategoriId).toBe(drainase.id);
+    expect(a.keparahan).toBe(5);
+    expect(a.skorPrioritas).not.toBe(sebelum);
+    expect(a.status).toBe("menunggu_verifikasi");
+  });
+
+  it("koreksi setelah disposisi ditolak", async () => {
+    await disposisikanAduan(admin, ids[KD.koreksiLanjut], { opdId: dpuId });
+    expect(await koreksiAduan(admin, ids[KD.koreksiLanjut], { keparahan: 4 })).toEqual({
+      ok: false,
+      pesan: "Koreksi hanya untuk aduan yang menunggu verifikasi.",
+    });
+    expect((await baca(KD.koreksiLanjut)).keparahan).toBe(2);
   });
 });

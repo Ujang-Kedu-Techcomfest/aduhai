@@ -2,10 +2,17 @@ import "server-only";
 import { and, asc, count, desc, eq, gte, inArray, sql, type SQL } from "drizzle-orm";
 import { db } from "@/db";
 import { aduan, kategori, kecamatan, laporan, opd, opdKategori, profil } from "@/db/schema";
+import type { KodeKategori } from "@/domain/kategori";
 import type { StatusAduan } from "@/domain/status";
 import type { SesiPengguna } from "@/server/auth";
-import { type AduanRingkas, STATUS_NONAKTIF, cakupan } from "@/server/dal/aduan";
-import { type LangkahTimeline, getTimelineAduan } from "@/server/dal/laporan";
+import {
+  type AduanRingkas,
+  AksesDitolakError,
+  STATUS_NONAKTIF,
+  cakupan,
+  ubahStatusAduan,
+} from "@/server/dal/aduan";
+import { type LangkahTimeline, getTimelineAduan, hitungUlangSkor } from "@/server/dal/laporan";
 import { bacaPengaturan } from "@/server/dal/pengaturan";
 import { urlFotoLaporan } from "@/server/foto";
 
@@ -199,4 +206,110 @@ export async function getDetailAduan(
     riwayat: riwayat ?? [],
     saranOpd: saran,
   };
+}
+
+function pastikanAdmin(sesi: SesiPengguna): void {
+  if (sesi.role !== "admin") throw new AksesDitolakError();
+}
+
+function hariIniJakarta(): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta" }).format(new Date());
+}
+
+function tambahHari(iso: string, n: number): string {
+  const d = new Date(`${iso}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}
+
+export type HasilDalAdmin = { ok: true } | { ok: false; pesan: string };
+
+/**
+ * Disposisikan aduan `menunggu_verifikasi` ke OPD aktif. `targetSelesai` bawaan = hari ini
+ * (Asia/Jakarta) + `kategori.batas_waktu_hari`. Admin saja, selain itu `AksesDitolakError`.
+ */
+export async function disposisikanAduan(
+  sesi: SesiPengguna,
+  aduanId: string,
+  input: { opdId: string; targetSelesai?: string; catatan?: string },
+): Promise<HasilDalAdmin> {
+  pastikanAdmin(sesi);
+  const [o] = await db
+    .select({ aktif: opd.aktif })
+    .from(opd)
+    .where(eq(opd.id, input.opdId))
+    .limit(1);
+  if (!o?.aktif) return { ok: false, pesan: "OPD tidak ditemukan atau nonaktif." };
+
+  const hariIni = hariIniJakarta();
+  let target = input.targetSelesai;
+  if (target === undefined) {
+    const [k] = await db
+      .select({ batas: kategori.batasWaktuHari })
+      .from(aduan)
+      .innerJoin(kategori, eq(kategori.id, aduan.kategoriId))
+      .where(eq(aduan.id, aduanId))
+      .limit(1);
+    // Aduan tidak ada: biarkan ubahStatusAduan yang melapor.
+    target = k ? tambahHari(hariIni, k.batas) : undefined;
+  } else if (target < hariIni) {
+    return { ok: false, pesan: "Target selesai tidak boleh di masa lalu." };
+  }
+  await ubahStatusAduan({ sesi }, aduanId, "didisposisikan", input.catatan, {
+    opdId: input.opdId,
+    targetSelesai: target,
+  });
+  return { ok: true };
+}
+
+/** Tolak aduan: status `ditolak` dan semua laporannya `ditolak` dalam satu transaksi. Admin saja. */
+export async function tolakAduan(
+  sesi: SesiPengguna,
+  aduanId: string,
+  alasan: string,
+): Promise<HasilDalAdmin> {
+  pastikanAdmin(sesi);
+  await ubahStatusAduan({ sesi }, aduanId, "ditolak", alasan, undefined, async (tx) => {
+    await tx
+      .update(laporan)
+      .set({ statusLaporan: "ditolak", alasanTolak: alasan })
+      .where(eq(laporan.aduanId, aduanId));
+  });
+  return { ok: true };
+}
+
+/** Koreksi kategori/keparahan, hanya saat `menunggu_verifikasi`; skor dihitung ulang. Admin saja. */
+export async function koreksiAduan(
+  sesi: SesiPengguna,
+  aduanId: string,
+  input: { kategoriKode?: KodeKategori; keparahan?: 1 | 2 | 3 | 4 | 5 },
+): Promise<HasilDalAdmin> {
+  pastikanAdmin(sesi);
+  return db.transaction(async (tx) => {
+    const [a] = await tx
+      .select({ status: aduan.status })
+      .from(aduan)
+      .where(eq(aduan.id, aduanId))
+      .for("update");
+    if (!a) throw new AksesDitolakError();
+    if (a.status !== "menunggu_verifikasi") {
+      return { ok: false as const, pesan: "Koreksi hanya untuk aduan yang menunggu verifikasi." };
+    }
+    const set: { kategoriId?: string; keparahan?: number; diperbaruiPada: Date } = {
+      diperbaruiPada: new Date(),
+    };
+    if (input.kategoriKode) {
+      const [k] = await tx
+        .select({ id: kategori.id })
+        .from(kategori)
+        .where(eq(kategori.kode, input.kategoriKode))
+        .limit(1);
+      if (!k) return { ok: false as const, pesan: "Kategori tidak ditemukan." };
+      set.kategoriId = k.id;
+    }
+    if (input.keparahan !== undefined) set.keparahan = input.keparahan;
+    await tx.update(aduan).set(set).where(eq(aduan.id, aduanId));
+    await hitungUlangSkor(tx, aduanId);
+    return { ok: true as const };
+  });
 }
