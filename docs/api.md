@@ -360,14 +360,6 @@ if (hasil.ok) revalidateTag("aduan-publik", "max");
 return hasil.ok ? { ok: true } : hasil;
 ```
 
----|---|---|
-| `TransisiTidakSahError` | `@/domain/status` | Perubahan status tidak diizinkan untuk role itu |
-| `AksesDitolakError` | `@/server/dal/aduan` | Operator atau petugas mengubah aduan milik OPD atau petugas lain, warga mencoba mengubah status, atau aduan tidak ada (untuk non-admin) |
-| `CatatanWajibError` | `@/server/dal/aduan` | Catatan wajib tapi kosong atau hanya spasi |
-| `Error` biasa | – | Admin atau sistem mengubah aduan yang tidak ada |
-
-- **Catatan untuk frontend:** fungsi ini belum dibungkus server action. Saat server action-nya dibuat (sub-rencana 03), error di atas akan diubah menjadi `{ ok: false, pesan }`, dan cache halaman publik otomatis diperbarui. Sampai saat itu, jangan panggil fungsi ini langsung dari halaman.
-
 ---
 
 ## Data publik

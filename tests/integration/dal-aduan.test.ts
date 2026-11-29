@@ -219,8 +219,9 @@ describe("DAL aduan ber-role", () => {
   it("operator Dishub boleh mengerjakan aduan Dishub-nya", async () => {
     const dishub = AKUN_DEMO_TAMBAHAN.find((x) => x.email === "operator.dishub@demo.aduhai.id")!;
     const sesi = await sesiDari(dishub.email);
+    const petugasDishub = await sesiDari("petugas.dishub@demo.aduhai.id");
     await ubahStatusAduan({ sesi }, id.disposisiDishub, "dikerjakan", undefined, {
-      petugasId: sesiPetugasDpu.id,
+      petugasId: petugasDishub.id,
     });
     const [a] = await testDb.select().from(aduan).where(eq(aduan.id, id.disposisiDishub));
     expect(a.status).toBe("dikerjakan");
@@ -240,7 +241,14 @@ describe("DAL aduan ber-role", () => {
     expect(r[r.length - 1]).toMatchObject({ oleh: null, dari: "menunggu_cek_bukti", ke: "selesai" });
     await expect(
       ubahStatusAduan("sistem", "00000000-0000-0000-0000-000000000000", "selesai"),
-    ).rejects.toThrow();
+    ).rejects.toBeInstanceOf(AduanTidakDitemukanError);
+  });
+
+  it("sistem menunggu_cek_bukti → dikerjakan tanpa set tetap berhasil", async () => {
+    await testDb.update(aduan).set({ status: "menunggu_cek_bukti" }).where(eq(aduan.id, id.ditolakDekat));
+    await ubahStatusAduan("sistem", id.ditolakDekat, "dikerjakan");
+    const [a] = await testDb.select().from(aduan).where(eq(aduan.id, id.ditolakDekat));
+    expect(a.status).toBe("dikerjakan");
   });
 
   describe("penugasan atomik dan efek", () => {
