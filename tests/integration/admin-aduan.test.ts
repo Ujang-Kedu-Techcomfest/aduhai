@@ -106,7 +106,7 @@ describe("admin: laporan masuk dan detail aduan", () => {
       opdId: dpu.id,
       petugasId: sesiPetugas.id,
     });
-    fotoNyata = await simpanFotoLaporan(sesiWarga.id, {
+    fotoNyata = await simpanFotoLaporan({
       data: new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 0x10, 0x4a, 0x46, 0x49, 0x46]),
       mimeType: "image/jpeg",
     });

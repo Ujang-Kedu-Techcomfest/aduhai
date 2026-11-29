@@ -4,7 +4,7 @@ import { db } from "@/db";
 import { kabupatenKota, kategori, opd, opdKategori } from "@/db/schema";
 import { buatAkunDinas } from "@/server/akun-dinas";
 import type { SesiPengguna } from "@/server/auth";
-import { AksesDitolakError, STATUS_NONAKTIF } from "@/server/dal/aduan";
+import { AksesDitolakError, STATUS_NONAKTIF, type Transaksi } from "@/server/dal/aduan";
 import {
   type InputTambahOpd,
   type InputUbahOpd,
@@ -22,8 +22,6 @@ const PESAN_KATEGORI = "Kategori tidak valid.";
 function pastikanAdmin(sesi: SesiPengguna): void {
   if (sesi.role !== "admin") throw new AksesDitolakError();
 }
-
-type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 const daftarNonaktif = sql.join(STATUS_NONAKTIF.map((s) => sql`${s}`), sql`, `);
 
@@ -77,16 +75,17 @@ function adalahPelanggaranUnik(e: unknown): boolean {
   return false;
 }
 
-async function singkatanDipakai(tx: Tx, singkatan: string, kecualiId?: string): Promise<boolean> {
+/** Singkatan dipakai OPD lain di kabupaten/kota yang sama (tanpa membedakan huruf besar/kecil). */
+async function singkatanDipakai(tx: Transaksi, kotaId: string, singkatan: string, kecualiId?: string): Promise<boolean> {
   const [r] = await tx
     .select({ id: opd.id })
     .from(opd)
-    .where(and(sql`lower(${opd.singkatan}) = lower(${singkatan})`, kecualiId ? ne(opd.id, kecualiId) : undefined))
+    .where(and(eq(opd.kabupatenKotaId, kotaId), sql`lower(${opd.singkatan}) = lower(${singkatan})`, kecualiId ? ne(opd.id, kecualiId) : undefined))
     .limit(1);
   return !!r;
 }
 
-async function idKategori(tx: Tx, kode: string[]): Promise<string[] | null> {
+async function idKategori(tx: Transaksi, kode: string[]): Promise<string[] | null> {
   const unik = [...new Set(kode)];
   const baris = await tx.select({ id: kategori.id }).from(kategori).where(inArray(kategori.kode, unik));
   return baris.length === unik.length ? baris.map((b) => b.id) : null;
@@ -110,11 +109,11 @@ export async function buatOpd(
   let opdId: string;
   try {
     const hasil = await db.transaction(async (tx): Promise<{ id: string } | { pesan: string }> => {
-      if (await singkatanDipakai(tx, v.singkatan)) return { pesan: PESAN_SINGKATAN_DUPLIKAT };
+      const [kota] = await tx.select({ id: kabupatenKota.id }).from(kabupatenKota).orderBy(asc(kabupatenKota.nama), asc(kabupatenKota.id)).limit(1);
+      if (!kota) throw new Error("kabupaten_kota kosong: jalankan seed");
+      if (await singkatanDipakai(tx, kota.id, v.singkatan)) return { pesan: PESAN_SINGKATAN_DUPLIKAT };
       const idKat = await idKategori(tx, v.kategoriKode);
       if (!idKat) return { pesan: PESAN_KATEGORI };
-      const [kota] = await tx.select({ id: kabupatenKota.id }).from(kabupatenKota).limit(1);
-      if (!kota) throw new Error("kabupaten_kota kosong: jalankan seed");
       const [baru] = await tx
         .insert(opd)
         .values({ kabupatenKotaId: kota.id, nama: v.nama, singkatan: v.singkatan, aktif: false })
@@ -151,9 +150,13 @@ export async function ubahOpd(sesi: SesiPengguna, opdId: string, input: InputUba
   const v = p.data;
   try {
     return await db.transaction(async (tx): Promise<HasilOpd> => {
-      const [o] = await tx.select({ id: opd.id }).from(opd).where(eq(opd.id, opdId)).for("update");
+      const [o] = await tx
+        .select({ id: opd.id, kotaId: opd.kabupatenKotaId })
+        .from(opd)
+        .where(eq(opd.id, opdId))
+        .for("update");
       if (!o) return { ok: false, pesan: PESAN_TIDAK_ADA };
-      if (v.singkatan !== undefined && (await singkatanDipakai(tx, v.singkatan, opdId))) {
+      if (v.singkatan !== undefined && (await singkatanDipakai(tx, o.kotaId, v.singkatan, opdId))) {
         return { ok: false, pesan: PESAN_SINGKATAN_DUPLIKAT };
       }
       let idKat: string[] | null = null;

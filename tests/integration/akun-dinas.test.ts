@@ -5,7 +5,7 @@ import { AKUN_DEMO } from "@/lib/akun-demo";
 import { hariIniJakarta, tambahHari } from "@/lib/tanggal";
 import { buatAkunDinas } from "@/server/akun-dinas";
 import { type SesiPengguna, getSesiDariUserId } from "@/server/auth";
-import { aturAktifPetugas, listPetugasOpd, ubahPetugas } from "@/server/dal/akun-dinas";
+import { aturAktifPetugas, listPetugasOpd, tambahPetugasOpd, ubahPetugas } from "@/server/dal/akun-dinas";
 import { seed } from "../../scripts/seed";
 import { adminAuthClient, anonClient, closeTestDb, hapusAduanUji, testDb } from "./helpers";
 
@@ -195,5 +195,29 @@ describe("akun dinas: tim petugas", () => {
     const pesan = "Petugas tidak ditemukan atau bukan wewenang Anda.";
     expect(await aturAktifPetugas(admin, opDpu.id, false)).toEqual({ ok: false, pesan });
     expect(await aturAktifPetugas(admin, "00000000-0000-4000-8000-000000000000", false)).toEqual({ ok: false, pesan });
+  });
+
+  it("OPD nonaktif: operator tidak bisa menambah/mengubah petugas", async () => {
+    const [p] = await testDb.select().from(profil).where(eq(profil.nama, "Petugas B"));
+    const buatAkun = vi.fn();
+    await testDb.update(opd).set({ aktif: false }).where(eq(opd.id, opdDpuId));
+    try {
+      const pesan = "OPD Anda sedang nonaktif.";
+      expect(
+        await tambahPetugasOpd(opDpu, { nama: "Baru", email: EMAIL("nonaktif"), password: PASS }, { buatAkun }),
+      ).toEqual({ ok: false, pesan });
+      expect(buatAkun).not.toHaveBeenCalled();
+      expect(await ubahPetugas(opDpu, p.id, { nama: "Diubah" })).toEqual({ ok: false, pesan });
+      // Admin tidak terikat status OPD operator.
+      expect(await ubahPetugas(admin, p.id, { nama: "Petugas B" })).toEqual({ ok: true });
+    } finally {
+      await testDb.update(opd).set({ aktif: true }).where(eq(opd.id, opdDpuId));
+    }
+    const [s2] = await testDb.select().from(profil).where(eq(profil.id, p.id));
+    expect(s2.nama).toBe("Petugas B");
+    // OPD aktif lagi: jalan normal.
+    expect(
+      await tambahPetugasOpd(opDpu, { nama: "Baru", email: EMAIL("nonaktif"), password: PASS }, { buatAkun: async () => ({ ok: true, userId: "x" }) }),
+    ).toEqual({ ok: true, userId: "x" });
   });
 });

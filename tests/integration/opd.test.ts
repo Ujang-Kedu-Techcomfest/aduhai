@@ -1,7 +1,7 @@
 import { eq, inArray, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { db } from "@/db";
-import { aduan, kategori, opd, opdKategori, profil } from "@/db/schema";
+import { aduan, kabupatenKota, kategori, opd, opdKategori, profil } from "@/db/schema";
 import { AKUN_DEMO } from "@/lib/akun-demo";
 import { type SesiPengguna, getSesiDariUserId } from "@/server/auth";
 import { disposisikanAduan, getDetailAduan } from "@/server/dal/admin-aduan";
@@ -68,6 +68,20 @@ describe("admin: kelola OPD", () => {
     expect(baris.jumlahOperator).toBe(1);
     expect(baris.jumlahPetugas).toBe(0);
     expect(baris.aduanAktif).toBe(0);
+  });
+
+  it("keunikan singkatan per kabupaten/kota: kota lain boleh sama, kota sama ditolak indeks", async () => {
+    const [kota] = await testDb.insert(kabupatenKota).values({ nama: "Kota Uji Singkatan" }).returning();
+    try {
+      const [a] = await testDb.insert(opd).values({ kabupatenKotaId: kota.id, nama: "Dinas PU Kota Uji", singkatan: "DPU" }).returning();
+      expect(a.singkatan).toBe("DPU");
+      await expect(
+        testDb.insert(opd).values({ kabupatenKotaId: kota.id, nama: "Dobel", singkatan: "dpu" }),
+      ).rejects.toMatchObject({ cause: { code: "23505" } });
+    } finally {
+      await testDb.delete(opd).where(eq(opd.kabupatenKotaId, kota.id));
+      await testDb.delete(kabupatenKota).where(eq(kabupatenKota.id, kota.id));
+    }
   });
 
   it("singkatan duplikat (tanpa membedakan huruf besar) ditolak", async () => {

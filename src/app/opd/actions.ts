@@ -2,10 +2,9 @@
 
 import { revalidateTag } from "next/cache";
 import type { ZodType } from "zod";
-import { buatAkunDinas } from "@/server/akun-dinas";
 import { requireRole } from "@/server/auth";
 import { type HasilAksi, jalankanAksi } from "@/server/aksi";
-import { aturAktifPetugas, ubahPetugas } from "@/server/dal/akun-dinas";
+import { aturAktifPetugas, tambahPetugasOpd, ubahPetugas } from "@/server/dal/akun-dinas";
 import { ajukanPerpanjangan } from "@/server/dal/perpanjangan";
 import { gantiPetugas, kembalikanDisposisi, terimaDanTugaskan } from "@/server/dal/opd-tugas";
 import {
@@ -62,8 +61,7 @@ export async function tambahPetugas(input: {
   const sesi = await requireRole("operator");
   const p = skemaTambahPetugas.safeParse(input);
   if (!p.success) return { ok: false, pesan: p.error.issues[0].message };
-  if (!sesi.opdId) return { ok: false, pesan: "Akun operator belum terhubung ke OPD." };
-  return buatAkunDinas({ ...p.data, role: "petugas", opdId: sesi.opdId });
+  return tambahPetugasOpd(sesi, p.data);
 }
 
 export async function ubahPetugasAksi(input: {

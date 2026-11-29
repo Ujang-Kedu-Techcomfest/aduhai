@@ -99,8 +99,8 @@ export const opd = pgTable(
     singkatan: text("singkatan").notNull(),
     aktif: boolean("aktif").notNull().default(true),
   },
-  // Singkatan unik tanpa membedakan huruf besar/kecil (menutup balapan antar pembuatan OPD).
-  (t) => [uniqueIndex("opd_singkatan_lower_idx").on(sql`lower(${t.singkatan})`)],
+  // Singkatan unik per kabupaten/kota tanpa membedakan huruf besar/kecil (menutup balapan antar pembuatan OPD).
+  (t) => [uniqueIndex("opd_kota_singkatan_lower_idx").on(t.kabupatenKotaId, sql`lower(${t.singkatan})`)],
 ).enableRLS();
 
 export const opdKategori = pgTable(
@@ -360,6 +360,8 @@ export const cekKemiripan = pgTable(
       .notNull()
       .references(() => profil.id),
     fotoSha256: text("foto_sha256").notNull(),
+    // Satu pemanggilan AI (satu batch) menghasilkan satu baris per kandidat; dipakai untuk membatasi jumlah panggilan.
+    batchId: uuid("batch_id").notNull(),
     aduanId: uuid("aduan_id")
       .notNull()
       .references(() => aduan.id),

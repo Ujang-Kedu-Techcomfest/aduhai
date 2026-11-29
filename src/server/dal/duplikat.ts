@@ -1,5 +1,6 @@
 import "server-only";
-import { and, asc, count, eq, gte, inArray, or, sql } from "drizzle-orm";
+import { randomUUID } from "node:crypto";
+import { and, asc, countDistinct, desc, eq, gte, inArray, or, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { aduan, cekKemiripan, kandidatDuplikat, kategori, laporan } from "@/db/schema";
 import type { KodeKategori } from "@/domain/kategori";
@@ -61,7 +62,7 @@ export async function listKandidatSerupa(
   const ids = baris.map((b) => b.aduanId);
   const [jumlah, utama] = await Promise.all([
     db
-      .select({ aduanId: laporan.aduanId, n: count() })
+      .select({ aduanId: laporan.aduanId, n: countDistinct(laporan.pelaporId) })
       .from(laporan)
       .where(inArray(laporan.aduanId, ids))
       .groupBy(laporan.aduanId),
@@ -84,14 +85,59 @@ export async function listKandidatSerupa(
 
 export type CekKemiripanBaru = { aduanId: string; sama: boolean; keyakinan: number; alasan: string };
 
-/** Simpan hasil perbandingan AI (dari server) untuk pelapor + hash foto ini. */
+/** Batas pemanggilan AI pembanding foto per pelapor per `JENDELA_CEK_MENIT`. */
+export const MAKS_PANGGILAN_AI_PER_JAM = 20;
+
+/**
+ * Simpan hasil perbandingan AI (dari server) untuk pelapor + hash foto ini. Satu pemanggilan AI =
+ * satu `batch_id` (semua baris `hasil`), dipakai `hitungPanggilanAi` untuk membatasi pemakaian.
+ */
 export async function simpanCekKemiripan(
   pelaporId: string,
   fotoSha256: string,
   hasil: CekKemiripanBaru[],
+  batchId: string = randomUUID(),
 ): Promise<void> {
   if (hasil.length === 0) return;
-  await db.insert(cekKemiripan).values(hasil.map((h) => ({ ...h, pelaporId, fotoSha256 })));
+  await db.insert(cekKemiripan).values(hasil.map((h) => ({ ...h, pelaporId, fotoSha256, batchId })));
+}
+
+/** Penilaian AI terbaru per aduan untuk pelapor + hash foto ini dalam 60 menit terakhir. */
+export async function listCekKemiripanBerlaku(
+  pelaporId: string,
+  fotoSha256: string,
+  sekarang: Date = new Date(),
+): Promise<Map<string, CekKemiripanBaru>> {
+  const sejak = new Date(sekarang.getTime() - JENDELA_CEK_MENIT * 60 * 1000);
+  const baris = await db
+    .select({
+      aduanId: cekKemiripan.aduanId,
+      sama: cekKemiripan.sama,
+      keyakinan: cekKemiripan.keyakinan,
+      alasan: cekKemiripan.alasan,
+    })
+    .from(cekKemiripan)
+    .where(
+      and(
+        eq(cekKemiripan.pelaporId, pelaporId),
+        eq(cekKemiripan.fotoSha256, fotoSha256),
+        gte(cekKemiripan.dibuatPada, sejak),
+      ),
+    )
+    .orderBy(desc(cekKemiripan.dibuatPada), desc(cekKemiripan.id));
+  const hasil = new Map<string, CekKemiripanBaru>();
+  for (const b of baris) if (!hasil.has(b.aduanId)) hasil.set(b.aduanId, b); // terbaru dulu
+  return hasil;
+}
+
+/** Jumlah pemanggilan AI (batch berbeda) oleh pelapor dalam 60 menit terakhir. */
+export async function hitungPanggilanAi(pelaporId: string, sekarang: Date = new Date()): Promise<number> {
+  const sejak = new Date(sekarang.getTime() - JENDELA_CEK_MENIT * 60 * 1000);
+  const [r] = await db
+    .select({ n: countDistinct(cekKemiripan.batchId) })
+    .from(cekKemiripan)
+    .where(and(eq(cekKemiripan.pelaporId, pelaporId), gte(cekKemiripan.dibuatPada, sejak)));
+  return Number(r?.n ?? 0);
 }
 
 /**

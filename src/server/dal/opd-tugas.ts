@@ -5,7 +5,8 @@ import { aduan, kategori, kecamatan, opd, profil } from "@/db/schema";
 import type { StatusAduan } from "@/domain/status";
 import { hariIniJakarta, selisihHari } from "@/lib/tanggal";
 import type { SesiPengguna } from "@/server/auth";
-import { type AduanRingkas, AksesDitolakError, cakupan, ubahStatusAduan } from "@/server/dal/aduan";
+import { PESAN_OPD_NONAKTIF, opdAktif } from "@/server/dal/akun-dinas";
+import { type AduanRingkas, AksesDitolakError, cakupan, type Transaksi, ubahStatusAduan } from "@/server/dal/aduan";
 
 export type HasilTugas = { ok: true } | { ok: false; pesan: string };
 
@@ -145,9 +146,10 @@ export async function listPetugasUntukPenugasan(
 }
 
 class PetugasTidakValidError extends Error {}
+class OpdNonaktifError extends Error {}
 
 /** Petugas harus ada, role petugas, aktif, dan di OPD yang sama. Baris dikunci (`for share`) hingga transaksi selesai. */
-async function pastikanPetugasValid(tx: Parameters<Parameters<typeof db.transaction>[0]>[0], petugasId: string, opdId: string) {
+async function pastikanPetugasValid(tx: Transaksi, petugasId: string, opdId: string) {
   const [p] = await tx
     .select({ id: profil.id })
     .from(profil)
@@ -164,10 +166,12 @@ async function pastikanPetugasValid(tx: Parameters<Parameters<typeof db.transact
 export async function terimaDanTugaskan(sesi: SesiPengguna, aduanId: string, petugasId: string): Promise<HasilTugas> {
   const opdId = pastikanOperator(sesi);
   try {
-    await ubahStatusAduan({ sesi }, aduanId, "dikerjakan", undefined, { petugasId }, (tx) =>
-      pastikanPetugasValid(tx, petugasId, opdId),
-    );
+    await ubahStatusAduan({ sesi }, aduanId, "dikerjakan", undefined, { petugasId }, async (tx) => {
+      if (!(await opdAktif(tx, opdId))) throw new OpdNonaktifError();
+      await pastikanPetugasValid(tx, petugasId, opdId);
+    });
   } catch (e) {
+    if (e instanceof OpdNonaktifError) return { ok: false, pesan: PESAN_OPD_NONAKTIF };
     if (e instanceof PetugasTidakValidError) return { ok: false, pesan: PESAN_PETUGAS };
     throw e;
   }

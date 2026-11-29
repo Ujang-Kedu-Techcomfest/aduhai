@@ -13,6 +13,7 @@ const PESAN_MENUNGGU = "Masih ada pengajuan perpanjangan yang menunggu keputusan
 const PESAN_STATUS = "Perpanjangan hanya untuk aduan yang sedang dikerjakan.";
 const PESAN_SUDAH = "Pengajuan ini sudah diputuskan.";
 const PESAN_TIDAK_ADA = "Pengajuan tidak ditemukan.";
+const PESAN_TIDAK_DIKERJAKAN = "Aduan sudah tidak dalam pengerjaan; pengajuan tidak dapat disetujui.";
 const STATUS_BOLEH = ["dikerjakan", "foto_ulang", "dibuka_kembali"];
 const LIMIT = 200;
 
@@ -105,8 +106,10 @@ export async function listPerpanjangan(
 }
 
 /**
- * Admin memutuskan pengajuan. Baris pengajuan dikunci `for update`; jika disetujui,
- * `aduan.target_selesai` digeser `tambahan_hari` hari dalam transaksi yang sama.
+ * Admin memutuskan pengajuan. Baris pengajuan dikunci `for update`; jika disetujui, baris aduan juga
+ * dikunci dan harus masih `dikerjakan|foto_ulang|dibuka_kembali` (kalau tidak: ditolak dengan pesan),
+ * lalu `aduan.target_selesai` digeser `tambahan_hari` hari dalam transaksi yang sama.
+ * Menolak pengajuan selalu boleh.
  */
 export async function putuskanPerpanjangan(
   sesi: SesiPengguna,
@@ -122,6 +125,12 @@ export async function putuskanPerpanjangan(
       .for("update");
     if (!p) return { ok: false, pesan: PESAN_TIDAK_ADA };
     if (p.status !== "diajukan") return { ok: false, pesan: PESAN_SUDAH };
+    if (input.setujui) {
+      // Kunci aduan: status tidak berubah antara cek dan geser target. Menolak tetap boleh
+      // (membersihkan pengajuan basi setelah aduan selesai/dikembalikan).
+      const [a] = await tx.select({ status: aduan.status }).from(aduan).where(eq(aduan.id, p.aduanId)).for("update");
+      if (!a || !STATUS_BOLEH.includes(a.status)) return { ok: false, pesan: PESAN_TIDAK_DIKERJAKAN };
+    }
     await tx
       .update(perpanjangan)
       .set({

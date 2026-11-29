@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, count, desc, eq, gte, inArray, sql, type SQL } from "drizzle-orm";
+import { and, asc, countDistinct, desc, eq, gte, inArray, sql, type SQL } from "drizzle-orm";
 import { db } from "@/db";
 import { aduan, kandidatDuplikat, kategori, kecamatan, laporan, opd, opdKategori, profil } from "@/db/schema";
 import type { KodeKategori } from "@/domain/kategori";
@@ -16,6 +16,7 @@ import { type LangkahTimeline, getTimelineAduan, hitungUlangSkor } from "@/serve
 import { hariIniJakarta, tambahHari } from "@/lib/tanggal";
 import { bacaPengaturan } from "@/server/dal/pengaturan";
 import { urlFotoLaporan } from "@/server/foto";
+import { MAKS_HARI_TARGET, PESAN_TARGET_JAUH } from "@/server/skema-aksi";
 
 export type AduanMasuk = AduanRingkas & {
   keparahan: number;
@@ -51,13 +52,13 @@ function adaTetanggaSekategori(radiusM: number): SQL<boolean> {
       and ST_DWithin(d.lokasi::geography, "aduan"."lokasi"::geography, ${radiusM}))`;
 }
 
-/** Cabang "aduan ini punya kandidat duplikat terbuka ke aduan yang masih aktif" (nama tabel luar ditulis manual). */
+/** Cabang "aduan menunggu verifikasi ini punya kandidat duplikat terbuka ke aduan yang masih aktif" (nama tabel luar ditulis manual). */
 function adaKandidatTerbuka(): SQL<boolean> {
   return sql<boolean>`exists (
     select 1 from kandidat_duplikat kd
     join aduan m on m.id = kd.aduan_mirip_id
     where kd.aduan_id = "aduan"."id" and kd.status = 'terbuka'
-      and "aduan"."status"::text not in (${nonaktifSql()})
+      and "aduan"."status" = 'menunggu_verifikasi'
       and m.status::text not in (${nonaktifSql()}))`;
 }
 
@@ -103,7 +104,7 @@ export async function listLaporanMasuk(
     .limit(filter.limit ?? LIMIT_BAWAAN);
   if (baris.length === 0) return [];
   const jumlah = await db
-    .select({ aduanId: laporan.aduanId, n: count() })
+    .select({ aduanId: laporan.aduanId, n: countDistinct(laporan.pelaporId) })
     .from(laporan)
     .where(
       inArray(
@@ -140,7 +141,7 @@ export type DetailAduan = {
   }>;
   riwayat: LangkahTimeline[];
   saranOpd: Array<{ id: string; nama: string; singkatan: string }>;
-  /** Kandidat duplikat berstatus `terbuka` (dari penilaian AI saat warga lapor). Hanya untuk admin; selain itu `[]`. */
+  /** Kandidat duplikat berstatus `terbuka` (dari penilaian AI saat warga lapor). Hanya untuk admin dan hanya saat aduan `menunggu_verifikasi`; selain itu `[]`. */
   kandidatDuplikat: Array<{
     id: string;
     aduanMirip: { id: string; kode: string; status: StatusAduan; fotoUrl: string | null };
@@ -153,6 +154,7 @@ export type DetailAduan = {
 export async function getDetailAduan(
   sesi: SesiPengguna,
   aduanId: string,
+  deps: { urlFoto?: typeof urlFotoLaporan } = {},
 ): Promise<DetailAduan | null> {
   if (sesi.role === "warga") return null;
   const [a] = await db
@@ -207,7 +209,7 @@ export async function getDetailAduan(
       .orderBy(asc(opd.nama)),
   ]);
   const kandidat =
-    sesi.role === "admin" && !(STATUS_NONAKTIF as readonly string[]).includes(a.status)
+    sesi.role === "admin" && a.status === "menunggu_verifikasi"
       ? await db
           .select({
             id: kandidatDuplikat.id,
@@ -237,7 +239,13 @@ export async function getDetailAduan(
     : [];
   const pathMirip = new Map<string, string>();
   for (const f of fotoMirip) if (f.aduanId && !pathMirip.has(f.aduanId)) pathMirip.set(f.aduanId, f.fotoPath);
-  const urls = await urlFotoLaporan([...lap.map((l) => l.fotoPath), ...pathMirip.values()]);
+  let urls: Record<string, string> = {};
+  try {
+    urls = await (deps.urlFoto ?? urlFotoLaporan)([...lap.map((l) => l.fotoPath), ...pathMirip.values()]);
+  } catch (e) {
+    // Gagal membuat signed URL tidak boleh menggagalkan halaman: foto tampil kosong.
+    console.error(`[getDetailAduan] gagal membuat URL foto: ${e instanceof Error ? e.name : typeof e}`);
+  }
 
   return {
     id: a.id,
@@ -310,6 +318,8 @@ export async function disposisikanAduan(
     target = k ? tambahHari(hariIni, k.batas) : undefined;
   } else if (target < hariIni) {
     return { ok: false, pesan: "Target selesai tidak boleh di masa lalu." };
+  } else if (target > tambahHari(hariIni, MAKS_HARI_TARGET)) {
+    return { ok: false, pesan: PESAN_TARGET_JAUH };
   }
   try {
     await ubahStatusAduan(

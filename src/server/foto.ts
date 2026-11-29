@@ -1,5 +1,6 @@
 import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { hariIniJakarta } from "@/lib/tanggal";
 
 export type FotoValid = { data: Uint8Array; mimeType: "image/jpeg" | "image/webp" };
 
@@ -30,10 +31,15 @@ export async function validasiFoto(
   return { ok: true, foto: { data, mimeType } };
 }
 
-/** Simpan foto ke bucket privat `laporan`. Mengembalikan path. Melempar error jika gagal. */
-export async function simpanFotoLaporan(userId: string, foto: FotoValid): Promise<string> {
+/**
+ * Simpan foto ke bucket privat `laporan` di `{yyyy}/{mm}/{uuid}.{jpg|webp}` (tanggal Asia/Jakarta).
+ * Path tidak memuat id pelapor, jadi signed URL yang dilihat pihak lain tidak membocorkannya.
+ * Mengembalikan path. Melempar error jika gagal.
+ */
+export async function simpanFotoLaporan(foto: FotoValid, sekarang: Date = new Date()): Promise<string> {
   const ekstensi = foto.mimeType === "image/jpeg" ? "jpg" : "webp";
-  const path = `${userId}/${crypto.randomUUID()}.${ekstensi}`;
+  const [tahun, bulan] = hariIniJakarta(sekarang).split("-");
+  const path = `${tahun}/${bulan}/${crypto.randomUUID()}.${ekstensi}`;
   const { error } = await createAdminClient()
     .storage.from(BUCKET)
     .upload(path, foto.data, { contentType: foto.mimeType, upsert: false });

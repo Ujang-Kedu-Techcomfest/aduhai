@@ -413,6 +413,12 @@
           "primaryKey": false,
           "notNull": true
         },
+        "batch_id": {
+          "name": "batch_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
         "aduan_id": {
           "name": "aduan_id",
           "type": "uuid",
@@ -1170,9 +1176,15 @@
         }
       },
       "indexes": {
-        "opd_singkatan_lower_idx": {
-          "name": "opd_singkatan_lower_idx",
+        "opd_kota_singkatan_lower_idx": {
+          "name": "opd_kota_singkatan_lower_idx",
           "columns": [
+            {
+              "expression": "kabupaten_kota_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
             {
               "expression": "lower(\"singkatan\")",
               "asc": true,

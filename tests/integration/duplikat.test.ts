@@ -10,7 +10,14 @@ import { AksesDitolakError } from "@/server/dal/aduan";
 import { getSesiDariUserId } from "@/server/auth";
 import { hitungSkorPrioritas } from "@/domain/prioritas";
 import { bacaPengaturan } from "@/server/dal/pengaturan";
-import { abaikanKandidatDuplikat, catatKandidatDuplikat, gabungkanAduan, listKandidatSerupa } from "@/server/dal/duplikat";
+import {
+  MAKS_PANGGILAN_AI_PER_JAM,
+  abaikanKandidatDuplikat,
+  catatKandidatDuplikat,
+  gabungkanAduan,
+  hitungPanggilanAi,
+  listKandidatSerupa,
+} from "@/server/dal/duplikat";
 import { buatProfilWarga } from "@/server/dal/profil";
 import { hapusFotoLaporan, simpanFotoLaporan, unduhFotoLaporan, urlFotoLaporan } from "@/server/foto";
 import { prosesCekDuplikat, sha256Foto } from "@/server/lapor/cek-duplikat";
@@ -133,6 +140,21 @@ describe("deteksi laporan serupa", () => {
     expect(await listKandidatSerupa(P, "jalan_jembatan", 20, 1)).toHaveLength(1);
   });
 
+  it("jumlahPelapor menghitung pelapor berbeda, bukan jumlah laporan", async () => {
+    const [utama] = await testDb.select().from(laporan).where(eq(laporan.aduanId, aduanA));
+    const kode = `ADH-L-DUP-${Date.now()}`;
+    const salin: Partial<typeof utama> = { ...utama };
+    delete salin.id;
+    await testDb.insert(laporan).values({ ...salin, kode, peran: "pendukung" } as typeof laporan.$inferInsert);
+    kodeLaporan.push(kode);
+    try {
+      const k = (await listKandidatSerupa(P, "jalan_jembatan", 20, 50)).find((x) => x.aduanId === aduanA)!;
+      expect(k.jumlahPelapor).toBe(1);
+    } finally {
+      await testDb.delete(laporan).where(eq(laporan.kode, kode));
+    }
+  });
+
   it("prosesCekDuplikat: tanpa kandidat tidak memanggil AI", async () => {
     const b = bandingPalsu(true, 0.9);
     const r = await cek(warga2, foto(9), b, { lat: -7.9, lng: 111.9 });
@@ -185,6 +207,108 @@ describe("deteksi laporan serupa", () => {
     expect(r.kandidat.every((x) => x.ai === null)).toBe(true);
     expect(r.pesanAi).toBe("Perbandingan foto otomatis sedang tidak tersedia.");
     expect(b).not.toHaveBeenCalled();
+  });
+
+  it("prosesCekDuplikat: penilaian tersimpan dipakai ulang, AI tidak dipanggil lagi", async () => {
+    const u = await userBaru("Warga Reuse");
+    const b = bandingPalsu(true, 0.9);
+    const r1 = await cek(u, foto(60), b);
+    if (!r1.ok) throw new Error(r1.pesan);
+    expect(b).toHaveBeenCalledTimes(1);
+    const r2 = await cek(u, foto(60), b);
+    expect(b).toHaveBeenCalledTimes(1);
+    if (!r2.ok) throw new Error(r2.pesan);
+    expect(r2.pesanAi).toBeNull();
+    expect(r2.kandidat.map((k) => [k.aduanId, k.ai])).toEqual(r1.kandidat.map((k) => [k.aduanId, k.ai]));
+    expect(r2.kandidat.every((k) => k.ai?.keyakinan === 0.9)).toBe(true);
+    // Foto lain: tidak ada pemakaian ulang.
+    await cek(u, foto(61), b);
+    expect(b).toHaveBeenCalledTimes(2);
+    // Sebagian tertutup: hanya kandidat yang belum dinilai yang dikirim ke AI.
+    const sha = sha256Foto({ data: jpeg(60), mimeType: "image/jpeg" });
+    const [hapus] = r1.kandidat;
+    await testDb.delete(cekKemiripan).where(eq(cekKemiripan.pelaporId, u.id));
+    const baru = await testDb
+      .insert(cekKemiripan)
+      .values(
+        r1.kandidat
+          .filter((k) => k.aduanId !== hapus.aduanId)
+          .map((k) => ({ pelaporId: u.id, fotoSha256: sha, batchId: crypto.randomUUID(), aduanId: k.aduanId, sama: false, keyakinan: 0.2, alasan: "Cache." })),
+      )
+      .returning();
+    expect(baru.length).toBe(r1.kandidat.length - 1);
+    const b2 = bandingPalsu(true, 0.8);
+    const r3 = await cek(u, foto(60), b2);
+    if (!r3.ok) throw new Error(r3.pesan);
+    expect(b2).toHaveBeenCalledTimes(1);
+    expect((b2 as ReturnType<typeof vi.fn>).mock.calls[0][1].map((k: { aduanId: string }) => k.aduanId)).toEqual([hapus.aduanId]);
+    expect(r3.kandidat.find((k) => k.aduanId === hapus.aduanId)!.ai?.keyakinan).toBe(0.8);
+    expect(r3.kandidat.filter((k) => k.aduanId !== hapus.aduanId).every((k) => k.ai?.keyakinan === 0.2)).toBe(true);
+  });
+
+  it("prosesCekDuplikat: batas panggilan AI per pelapor per 60 menit", async () => {
+    const u = await userBaru("Warga Batas");
+    const [k] = await listKandidatSerupa(P, "jalan_jembatan", 20, 1);
+    const isi = (n: number, dibuatPada?: Date) =>
+      Array.from({ length: n }, () => ({
+        pelaporId: u.id, fotoSha256: "x", batchId: crypto.randomUUID(), aduanId: k.aduanId, sama: false, keyakinan: 0.1, alasan: "x", ...(dibuatPada ? { dibuatPada } : {}),
+      }));
+    // Batch lama (> 60 menit) tidak dihitung; satu batch dengan banyak baris dihitung sekali.
+    await testDb.insert(cekKemiripan).values(isi(5, new Date(Date.now() - 61 * 60 * 1000)));
+    const satuBatch = crypto.randomUUID();
+    await testDb.insert(cekKemiripan).values(isi(3).map((x) => ({ ...x, batchId: satuBatch })));
+    expect(await hitungPanggilanAi(u.id)).toBe(1);
+    await testDb.insert(cekKemiripan).values(isi(MAKS_PANGGILAN_AI_PER_JAM - 2));
+    const b = bandingPalsu(true, 0.9);
+    expect(await hitungPanggilanAi(u.id)).toBe(MAKS_PANGGILAN_AI_PER_JAM - 1);
+    const r1 = await cek(u, foto(62), b); // panggilan ke-20: masih boleh
+    if (!r1.ok) throw new Error(r1.pesan);
+    expect(b).toHaveBeenCalledTimes(1);
+    expect(r1.kandidat.some((x) => x.ai)).toBe(true);
+    const r2 = await cek(u, foto(63), b); // melewati batas
+    if (!r2.ok) throw new Error(r2.pesan);
+    expect(b).toHaveBeenCalledTimes(1);
+    expect(r2.kandidat.length).toBeGreaterThan(0);
+    expect(r2.kandidat.every((x) => x.ai === null)).toBe(true);
+    expect(r2.pesanAi).toBe("Batas perbandingan foto otomatis tercapai. Coba lagi nanti.");
+    // Foto yang sudah dinilai tetap dilayani dari penilaian tersimpan (tanpa panggilan AI).
+    const r3 = await cek(u, foto(62), b);
+    if (!r3.ok) throw new Error(r3.pesan);
+    expect(b).toHaveBeenCalledTimes(1);
+    expect(r3.kandidat.some((x) => x.ai)).toBe(true);
+  });
+
+  it("prosesCekDuplikat: gagal membuat URL foto tidak menggagalkan, fotoUrl null", async () => {
+    const r = await prosesCekDuplikat(warga2, { foto: foto(64), ...P, kategoriKode: "jalan_jembatan" }, {
+      ...depsCek(bandingPalsu(false, 0.1)),
+      urlFoto: async () => {
+        throw new Error("storage mati");
+      },
+    });
+    if (!r.ok) throw new Error(r.pesan);
+    expect(r.kandidat.length).toBeGreaterThan(0);
+    expect(r.kandidat.every((x) => x.fotoUrl === null)).toBe(true);
+    await testDb.delete(cekKemiripan).where(eq(cekKemiripan.pelaporId, warga2.id));
+  });
+
+  it("getDetailAduan: gagal membuat URL foto -> fotoUrl null, halaman tetap jalan", async () => {
+    const d = await getDetailAduan(sesiAdmin, aduanA, {
+      urlFoto: async () => {
+        throw new Error("storage mati");
+      },
+    });
+    expect(d).not.toBeNull();
+    expect(d!.laporan.length).toBeGreaterThan(0);
+    expect(d!.laporan.every((l) => l.fotoUrl === null)).toBe(true);
+  });
+
+  it("getDetailAduan: kandidat duplikat hanya saat menunggu_verifikasi", async () => {
+    const a = await kirim(warga1, foto(65), { lat: -7.72, lng: 111.72 });
+    const id = await idAduan(a.aduanKode!);
+    await testDb.insert(kandidatDuplikat).values({ aduanId: id, aduanMiripId: aduanA, keyakinan: 0.8, alasan: "x" });
+    expect((await getDetailAduan(sesiAdmin, id))!.kandidatDuplikat).toHaveLength(1);
+    await testDb.update(aduan).set({ status: "didisposisikan" }).where(eq(aduan.id, id));
+    expect((await getDetailAduan(sesiAdmin, id))!.kandidatDuplikat).toEqual([]);
   });
 
   it("kirim aduan baru setelah AI 'sama 0,9' mencatat kandidat_duplikat; admin melihat", async () => {

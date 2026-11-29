@@ -5,9 +5,12 @@ import { kecamatan, opd, profil } from "@/db/schema";
 import type { StatusAduan } from "@/domain/status";
 import { hariIniJakarta } from "@/lib/tanggal";
 import type { SesiPengguna } from "@/server/auth";
+import { buatAkunDinas, type HasilAkunBaru, type InputAkunDinas } from "@/server/akun-dinas";
+import { AksesDitolakError, type Transaksi } from "@/server/dal/aduan";
 
 export type HasilAkun = { ok: true } | { ok: false; pesan: string };
 
+export const PESAN_OPD_NONAKTIF = "OPD Anda sedang nonaktif.";
 const PESAN_TIDAK_ADA = "Petugas tidak ditemukan atau bukan wewenang Anda.";
 const STATUS_AKTIF: StatusAduan[] = [
   "dikerjakan",
@@ -32,7 +35,24 @@ export type PetugasOpd = {
   opdSingkatan: string | null;
 };
 
-type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+/** OPD aktif? Dalam transaksi, baris OPD dikunci `for share` (serial dengan `aturAktifOpd`). */
+export async function opdAktif(tx: Transaksi, opdId: string): Promise<boolean> {
+  const [o] = await tx.select({ aktif: opd.aktif }).from(opd).where(eq(opd.id, opdId)).for("share");
+  return !!o?.aktif;
+}
+
+/** Operator menambah akun petugas ke OPD-nya. Ditolak bila OPD nonaktif. `deps.buatAkun` hanya untuk uji. */
+export async function tambahPetugasOpd(
+  sesi: SesiPengguna,
+  input: { nama: string; email: string; password: string; kecamatanId?: string | null },
+  deps: { buatAkun?: (i: InputAkunDinas) => Promise<HasilAkunBaru> } = {},
+): Promise<HasilAkunBaru> {
+  if (sesi.role !== "operator") throw new AksesDitolakError();
+  if (!sesi.opdId) return { ok: false, pesan: "Akun operator belum terhubung ke OPD." };
+  const opdId = sesi.opdId;
+  if (!(await db.transaction((tx) => opdAktif(tx, opdId)))) return { ok: false, pesan: PESAN_OPD_NONAKTIF };
+  return (deps.buatAkun ?? buatAkunDinas)({ ...input, role: "petugas", opdId });
+}
 
 /** Kondisi cakupan atas baris profil petugas; `undefined` = admin (semua), `null` = tanpa akses. */
 function cakupanPetugas(sesi: SesiPengguna) {
@@ -71,7 +91,7 @@ export async function listPetugasOpd(sesi: SesiPengguna): Promise<PetugasOpd[]> 
 }
 
 /** Kunci baris petugas dalam cakupan sesi (`for update`); `undefined` bila tidak ada / di luar cakupan. */
-async function kunciPetugas(tx: Tx, sesi: SesiPengguna, petugasId: string) {
+async function kunciPetugas(tx: Transaksi, sesi: SesiPengguna, petugasId: string) {
   const batas = cakupanPetugas(sesi);
   if (batas === null) return undefined;
   const [p] = await tx
@@ -89,6 +109,9 @@ export async function ubahPetugas(
   input: { nama?: string; kecamatanId?: string | null },
 ): Promise<HasilAkun> {
   return db.transaction(async (tx): Promise<HasilAkun> => {
+    if (sesi.role === "operator" && sesi.opdId && !(await opdAktif(tx, sesi.opdId))) {
+      return { ok: false, pesan: PESAN_OPD_NONAKTIF };
+    }
     if (!(await kunciPetugas(tx, sesi, petugasId))) return { ok: false, pesan: PESAN_TIDAK_ADA };
     const set: { nama?: string; kecamatanId?: string | null } = {};
     if (input.nama !== undefined) set.nama = input.nama.trim();

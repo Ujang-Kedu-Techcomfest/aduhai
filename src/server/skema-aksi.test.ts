@@ -1,3 +1,4 @@
+import { hariIniJakarta, tambahHari } from "@/lib/tanggal";
 import { describe, expect, it } from "vitest";
 import {
   skemaAbaikanDuplikat,
@@ -44,6 +45,12 @@ describe("skemaDisposisi", () => {
     expect(
       skemaDisposisi.safeParse({ aduanId: UUID, opdId: UUID, targetSelesai: "2026-12-31", catatan: "Segera" }).success,
     ).toBe(true);
+  });
+  it("targetSelesai: batas 365 hari dari hari ini (Jakarta)", () => {
+    const hari = hariIniJakarta();
+    const t = (x: string) => skemaDisposisi.safeParse({ aduanId: UUID, opdId: UUID, targetSelesai: x });
+    expect(t(tambahHari(hari, 365)).success).toBe(true);
+    expect(pesan(t(tambahHari(hari, 366)))).toBe("Target selesai maksimal 365 hari dari hari ini.");
   });
   it("menolak id dan format tanggal salah", () => {
     expect(pesan(skemaDisposisi.safeParse({ aduanId: "x", opdId: UUID }))).toBe("Aduan tidak valid.");

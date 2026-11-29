@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { KODE_KATEGORI } from "@/domain/kategori";
+import { hariIniJakarta, tambahHari } from "@/lib/tanggal";
 
 /** Skema input server action admin. Terpisah dari file `"use server"` (hanya boleh mengekspor fungsi async). */
 const aduanId = z.string().uuid("Aduan tidak valid.");
@@ -10,12 +11,17 @@ function tanggalValid(s: string): boolean {
   return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s;
 }
 
+/** Target selesai disposisi paling jauh 365 hari dari hari ini (Asia/Jakarta). */
+export const MAKS_HARI_TARGET = 365;
+export const PESAN_TARGET_JAUH = "Target selesai maksimal 365 hari dari hari ini.";
+
 export const skemaDisposisi = z.object({
   aduanId,
   opdId: z.string().uuid("OPD tidak valid."),
   targetSelesai: z
     .string()
     .refine(tanggalValid, "Target selesai harus berformat YYYY-MM-DD.")
+    .refine((t) => !tanggalValid(t) || t <= tambahHari(hariIniJakarta(), MAKS_HARI_TARGET), PESAN_TARGET_JAUH)
     .optional(),
   catatan: z.string().trim().max(500, "Catatan maksimal 500 karakter.").optional(),
 });

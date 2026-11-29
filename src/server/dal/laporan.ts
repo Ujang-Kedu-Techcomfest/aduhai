@@ -9,10 +9,8 @@ import type { StatusAduan } from "@/domain/status";
 import type { Role } from "@/lib/role";
 import { ALASAN_TOLAK_BAWAAN, type HasilAi } from "@/server/ai/analisis-laporan";
 import type { SesiPengguna } from "@/server/auth";
-import { STATUS_NONAKTIF, cariAduanDalamRadius, getAduan } from "@/server/dal/aduan";
+import { STATUS_NONAKTIF, type Transaksi, cariAduanDalamRadius, getAduan } from "@/server/dal/aduan";
 import { bacaPengaturan } from "@/server/dal/pengaturan";
-
-type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 export type InputLaporan = {
   fotoPath: string;
@@ -34,7 +32,7 @@ function tahunJakarta(): number {
 }
 
 async function nextval(
-  tx: Tx,
+  tx: Transaksi,
   seq: "kode_aduan_seq" | "kode_laporan_seq",
 ): Promise<number> {
   const r = await tx.execute<{ n: string }>(
@@ -43,7 +41,7 @@ async function nextval(
   return Number(r[0].n);
 }
 
-async function kodeLaporanBaru(tx: Tx): Promise<string> {
+async function kodeLaporanBaru(tx: Transaksi): Promise<string> {
   return formatKodeLaporan(
     tahunJakarta(),
     await nextval(tx, "kode_laporan_seq"),
@@ -52,7 +50,7 @@ async function kodeLaporanBaru(tx: Tx): Promise<string> {
 
 /** Hitung ulang dan simpan `aduan.skor_prioritas`. Dipanggil di dalam transaksi. */
 export async function hitungUlangSkor(
-  tx: Tx,
+  tx: Transaksi,
   aduanId: string,
 ): Promise<number> {
   const { bobot } = await bacaPengaturan(tx);
@@ -89,7 +87,7 @@ export async function hitungUlangSkor(
   return skor;
 }
 
-async function idKategori(tx: Tx, kode: KodeKategori): Promise<string> {
+async function idKategori(tx: Transaksi, kode: KodeKategori): Promise<string> {
   const [k] = await tx
     .select({ id: kategori.id })
     .from(kategori)
@@ -103,7 +101,7 @@ async function idKategori(tx: Tx, kode: KodeKategori): Promise<string> {
  * lewat `tautkanLaporan`, lalu hitung skor. Dipakai `buatLaporanBaru` dan `jadikanAduanDariLaporan`.
  */
 async function buatAduanBaru(
-  tx: Tx,
+  tx: Transaksi,
   data: {
     kategoriId: string;
     keparahan: number;

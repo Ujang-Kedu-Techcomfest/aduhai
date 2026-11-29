@@ -1,6 +1,6 @@
 /** Tanggal hari ini di Asia/Jakarta, format `YYYY-MM-DD`. */
-export function hariIniJakarta(): string {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta" }).format(new Date());
+export function hariIniJakarta(sekarang: Date = new Date()): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta" }).format(sekarang);
 }
 
 /** Tambah `n` hari ke tanggal `YYYY-MM-DD`. */

@@ -32,7 +32,7 @@ export type HasilKirimLaporan =
 
 export type DepsKirimLaporan = {
   analisis: typeof analisisFotoLaporan;
-  simpanFoto: (userId: string, foto: FotoValid) => Promise<string>;
+  simpanFoto: (foto: FotoValid) => Promise<string>;
   hapusFoto: (path: string) => Promise<void>;
   sekarang?: () => Date;
 };
@@ -80,7 +80,7 @@ export async function prosesKirimLaporan(
 
   let fotoPath: string;
   try {
-    fotoPath = await deps.simpanFoto(sesi.id, fv.foto);
+    fotoPath = await deps.simpanFoto(fv.foto);
   } catch (e) {
     console.error(`[kirim-laporan] gagal menyimpan foto: ${e instanceof Error ? e.name : typeof e}`);
     return { ok: false, pesan: "Gagal menyimpan foto. Coba lagi." };

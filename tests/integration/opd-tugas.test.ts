@@ -193,6 +193,16 @@ describe("operator: tugas masuk, penugasan, kembalikan", () => {
     expect((await dapat(K.b)).status).toBe("didisposisikan");
   });
 
+  it("terimaDanTugaskan: OPD operator nonaktif ditolak, status tetap", async () => {
+    await testDb.update(opd).set({ aktif: false }).where(eq(opd.id, opdDpuId));
+    try {
+      expect(await terimaDanTugaskan(opDpu, id[K.b], petDpu.id)).toEqual({ ok: false, pesan: "OPD Anda sedang nonaktif." });
+    } finally {
+      await testDb.update(opd).set({ aktif: true }).where(eq(opd.id, opdDpuId));
+    }
+    expect((await dapat(K.b)).status).toBe("didisposisikan");
+  });
+
   it("operator OPD lain tidak dapat menugaskan (lewat jalankanAksi -> ok:false)", async () => {
     const h = await jalankanAksi(() => terimaDanTugaskan(opDishub, id[K.b], petDishub.id));
     expect(h).toEqual({ ok: false, pesan: "Aduan tidak ditemukan atau bukan wewenang Anda." });

@@ -135,6 +135,22 @@ describe("perpanjangan batas waktu", () => {
     expect(await target(K.c)).toBe(tambahHari(hari, 7));
   });
 
+  it("aduan tidak lagi dikerjakan: setujui ditolak, tolak tetap boleh", async () => {
+    const r = await ajukanPerpanjangan(opDpu, id[K.dpu], { tambahanHari: 3, alasan: "Menunggu material" });
+    if (!r.ok) throw new Error("gagal");
+    await testDb.update(aduan).set({ status: "menunggu_cek_bukti" }).where(eq(aduan.id, id[K.dpu]));
+    expect(await putuskanPerpanjangan(admin, r.id, { setujui: true })).toEqual({
+      ok: false,
+      pesan: "Aduan sudah tidak dalam pengerjaan; pengajuan tidak dapat disetujui.",
+    });
+    expect(await target(K.dpu)).toBe(tambahHari(hari, 5));
+    const [masihDiajukan] = await testDb.select().from(perpanjangan).where(eq(perpanjangan.id, r.id));
+    expect(masihDiajukan.status).toBe("diajukan");
+    expect(await putuskanPerpanjangan(admin, r.id, { setujui: false })).toEqual({ ok: true });
+    const [p] = await testDb.select().from(perpanjangan).where(eq(perpanjangan.id, r.id));
+    expect(p.status).toBe("ditolak");
+  });
+
   it("id tidak dikenal", async () => {
     const nol = "00000000-0000-4000-8000-000000000000";
     expect(await putuskanPerpanjangan(admin, nol, { setujui: true })).toEqual({ ok: false, pesan: "Pengajuan tidak ditemukan." });
