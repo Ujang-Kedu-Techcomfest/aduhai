@@ -6,7 +6,10 @@ import {
   skemaGantiPetugas,
   skemaKembalikan,
   skemaKoreksi,
+  skemaAturAktifPetugas,
+  skemaTambahPetugas,
   skemaTerimaTugaskan,
+  skemaUbahPetugas,
   skemaTolak,
 } from "@/server/skema-aksi";
 
@@ -105,5 +108,34 @@ describe("skema operator", () => {
     expect(pesan(skemaKembalikan.safeParse({ aduanId: UUID, alasan: "a".repeat(501) }))).toBe("Alasan pengembalian 5–500 karakter.");
     expect(skemaKembalikan.safeParse({ aduanId: UUID, alasan: "a".repeat(500), saranOpdId: UUID }).success).toBe(true);
     expect(pesan(skemaKembalikan.safeParse({ aduanId: UUID, alasan: "bukan wewenang", saranOpdId: "x" }))).toBe("OPD saran tidak valid.");
+  });
+});
+
+describe("skema tim petugas", () => {
+  const pesan = (r: { success: boolean; error?: { issues: { message: string }[] } }) => r.error?.issues[0].message;
+  it("tambah petugas", () => {
+    const ok = { nama: "Slamet", email: "s@dinas.go.id", password: "12345678" };
+    expect(skemaTambahPetugas.safeParse(ok).success).toBe(true);
+    expect(skemaTambahPetugas.safeParse({ ...ok, kecamatanId: UUID }).success).toBe(true);
+    expect(pesan(skemaTambahPetugas.safeParse({ ...ok, nama: "S" }))).toBe("Nama 2–80 karakter.");
+    expect(pesan(skemaTambahPetugas.safeParse({ ...ok, nama: "a".repeat(81) }))).toBe("Nama 2–80 karakter.");
+    expect(pesan(skemaTambahPetugas.safeParse({ ...ok, email: "x" }))).toBe("Format email tidak valid.");
+    expect(pesan(skemaTambahPetugas.safeParse({ ...ok, password: "1234567" }))).toBe(
+      "Password sementara minimal 8 karakter.",
+    );
+    expect(pesan(skemaTambahPetugas.safeParse({ ...ok, kecamatanId: "x" }))).toBe("Kecamatan tidak valid.");
+  });
+  it("ubah petugas", () => {
+    expect(skemaUbahPetugas.safeParse({ petugasId: UUID, nama: "Budi" }).success).toBe(true);
+    expect(skemaUbahPetugas.safeParse({ petugasId: UUID, kecamatanId: null }).success).toBe(true);
+    expect(pesan(skemaUbahPetugas.safeParse({ petugasId: "x", nama: "Budi" }))).toBe("Petugas tidak valid.");
+    expect(pesan(skemaUbahPetugas.safeParse({ petugasId: UUID, nama: "B" }))).toBe("Nama 2–80 karakter.");
+    expect(pesan(skemaUbahPetugas.safeParse({ petugasId: UUID, kecamatanId: "x" }))).toBe("Kecamatan tidak valid.");
+    expect(pesan(skemaUbahPetugas.safeParse({ petugasId: UUID }))).toBe("Isi nama atau kecamatan yang diubah.");
+  });
+  it("atur aktif", () => {
+    expect(skemaAturAktifPetugas.safeParse({ petugasId: UUID, aktif: false }).success).toBe(true);
+    expect(pesan(skemaAturAktifPetugas.safeParse({ petugasId: "x", aktif: true }))).toBe("Petugas tidak valid.");
+    expect(pesan(skemaAturAktifPetugas.safeParse({ petugasId: UUID, aktif: "ya" }))).toBe("Status aktif tidak valid.");
   });
 });

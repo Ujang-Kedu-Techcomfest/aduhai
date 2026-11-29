@@ -1004,6 +1004,42 @@ await kembalikan({ aduanId, alasan: "Bukan wewenang DPU", saranOpdId });
 await gantiPetugasAksi({ aduanId, petugasId: petugasBaru });
 ```
 
+## Operator OPD: tim petugas
+
+Lokasi: DAL di `src/server/dal/akun-dinas.ts` (`listPetugasOpd`, `ubahPetugas`, `aturAktifPetugas`), pembuatan akun di `src/server/akun-dinas.ts` (`buatAkunDinas`, dipakai ulang untuk akun operator oleh admin), insert profil di `src/server/dal/profil.ts` (`buatProfilDinas`), server action di `src/app/opd/actions.ts`, skema zod di `src/server/skema-aksi.ts` (`skemaTambahPetugas`, `skemaUbahPetugas`, `skemaAturAktifPetugas`). Cakupan: operator hanya petugas OPD-nya (`sesi.opdId`); admin semua OPD.
+
+### Daftar (DAL)
+
+`listPetugasOpd(sesi)`: petugas OPD sesi, urut nama. Admin: semua OPD. Role lain atau operator tanpa OPD: `[]`. Email dibaca dari `auth.users` lewat SQL.
+
+```json
+{ "id": "…", "nama": "Slamet Riyadi", "email": "slamet@dpu.go.id", "kecamatanNama": "Semarang Tengah",
+  "aktif": true, "tugasAktif": 3, "lewatBatas": 1, "opdSingkatan": "DPU" }
+```
+
+`tugasAktif` = aduan petugas berstatus `dikerjakan`, `foto_ulang`, `dibuka_kembali`, `menunggu_cek_bukti`, `perlu_tinjau_bukti`; `lewatBatas` = dari itu, yang `target_selesai` lebih awal dari hari ini (Asia/Jakarta). `kecamatanNama` bisa `null`.
+
+### Buat akun
+
+`buatAkunDinas({ nama, email, password, role: "operator" | "petugas", opdId, kecamatanId? }, deps?)` mengembalikan `{ ok: true, userId }` atau `{ ok: false, pesan }`. Membuat user auth (`email_confirm: true`) lalu baris `profil` (`aktif = true`); bila profil gagal, user auth dihapus lagi. `deps` (`buatUser`, `hapusUser`, `buatProfil`) hanya untuk uji. Aturan: nama 2-80 karakter (di-trim), email valid, password sementara minimal 8 karakter.
+
+### Aksi (server action)
+
+Input objek biasa, hasil `{ ok: true }` atau `{ ok: false, pesan }`. Tidak mengubah data publik, jadi tanpa `revalidateTag`.
+
+- `tambahPetugas({ nama, email, password, kecamatanId? })` (operator): role `petugas`, `opdId` = OPD operator. Sukses: `{ ok: true, userId }`. `kecamatanId` uuid atau `null`.
+- `ubahPetugasAksi({ petugasId, nama?, kecamatanId? })` (operator): minimal salah satu dari `nama` / `kecamatanId` (`null` mengosongkan kecamatan).
+- `aturAktifPetugasAksi({ petugasId, aktif })` (operator atau admin). Menonaktifkan ditolak bila petugas masih punya tugas aktif. Hitung dan update dalam satu transaksi dengan baris profil dikunci `for update`; `terimaTugaskan` dan `gantiPetugasAksi` mengunci baris yang sama `for share`, jadi penugasan serempak tidak lolos. Petugas nonaktif: `getSesiDariUserId` mengembalikan `null` (tidak punya sesi).
+
+Pesan `{ ok: false }`: `Nama 2–80 karakter.` | `Format email tidak valid.` | `Password sementara minimal 8 karakter.` | `Kecamatan tidak valid.` | `Petugas tidak valid.` | `Isi nama atau kecamatan yang diubah.` | `Status aktif tidak valid.` | `Email sudah dipakai akun lain.` | `Akun gagal dibuat. Coba lagi.` | `Akun operator belum terhubung ke OPD.` | `Kecamatan tidak ditemukan.` | `Petugas tidak ditemukan atau bukan wewenang Anda.` | `Petugas masih memiliki {n} tugas aktif. Alihkan dulu ke petugas lain.`
+
+```tsx
+const tim = await listPetugasOpd(sesi);
+const h = await tambahPetugas({ nama: "Slamet", email: "slamet@dpu.go.id", password: "sementara123" });
+if (!h.ok) setPesan(h.pesan);
+await aturAktifPetugasAksi({ petugasId: tim[0].id, aktif: false });
+```
+
 ## Domain
 
 Status: **Tersedia** (`@/domain/*`). Semua fungsi di bagian ini murni, tanpa akses database, sehingga aman dipakai di komponen client.
@@ -1056,7 +1092,7 @@ Fungsi berikut belum dibuat. Kontraknya ditulis di sini saat sub-rencananya dike
 
 | Fitur | Sub-rencana |
 |---|---|
-| Operator: tim petugas, perpanjangan | 03 |
+| Operator: perpanjangan | 03 |
 | Petugas: daftar dan peta tugas, unggah bukti, hasil cek | 04 |
 | Tanggapan warga, buka kembali otomatis, verifikasi bukti, keberatan, banding | 05 |
 | Peta publik, detail publik, statistik, titik rawan, papan transparansi, kinerja OPD | 06 |

@@ -74,3 +74,25 @@ export const skemaKembalikan = z.object({
 });
 
 export const skemaGantiPetugas = skemaTerimaTugaskan;
+
+const namaPetugas = z.string().trim().min(2, "Nama 2–80 karakter.").max(80, "Nama 2–80 karakter.");
+const petugasId = z.string().uuid("Petugas tidak valid.");
+const kecamatanId = z.string().uuid("Kecamatan tidak valid.");
+
+export const skemaTambahPetugas = z.object({
+  nama: namaPetugas,
+  email: z.string().trim().email("Format email tidak valid."),
+  password: z.string().min(8, "Password sementara minimal 8 karakter."),
+  kecamatanId: kecamatanId.nullable().optional(),
+});
+
+export const skemaUbahPetugas = z
+  .object({ petugasId, nama: namaPetugas.optional(), kecamatanId: kecamatanId.nullable().optional() })
+  .refine((v) => v.nama !== undefined || v.kecamatanId !== undefined, {
+    message: "Isi nama atau kecamatan yang diubah.",
+  });
+
+export const skemaAturAktifPetugas = z.object({
+  petugasId,
+  aktif: z.boolean({ message: "Status aktif tidak valid." }),
+});
