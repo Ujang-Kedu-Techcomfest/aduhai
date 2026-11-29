@@ -522,6 +522,35 @@ Setiap kegagalan dicatat satu kali dengan `console.warn` tanpa isi foto. Model d
 
 Timeout 20 detik (dihitung `error`). Kegagalan dicatat satu kali dengan `console.warn` tanpa isi foto.
 
+### `bandingkanBukti(sebelum, sesudah, deps?)`: internal (AI pembanding bukti)
+
+**Lokasi:** `src/server/ai/bandingkan-bukti.ts`. **Internal / server-only**: dipanggil proses cek bukti (cron); frontend tidak memanggilnya.
+
+**Input:** `sebelum: FotoValid` (foto warga), `sesudah: FotoValid` (foto bukti petugas). `deps` hanya untuk test (`generate`, `model`, `apiKey`). Satu panggilan Gemini dengan dua foto berlabel teks "FOTO SEBELUM" dan "FOTO SESUDAH". Prompt bahasa Indonesia: `perbaikanTerlihat` hanya bila kerusakan spesifik di foto sebelum tampak diperbaiki di lokasi yang sama pada foto sesudah; beda sudut atau pencahayaan saja bukan editan.
+
+**Hasil:** tidak pernah melempar.
+
+| `status` | Arti |
+|---|---|
+| `"ok"` | `hasil: HasilBukti` (di bawah) |
+| `"tidak_tersedia"` | `alasan` sama seperti `analisisFotoLaporan` (`tanpa_kunci`, `kuota`, `error`, `format`). `format` juga bila `jenisIndikasi` tidak konsisten dengan `indikasiEditan` |
+
+`HasilBukti` (`hasilBuktiSchema`):
+
+| Field | Tipe | Aturan |
+|---|---|---|
+| `perbaikanTerlihat` | `boolean` | Kerusakan di foto sebelum tampak sudah diperbaiki di foto sesudah |
+| `keyakinan` | `number` | 0 sampai 1 |
+| `indikasiEditan` | `boolean` | Foto sesudah tampak memotret layar, tangkapan layar, editan, atau buatan AI |
+| `jenisIndikasi` | `"tidak_ada" \| "foto_layar" \| "tangkapan_layar" \| "editan" \| "buatan_ai"` | `tidak_ada` bila dan hanya bila `indikasiEditan = false` |
+| `catatan` | `string` | 1 sampai 200 karakter |
+
+```json
+{ "status": "ok", "hasil": { "perbaikanTerlihat": true, "keyakinan": 0.9, "indikasiEditan": false, "jenisIndikasi": "tidak_ada", "catatan": "Lubang sudah ditambal rata." } }
+```
+
+Timeout 20 detik (dihitung `error`). Kegagalan dicatat satu kali dengan `console.warn` tanpa isi foto. Model dari `GEMINI_MODEL`.
+
 ## Laporan (DAL)
 
 Status: **Tersedia** (`@/server/dal/laporan`, `@/server/dal/pengaturan`). **Server-only.** Untuk Server Component (dipanggil frontend lewat `requireRole` + `<Suspense>`): `listLaporanSaya`, `getTimelineAduan`, `listAduanDekat`. Fungsi lain (`buatLaporanBaru`, `dukungAduan`, `hitungLaporanSejak`, `listLaporanMenungguAi`, `jadikanAduanDariLaporan`, `tolakLaporanMenungguAi`, `catatPercobaanAiGagal`, `denganKunciCronAi`) internal: dipanggil oleh action `kirimLaporan` (lewat `prosesKirimLaporan`) dan cron, yang juga memanggil `revalidateTag("aduan-publik", "max")` setelah aduan dibuat atau skornya berubah.
