@@ -13,6 +13,7 @@ import {
   ubahStatusAduan,
 } from "@/server/dal/aduan";
 import { type LangkahTimeline, getTimelineAduan, hitungUlangSkor } from "@/server/dal/laporan";
+import { hariIniJakarta, tambahHari } from "@/lib/tanggal";
 import { bacaPengaturan } from "@/server/dal/pengaturan";
 import { urlFotoLaporan } from "@/server/foto";
 
@@ -273,16 +274,6 @@ export async function getDetailAduan(
 
 function pastikanAdmin(sesi: SesiPengguna): void {
   if (sesi.role !== "admin") throw new AksesDitolakError();
-}
-
-function hariIniJakarta(): string {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta" }).format(new Date());
-}
-
-function tambahHari(iso: string, n: number): string {
-  const d = new Date(`${iso}T00:00:00Z`);
-  d.setUTCDate(d.getUTCDate() + n);
-  return d.toISOString().slice(0, 10);
 }
 
 export type HasilDalAdmin = { ok: true } | { ok: false; pesan: string };

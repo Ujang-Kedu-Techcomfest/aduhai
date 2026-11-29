@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { skemaAbaikanDuplikat, skemaDisposisi, skemaGabung, skemaKoreksi, skemaTolak } from "@/server/skema-aksi";
+import {
+  skemaAbaikanDuplikat,
+  skemaDisposisi,
+  skemaGabung,
+  skemaGantiPetugas,
+  skemaKembalikan,
+  skemaKoreksi,
+  skemaTerimaTugaskan,
+  skemaTolak,
+} from "@/server/skema-aksi";
 
 const UUID = "5b1c0a3e-1d2f-4b6a-8c9d-0e1f2a3b4c5d";
 const pesan = (r: { success: boolean; error?: { issues: { message: string }[] } }) =>
@@ -80,5 +89,21 @@ describe("skemaAbaikanDuplikat", () => {
   it("menerima uuid, menolak selain itu", () => {
     expect(skemaAbaikanDuplikat.safeParse({ kandidatId: UUID }).success).toBe(true);
     expect(pesan(skemaAbaikanDuplikat.safeParse({ kandidatId: "x" }))).toBe("Kandidat tidak valid.");
+  });
+});
+
+describe("skema operator", () => {
+  it("skemaTerimaTugaskan: uuid wajib", () => {
+    expect(skemaTerimaTugaskan.safeParse({ aduanId: UUID, petugasId: UUID }).success).toBe(true);
+    expect(pesan(skemaTerimaTugaskan.safeParse({ aduanId: "x", petugasId: UUID }))).toBe("Aduan tidak valid.");
+    expect(pesan(skemaTerimaTugaskan.safeParse({ aduanId: UUID, petugasId: "x" }))).toBe("Petugas tidak valid.");
+    expect(skemaGantiPetugas.safeParse({ aduanId: UUID, petugasId: UUID }).success).toBe(true);
+  });
+  it("skemaKembalikan: alasan 5-500 (trim), saran opsional uuid", () => {
+    expect(skemaKembalikan.safeParse({ aduanId: UUID, alasan: "  bukan wewenang  " }).success).toBe(true);
+    expect(pesan(skemaKembalikan.safeParse({ aduanId: UUID, alasan: "  abc " }))).toBe("Alasan pengembalian 5–500 karakter.");
+    expect(pesan(skemaKembalikan.safeParse({ aduanId: UUID, alasan: "a".repeat(501) }))).toBe("Alasan pengembalian 5–500 karakter.");
+    expect(skemaKembalikan.safeParse({ aduanId: UUID, alasan: "a".repeat(500), saranOpdId: UUID }).success).toBe(true);
+    expect(pesan(skemaKembalikan.safeParse({ aduanId: UUID, alasan: "bukan wewenang", saranOpdId: "x" }))).toBe("OPD saran tidak valid.");
   });
 });

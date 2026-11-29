@@ -57,3 +57,20 @@ export const skemaAbaikanDuplikat = z.object({
 export type InputDisposisi = z.infer<typeof skemaDisposisi>;
 export type InputTolak = z.infer<typeof skemaTolak>;
 export type InputKoreksi = z.infer<typeof skemaKoreksi>;
+
+export const skemaTerimaTugaskan = z.object({
+  aduanId,
+  petugasId: z.string().uuid("Petugas tidak valid."),
+});
+
+export const skemaKembalikan = z.object({
+  aduanId,
+  alasan: z
+    .string()
+    .trim()
+    .min(5, "Alasan pengembalian 5–500 karakter.")
+    .max(500, "Alasan pengembalian 5–500 karakter."),
+  saranOpdId: z.string().uuid("OPD saran tidak valid.").optional(),
+});
+
+export const skemaGantiPetugas = skemaTerimaTugaskan;

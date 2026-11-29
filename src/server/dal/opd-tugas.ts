@@ -1,0 +1,217 @@
+import "server-only";
+import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
+import { db } from "@/db";
+import { aduan, kategori, kecamatan, opd, profil } from "@/db/schema";
+import type { StatusAduan } from "@/domain/status";
+import { hariIniJakarta, selisihHari } from "@/lib/tanggal";
+import type { SesiPengguna } from "@/server/auth";
+import { type AduanRingkas, AksesDitolakError, cakupan, ubahStatusAduan } from "@/server/dal/aduan";
+
+export type HasilTugas = { ok: true } | { ok: false; pesan: string };
+
+const PESAN_PETUGAS = "Petugas tidak valid untuk OPD ini.";
+const PESAN_GANTI = "Petugas hanya dapat diganti saat aduan sedang dikerjakan.";
+
+export type KelompokTugasAktif = "dikerjakan" | "menunggu_cek" | "selesai";
+
+const KELOMPOK: Record<KelompokTugasAktif, StatusAduan[]> = {
+  dikerjakan: ["dikerjakan", "foto_ulang", "dibuka_kembali"],
+  menunggu_cek: ["menunggu_cek_bukti", "perlu_tinjau_bukti"],
+  selesai: ["selesai", "selesai_terverifikasi"],
+};
+const STATUS_AKTIF_PETUGAS: StatusAduan[] = [...KELOMPOK.dikerjakan, ...KELOMPOK.menunggu_cek];
+const STATUS_GANTI: StatusAduan[] = KELOMPOK.dikerjakan;
+const LIMIT = 200;
+
+export type TugasMasuk = AduanRingkas & { targetSelesai: string | null; catatanDisposisi: string | null };
+export type TugasAktif = AduanRingkas & {
+  petugasNama: string | null;
+  targetSelesai: string | null;
+  /** Hari sampai target (Asia/Jakarta); negatif = sudah lewat; `null` tanpa target. */
+  sisaHari: number | null;
+};
+
+/** Daftar tugas hanya untuk admin (semua OPD) dan operator (OPD sesi, fail-closed). */
+function bolehBaca(sesi: SesiPengguna): boolean {
+  return sesi.role === "admin" || sesi.role === "operator";
+}
+
+/** Penugasan hanya operator dengan OPD; selain itu `AksesDitolakError`. */
+function pastikanOperator(sesi: SesiPengguna): string {
+  if (sesi.role !== "operator" || !sesi.opdId) throw new AksesDitolakError();
+  return sesi.opdId;
+}
+
+const kolom = {
+  id: aduan.id,
+  kode: aduan.kode,
+  status: aduan.status,
+  kategoriNama: kategori.nama,
+  alamat: aduan.alamat,
+  skorPrioritas: aduan.skorPrioritas,
+  opdId: aduan.opdId,
+  petugasId: aduan.petugasId,
+  dibuatPada: aduan.dibuatPada,
+  targetSelesai: aduan.targetSelesai,
+};
+
+/** Aduan `didisposisikan` milik OPD sesi (admin: semua), skor tertinggi dulu. */
+export async function listTugasMasuk(sesi: SesiPengguna): Promise<TugasMasuk[]> {
+  if (!bolehBaca(sesi)) return [];
+  const baris = await db
+    .select({
+      ...kolom,
+      catatanDisposisi: sql<string | null>`(
+        select r.catatan from riwayat_status r
+        where r.aduan_id = "aduan"."id" and r.ke = 'didisposisikan'
+        order by r.dibuat_pada desc, r.id desc limit 1)`,
+    })
+    .from(aduan)
+    .innerJoin(kategori, eq(kategori.id, aduan.kategoriId))
+    .where(and(eq(aduan.status, "didisposisikan"), cakupan(sesi)))
+    .orderBy(desc(aduan.skorPrioritas), asc(aduan.dibuatPada))
+    .limit(LIMIT);
+  return baris;
+}
+
+/** Aduan OPD sesi yang sudah diterima (dikerjakan sampai selesai), dengan `sisaHari`. */
+export async function listTugasAktif(
+  sesi: SesiPengguna,
+  filter: { status?: KelompokTugasAktif } = {},
+): Promise<TugasAktif[]> {
+  if (!bolehBaca(sesi)) return [];
+  const status = filter.status
+    ? KELOMPOK[filter.status]
+    : [...KELOMPOK.dikerjakan, ...KELOMPOK.menunggu_cek, ...KELOMPOK.selesai];
+  const baris = await db
+    .select({ ...kolom, petugasNama: profil.nama })
+    .from(aduan)
+    .innerJoin(kategori, eq(kategori.id, aduan.kategoriId))
+    .leftJoin(profil, eq(profil.id, aduan.petugasId))
+    .where(and(inArray(aduan.status, status), cakupan(sesi)))
+    .orderBy(asc(aduan.targetSelesai), desc(aduan.skorPrioritas))
+    .limit(LIMIT);
+  const hari = hariIniJakarta();
+  return baris.map((b) => ({
+    ...b,
+    sisaHari: b.targetSelesai ? selisihHari(b.targetSelesai, hari) : null,
+  }));
+}
+
+export type PetugasUntukPenugasan = {
+  id: string;
+  nama: string;
+  kecamatanNama: string | null;
+  /** Jumlah aduan yang sedang ditangani (dikerjakan, foto ulang, dibuka kembali, menunggu cek bukti). */
+  tugasAktif: number;
+  /** Kecamatan petugas sama dengan kecamatan aduan. */
+  disarankan: boolean;
+};
+
+/** Petugas aktif OPD aduan (dalam cakupan sesi): disarankan dulu, lalu tugas paling sedikit. */
+export async function listPetugasUntukPenugasan(
+  sesi: SesiPengguna,
+  aduanId: string,
+): Promise<PetugasUntukPenugasan[]> {
+  if (!bolehBaca(sesi)) return [];
+  const [a] = await db
+    .select({ opdId: aduan.opdId, kecamatanId: aduan.kecamatanId })
+    .from(aduan)
+    .where(and(eq(aduan.id, aduanId), cakupan(sesi)));
+  if (!a?.opdId) return [];
+  const baris = await db
+    .select({
+      id: profil.id,
+      nama: profil.nama,
+      kecamatanId: profil.kecamatanId,
+      kecamatanNama: kecamatan.nama,
+      tugasAktif: sql<number>`(
+        select count(*)::int from aduan t
+        where t.petugas_id = "profil"."id"
+          and t.status::text in (${sql.join(STATUS_AKTIF_PETUGAS.map((s) => sql`${s}`), sql`, `)}))`,
+    })
+    .from(profil)
+    .leftJoin(kecamatan, eq(kecamatan.id, profil.kecamatanId))
+    .where(and(eq(profil.role, "petugas"), eq(profil.aktif, true), eq(profil.opdId, a.opdId)));
+  return baris
+    .map((b) => ({
+      id: b.id,
+      nama: b.nama,
+      kecamatanNama: b.kecamatanNama,
+      tugasAktif: Number(b.tugasAktif),
+      disarankan: !!a.kecamatanId && b.kecamatanId === a.kecamatanId,
+    }))
+    .sort((x, y) => Number(y.disarankan) - Number(x.disarankan) || x.tugasAktif - y.tugasAktif || x.nama.localeCompare(y.nama));
+}
+
+class PetugasTidakValidError extends Error {}
+
+/** Petugas harus ada, role petugas, aktif, dan di OPD yang sama. Baris dikunci (`for share`) hingga transaksi selesai. */
+async function pastikanPetugasValid(tx: Parameters<Parameters<typeof db.transaction>[0]>[0], petugasId: string, opdId: string) {
+  const [p] = await tx
+    .select({ id: profil.id })
+    .from(profil)
+    .where(and(eq(profil.id, petugasId), eq(profil.role, "petugas"), eq(profil.aktif, true), eq(profil.opdId, opdId)))
+    .for("share");
+  if (!p) throw new PetugasTidakValidError();
+}
+
+/**
+ * Terima tugas dan tetapkan petugas: `didisposisikan` menjadi `dikerjakan`.
+ * Cakupan operator ditegakkan `ubahStatusAduan` (`AksesDitolakError`); validasi petugas berjalan
+ * di transaksi yang sama (`efek`), jadi petugas yang nonaktif/di OPD lain membatalkan seluruh perubahan.
+ */
+export async function terimaDanTugaskan(sesi: SesiPengguna, aduanId: string, petugasId: string): Promise<HasilTugas> {
+  const opdId = pastikanOperator(sesi);
+  try {
+    await ubahStatusAduan({ sesi }, aduanId, "dikerjakan", undefined, { petugasId }, (tx) =>
+      pastikanPetugasValid(tx, petugasId, opdId),
+    );
+  } catch (e) {
+    if (e instanceof PetugasTidakValidError) return { ok: false, pesan: PESAN_PETUGAS };
+    throw e;
+  }
+  return { ok: true };
+}
+
+/**
+ * Kembalikan disposisi ke admin: `didisposisikan` menjadi `menunggu_verifikasi`, `opd_id` dan
+ * `target_selesai` dikosongkan. Catatan riwayat = alasan (+ ` Saran OPD: {nama}`).
+ */
+export async function kembalikanDisposisi(
+  sesi: SesiPengguna,
+  aduanId: string,
+  input: { alasan: string; saranOpdId?: string },
+): Promise<HasilTugas> {
+  pastikanOperator(sesi);
+  let catatan = input.alasan.trim();
+  if (input.saranOpdId) {
+    const [o] = await db.select({ nama: opd.nama }).from(opd).where(eq(opd.id, input.saranOpdId));
+    if (!o) return { ok: false, pesan: "OPD saran tidak ditemukan." };
+    if (catatan) catatan = `${catatan} Saran OPD: ${o.nama}`;
+  }
+  await ubahStatusAduan({ sesi }, aduanId, "menunggu_verifikasi", catatan, { opdId: null, targetSelesai: null });
+  return { ok: true };
+}
+
+/** Ganti petugas saat `dikerjakan|foto_ulang|dibuka_kembali` (tanpa perubahan status, tanpa riwayat). */
+export async function gantiPetugas(sesi: SesiPengguna, aduanId: string, petugasIdBaru: string): Promise<HasilTugas> {
+  const opdId = pastikanOperator(sesi);
+  return db.transaction(async (tx): Promise<HasilTugas> => {
+    const [a] = await tx
+      .select({ status: aduan.status, opdId: aduan.opdId })
+      .from(aduan)
+      .where(eq(aduan.id, aduanId))
+      .for("update");
+    if (!a || a.opdId !== opdId) throw new AksesDitolakError();
+    if (!STATUS_GANTI.includes(a.status)) return { ok: false, pesan: PESAN_GANTI };
+    try {
+      await pastikanPetugasValid(tx, petugasIdBaru, opdId);
+    } catch (e) {
+      if (e instanceof PetugasTidakValidError) return { ok: false, pesan: PESAN_PETUGAS };
+      throw e;
+    }
+    await tx.update(aduan).set({ petugasId: petugasIdBaru, diperbaruiPada: new Date() }).where(eq(aduan.id, aduanId));
+    return { ok: true };
+  });
+}

@@ -947,6 +947,63 @@ export function AksiVerifikasi({ aduanId, opdId }: { aduanId: string; opdId: str
 
 Fungsi DAL (`disposisikanAduan(sesi, aduanId, input)`, `tolakAduan(sesi, aduanId, alasan)`, `koreksiAduan(sesi, aduanId, input)`) mengembalikan `{ ok: true } | { ok: false, pesan }` untuk pelanggaran aturan bisnis dan melempar `AksesDitolakError` untuk non-admin. `tolakAduan` memakai parameter `efek` dari `ubahStatusAduan` agar update laporan satu transaksi.
 
+## Operator OPD: tugas
+
+Lokasi: DAL di `src/server/dal/opd-tugas.ts`, server action di `src/app/opd/actions.ts` (`"use server"`), skema zod di `src/server/skema-aksi.ts` (`skemaTerimaTugaskan`, `skemaKembalikan`, `skemaGantiPetugas`), tanggal di `src/lib/tanggal.ts` (`hariIniJakarta`, `tambahHari`, `selisihHari`). Cakupan: operator hanya aduan dan petugas OPD-nya (`sesi.opdId`); fungsi daftar juga boleh dibaca admin (semua OPD); role lain mendapat `[]`.
+
+### Daftar (DAL, dibaca dari server component)
+
+`listTugasMasuk(sesi)`: aduan `didisposisikan`, skor tertinggi dulu (maks 200).
+
+```json
+{ "id": "…", "kode": "ADH-000123", "status": "didisposisikan", "kategoriNama": "Jalan & Jembatan",
+  "alamat": "Jl. Pandanaran", "skorPrioritas": 82, "opdId": "…", "petugasId": null,
+  "dibuatPada": "2026-11-29T03:00:00.000Z", "targetSelesai": "2026-12-04",
+  "catatanDisposisi": "Mohon segera" }
+```
+
+`catatanDisposisi` = catatan riwayat terakhir dengan `ke = didisposisikan` (`null` bila kosong).
+
+`listTugasAktif(sesi, { status? })`: `status` = `"dikerjakan"` (`dikerjakan`, `foto_ulang`, `dibuka_kembali`) | `"menunggu_cek"` (`menunggu_cek_bukti`, `perlu_tinjau_bukti`) | `"selesai"` (`selesai`, `selesai_terverifikasi`); tanpa filter = ketiganya. Urut target selesai terdekat.
+
+```json
+{ "id": "…", "kode": "ADH-000120", "status": "foto_ulang", "kategoriNama": "Drainase",
+  "alamat": null, "skorPrioritas": 55, "opdId": "…", "petugasId": "…", "dibuatPada": "…",
+  "petugasNama": "Slamet Riyadi", "targetSelesai": "2026-11-26", "sisaHari": -3 }
+```
+
+`sisaHari` = `targetSelesai` dikurangi hari ini (Asia/Jakarta); negatif = lewat target; `null` bila tanpa target.
+
+`listPetugasUntukPenugasan(sesi, aduanId)`: petugas aktif di OPD aduan (aduan harus dalam cakupan sesi, kalau tidak `[]`). Urut: `disarankan` dulu, lalu `tugasAktif` paling sedikit.
+
+```json
+{ "id": "…", "nama": "Slamet Riyadi", "kecamatanNama": "Semarang Tengah", "tugasAktif": 2, "disarankan": true }
+```
+
+`tugasAktif` = aduan petugas berstatus dikerjakan/foto ulang/dibuka kembali/menunggu cek bukti; `disarankan` = kecamatan petugas sama dengan kecamatan aduan.
+
+### Aksi (hanya operator)
+
+Action memanggil `requireRole("operator")`; input objek biasa; hasil `HasilAksi` (`{ ok: true }` atau `{ ok: false, pesan }`). Saat sukses memanggil `revalidateTag("aduan-publik", "max")`. DAL melempar `AksesDitolakError` bila bukan operator OPD tersebut; lewat action menjadi pesan `Aduan tidak ditemukan atau bukan wewenang Anda.`
+
+`terimaTugaskan({ aduanId, petugasId })`: `didisposisikan` menjadi `dikerjakan`, `petugas_id` terisi (satu transaksi lewat `ubahStatusAduan`). Petugas harus ada, role petugas, aktif, dan `opd_id` = OPD operator; dicek dalam transaksi yang sama (baris petugas dikunci `for share`), gagal = tidak ada perubahan.
+
+`kembalikan({ aduanId, alasan, saranOpdId? })`: `alasan` 5-500 karakter (di-trim); `saranOpdId` uuid opsional. `didisposisikan` menjadi `menunggu_verifikasi`, `opd_id` dan `target_selesai` dikosongkan; catatan riwayat = `alasan` (+ ` Saran OPD: {nama OPD}`).
+
+`gantiPetugasAksi({ aduanId, petugasId })`: hanya saat `dikerjakan`, `foto_ulang`, atau `dibuka_kembali`; validasi petugas sama seperti di atas. Hanya `petugas_id` berubah (status tetap, tanpa baris riwayat). Aduan dikunci `for update` selama pengecekan.
+
+Pesan `{ ok: false }`: `Aduan tidak valid.` | `Petugas tidak valid.` | `Alasan pengembalian 5–500 karakter.` | `OPD saran tidak valid.` | `Petugas tidak valid untuk OPD ini.` | `OPD saran tidak ditemukan.` | `Petugas hanya dapat diganti saat aduan sedang dikerjakan.` | `Aksi ini tidak dapat dilakukan pada status aduan saat ini.` | `Aduan tidak ditemukan atau bukan wewenang Anda.`
+
+```tsx
+const tugas = await listTugasMasuk(sesi);
+const petugas = await listPetugasUntukPenugasan(sesi, tugas[0].id);
+
+const h = await terimaTugaskan({ aduanId, petugasId: petugas[0].id });
+if (!h.ok) setPesan(h.pesan);
+await kembalikan({ aduanId, alasan: "Bukan wewenang DPU", saranOpdId });
+await gantiPetugasAksi({ aduanId, petugasId: petugasBaru });
+```
+
 ## Domain
 
 Status: **Tersedia** (`@/domain/*`). Semua fungsi di bagian ini murni, tanpa akses database, sehingga aman dipakai di komponen client.
@@ -999,7 +1056,7 @@ Fungsi berikut belum dibuat. Kontraknya ditulis di sini saat sub-rencananya dike
 
 | Fitur | Sub-rencana |
 |---|---|
-| Admin: gabung duplikat, disposisi. Operator: terima & tugaskan, kembalikan, tim petugas, perpanjangan | 03 |
+| Operator: tim petugas, perpanjangan | 03 |
 | Petugas: daftar dan peta tugas, unggah bukti, hasil cek | 04 |
 | Tanggapan warga, buka kembali otomatis, verifikasi bukti, keberatan, banding | 05 |
 | Peta publik, detail publik, statistik, titik rawan, papan transparansi, kinerja OPD | 06 |
