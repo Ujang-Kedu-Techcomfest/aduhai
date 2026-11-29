@@ -56,6 +56,7 @@ function adaKandidatTerbuka(): SQL<boolean> {
     select 1 from kandidat_duplikat kd
     join aduan m on m.id = kd.aduan_mirip_id
     where kd.aduan_id = "aduan"."id" and kd.status = 'terbuka'
+      and "aduan"."status"::text not in (${nonaktifSql()})
       and m.status::text not in (${nonaktifSql()}))`;
 }
 
@@ -205,7 +206,7 @@ export async function getDetailAduan(
       .orderBy(asc(opd.nama)),
   ]);
   const kandidat =
-    sesi.role === "admin"
+    sesi.role === "admin" && !(STATUS_NONAKTIF as readonly string[]).includes(a.status)
       ? await db
           .select({
             id: kandidatDuplikat.id,

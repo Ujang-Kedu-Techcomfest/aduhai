@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, count, desc, eq, gte, inArray, sql } from "drizzle-orm";
+import { and, asc, count, countDistinct, desc, eq, gte, inArray, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { aduan, kategori, laporan, profil, riwayatStatus } from "@/db/schema";
 import type { KodeKategori } from "@/domain/kategori";
@@ -70,7 +70,7 @@ export async function hitungUlangSkor(
     .where(eq(aduan.id, aduanId));
   if (!a) throw new Error(`Aduan tidak ditemukan: ${aduanId}`);
   const [{ n }] = await tx
-    .select({ n: count() })
+    .select({ n: countDistinct(laporan.pelaporId) })
     .from(laporan)
     .where(eq(laporan.aduanId, aduanId));
   const skor = hitungSkorPrioritas(

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { skemaDisposisi, skemaKoreksi, skemaTolak } from "@/server/skema-aksi";
+import { skemaAbaikanDuplikat, skemaDisposisi, skemaGabung, skemaKoreksi, skemaTolak } from "@/server/skema-aksi";
 
 const UUID = "5b1c0a3e-1d2f-4b6a-8c9d-0e1f2a3b4c5d";
 const pesan = (r: { success: boolean; error?: { issues: { message: string }[] } }) =>
@@ -54,5 +54,31 @@ describe("skemaKoreksi", () => {
     expect(pesan(skemaKoreksi.safeParse({ aduanId: UUID, keparahan: 6 }))).toBe("Keparahan harus 1–5.");
     expect(pesan(skemaKoreksi.safeParse({ aduanId: UUID, keparahan: 2.5 }))).toBe("Keparahan harus 1–5.");
     expect(pesan(skemaKoreksi.safeParse({ aduanId: UUID }))).toBe("Isi kategori atau keparahan yang dikoreksi.");
+  });
+});
+
+describe("skemaGabung", () => {
+  const U2 = "6c2d1b4f-2e30-4c7b-9dae-1f2a3b4c5d6e";
+  it("menerima uuid dan catatan opsional, catatan di-trim", () => {
+    const r = skemaGabung.safeParse({ sumberId: UUID, tujuanId: U2, catatan: "  sama  " });
+    expect(r.success && r.data.catatan).toBe("sama");
+    expect(skemaGabung.safeParse({ sumberId: UUID, tujuanId: U2 }).success).toBe(true);
+  });
+  it("menolak id bukan uuid", () => {
+    expect(pesan(skemaGabung.safeParse({ sumberId: "x", tujuanId: U2 }))).toBe("Aduan tidak valid.");
+    expect(pesan(skemaGabung.safeParse({ sumberId: UUID, tujuanId: "x" }))).toBe("Aduan tidak valid.");
+  });
+  it("menolak catatan lebih dari 500 karakter", () => {
+    expect(pesan(skemaGabung.safeParse({ sumberId: UUID, tujuanId: U2, catatan: "a".repeat(501) }))).toBe(
+      "Catatan maksimal 500 karakter.",
+    );
+    expect(skemaGabung.safeParse({ sumberId: UUID, tujuanId: U2, catatan: "a".repeat(500) }).success).toBe(true);
+  });
+});
+
+describe("skemaAbaikanDuplikat", () => {
+  it("menerima uuid, menolak selain itu", () => {
+    expect(skemaAbaikanDuplikat.safeParse({ kandidatId: UUID }).success).toBe(true);
+    expect(pesan(skemaAbaikanDuplikat.safeParse({ kandidatId: "x" }))).toBe("Kandidat tidak valid.");
   });
 });

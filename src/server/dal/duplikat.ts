@@ -8,6 +8,7 @@ import { TransisiTidakSahError } from "@/domain/status";
 import type { SesiPengguna } from "@/server/auth";
 import { AksesDitolakError, STATUS_NONAKTIF, ubahStatusAduan } from "@/server/dal/aduan";
 import { hitungUlangSkor } from "@/server/dal/laporan";
+import { PESAN_SEDANG_DIUBAH, adalahKonflikKunci } from "@/server/konflik-kunci";
 
 /** Ambang keyakinan AI "sama" untuk dicatat sebagai kandidat duplikat. */
 export const AMBANG_KANDIDAT_DUPLIKAT = 0.7;
@@ -216,6 +217,16 @@ export async function gabungkanAduan(
               ),
             ),
           );
+        // Kandidat terbuka lain yang menunjuk sumber dialihkan ke tujuan (lewati pasangan diri sendiri
+        // dan pasangan yang sudah ada), agar penandanya tetap berlaku terhadap aduan hasil gabungan.
+        await tx.execute(sql`
+          update kandidat_duplikat k set aduan_mirip_id = ${tujuanId}
+          where k.status = 'terbuka' and k.aduan_mirip_id = ${sumberId} and k.aduan_id <> ${tujuanId}
+            and not exists (select 1 from kandidat_duplikat x where x.aduan_id = k.aduan_id and x.aduan_mirip_id = ${tujuanId})`);
+        await tx.execute(sql`
+          update kandidat_duplikat k set aduan_id = ${tujuanId}
+          where k.status = 'terbuka' and k.aduan_id = ${sumberId} and k.aduan_mirip_id <> ${tujuanId}
+            and not exists (select 1 from kandidat_duplikat x where x.aduan_id = ${tujuanId} and x.aduan_mirip_id = k.aduan_mirip_id)`);
         await hitungUlangSkor(tx, tujuanId);
       },
     );
@@ -223,6 +234,7 @@ export async function gabungkanAduan(
     if (e instanceof TujuanDitutupError) return { ok: false, pesan: PESAN_TUJUAN_DITUTUP };
     if (e instanceof TujuanTidakAdaError) return { ok: false, pesan: "Aduan tujuan tidak ditemukan." };
     if (e instanceof TransisiTidakSahError) return { ok: false, pesan: PESAN_SUMBER };
+    if (adalahKonflikKunci(e)) return { ok: false, pesan: PESAN_SEDANG_DIUBAH };
     throw e;
   }
   return { ok: true, kodeTujuan, jumlahLaporanDipindah: dipindah };
