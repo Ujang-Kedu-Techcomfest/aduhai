@@ -1,11 +1,14 @@
 "use server";
 
+import { revalidateTag } from "next/cache";
 import { headers } from "next/headers";
 import { adalahPerangkatMobile } from "@/lib/perangkat";
 import { requireRole } from "@/server/auth";
 import { type HasilAksi, jalankanAksi } from "@/server/aksi";
 import { mulaiKerjakan } from "@/server/dal/petugas";
-import { type HasilCekAwal, cekAwalBukti } from "@/server/bukti/kirim";
+import { bandingkanBukti } from "@/server/ai/bandingkan-bukti";
+import { type HasilCekAwal, type HasilKirimBukti, cekAwalBukti, prosesKirimBukti } from "@/server/bukti/kirim";
+import { hapusFoto, simpanFoto, unduhFoto } from "@/server/foto";
 import { skemaCekAwalBukti, skemaMulaiKerjakan } from "@/server/skema-aksi";
 
 /** Catat mulai kerja. Tidak mengubah field publik, jadi tanpa `revalidateTag`. */
@@ -38,5 +41,40 @@ export async function cekAwalBuktiAksi(formData: FormData): Promise<HasilCekAwal
     cekAwalBukti(sesi, { ...p.data, foto: foto instanceof File ? foto : null, mobile }),
   );
   if (!h.ok) return h;
+  return h.data;
+}
+
+/**
+ * Kirim bukti perbaikan (foto kamera HP). Validasi field ada di inti (`prosesKirimBukti`) agar
+ * anti-spam diperiksa lebih dulu. Setiap kiriman sukses mengubah status aduan (paling tidak ke
+ * `menunggu_cek_bukti`, yang tampil di data publik), jadi `revalidateTag("aduan-publik")`.
+ */
+export async function kirimBuktiAksi(formData: FormData): Promise<HasilKirimBukti> {
+  const sesi = await requireRole("petugas");
+  const foto = formData.get("foto");
+  const catatan = formData.get("catatan");
+  const mobile = adalahPerangkatMobile(await headers());
+  const h = await jalankanAksi(() =>
+    prosesKirimBukti(
+      sesi,
+      {
+        aduanId: String(formData.get("aduanId") ?? ""),
+        foto: foto instanceof File ? foto : null,
+        lat: angka(formData.get("lat")),
+        lng: angka(formData.get("lng")),
+        akurasiM: angka(formData.get("akurasiM")),
+        catatan: typeof catatan === "string" ? catatan : undefined,
+        mobile,
+      },
+      {
+        bandingkan: (sebelum, sesudah) => bandingkanBukti(sebelum, sesudah),
+        simpanFoto: (f) => simpanFoto("bukti", f),
+        hapusFoto: (path) => hapusFoto("bukti", path),
+        unduhFotoSebelum: (path) => unduhFoto("laporan", path),
+      },
+    ),
+  );
+  if (!h.ok) return h;
+  if (h.data.ok) revalidateTag("aduan-publik", "max");
   return h.data;
 }

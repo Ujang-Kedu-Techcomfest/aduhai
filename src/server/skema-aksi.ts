@@ -109,6 +109,15 @@ export const skemaCekAwalBukti = z.object({
   akurasiM: z.number({ message: "Akurasi GPS tidak valid." }).min(0, "Akurasi GPS tidak valid."),
 });
 
+export const skemaKirimBukti = skemaCekAwalBukti.extend({
+  catatan: z
+    .string({ message: "Catatan tidak valid." })
+    .trim()
+    .max(500, "Catatan maksimal 500 karakter.")
+    .optional()
+    .transform((v) => (v ? v : undefined)),
+});
+
 const namaPetugas = z.string().trim().min(2, "Nama 2–80 karakter.").max(80, "Nama 2–80 karakter.");
 const petugasId = z.string().uuid("Petugas tidak valid.");
 const kecamatanId = z.string().uuid("Kecamatan tidak valid.");

@@ -9,6 +9,7 @@ import {
   skemaGantiPetugas,
   skemaMulaiKerjakan,
   skemaCekAwalBukti,
+  skemaKirimBukti,
   skemaKembalikan,
   skemaKoreksi,
   skemaAturAktifOpd,
@@ -240,5 +241,21 @@ describe("skemaCekAwalBukti", () => {
     expect(pesan(skemaCekAwalBukti.safeParse({ ...ok, lng: 180.1 }))).toBe("Lokasi GPS tidak valid.");
     expect(pesan(skemaCekAwalBukti.safeParse({ ...ok, akurasiM: -1 }))).toBe("Akurasi GPS tidak valid.");
     expect(pesan(skemaCekAwalBukti.safeParse({ ...ok, akurasiM: Number.NaN }))).toBe("Akurasi GPS tidak valid.");
+  });
+});
+
+describe("skemaKirimBukti", () => {
+  const ok = { aduanId: UUID, lat: -7.6, lng: 110.6, akurasiM: 8 };
+  it("catatan opsional, dipangkas, kosong jadi undefined, maksimal 500", () => {
+    expect(skemaKirimBukti.safeParse(ok).success).toBe(true);
+    expect(skemaKirimBukti.parse({ ...ok, catatan: "  Sudah ditambal  " }).catatan).toBe("Sudah ditambal");
+    expect(skemaKirimBukti.parse({ ...ok, catatan: "   " }).catatan).toBeUndefined();
+    expect(skemaKirimBukti.safeParse({ ...ok, catatan: "a".repeat(500) }).success).toBe(true);
+    expect(pesan(skemaKirimBukti.safeParse({ ...ok, catatan: "a".repeat(501) }))).toBe("Catatan maksimal 500 karakter.");
+  });
+  it("field lain memakai pesan cek awal", () => {
+    expect(pesan(skemaKirimBukti.safeParse({ ...ok, aduanId: "x" }))).toBe("Aduan tidak valid.");
+    expect(pesan(skemaKirimBukti.safeParse({ ...ok, lat: 91 }))).toBe("Lokasi GPS tidak valid.");
+    expect(pesan(skemaKirimBukti.safeParse({ ...ok, akurasiM: -1 }))).toBe("Akurasi GPS tidak valid.");
   });
 });

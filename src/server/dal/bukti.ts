@@ -1,7 +1,13 @@
 import "server-only";
-import { sql } from "drizzle-orm";
+import { and, asc, count, eq, gte, sql } from "drizzle-orm";
 import { db } from "@/db";
+import { bukti, laporan, sengketa } from "@/db/schema";
+import { type StatusAduan, TransisiTidakSahError } from "@/domain/status";
+import type { HasilBukti } from "@/server/ai/bandingkan-bukti";
 import type { SesiPengguna } from "@/server/auth";
+import type { CekBukti } from "@/server/bukti/periksa";
+import { ubahStatusAduan } from "@/server/dal/aduan";
+import { bacaPengaturan } from "@/server/dal/pengaturan";
 import { pastikanPetugas } from "@/server/dal/petugas";
 
 export type HasilJarak = { ok: true; jarakM: number } | { ok: false; pesan: string };
@@ -23,4 +29,184 @@ export async function jarakKeAduan(
       and status in ('dikerjakan', 'foto_ulang', 'dibuka_kembali')`);
   if (!r) return { ok: false, pesan: "Tugas ini tidak dapat menerima bukti." };
   return { ok: true, jarakM: Number(r.jarak) };
+}
+
+const STATUS_TERIMA_BUKTI: StatusAduan[] = ["dikerjakan", "foto_ulang", "dibuka_kembali"];
+
+export type HasilAduanBukti =
+  | { ok: true; jarakM: number }
+  | { ok: false; alasan: "akses" | "status" };
+
+/**
+ * Pemeriksaan sebelum kirim bukti: aduan harus milik petugas (`akses`) dengan status
+ * `dikerjakan|foto_ulang|dibuka_kembali` (`status`). Mengembalikan jarak geography (meter)
+ * dari titik aduan ke `titik`. Tidak mengunci; arbiter akhir tetap transisi di `catatBuktiMasuk`.
+ */
+export async function periksaAduanUntukBukti(
+  sesi: SesiPengguna,
+  aduanId: string,
+  titik: { lat: number; lng: number },
+): Promise<HasilAduanBukti> {
+  pastikanPetugas(sesi);
+  const [r] = await db.execute<{ jarak: number; status: StatusAduan }>(sql`
+    select status,
+      ST_Distance(lokasi::geography, ST_SetSRID(ST_MakePoint(${titik.lng}, ${titik.lat}), 4326)::geography)::float8 as jarak
+    from aduan
+    where id = ${aduanId} and petugas_id = ${sesi.id}`);
+  if (!r) return { ok: false, alasan: "akses" };
+  if (!STATUS_TERIMA_BUKTI.includes(r.status)) return { ok: false, alasan: "status" };
+  return { ok: true, jarakM: Number(r.jarak) };
+}
+
+/** Jumlah bukti yang dikirim petugas ini sejak `sejak` (anti-spam). */
+export async function hitungBuktiSejak(sesi: SesiPengguna, sejak: Date): Promise<number> {
+  pastikanPetugas(sesi);
+  const [{ n }] = await db
+    .select({ n: count() })
+    .from(bukti)
+    .where(and(eq(bukti.petugasId, sesi.id), gte(bukti.diambilPada, sejak)));
+  return Number(n);
+}
+
+export type InputBuktiMasuk = {
+  aduanId: string;
+  fotoPath: string;
+  titik: { lat: number; lng: number };
+  jarakM: number;
+  akurasiM: number;
+  catatan: string | null;
+  cek: CekBukti[];
+};
+
+/**
+ * Satu transaksi: `ubahStatusAduan({ sesi }, aduanId, "menunggu_cek_bukti")` (baris aduan dikunci,
+ * cakupan petugas + tabel transisi ditegakkan) lalu insert `bukti` (`keputusan` null,
+ * `diambil_pada` waktu server, `hasil_cek = { cek, ai: null }`). Melempar `TransisiTidakSahError`
+ * bila status sudah berubah (mis. kiriman serempak) atau `AksesDitolakError`. Mengembalikan id bukti.
+ */
+export async function catatBuktiMasuk(sesi: SesiPengguna, input: InputBuktiMasuk): Promise<string> {
+  pastikanPetugas(sesi);
+  let buktiId: string | null = null;
+  await ubahStatusAduan({ sesi }, input.aduanId, "menunggu_cek_bukti", undefined, undefined, async (tx) => {
+    const [b] = await tx
+      .insert(bukti)
+      .values({
+        aduanId: input.aduanId,
+        petugasId: sesi.id,
+        fotoPath: input.fotoPath,
+        lokasi: { x: input.titik.lng, y: input.titik.lat },
+        jarakM: input.jarakM,
+        akurasiM: input.akurasiM,
+        catatan: input.catatan,
+        hasilCek: { cek: input.cek, ai: null },
+      })
+      .returning({ id: bukti.id });
+    buktiId = b.id;
+  });
+  if (!buktiId) throw new Error("bukti tidak tercatat");
+  return buktiId;
+}
+
+/** Path foto laporan utama aduan pemilik bukti (foto "sebelum"); null bila tidak ada. Untuk sistem. */
+export async function pathFotoSebelumBukti(buktiId: string): Promise<string | null> {
+  const [r] = await db
+    .select({ fotoPath: laporan.fotoPath })
+    .from(bukti)
+    .innerJoin(laporan, and(eq(laporan.aduanId, bukti.aduanId), eq(laporan.peran, "utama")))
+    .where(eq(bukti.id, buktiId))
+    .orderBy(asc(laporan.dibuatPada))
+    .limit(1);
+  return r?.fotoPath ?? null;
+}
+
+export type KeputusanAi =
+  | { hasil: HasilBukti }
+  | { tidakTersedia: true }
+  | { tanpaFotoSebelum: true };
+
+export type HasilPutuskan = {
+  /** true bila panggilan ini yang memutuskan. */
+  diputuskan: boolean;
+  /** Keputusan bukti setelah panggilan; null = masih menunggu AI. */
+  keputusan: "lolos" | "perlu_tinjau" | "gagal" | null;
+};
+
+export const ALASAN_TANPA_FOTO_SEBELUM = "Foto sebelum tidak tersedia untuk dibandingkan.";
+
+class SudahDiputuskan extends Error {}
+
+/** Aturan lolos: perbaikan terlihat, keyakinan ≥ ambang, tanpa indikasi editan. */
+export function buktiLolos(h: HasilBukti, ambang: number): boolean {
+  return h.perbaikanTerlihat && h.keyakinan >= ambang && !h.indikasiEditan;
+}
+
+async function keputusanSaatIni(buktiId: string) {
+  const [b] = await db
+    .select({ aduanId: bukti.aduanId, keputusan: bukti.keputusan })
+    .from(bukti)
+    .where(eq(bukti.id, buktiId));
+  if (!b) throw new Error(`Bukti tidak ditemukan: ${buktiId}`);
+  return b;
+}
+
+/**
+ * Satu-satunya fungsi keputusan otomatis bukti (aktor sistem; dipakai kirim bukti dan cron).
+ * Idempoten: bila `keputusan` bukti sudah terisi, tidak mengubah apa pun.
+ * - `hasil` lolos → bukti `lolos`, aduan `menunggu_cek_bukti → selesai`.
+ * - `hasil` ragu/indikasi atau `tanpaFotoSebelum` → bukti `perlu_tinjau`, aduan `→ perlu_tinjau_bukti`,
+ *   insert `sengketa { jenis: bukti_ragu }`.
+ * - `tidakTersedia` → tidak berubah (bukti tetap null, aduan tetap `menunggu_cek_bukti`).
+ * Urutan kunci: baris aduan (di `ubahStatusAduan`) lalu baris bukti, keduanya dalam satu transaksi.
+ */
+export async function putuskanBukti(buktiId: string, k: KeputusanAi): Promise<HasilPutuskan> {
+  const awal = await keputusanSaatIni(buktiId);
+  if (awal.keputusan !== null || "tidakTersedia" in k) return { diputuskan: false, keputusan: awal.keputusan };
+
+  const hasil = "hasil" in k ? k.hasil : null;
+  const { ambangKeyakinanAi } = await bacaPengaturan();
+  const lolos = hasil !== null && buktiLolos(hasil, ambangKeyakinanAi);
+  const keputusan = lolos ? "lolos" : "perlu_tinjau";
+  const alasan =
+    hasil === null
+      ? ALASAN_TANPA_FOTO_SEBELUM
+      : hasil.indikasiEditan
+        ? `Indikasi ${hasil.jenisIndikasi} pada foto bukti.`
+        : hasil.catatan;
+
+  try {
+    await ubahStatusAduan(
+      "sistem",
+      awal.aduanId,
+      lolos ? "selesai" : "perlu_tinjau_bukti",
+      undefined,
+      undefined,
+      async (tx) => {
+        const [b] = await tx
+          .select({ keputusan: bukti.keputusan })
+          .from(bukti)
+          .where(eq(bukti.id, buktiId))
+          .for("update");
+        if (b.keputusan !== null) throw new SudahDiputuskan();
+        await tx
+          .update(bukti)
+          .set({
+            keputusan,
+            hasilCek: sql`coalesce(${bukti.hasilCek}, '{}'::jsonb) || jsonb_build_object('ai', ${JSON.stringify(hasil)}::jsonb)`,
+          })
+          .where(eq(bukti.id, buktiId));
+        if (!lolos) {
+          await tx.insert(sengketa).values({ aduanId: awal.aduanId, jenis: "bukti_ragu", alasan });
+        }
+      },
+    );
+  } catch (e) {
+    // Pemanggil serempak: yang kalah melihat bukti sudah diputuskan (atau aduan sudah keluar dari
+    // menunggu_cek_bukti karena keputusan itu). Selain itu error asli dilempar ulang.
+    if (e instanceof SudahDiputuskan || e instanceof TransisiTidakSahError) {
+      const kini = await keputusanSaatIni(buktiId);
+      if (kini.keputusan !== null) return { diputuskan: false, keputusan: kini.keputusan };
+    }
+    throw e;
+  }
+  return { diputuskan: true, keputusan };
 }

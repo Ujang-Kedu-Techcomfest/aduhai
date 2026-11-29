@@ -1293,7 +1293,7 @@ if (d?.progres.langkah === "diterima") await mulaiKerjakanAksi({ aduanId });
 
 ## Petugas — cek awal bukti
 
-Lokasi: periksa murni di `src/server/bukti/periksa.ts` (`periksaSistemBukti`, `CekBukti`), inti di `src/server/bukti/kirim.ts` (`cekAwalBukti`), jarak di DAL `src/server/dal/bukti.ts` (`jarakKeAduan`), server action `cekAwalBuktiAksi` di `src/app/petugas/actions.ts`, skema zod `skemaCekAwalBukti` di `src/server/skema-aksi.ts`. Pemeriksaan instan di HP sebelum kirim bukti. **Tidak menyimpan apa pun** (tanpa foto di storage, tanpa baris `bukti`, tanpa rate limit, tanpa `revalidateTag`). `kirimBukti` memeriksa ulang semua cek di server, jadi hasil ini hanya panduan tampilan.
+Lokasi: periksa murni di `src/server/bukti/periksa.ts` (`periksaSistemBukti`, `CekBukti`), inti di `src/server/bukti/kirim.ts` (`cekAwalBukti`), jarak di DAL `src/server/dal/bukti.ts` (`jarakKeAduan`), server action `cekAwalBuktiAksi` di `src/app/petugas/actions.ts`, skema zod `skemaCekAwalBukti` di `src/server/skema-aksi.ts`. Pemeriksaan instan di HP sebelum kirim bukti. **Tidak menyimpan apa pun** (tanpa foto di storage, tanpa baris `bukti`, tanpa rate limit, tanpa `revalidateTag`). `kirimBuktiAksi` memeriksa ulang semua cek di server, jadi hasil ini hanya panduan tampilan.
 
 ### `cekAwalBuktiAksi(formData)`
 
@@ -1333,13 +1333,96 @@ const h = await cekAwalBuktiAksi(formData); // aduanId, foto, lat, lng, akurasiM
 //   { kode: "waktu",     lolos: true,  pesan: "14.05 WIB, dicatat server" } ] }
 ```
 
+## Petugas — kirim bukti dan keputusan otomatis
+
+Lokasi: inti `prosesKirimBukti` di `src/server/bukti/kirim.ts`; DAL `periksaAduanUntukBukti`, `hitungBuktiSejak`, `catatBuktiMasuk`, `pathFotoSebelumBukti`, `putuskanBukti`, `buktiLolos` di `src/server/dal/bukti.ts`; server action `kirimBuktiAksi` di `src/app/petugas/actions.ts`; skema zod `skemaKirimBukti` di `src/server/skema-aksi.ts`.
+
+Alur (M04–M10):
+
+1. **M04 Anti-spam**: `count(bukti)` milik petugas dengan `diambil_pada` dalam 60 menit terakhir ≥ 10 → ditolak sebelum langkah lain (validasi pun belum jalan).
+2. **M05 Validasi field** (`skemaKirimBukti`).
+3. **M06 Kepemilikan + status**: aduan harus `petugas_id = sesi.id` dengan status `dikerjakan`, `foto_ulang`, atau `dibuka_kembali`. Jarak geography dihitung sekalian.
+4. **M07 Foto** (`validasiFoto`: JPEG/WebP, maks. 2 MB, dari isi berkas).
+5. **M08 Cek sistem** (`periksaSistemBukti`, sama dengan `cekAwalBukti`): gagal → `{ ok: false, pesan: pesan cek gagal pertama, cek }`, **tanpa menyimpan apa pun** (tanpa foto di storage, tanpa baris `bukti`, tanpa perubahan status).
+6. **M09 Simpan**: foto ke bucket `bukti` (`{yyyy}/{mm}/{uuid}.{ext}`), lalu `catatBuktiMasuk` dalam satu transaksi: `ubahStatusAduan({ sesi }, aduanId, "menunggu_cek_bukti")` (baris aduan dikunci, transisi ditegakkan) + insert `bukti` (`keputusan` null, `jarak_m`, `akurasi_m`, `diambil_pada` waktu server, `catatan`, `hasil_cek = { cek, ai: null }`). Bila transaksi gagal (mis. dua kiriman serempak: yang kalah melihat status sudah `menunggu_cek_bukti`) foto yang baru disimpan **dihapus** dan pesan dikembalikan. Transisi di bawah kunci baris adalah penentu: dari dua kiriman serempak tepat satu yang sukses.
+7. **M10 Keputusan otomatis** (di luar transaksi DB): unduh foto laporan `utama` aduan ("sebelum"). Tidak ada laporan utama, atau fotonya tidak ada/bukan JPEG/WebP → AI tidak dipanggil, `putuskanBukti({ tanpaFotoSebelum: true })`. Selain itu `bandingkanBukti(sebelum, sesudah)` lalu `putuskanBukti`. Error tak terduga setelah bukti tercatat tidak membatalkan kiriman: hasil `menunggu_ai` dan cron memutuskan nanti.
+
+### `kirimBuktiAksi(formData)`
+
+Field `FormData` (role `petugas`):
+
+| Field | Aturan |
+|---|---|
+| `aduanId` | uuid |
+| `foto` | wajib; `validasiFoto` (JPEG/WebP, maks. 2 MB). Diambil dari kamera HP (UI) |
+| `lat` | angka, -90 sampai 90 |
+| `lng` | angka, -180 sampai 180 |
+| `akurasiM` | angka >= 0 (akurasi GPS perangkat, meter) |
+| `catatan` | opsional, dipangkas, maks. 500 karakter; kosong disimpan `null` |
+
+`mobile` diturunkan dari header request (`adalahPerangkatMobile(await headers())`). Inti: `prosesKirimBukti(sesi, { aduanId, foto, lat, lng, akurasiM, mobile, catatan? }, deps)` dengan `deps = { bandingkan, simpanFoto, hapusFoto, unduhFotoSebelum, sekarang? }` (action memakai `bandingkanBukti`, bucket `bukti` untuk simpan/hapus, bucket `laporan` untuk foto sebelum). Setiap kiriman sukses mengubah status aduan, jadi action memanggil `revalidateTag("aduan-publik", "max")`.
+
+Hasil:
+
+| Hasil | Kapan |
+|---|---|
+| `{ ok: true, keputusan: "lolos", cek, ai }` | AI: `perbaikanTerlihat && keyakinan >= ambang_keyakinan_ai (0,75) && !indikasiEditan`. Bukti `lolos`, aduan `→ selesai` oleh sistem |
+| `{ ok: true, keputusan: "perlu_tinjau", cek, ai }` | AI ragu (tidak terlihat atau keyakinan di bawah ambang) atau ada indikasi editan. Bukti `perlu_tinjau`, aduan `→ perlu_tinjau_bukti`, sengketa `bukti_ragu` dibuat |
+| `{ ok: true, keputusan: "perlu_tinjau", cek, ai: null }` | Foto sebelum tidak tersedia (AI tidak dipanggil) |
+| `{ ok: true, keputusan: "menunggu_ai", cek, ai: null }` | AI tidak tersedia (kuota, tanpa kunci, format, error). Bukti `keputusan` null, aduan tetap `menunggu_cek_bukti`; cron (Task 7) mengulang |
+| `{ ok: false, pesan: "Batas 10 kiriman bukti per jam tercapai. Coba lagi nanti." }` | Anti-spam |
+| `{ ok: false, pesan: "Aduan tidak valid." }` / `"Lokasi GPS tidak valid."` / `"Akurasi GPS tidak valid."` / `"Catatan maksimal 500 karakter."` | Validasi field |
+| `{ ok: false, pesan: "Aduan tidak ditemukan atau bukan wewenang Anda." }` | Aduan tidak ada atau bukan milik petugas ini (termasuk petugas OPD lain) |
+| `{ ok: false, pesan: "Aksi ini tidak dapat dilakukan pada status aduan saat ini." }` | Status bukan `dikerjakan`/`foto_ulang`/`dibuka_kembali`, atau kalah dari kiriman serempak (foto sudah dihapus) |
+| `{ ok: false, pesan: "Foto wajib diunggah." }` / `"Ukuran foto maksimal 2 MB."` / `"Foto harus berformat JPEG atau WebP."` | `validasiFoto` |
+| `{ ok: false, pesan, cek }` | Cek sistem gagal; `pesan` = pesan cek gagal pertama (urutan `perangkat`, `akurasi`, `lokasi`), mis. `Kirim bukti hanya bisa lewat HP.`, `Akurasi GPS terlalu rendah (72 m, maksimal 50 m). Tunggu sinyal GPS lebih baik lalu foto ulang.`, `Lokasi foto 140 m dari titik aduan (maksimal 30 m). Pastikan Anda berada di lokasi kerusakan, lalu foto ulang.` |
+| `{ ok: false, pesan: "Gagal menyimpan foto. Coba lagi." }` | Upload storage gagal |
+
+`ai` (`HasilBukti`): `{ perbaikanTerlihat, keyakinan, indikasiEditan, jenisIndikasi, catatan }` (lihat `bandingkanBukti`).
+
+```ts
+const h = await kirimBuktiAksi(formData); // aduanId, foto, lat, lng, akurasiM, catatan?
+// { ok: true, keputusan: "lolos", cek: [ ...4 item lolos ],
+//   ai: { perbaikanTerlihat: true, keyakinan: 0.9, indikasiEditan: false, jenisIndikasi: "tidak_ada", catatan: "Lubang sudah ditambal rapi." } }
+// { ok: false, pesan: "Kirim bukti hanya bisa lewat HP.", cek: [ ... ] }
+```
+
+### `putuskanBukti(buktiId, keputusan)`
+
+Satu-satunya fungsi keputusan otomatis bukti (aktor `sistem`, riwayat `oleh = null`); dipakai `prosesKirimBukti` dan cron. `keputusan`: `{ hasil: HasilBukti }` | `{ tidakTersedia: true }` | `{ tanpaFotoSebelum: true }`. Ambang dari `pengaturan.ambang_keyakinan_ai`.
+
+| Masukan | Efek |
+|---|---|
+| `hasil` lolos (`buktiLolos(hasil, ambang)`) | bukti `keputusan = lolos`, `hasil_cek.ai = hasil`; aduan `menunggu_cek_bukti → selesai` |
+| `hasil` ragu / indikasi editan | bukti `perlu_tinjau`, `hasil_cek.ai = hasil`; aduan `→ perlu_tinjau_bukti`; insert `sengketa { jenis: bukti_ragu, status: terbuka, alasan }` dengan `alasan` = `Indikasi {jenisIndikasi} pada foto bukti.` (mis. `Indikasi foto_layar pada foto bukti.`) bila ada indikasi, selain itu `catatan` AI |
+| `tanpaFotoSebelum` | seperti ragu, `hasil_cek.ai = null`, `alasan = "Foto sebelum tidak tersedia untuk dibandingkan."` |
+| `tidakTersedia` | tidak ada perubahan (bukti tetap `null`, aduan tetap `menunggu_cek_bukti`) |
+
+Semua perubahan dalam satu transaksi (`ubahStatusAduan` dengan `efek`): kunci baris aduan lalu baris bukti. **Idempoten**: bila `keputusan` bukti sudah terisi (termasuk karena pemanggil serempak memutuskan lebih dulu), tidak mengubah apa pun. Hasil: `{ diputuskan: boolean; keputusan: "lolos" | "perlu_tinjau" | "gagal" | null }` (`diputuskan` true hanya untuk panggilan yang memutuskan; `keputusan` = nilai bukti setelah panggilan). Melempar bila bukti tidak ada atau aduan tidak di `menunggu_cek_bukti` sementara bukti belum diputuskan.
+
+```ts
+await putuskanBukti(buktiId, { hasil });            // { diputuskan: true, keputusan: "lolos" }
+await putuskanBukti(buktiId, { hasil });            // { diputuskan: false, keputusan: "lolos" } (no-op)
+await putuskanBukti(buktiId, { tidakTersedia: true }); // { diputuskan: false, keputusan: null }
+```
+
+### DAL pendukung (`src/server/dal/bukti.ts`)
+
+| Fungsi | Keterangan |
+|---|---|
+| `periksaAduanUntukBukti(sesi, aduanId, { lat, lng })` | Petugas saja. `{ ok: true, jarakM }` \| `{ ok: false, alasan: "akses" \| "status" }`. Tanpa kunci (penentu akhir = transisi di `catatBuktiMasuk`) |
+| `hitungBuktiSejak(sesi, sejak)` | Jumlah bukti petugas dengan `diambil_pada >= sejak` |
+| `catatBuktiMasuk(sesi, { aduanId, fotoPath, titik, jarakM, akurasiM, catatan, cek })` | Transisi `→ menunggu_cek_bukti` + insert bukti dalam satu transaksi; mengembalikan id bukti. Melempar `TransisiTidakSahError` / `AksesDitolakError` |
+| `pathFotoSebelumBukti(buktiId)` | Path foto laporan `utama` aduan bukti itu (bucket `laporan`), `null` bila tidak ada. Untuk sistem |
+| `buktiLolos(hasil, ambang)` | Aturan lolos murni |
+
 ## Belum tersedia
 
 Fungsi berikut belum dibuat. Kontraknya ditulis di sini saat sub-rencananya dikerjakan.
 
 | Fitur | Sub-rencana |
 |---|---|
-| Petugas: peta tugas, unggah bukti, kendala, hasil cek (daftar tugas, beranda, detail tugas, mulai kerjakan, dan cek awal bukti sudah ada) | 04 |
+| Petugas: peta tugas, kendala, proses ulang bukti tertunda AI (daftar tugas, beranda, detail tugas, mulai kerjakan, cek awal bukti, dan kirim bukti sudah ada) | 04 |
 | Tanggapan warga, buka kembali otomatis, verifikasi bukti, keberatan, banding | 05 |
 | Peta publik, detail publik, statistik, titik rawan, papan transparansi, kinerja OPD | 06 |
 | Notifikasi realtime, pengaturan admin | 07 |
