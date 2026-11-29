@@ -102,6 +102,13 @@ export const skemaGantiPetugas = skemaTerimaTugaskan;
 
 export const skemaMulaiKerjakan = z.object({ aduanId });
 
+export const skemaCekAwalBukti = z.object({
+  aduanId,
+  lat: z.number({ message: "Lokasi GPS tidak valid." }).min(-90, "Lokasi GPS tidak valid.").max(90, "Lokasi GPS tidak valid."),
+  lng: z.number({ message: "Lokasi GPS tidak valid." }).min(-180, "Lokasi GPS tidak valid.").max(180, "Lokasi GPS tidak valid."),
+  akurasiM: z.number({ message: "Akurasi GPS tidak valid." }).min(0, "Akurasi GPS tidak valid."),
+});
+
 const namaPetugas = z.string().trim().min(2, "Nama 2–80 karakter.").max(80, "Nama 2–80 karakter.");
 const petugasId = z.string().uuid("Petugas tidak valid.");
 const kecamatanId = z.string().uuid("Kecamatan tidak valid.");

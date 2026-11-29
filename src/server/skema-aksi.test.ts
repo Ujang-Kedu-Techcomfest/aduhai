@@ -8,6 +8,7 @@ import {
   skemaGabung,
   skemaGantiPetugas,
   skemaMulaiKerjakan,
+  skemaCekAwalBukti,
   skemaKembalikan,
   skemaKoreksi,
   skemaAturAktifOpd,
@@ -223,5 +224,21 @@ describe("skemaMulaiKerjakan", () => {
   it("uuid aduan wajib", () => {
     expect(skemaMulaiKerjakan.safeParse({ aduanId: UUID }).success).toBe(true);
     expect(pesan(skemaMulaiKerjakan.safeParse({ aduanId: "x" }))).toBe("Aduan tidak valid.");
+  });
+});
+
+describe("skemaCekAwalBukti", () => {
+  const ok = { aduanId: UUID, lat: -7.6, lng: 110.6, akurasiM: 8 };
+  it("input valid lolos, batas inklusif", () => {
+    expect(skemaCekAwalBukti.safeParse(ok).success).toBe(true);
+    expect(skemaCekAwalBukti.safeParse({ ...ok, lat: 90, lng: -180, akurasiM: 0 }).success).toBe(true);
+  });
+  it("pesan tiap field", () => {
+    expect(pesan(skemaCekAwalBukti.safeParse({ ...ok, aduanId: "x" }))).toBe("Aduan tidak valid.");
+    expect(pesan(skemaCekAwalBukti.safeParse({ ...ok, lat: 91 }))).toBe("Lokasi GPS tidak valid.");
+    expect(pesan(skemaCekAwalBukti.safeParse({ ...ok, lat: Number.NaN }))).toBe("Lokasi GPS tidak valid.");
+    expect(pesan(skemaCekAwalBukti.safeParse({ ...ok, lng: 180.1 }))).toBe("Lokasi GPS tidak valid.");
+    expect(pesan(skemaCekAwalBukti.safeParse({ ...ok, akurasiM: -1 }))).toBe("Akurasi GPS tidak valid.");
+    expect(pesan(skemaCekAwalBukti.safeParse({ ...ok, akurasiM: Number.NaN }))).toBe("Akurasi GPS tidak valid.");
   });
 });

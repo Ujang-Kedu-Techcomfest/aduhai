@@ -1291,13 +1291,55 @@ const d = await getDetailTugasPetugas(sesi, aduanId);
 if (d?.progres.langkah === "diterima") await mulaiKerjakanAksi({ aduanId });
 ```
 
+## Petugas — cek awal bukti
+
+Lokasi: periksa murni di `src/server/bukti/periksa.ts` (`periksaSistemBukti`, `CekBukti`), inti di `src/server/bukti/kirim.ts` (`cekAwalBukti`), jarak di DAL `src/server/dal/bukti.ts` (`jarakKeAduan`), server action `cekAwalBuktiAksi` di `src/app/petugas/actions.ts`, skema zod `skemaCekAwalBukti` di `src/server/skema-aksi.ts`. Pemeriksaan instan di HP sebelum kirim bukti. **Tidak menyimpan apa pun** (tanpa foto di storage, tanpa baris `bukti`, tanpa rate limit, tanpa `revalidateTag`). `kirimBukti` memeriksa ulang semua cek di server, jadi hasil ini hanya panduan tampilan.
+
+### `cekAwalBuktiAksi(formData)`
+
+Field `FormData` (role `petugas`):
+
+| Field | Aturan |
+|---|---|
+| `aduanId` | uuid |
+| `foto` | opsional; bila ada divalidasi `validasiFoto` (JPEG/WebP, maks. 2 MB) |
+| `lat` | angka, -90 sampai 90 |
+| `lng` | angka, -180 sampai 180 |
+| `akurasiM` | angka >= 0 (akurasi GPS dari perangkat, meter) |
+
+`mobile` tidak dikirim klien: diturunkan dari header request (`adalahPerangkatMobile(await headers())`). Inti `cekAwalBukti(sesi, { aduanId, foto, lat, lng, akurasiM, mobile })` menerima boolean `mobile`.
+
+Aduan harus milik petugas dengan status `dikerjakan`, `foto_ulang`, atau `dibuka_kembali`. Jarak dihitung geography (`ST_Distance`) dari titik aduan ke `(lng, lat)`. Ambang dari `pengaturan`: `radius_bukti_m` (30 m) dan `akurasi_gps_maks_m` (50 m). Angka pada pesan dibulatkan (`Math.round`).
+
+Hasil: `{ ok: true, lolos, cek: CekBukti[] }` | `{ ok: false, pesan }`. `cek` selalu berisi 4 item berurutan `perangkat`, `akurasi`, `lokasi`, `waktu`; semuanya dievaluasi (tidak berhenti di kegagalan pertama) agar UI bisa menampilkan tiap baris. `lolos` = semua cek lolos. `waktu` selalu lolos (jam server, Asia/Jakarta).
+
+Pesan per cek:
+
+| Kode | Lolos | Gagal |
+|---|---|---|
+| `perangkat` | `Perangkat HP` | `Kirim bukti hanya bisa lewat HP.` |
+| `akurasi` | `Akurasi GPS {n} m` | `Akurasi GPS terlalu rendah ({n} m, maksimal 50 m). Tunggu sinyal GPS lebih baik lalu foto ulang.` |
+| `lokasi` | `{n} m dari titik aduan (maks. 30 m)` | `Lokasi foto {n} m dari titik aduan (maksimal 30 m). Pastikan Anda berada di lokasi kerusakan, lalu foto ulang.` |
+| `waktu` | `{HH.MM} WIB, dicatat server` | (tidak pernah gagal) |
+
+Pesan `{ ok: false }`: `Aduan tidak valid.` | `Lokasi GPS tidak valid.` | `Akurasi GPS tidak valid.` (validasi action) | `Tugas ini tidak dapat menerima bukti.` (bukan milik petugas, status lain, atau aduan tidak ada) | pesan `validasiFoto` (`Foto wajib diunggah.` tidak muncul karena foto opsional; `Ukuran foto maksimal 2 MB.` | `Foto harus berformat JPEG atau WebP.`) | `Aduan tidak ditemukan atau bukan wewenang Anda.` (dari `jalankanAksi`).
+
+```ts
+const h = await cekAwalBuktiAksi(formData); // aduanId, foto, lat, lng, akurasiM
+// { ok: true, lolos: false, cek: [
+//   { kode: "perangkat", lolos: true,  pesan: "Perangkat HP" },
+//   { kode: "akurasi",   lolos: true,  pesan: "Akurasi GPS 8 m" },
+//   { kode: "lokasi",    lolos: false, pesan: "Lokasi foto 140 m dari titik aduan (maksimal 30 m). Pastikan Anda berada di lokasi kerusakan, lalu foto ulang." },
+//   { kode: "waktu",     lolos: true,  pesan: "14.05 WIB, dicatat server" } ] }
+```
+
 ## Belum tersedia
 
 Fungsi berikut belum dibuat. Kontraknya ditulis di sini saat sub-rencananya dikerjakan.
 
 | Fitur | Sub-rencana |
 |---|---|
-| Petugas: peta tugas, unggah bukti, kendala, hasil cek (daftar tugas, beranda, detail tugas dan mulai kerjakan sudah ada) | 04 |
+| Petugas: peta tugas, unggah bukti, kendala, hasil cek (daftar tugas, beranda, detail tugas, mulai kerjakan, dan cek awal bukti sudah ada) | 04 |
 | Tanggapan warga, buka kembali otomatis, verifikasi bukti, keberatan, banding | 05 |
 | Peta publik, detail publik, statistik, titik rawan, papan transparansi, kinerja OPD | 06 |
 | Notifikasi realtime, pengaturan admin | 07 |
