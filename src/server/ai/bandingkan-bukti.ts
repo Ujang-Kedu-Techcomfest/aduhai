@@ -39,7 +39,10 @@ Aturan:
 - perbaikanTerlihat = true hanya bila kerusakan spesifik di FOTO SEBELUM tampak sudah diperbaiki di lokasi yang sama pada FOTO SESUDAH. Perbaikan di titik lain, atau kerusakan yang masih ada, adalah false. Bila ragu, pilih false.
 - Perbedaan sudut, jarak, atau pencahayaan saja bukan tanda editan dan bukan bukti perbaikan.
 - keyakinan: bilangan 0 sampai 1, seberapa yakin kamu pada nilai perbaikanTerlihat.
-- indikasiEditan = true bila FOTO SESUDAH tampak memotret layar (foto dari layar HP/monitor), tangkapan layar, hasil editan (dimanipulasi atau ditempel), atau gambar buatan AI. Jika tidak ada tanda-tanda itu, false.
+- Bila FOTO SEBELUM dan FOTO SESUDAH jelas memperlihatkan tempat yang berbeda atau objek yang berbeda, set perbaikanTerlihat = false dengan keyakinan paling tinggi 0.3 dan jelaskan di catatan.
+- indikasiEditan = true bila FOTO SESUDAH tampak memotret layar, tangkapan layar, hasil editan (dimanipulasi atau ditempel), atau gambar buatan AI. Jika tidak ada tanda-tanda itu, false.
+- Ciri foto_layar (memotret layar): pola moiré atau kisi piksel, bingkai (bezel) monitor, laptop, atau HP, elemen antarmuka browser atau aplikasi, silau atau pantulan pada kaca, cahaya latar yang seragam, papan ketik atau kursor terlihat.
+- Ciri tangkapan_layar: tampilan antarmuka atau bilah status tanpa perspektif dunia nyata.
 - jenisIndikasi harus konsisten: "tidak_ada" bila dan hanya bila indikasiEditan = false; selain itu pilih salah satu dari foto_layar, tangkapan_layar, editan, buatan_ai.
 - catatan: satu atau dua kalimat singkat bahasa Indonesia (1 sampai 200 karakter). Jangan menyebut identitas atau ciri pribadi orang.`;
 

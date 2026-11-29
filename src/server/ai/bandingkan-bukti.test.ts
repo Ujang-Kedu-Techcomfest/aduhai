@@ -64,6 +64,8 @@ describe("bandingkanBukti", () => {
     expect(arg.bagian[0].foto).toEqual(foto(1));
     expect(arg.bagian[1].foto).toEqual(foto(2));
     expect(arg.prompt).toContain("lokasi yang sama");
+    expect(arg.prompt).toContain("moiré");
+    expect(arg.prompt).toContain("tempat yang berbeda");
     expect(JSON.stringify(arg.jsonSchema)).not.toContain("$schema");
   });
 });
