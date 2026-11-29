@@ -1,5 +1,5 @@
 import "server-only";
-import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { aduan, bukti, kategori, riwayatStatus } from "@/db/schema";
 import type { StatusAduan } from "@/domain/status";
@@ -54,7 +54,7 @@ export function pastikanPetugas(sesi: SesiPengguna): void {
 
 export async function listTugasPetugas(
   sesi: SesiPengguna,
-  opsi: { tab: TabTugas; posisi?: { lat: number; lng: number } },
+  opsi: { tab: TabTugas; posisi?: { lat: number; lng: number }; status?: StatusAduan[] },
 ): Promise<TugasPetugas[]> {
   pastikanPetugas(sesi);
   const jarak = opsi.posisi
@@ -78,11 +78,18 @@ export async function listTugasPetugas(
     })
     .from(aduan)
     .innerJoin(kategori, eq(kategori.id, aduan.kategoriId))
-    .where(and(inArray(aduan.status, KELOMPOK[opsi.tab]), cakupan(sesi)))
+    .where(and(inArray(aduan.status, opsi.status ?? KELOMPOK[opsi.tab]), cakupan(sesi)))
+    .orderBy(
+      desc(aduan.skorPrioritas),
+      // Baris dibekukan (menunggu cek) atau tanpa target: sisaHari null, urut terakhir.
+      sql`case when ${aduan.status} in ('menunggu_cek_bukti', 'perlu_tinjau_bukti') or ${aduan.targetSelesai} is null then 1 else 0 end`,
+      asc(aduan.targetSelesai),
+      asc(aduan.dibuatPada),
+    )
     .limit(LIMIT);
 
   const hari = hariIniJakarta();
-  const hasil = baris.map(({ mulai, asal, jarakM, ...b }): TugasPetugas => {
+  const hasil: TugasPetugas[] = baris.map(({ mulai, asal, jarakM, ...b }): TugasPetugas => {
     const beku = b.status === "menunggu_cek_bukti" || b.status === "perlu_tinjau_bukti";
     const baruDiterima = b.status === "dikerjakan" && mulai === null;
     const label: LabelTugas | null =
@@ -103,11 +110,7 @@ export async function listTugasPetugas(
       jarakM: jarakM === null ? null : Number(jarakM),
     };
   });
-  return hasil.sort(
-    (a, b) =>
-      b.skorPrioritas - a.skorPrioritas ||
-      (a.sisaHari ?? Number.POSITIVE_INFINITY) - (b.sisaHari ?? Number.POSITIVE_INFINITY),
-  );
+  return hasil;
 }
 
 export type TugasPerluTindakLanjut = AduanRingkas & { catatan: string | null };
@@ -127,8 +130,7 @@ async function catatanFotoUlang(ids: string[]): Promise<Map<string, string | nul
 
 export async function listPerluTindakLanjut(sesi: SesiPengguna): Promise<TugasPerluTindakLanjut[]> {
   pastikanPetugas(sesi);
-  const aktif = await listTugasPetugas(sesi, { tab: "aktif" });
-  const foto = aktif.filter((t) => t.status === "foto_ulang");
+  const foto = await listTugasPetugas(sesi, { tab: "aktif", status: ["foto_ulang"] });
   const catatan = await catatanFotoUlang(foto.map((t) => t.id));
   return foto.map((t) => ({
     id: t.id,

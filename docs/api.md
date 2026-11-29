@@ -1174,7 +1174,7 @@ Lokasi: DAL di `src/server/dal/petugas.ts` (dibaca dari server component; tanpa 
 
 ### `listTugasPetugas(sesi, { tab, posisi? })`
 
-`tab`: `"aktif"` (`dikerjakan`, `foto_ulang`, `dibuka_kembali`) | `"menunggu_cek"` (`menunggu_cek_bukti`, `perlu_tinjau_bukti`) | `"selesai"` (`selesai`, `selesai_terverifikasi`). `posisi` `{ lat, lng }` opsional. Maks 500. Urut skor prioritas menurun, lalu `sisaHari` menaik (`null` terakhir).
+`tab`: `"aktif"` (`dikerjakan`, `foto_ulang`, `dibuka_kembali`) | `"menunggu_cek"` (`menunggu_cek_bukti`, `perlu_tinjau_bukti`) | `"selesai"` (`selesai`, `selesai_terverifikasi`). `posisi` `{ lat, lng }` opsional. Maks 500. Urut di SQL sebelum batas: skor prioritas menurun, lalu baris dengan `sisaHari` terisi dulu (target terdekat dulu), `sisaHari` null (beku/tanpa target) terakhir, lalu `dibuat_pada` menaik.
 
 ```json
 { "id": "…", "kode": "ADH-000120", "status": "foto_ulang", "kategoriNama": "Drainase",
@@ -1228,7 +1228,7 @@ Fungsi berikut belum dibuat. Kontraknya ditulis di sini saat sub-rencananya dike
 
 | Fitur | Sub-rencana |
 |---|---|
-| Petugas: daftar dan peta tugas, unggah bukti, hasil cek | 04 |
+| Petugas: peta tugas, detail tugas, unggah bukti, kendala, hasil cek (daftar tugas dan beranda sudah ada, lihat "Petugas — beranda & daftar tugas") | 04 |
 | Tanggapan warga, buka kembali otomatis, verifikasi bukti, keberatan, banding | 05 |
 | Peta publik, detail publik, statistik, titik rawan, papan transparansi, kinerja OPD | 06 |
 | Notifikasi realtime, pengaturan admin | 07 |

@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { aduan, bukti, kategori, kecamatan, opd, riwayatStatus } from "@/db/schema";
+import { buatAkunDinas } from "@/server/akun-dinas";
 import { AKUN_DEMO } from "@/lib/akun-demo";
 import { hariIniJakarta, tambahHari } from "@/lib/tanggal";
 import { type SesiPengguna, getSesiDariUserId } from "@/server/auth";
@@ -24,8 +25,10 @@ const K = {
   verif: "ADH-UPT-008",
   lain: "ADH-UPT-009",
   ulang: "ADH-UPT-010",
+  tanpaTarget: "ADH-UPT-011",
+  targetJauh: "ADH-UPT-012",
 };
-const SEMUA = Object.values(K);
+const SEMUA = [...Object.values(K), "ADH-UPK-001", "ADH-UPK-002", "ADH-UPK-003"];
 const id: Record<string, string> = {};
 let petDpu: SesiPengguna;
 let petDishub: SesiPengguna;
@@ -39,8 +42,6 @@ async function sesiDari(email: string): Promise<SesiPengguna> {
   if (!s) throw new Error(`sesi demo tidak ditemukan: ${email}`);
   return s;
 }
-
-const milikku = (kode: string) => SEMUA.includes(kode);
 
 afterAll(async () => {
   await hapusAduanUji(SEMUA);
@@ -90,6 +91,9 @@ describe("petugas: beranda dan daftar tugas", () => {
     await sisip(K.verif, { status: "selesai_terverifikasi" }, 10, 8);
     await sisip(K.lain, { petugasId: petDishub.id }, 99, 9);
     await sisip(K.ulang, { aduanAsalId: id[K.selesai], targetSelesai: tambahHari(hari, 7) }, 5, 10);
+
+    await sisip(K.tanpaTarget, { targetSelesai: null }, 40, 11);
+    await sisip(K.targetJauh, { targetSelesai: tambahHari(hari, 20) }, 40, 12);
 
     await testDb.insert(riwayatStatus).values([
       { aduanId: id[K.foto], dari: "menunggu_cek_bukti", ke: "foto_ulang", oleh: null, catatan: "Foto lama", dibuatPada: new Date(Date.now() - 60000) },
@@ -185,10 +189,10 @@ describe("petugas: beranda dan daftar tugas", () => {
 
   it("ringkasan menghitung tiap angka", async () => {
     const r = await ringkasanBerandaPetugas(petDpu);
-    // Tambahan dari data uji: aktif 5 (baru, dekat, foto, buka, ulang).
-    expect(r.tugasAktif - awal.tugasAktif).toBe(5);
+    // Tambahan dari data uji: aktif 7 (baru, dekat, foto, buka, ulang, tanpaTarget, targetJauh).
+    expect(r.tugasAktif - awal.tugasAktif).toBe(7);
     expect(r.baruDiterima - awal.baruDiterima).toBe(1);
-    expect(r.dikerjakan - awal.dikerjakan).toBe(3); // baru, dekat, ulang
+    expect(r.dikerjakan - awal.dikerjakan).toBe(5); // baru, dekat, ulang, tanpaTarget, targetJauh
     expect(r.mendekatiBatas - awal.mendekatiBatas).toBe(1); // dekat
     expect(r.menungguHasilCek - awal.menungguHasilCek).toBe(2);
     expect(r.perluTindakLanjut - awal.perluTindakLanjut).toBe(1);
@@ -205,13 +209,11 @@ describe("petugas: beranda dan daftar tugas", () => {
     expect(foto.keterangan).toBe("Foto buram");
     expect(r.perluPerhatian.some((p) => p.aduanId === id[K.lain])).toBe(false);
     expect(r.kinerjaBulanIni.selesai - awal.kinerjaBulanIni.selesai).toBe(2);
-    if (awal.kinerjaBulanIni.selesai === 0) expect(r.kinerjaBulanIni.persenLolosPertama).toBe(50);
-    expect(milikku(K.baru)).toBe(true);
   });
 
-  it("kinerja null bila tidak ada aduan selesai", async () => {
-    const r = await ringkasanBerandaPetugas(petDishub);
-    if (r.kinerjaBulanIni.selesai === 0) expect(r.kinerjaBulanIni.persenLolosPertama).toBeNull();
+  it("sisaHari null urut terakhir di antara skor sama", async () => {
+    const kode = (await listTugasPetugas(petDpu, { tab: "aktif" })).map((x) => x.kode);
+    expect(kode.indexOf(K.targetJauh)).toBeLessThan(kode.indexOf(K.tanpaTarget));
   });
 
   it("selain petugas -> AksesDitolakError", async () => {
@@ -221,3 +223,96 @@ describe("petugas: beranda dan daftar tugas", () => {
   });
 });
 
+
+describe("petugas: kinerja bulan ini (petugas sementara)", () => {
+  const KP = { lolos: "ADH-UPK-001", ulang: "ADH-UPK-002", lalu: "ADH-UPK-003" };
+  let sementara: SesiPengguna;
+  let userId: string;
+
+  beforeAll(async () => {
+    const opdDpu = (await testDb.select().from(opd)).find((o) => o.singkatan === "DPU")!;
+    const kat = (await testDb.select().from(kategori))[0];
+    const r = await buatAkunDinas({
+      nama: "Petugas Uji Kinerja",
+      email: `uji-kinerja-${Date.now()}@demo.aduhai.id`,
+      password: "sementara123",
+      role: "petugas",
+      opdId: opdDpu.id,
+    });
+    if (!r.ok) throw new Error(r.pesan);
+    userId = r.userId;
+    sementara = (await getSesiDariUserId(userId))!;
+    const sisip = async (kode: string, y: number) =>
+      (
+        await testDb
+          .insert(aduan)
+          .values({
+            kode,
+            kategoriId: kat.id,
+            keparahan: 3,
+            status: "selesai",
+            opdId: opdDpu.id,
+            petugasId: userId,
+            lokasi: { x: 110.7, y: -7.7 - y / 1000 },
+          })
+          .returning()
+      )[0].id;
+    const a1 = await sisip(KP.lolos, 1);
+    const a2 = await sisip(KP.ulang, 2);
+    const a3 = await sisip(KP.lalu, 3);
+    const lalu = new Date();
+    lalu.setUTCDate(1);
+    lalu.setUTCHours(0, 0, 0, 0);
+    lalu.setUTCDate(0); // hari terakhir bulan lalu, 00:00 UTC (= 07:00 Jakarta)
+    await testDb.insert(riwayatStatus).values([
+      { aduanId: a1, dari: "menunggu_cek_bukti", ke: "selesai", oleh: null },
+      { aduanId: a2, dari: "menunggu_cek_bukti", ke: "selesai", oleh: null },
+      { aduanId: a3, dari: "menunggu_cek_bukti", ke: "selesai", oleh: null, dibuatPada: lalu },
+    ]);
+    const b = (aduanId: string, detik: number, keputusan: "lolos" | "gagal") => ({
+      aduanId,
+      petugasId: userId,
+      fotoPath: "uji/k.jpg",
+      lokasi: { x: 110.7, y: -7.7 },
+      diambilPada: new Date(Date.now() - detik * 1000),
+      keputusan,
+    });
+    await testDb.insert(bukti).values([
+      b(a1, 10, "lolos"),
+      b(a2, 20, "gagal"),
+      b(a2, 5, "lolos"),
+      b(a3, 10, "gagal"),
+    ]);
+  }, 60000);
+
+  afterAll(async () => {
+    await hapusAduanUji(Object.values(KP));
+    if (userId) await auth.deleteUser(userId);
+  });
+
+  it("menghitung selesai bulan ini dan persen lolos pertama, mengecualikan bulan lalu", async () => {
+    const r = await ringkasanBerandaPetugas(sementara);
+    expect(r.kinerjaBulanIni).toEqual({ selesai: 2, persenLolosPertama: 50 });
+  });
+
+  it("null bila tidak ada aduan selesai bulan ini", async () => {
+    const opdDpu = (await testDb.select().from(opd)).find((o) => o.singkatan === "DPU")!;
+    const r = await buatAkunDinas({
+      nama: "Petugas Kosong",
+      email: `uji-kosong-${Date.now()}@demo.aduhai.id`,
+      password: "sementara123",
+      role: "petugas",
+      opdId: opdDpu.id,
+    });
+    if (!r.ok) throw new Error(r.pesan);
+    try {
+      const sesi = (await getSesiDariUserId(r.userId))!;
+      expect((await ringkasanBerandaPetugas(sesi)).kinerjaBulanIni).toEqual({
+        selesai: 0,
+        persenLolosPertama: null,
+      });
+    } finally {
+      await auth.deleteUser(r.userId);
+    }
+  });
+});
