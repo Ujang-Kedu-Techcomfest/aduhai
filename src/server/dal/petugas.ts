@@ -49,11 +49,12 @@ const KELOMPOK: Record<TabTugas, StatusAduan[]> = {
 };
 const LIMIT = 500;
 const STATUS_BEKU: StatusAduan[] = ["menunggu_cek_bukti", "perlu_tinjau_bukti"];
+const STATUS_TANPA_SISA: StatusAduan[] = [...STATUS_BEKU, "selesai", "selesai_terverifikasi"];
 const STATUS_MULAI: StatusAduan[] = ["dikerjakan", "foto_ulang", "dibuka_kembali"];
 
-/** Hari sampai target; `null` saat dibekukan (menunggu cek) atau tanpa target. */
+/** Hari sampai target; `null` saat dibekukan (menunggu cek), sudah selesai, atau tanpa target. */
 function hitungSisaHari(status: StatusAduan, targetSelesai: string | null): number | null {
-  if (STATUS_BEKU.includes(status) || !targetSelesai) return null;
+  if (STATUS_TANPA_SISA.includes(status) || !targetSelesai) return null;
   return selisihHari(targetSelesai, hariIniJakarta());
 }
 
@@ -91,8 +92,8 @@ export async function listTugasPetugas(
     .where(and(inArray(aduan.status, opsi.status ?? KELOMPOK[opsi.tab]), cakupan(sesi)))
     .orderBy(
       desc(aduan.skorPrioritas),
-      // Baris dibekukan (menunggu cek) atau tanpa target: sisaHari null, urut terakhir.
-      sql`case when ${aduan.status} in ('menunggu_cek_bukti', 'perlu_tinjau_bukti') or ${aduan.targetSelesai} is null then 1 else 0 end`,
+      // Baris dibekukan (menunggu cek), selesai, atau tanpa target: sisaHari null, urut terakhir.
+      sql`case when ${aduan.status} in ('menunggu_cek_bukti', 'perlu_tinjau_bukti', 'selesai', 'selesai_terverifikasi') or ${aduan.targetSelesai} is null then 1 else 0 end`,
       asc(aduan.targetSelesai),
       asc(aduan.dibuatPada),
     )

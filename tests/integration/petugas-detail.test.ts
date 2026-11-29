@@ -106,7 +106,9 @@ describe("petugas: detail tugas dan mulai kerjakan", () => {
     expect(d!.laporanPendukung).toHaveLength(1);
     expect(d!.laporanPendukung[0].kode).toBe(L.pend);
     expect(Math.abs(d!.laporanPendukung[0].jarakDariUtamaM - 111.2)).toBeLessThan(2);
-    expect(d!.laporanPendukung[0].fotoUrl === null || typeof d!.laporanPendukung[0].fotoUrl === "string").toBe(true);
+    // Foto uji tidak ada di storage: URL gagal dibuat tanpa menggagalkan detail.
+    expect(d!.laporanPendukung[0].fotoUrl).toBeNull();
+    expect(d!.riwayatBukti[0].fotoUrl).toBeNull();
     expect(d!.instruksiAdmin?.catatan).toBe("Segera perbaiki");
     expect(d!.progres.diterimaPada).toBeInstanceOf(Date);
     expect(d!.riwayatBukti).toHaveLength(1);
@@ -131,7 +133,7 @@ describe("petugas: detail tugas dan mulai kerjakan", () => {
     expect((await p(K.kerja)).mulaiDikerjakanPada).toBeInstanceOf(Date);
     expect(await p(K.foto)).toMatchObject({ langkah: "dikerjakan", sisaHari: 4 });
     expect(await p(K.cek)).toMatchObject({ langkah: "diperiksa", sisaHari: null });
-    expect(await p(K.selesai)).toMatchObject({ langkah: "selesai", sisaHari: 4 });
+    expect(await p(K.selesai)).toMatchObject({ langkah: "selesai", sisaHari: null });
   });
 
   it("petugas lain, operator, dan aduan bukan tugasnya: null / ditolak", async () => {
@@ -149,6 +151,18 @@ describe("petugas: detail tugas dan mulai kerjakan", () => {
     const [a2] = await testDb.select().from(aduan).where(eq(aduan.id, id[K.baru]));
     expect(a2.mulaiDikerjakanPada!.getTime()).toBe(a1.mulaiDikerjakanPada!.getTime());
     expect((await getDetailTugasPetugas(petDpu, id[K.baru]))!.progres.langkah).toBe("dikerjakan");
+  });
+
+  it("mulaiKerjakan serempak: satu waktu, keduanya ok", async () => {
+    await testDb.update(aduan).set({ mulaiDikerjakanPada: null }).where(eq(aduan.id, id[K.kerja]));
+    const h = await Promise.all([mulaiKerjakan(petDpu, id[K.kerja]), mulaiKerjakan(petDpu, id[K.kerja])]);
+    expect(h).toEqual([{ ok: true }, { ok: true }]);
+    const [a] = await testDb.select().from(aduan).where(eq(aduan.id, id[K.kerja]));
+    expect(a.mulaiDikerjakanPada).toBeInstanceOf(Date);
+    const t = a.mulaiDikerjakanPada!.getTime();
+    await mulaiKerjakan(petDpu, id[K.kerja]);
+    const [b] = await testDb.select().from(aduan).where(eq(aduan.id, id[K.kerja]));
+    expect(b.mulaiDikerjakanPada!.getTime()).toBe(t);
   });
 
   it("mulaiKerjakan: foto_ulang boleh; status lain dan bukan miliknya ditolak", async () => {

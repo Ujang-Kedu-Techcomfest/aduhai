@@ -1174,7 +1174,7 @@ Lokasi: DAL di `src/server/dal/petugas.ts` (dibaca dari server component; tanpa 
 
 ### `listTugasPetugas(sesi, { tab, posisi? })`
 
-`tab`: `"aktif"` (`dikerjakan`, `foto_ulang`, `dibuka_kembali`) | `"menunggu_cek"` (`menunggu_cek_bukti`, `perlu_tinjau_bukti`) | `"selesai"` (`selesai`, `selesai_terverifikasi`). `posisi` `{ lat, lng }` opsional. Maks 500. Urut di SQL sebelum batas: skor prioritas menurun, lalu baris dengan `sisaHari` terisi dulu (target terdekat dulu), `sisaHari` null (beku/tanpa target) terakhir, lalu `dibuat_pada` menaik.
+`tab`: `"aktif"` (`dikerjakan`, `foto_ulang`, `dibuka_kembali`) | `"menunggu_cek"` (`menunggu_cek_bukti`, `perlu_tinjau_bukti`) | `"selesai"` (`selesai`, `selesai_terverifikasi`). `posisi` `{ lat, lng }` opsional. Maks 500. Urut di SQL sebelum batas: skor prioritas menurun, lalu baris dengan `sisaHari` terisi dulu (target terdekat dulu), `sisaHari` null (beku/selesai/tanpa target) terakhir, lalu `dibuat_pada` menaik.
 
 ```json
 { "id": "…", "kode": "ADH-000120", "status": "foto_ulang", "kategoriNama": "Drainase",
@@ -1183,7 +1183,7 @@ Lokasi: DAL di `src/server/dal/petugas.ts` (dibaca dari server component; tanpa 
   "baruDiterima": false, "label": "foto_ulang", "jarakM": 112.4 }
 ```
 
-- `sisaHari` = target dikurangi hari ini; negatif = lewat. `null` bila status `menunggu_cek_bukti`/`perlu_tinjau_bukti` (dibekukan) atau tanpa target.
+- `sisaHari` = target dikurangi hari ini; negatif = lewat. `null` bila status `menunggu_cek_bukti`/`perlu_tinjau_bukti` (dibekukan), `selesai`/`selesai_terverifikasi` (tidak ada tenggat setelah selesai), atau tanpa target.
 - `baruDiterima` = status `dikerjakan` dan `mulai_dikerjakan_pada` kosong.
 - `label` (prioritas): `foto_ulang` (status) > `dibuka_kembali` (status) > `laporan_ulang` (`aduan_asal_id` terisi) > `baru_diterima`; selain itu `null`.
 - `jarakM` meter (geography) dari `posisi`; `null` tanpa `posisi`.
@@ -1232,7 +1232,7 @@ Hasil: `DetailAduan` (lihat detail aduan admin, dibaca lewat `getDetailAduan`, o
 
 - `laporanPendukung`: laporan `peran = pendukung`, `jarakDariUtamaM` = jarak geography (meter) ke titik laporan utama; `fotoUrl` signed URL 600 s (`null` bila gagal).
 - `instruksiAdmin`: catatan riwayat terakhir `→ didisposisikan`; `null` bila tidak ada atau catatan kosong.
-- `progres.diterimaPada`: waktu riwayat terakhir `→ dikerjakan` (`null` bila belum). `sisaHari` = target dikurangi hari ini (Asia/Jakarta), `null` saat `menunggu_cek_bukti`/`perlu_tinjau_bukti` atau tanpa target (aturan sama dengan `listTugasPetugas`).
+- `progres.diterimaPada`: waktu riwayat terakhir `→ dikerjakan` (`null` bila belum). `sisaHari` = target dikurangi hari ini (Asia/Jakarta), `null` saat `menunggu_cek_bukti`/`perlu_tinjau_bukti`, `selesai`/`selesai_terverifikasi`, atau tanpa target (aturan sama dengan `listTugasPetugas`).
 - `progres.langkah`: `diterima` = status `dikerjakan` dan `mulai_dikerjakan_pada` kosong; `dikerjakan` = `dikerjakan` yang sudah dimulai, serta `foto_ulang` dan `dibuka_kembali` (apa pun nilai mulai); `diperiksa` = `menunggu_cek_bukti`/`perlu_tinjau_bukti`; `selesai` = `selesai`/`selesai_terverifikasi`.
 - `riwayatBukti`: bukti terbaru dulu; foto lewat `urlFoto("bukti")` (gagal = `null`).
 - `kendala`: terbaru dulu (kosong bila belum ada).
