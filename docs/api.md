@@ -1168,6 +1168,60 @@ if (!h.ok) return h.pesan;
 await aturAktifOpdAksi({ opdId: h.opdId, aktif: false });
 ```
 
+## Petugas — beranda & daftar tugas
+
+Lokasi: DAL di `src/server/dal/petugas.ts` (dibaca dari server component; tanpa server action). Hanya role `petugas`; role lain mendapat `AksesDitolakError` (helper `pastikanPetugas(sesi)`). Cakupan: `aduan.petugas_id = sesi.id`. Tanggal Asia/Jakarta (`hariIniJakarta`, `selisihHari`).
+
+### `listTugasPetugas(sesi, { tab, posisi? })`
+
+`tab`: `"aktif"` (`dikerjakan`, `foto_ulang`, `dibuka_kembali`) | `"menunggu_cek"` (`menunggu_cek_bukti`, `perlu_tinjau_bukti`) | `"selesai"` (`selesai`, `selesai_terverifikasi`). `posisi` `{ lat, lng }` opsional. Maks 500. Urut skor prioritas menurun, lalu `sisaHari` menaik (`null` terakhir).
+
+```json
+{ "id": "…", "kode": "ADH-000120", "status": "foto_ulang", "kategoriNama": "Drainase",
+  "alamat": "Jl. Pandanaran", "skorPrioritas": 60, "opdId": "…", "petugasId": "…",
+  "dibuatPada": "2026-11-20T03:00:00.000Z", "targetSelesai": "2026-11-27", "sisaHari": -2,
+  "baruDiterima": false, "label": "foto_ulang", "jarakM": 112.4 }
+```
+
+- `sisaHari` = target dikurangi hari ini; negatif = lewat. `null` bila status `menunggu_cek_bukti`/`perlu_tinjau_bukti` (dibekukan) atau tanpa target.
+- `baruDiterima` = status `dikerjakan` dan `mulai_dikerjakan_pada` kosong.
+- `label` (prioritas): `foto_ulang` (status) > `dibuka_kembali` (status) > `laporan_ulang` (`aduan_asal_id` terisi) > `baru_diterima`; selain itu `null`.
+- `jarakM` meter (geography) dari `posisi`; `null` tanpa `posisi`.
+
+### `listPerluTindakLanjut(sesi)`
+
+Aduan `foto_ulang` milik petugas, bentuk `AduanRingkas` + `catatan` (catatan riwayat terakhir `→ foto_ulang`, `null` bila kosong).
+
+```json
+{ "id": "…", "kode": "ADH-000120", "status": "foto_ulang", "kategoriNama": "Drainase", "alamat": null,
+  "skorPrioritas": 60, "opdId": "…", "petugasId": "…", "dibuatPada": "…", "catatan": "Foto buram" }
+```
+
+### `ringkasanBerandaPetugas(sesi)`
+
+```json
+{ "tugasAktif": 5, "baruDiterima": 1, "dikerjakan": 3, "mendekatiBatas": 1, "menungguHasilCek": 2,
+  "perluTindakLanjut": 1, "lewatBatas": 1,
+  "kerjakanDulu": [ /* maks 5 TugasPetugas teratas tab aktif */ ],
+  "perluPerhatian": [
+    { "aduanId": "…", "kode": "ADH-000121", "kategoriNama": "Jalan & Jembatan",
+      "jenis": "mendekati_batas", "keterangan": "Sisa 1 hari, belum ada foto bukti" },
+    { "aduanId": "…", "kode": "ADH-000120", "kategoriNama": "Drainase",
+      "jenis": "foto_ulang", "keterangan": "Foto buram" }
+  ],
+  "kinerjaBulanIni": { "selesai": 2, "persenLolosPertama": 50 } }
+```
+
+- `tugasAktif` = jumlah tab aktif; `dikerjakan` = status `dikerjakan` saja; `perluTindakLanjut` = `foto_ulang`; `menungguHasilCek` = tab menunggu cek.
+- `mendekatiBatas` = tugas aktif dengan `sisaHari` 0..1; `lewatBatas` = `sisaHari` < 0.
+- `perluPerhatian`: satu entri `mendekati_batas` per tugas yang mendekati batas (`"Sisa {n} hari, belum ada foto bukti"` bila belum ada bukti, selain itu `"Sisa {n} hari"`) dan satu entri `foto_ulang` per tugas foto ulang (keterangan = catatan riwayat, atau `"Foto bukti perlu diulang"`).
+- `kinerjaBulanIni.selesai` = aduan petugas yang punya riwayat `ke = selesai` pada bulan berjalan (Asia/Jakarta). `persenLolosPertama` = persentase (dibulatkan) dari aduan itu yang bukti pertamanya (urut `diambil_pada`) berkeputusan `lolos`; `null` bila 0 aduan.
+
+```ts
+const r = await ringkasanBerandaPetugas(sesi);
+const aktif = await listTugasPetugas(sesi, { tab: "aktif", posisi: { lat: -7.0, lng: 110.4 } });
+```
+
 ## Belum tersedia
 
 Fungsi berikut belum dibuat. Kontraknya ditulis di sini saat sub-rencananya dikerjakan.
