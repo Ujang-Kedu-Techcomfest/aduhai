@@ -1040,6 +1040,34 @@ if (!h.ok) setPesan(h.pesan);
 await aturAktifPetugasAksi({ petugasId: tim[0].id, aktif: false });
 ```
 
+## Perpanjangan batas waktu
+
+Lokasi: `src/server/dal/perpanjangan.ts`; action: `ajukanPerpanjanganAksi` di `src/app/opd/actions.ts`, `putuskanPerpanjanganAksi` di `src/app/admin/actions.ts`; skema zod di `src/server/skema-aksi.ts`. Operator mengajukan tambahan 1-14 hari untuk aduan OPD-nya; admin menyetujui (target selesai bergeser) atau menolak. Paling banyak satu pengajuan `diajukan` per aduan.
+
+### `ajukanPerpanjangan(sesi, aduanId, { tambahanHari, alasan })` dan `ajukanPerpanjanganAksi(input)` (operator)
+
+Input action: `{ aduanId: uuid, tambahanHari: integer 1-14, alasan: 5-500 karakter (di-trim) }`. DAL: hanya operator ber-OPD; `aduan.opd_id` harus sama dengan `sesi.opdId`, kalau tidak `AksesDitolakError` (lewat action menjadi pesan `Aduan tidak ditemukan atau bukan wewenang Anda.`). Baris aduan dikunci `for update` sebelum cek "sudah ada pengajuan", dan indeks unik parsial menjadi pengaman terakhir. Status aduan harus `dikerjakan`, `foto_ulang`, atau `dibuka_kembali` dan `target_selesai` tidak null. Hasil DAL: `{ ok: true, id }` atau `{ ok: false, pesan }`; action mengembalikan `{ ok: true }`. Tidak memanggil `revalidateTag`: target selesai belum ditampilkan di data publik.
+
+Pesan `{ ok: false }`: `Aduan tidak valid.` | `Tambahan waktu 1–14 hari.` | `Alasan 5–500 karakter.` | `Masih ada pengajuan perpanjangan yang menunggu keputusan.` | `Perpanjangan hanya untuk aduan yang sedang dikerjakan.` | `Aduan tidak ditemukan atau bukan wewenang Anda.`
+
+### `listPerpanjangan(sesi, { status? })` (DAL, server component)
+
+Admin: semua pengajuan; operator: OPD-nya (fail-closed tanpa `opdId`); role lain: `[]`. Filter `status`: `diajukan | disetujui | ditolak`. Terbaru dulu, maksimal 200. Item: `{ id, aduan: { id, kode, kategoriNama }, tambahanHari, alasan, status, targetSaatIni, dibuatPada, opdSingkatan }` (`targetSaatIni` = `aduan.target_selesai`, `YYYY-MM-DD` atau `null`).
+
+### `putuskanPerpanjangan(sesi, perpanjanganId, { setujui, catatan? })` dan `putuskanPerpanjanganAksi(input)` (admin)
+
+Input action: `{ perpanjanganId: uuid, setujui: boolean, catatan?: maks 500 karakter }`. Hanya admin (`requireRole("admin")`; DAL melempar `AksesDitolakError` untuk role lain). Baris pengajuan dikunci `for update`. `setujui: true` menjadikan `status = disetujui` dan `aduan.target_selesai += tambahan_hari` (aritmetika tanggal di SQL, transaksi yang sama); `false` menjadikan `ditolak` dan target tetap. Mengisi `diputuskan_oleh`, `diputuskan_pada`, `catatan_keputusan`. Hasil: `{ ok: true }` atau `{ ok: false, pesan }`.
+
+Pesan `{ ok: false }`: `Pengajuan tidak valid.` | `Keputusan tidak valid.` | `Catatan maksimal 500 karakter.` | `Pengajuan tidak ditemukan.` | `Pengajuan ini sudah diputuskan.`
+
+```tsx
+const h = await ajukanPerpanjanganAksi({ aduanId, tambahanHari: 5, alasan: "Menunggu material" });
+if (!h.ok) setPesan(h.pesan);
+
+const menunggu = await listPerpanjangan(sesiAdmin, { status: "diajukan" });
+await putuskanPerpanjanganAksi({ perpanjanganId: menunggu[0].id, setujui: true, catatan: "Disetujui" });
+```
+
 ## Domain
 
 Status: **Tersedia** (`@/domain/*`). Semua fungsi di bagian ini murni, tanpa akses database, sehingga aman dipakai di komponen client.

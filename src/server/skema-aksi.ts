@@ -54,6 +54,25 @@ export const skemaAbaikanDuplikat = z.object({
   kandidatId: z.string().uuid("Kandidat tidak valid."),
 });
 
+const PESAN_HARI = "Tambahan waktu 1–14 hari.";
+const PESAN_ALASAN_PJG = "Alasan 5–500 karakter.";
+
+export const skemaAjukanPerpanjangan = z.object({
+  aduanId,
+  tambahanHari: z
+    .number({ message: PESAN_HARI })
+    .int(PESAN_HARI)
+    .min(1, PESAN_HARI)
+    .max(14, PESAN_HARI),
+  alasan: z.string().trim().min(5, PESAN_ALASAN_PJG).max(500, PESAN_ALASAN_PJG),
+});
+
+export const skemaPutuskanPerpanjangan = z.object({
+  perpanjanganId: z.string().uuid("Pengajuan tidak valid."),
+  setujui: z.boolean({ message: "Keputusan tidak valid." }),
+  catatan: z.string().trim().max(500, "Catatan maksimal 500 karakter.").optional(),
+});
+
 export type InputDisposisi = z.infer<typeof skemaDisposisi>;
 export type InputTolak = z.infer<typeof skemaTolak>;
 export type InputKoreksi = z.infer<typeof skemaKoreksi>;

@@ -6,8 +6,10 @@ import { buatAkunDinas } from "@/server/akun-dinas";
 import { requireRole } from "@/server/auth";
 import { type HasilAksi, jalankanAksi } from "@/server/aksi";
 import { aturAktifPetugas, ubahPetugas } from "@/server/dal/akun-dinas";
+import { ajukanPerpanjangan } from "@/server/dal/perpanjangan";
 import { gantiPetugas, kembalikanDisposisi, terimaDanTugaskan } from "@/server/dal/opd-tugas";
 import {
+  skemaAjukanPerpanjangan,
   skemaAturAktifPetugas,
   skemaGantiPetugas,
   skemaKembalikan,
@@ -83,4 +85,21 @@ export async function aturAktifPetugasAksi(input: { petugasId: string; aktif: bo
   if (!p.success) return { ok: false, pesan: p.error.issues[0].message };
   const h = await jalankanAksi(() => aturAktifPetugas(sesi, p.data.petugasId, p.data.aktif));
   return h.ok ? h.data : h;
+}
+
+export async function ajukanPerpanjanganAksi(input: {
+  aduanId: string;
+  tambahanHari: number;
+  alasan: string;
+}): Promise<HasilAksi> {
+  const sesi = await requireRole("operator");
+  const p = skemaAjukanPerpanjangan.safeParse(input);
+  if (!p.success) return { ok: false, pesan: p.error.issues[0].message };
+  const h = await jalankanAksi(() =>
+    ajukanPerpanjangan(sesi, p.data.aduanId, { tambahanHari: p.data.tambahanHari, alasan: p.data.alasan }),
+  );
+  if (!h.ok) return h;
+  if (!h.data.ok) return h.data;
+  // Target selesai belum tampil di data publik: tidak perlu revalidateTag("aduan-publik").
+  return { ok: true };
 }

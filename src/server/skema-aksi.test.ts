@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   skemaAbaikanDuplikat,
+  skemaAjukanPerpanjangan,
+  skemaPutuskanPerpanjangan,
   skemaDisposisi,
   skemaGabung,
   skemaGantiPetugas,
@@ -137,5 +139,28 @@ describe("skema tim petugas", () => {
     expect(skemaAturAktifPetugas.safeParse({ petugasId: UUID, aktif: false }).success).toBe(true);
     expect(pesan(skemaAturAktifPetugas.safeParse({ petugasId: "x", aktif: true }))).toBe("Petugas tidak valid.");
     expect(pesan(skemaAturAktifPetugas.safeParse({ petugasId: UUID, aktif: "ya" }))).toBe("Status aktif tidak valid.");
+  });
+});
+
+describe("skema perpanjangan", () => {
+  const ok = { aduanId: UUID, tambahanHari: 7, alasan: "Menunggu material" };
+  it("ajukan: terima 1-14 hari dan alasan 5-500", () => {
+    expect(skemaAjukanPerpanjangan.safeParse(ok).success).toBe(true);
+    expect(skemaAjukanPerpanjangan.safeParse({ ...ok, tambahanHari: 1 }).success).toBe(true);
+    expect(skemaAjukanPerpanjangan.safeParse({ ...ok, tambahanHari: 14, alasan: "a".repeat(500) }).success).toBe(true);
+  });
+  it("ajukan: tolak di luar batas", () => {
+    const m = "Tambahan waktu 1–14 hari.";
+    for (const t of [0, 15, 2.5, "7"]) expect(pesan(skemaAjukanPerpanjangan.safeParse({ ...ok, tambahanHari: t }))).toBe(m);
+    expect(pesan(skemaAjukanPerpanjangan.safeParse({ ...ok, alasan: "abc" }))).toBe("Alasan 5–500 karakter.");
+    expect(pesan(skemaAjukanPerpanjangan.safeParse({ ...ok, alasan: "a".repeat(501) }))).toBe("Alasan 5–500 karakter.");
+    expect(pesan(skemaAjukanPerpanjangan.safeParse({ ...ok, aduanId: "x" }))).toBe("Aduan tidak valid.");
+  });
+  it("putuskan: setujui boolean, catatan maks 500", () => {
+    expect(skemaPutuskanPerpanjangan.safeParse({ perpanjanganId: UUID, setujui: true }).success).toBe(true);
+    expect(skemaPutuskanPerpanjangan.safeParse({ perpanjanganId: UUID, setujui: false, catatan: "a".repeat(500) }).success).toBe(true);
+    expect(pesan(skemaPutuskanPerpanjangan.safeParse({ perpanjanganId: UUID, setujui: true, catatan: "a".repeat(501) }))).toBe("Catatan maksimal 500 karakter.");
+    expect(pesan(skemaPutuskanPerpanjangan.safeParse({ perpanjanganId: "x", setujui: true }))).toBe("Pengajuan tidak valid.");
+    expect(pesan(skemaPutuskanPerpanjangan.safeParse({ perpanjanganId: UUID, setujui: "ya" }))).toBe("Keputusan tidak valid.");
   });
 });

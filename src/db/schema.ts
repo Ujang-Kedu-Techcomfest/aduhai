@@ -16,6 +16,7 @@ import {
   text,
   timestamp,
   unique,
+  uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
 import { authenticatedRole, authUsers } from "drizzle-orm/supabase";
@@ -291,8 +292,16 @@ export const perpanjangan = pgTable(
     alasan: text("alasan"),
     status: statusPerpanjangan("status").notNull().default("diajukan"),
     dibuatPada: waktu("dibuat_pada"),
+    diajukanOleh: uuid("diajukan_oleh").references(() => profil.id),
+    diputuskanOleh: uuid("diputuskan_oleh").references(() => profil.id),
+    diputuskanPada: timestamp("diputuskan_pada", { withTimezone: true }),
+    catatanKeputusan: text("catatan_keputusan"),
   },
-  (t) => [index("perpanjangan_aduan_id_idx").on(t.aduanId)],
+  (t) => [
+    index("perpanjangan_aduan_id_idx").on(t.aduanId),
+    // Paling banyak satu pengajuan menunggu keputusan per aduan (menutup balapan antar transaksi).
+    uniqueIndex("perpanjangan_satu_diajukan_idx").on(t.aduanId).where(sql`${t.status} = 'diajukan'`),
+  ],
 ).enableRLS();
 
 // Hanya ditambah, tidak diubah (trigger `riwayat_status_append_only`). Juga dipakai sebagai Log Aktivitas.

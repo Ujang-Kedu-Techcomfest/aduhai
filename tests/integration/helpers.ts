@@ -53,6 +53,9 @@ export async function hapusAduanUji(kodes: string[]) {
       or aduan_mirip_id in (select id from aduan where kode in (${daftarKode}))`,
   );
   await testDb.execute(
+    sql`delete from perpanjangan where aduan_id in (select id from aduan where kode in (${daftarKode}))`,
+  );
+  await testDb.execute(
     sql`delete from cek_kemiripan where aduan_id in (select id from aduan where kode in (${daftarKode}))`,
   );
   await testDb.transaction(async (tx) => {

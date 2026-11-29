@@ -9,8 +9,16 @@ import {
   koreksiAduan,
   tolakAduan,
 } from "@/server/dal/admin-aduan";
+import { putuskanPerpanjangan } from "@/server/dal/perpanjangan";
 import { abaikanKandidatDuplikat, gabungkanAduan } from "@/server/dal/duplikat";
-import { skemaAbaikanDuplikat, skemaDisposisi, skemaGabung, skemaKoreksi, skemaTolak } from "@/server/skema-aksi";
+import {
+  skemaAbaikanDuplikat,
+  skemaDisposisi,
+  skemaGabung,
+  skemaKoreksi,
+  skemaPutuskanPerpanjangan,
+  skemaTolak,
+} from "@/server/skema-aksi";
 
 type HasilDal = { ok: true } | { ok: false; pesan: string };
 
@@ -71,4 +79,20 @@ export async function gabungkan(input: {
 
 export async function abaikanDuplikat(input: { kandidatId: string }): Promise<HasilAksi> {
   return jalankan(skemaAbaikanDuplikat, input, (s, v) => abaikanKandidatDuplikat(s, v.kandidatId));
+}
+
+export async function putuskanPerpanjanganAksi(input: {
+  perpanjanganId: string;
+  setujui: boolean;
+  catatan?: string;
+}): Promise<HasilAksi> {
+  const sesi = await requireRole("admin");
+  const p = skemaPutuskanPerpanjangan.safeParse(input);
+  if (!p.success) return { ok: false, pesan: p.error.issues[0].message };
+  const h = await jalankanAksi(() =>
+    putuskanPerpanjangan(sesi, p.data.perpanjanganId, { setujui: p.data.setujui, catatan: p.data.catatan }),
+  );
+  if (!h.ok) return h;
+  // Target selesai belum tampil di data publik: tidak perlu revalidateTag("aduan-publik").
+  return h.data;
 }
