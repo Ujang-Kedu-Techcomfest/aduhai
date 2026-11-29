@@ -1,10 +1,13 @@
 import "server-only";
-import { and, asc, count, eq, gte, inArray, sql } from "drizzle-orm";
+import { and, asc, count, eq, gte, inArray, or, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { aduan, cekKemiripan, kandidatDuplikat, kategori, laporan } from "@/db/schema";
 import type { KodeKategori } from "@/domain/kategori";
 import type { StatusAduan } from "@/domain/status";
-import { STATUS_NONAKTIF } from "@/server/dal/aduan";
+import { TransisiTidakSahError } from "@/domain/status";
+import type { SesiPengguna } from "@/server/auth";
+import { AksesDitolakError, STATUS_NONAKTIF, ubahStatusAduan } from "@/server/dal/aduan";
+import { hitungUlangSkor } from "@/server/dal/laporan";
 
 /** Ambang keyakinan AI "sama" untuk dicatat sebagai kandidat duplikat. */
 export const AMBANG_KANDIDAT_DUPLIKAT = 0.7;
@@ -132,4 +135,110 @@ export async function catatKandidatDuplikat(
     .onConflictDoNothing()
     .returning({ id: kandidatDuplikat.id });
   return masuk.length;
+}
+
+export type HasilGabung =
+  | { ok: true; kodeTujuan: string; jumlahLaporanDipindah: number }
+  | { ok: false; pesan: string };
+
+const PESAN_SUMBER = "Hanya aduan yang menunggu verifikasi yang dapat digabung.";
+const PESAN_TUJUAN_DITUTUP = "Aduan tujuan sudah ditutup.";
+
+/** Dilempar dari `efek` agar transaksi `ubahStatusAduan` dibatalkan, lalu diubah menjadi `{ ok:false }`. */
+class TujuanDitutupError extends Error {}
+class TujuanTidakAdaError extends Error {}
+
+function pastikanAdmin(sesi: SesiPengguna): void {
+  if (sesi.role !== "admin") throw new AksesDitolakError();
+}
+
+/**
+ * Gabungkan aduan `sumberId` ke `tujuanId` (admin saja, satu transaksi). Semua laporan sumber pindah
+ * ke tujuan sebagai `pendukung` / `digabung`; sumber menjadi `ditolak` lewat `ubahStatusAduan`
+ * (catatan "Digabung ke {kode}" + catatan admin); kandidat duplikat pasangan ini (dua arah)
+ * menjadi `digabung`; skor tujuan dihitung ulang.
+ *
+ * Penguncian: `ubahStatusAduan` mengunci baris sumber (`for update`), lalu `efek` mengunci tujuan.
+ * Urutan selalu sumber lalu tujuan; cukup aman karena ini aksi admin tunggal (dua admin yang
+ * menggabungkan silang pada saat yang sama dapat deadlock, dan salah satunya dibatalkan Postgres).
+ * Pelanggaran aturan bisnis dikembalikan sebagai `{ ok:false, pesan }` tanpa perubahan.
+ */
+export async function gabungkanAduan(
+  sesi: SesiPengguna,
+  sumberId: string,
+  tujuanId: string,
+  catatan?: string,
+): Promise<HasilGabung> {
+  pastikanAdmin(sesi);
+  if (sumberId === tujuanId) return { ok: false, pesan: "Aduan tidak dapat digabung dengan dirinya sendiri." };
+
+  // Pra-cek tanpa kunci agar kegagalan aturan bisnis tidak mengubah apa pun; diperiksa ulang di bawah kunci.
+  const [sumber] = await db.select({ status: aduan.status }).from(aduan).where(eq(aduan.id, sumberId));
+  if (sumber && sumber.status !== "menunggu_verifikasi") return { ok: false, pesan: PESAN_SUMBER };
+  const [tujuan] = await db.select({ status: aduan.status, kode: aduan.kode }).from(aduan).where(eq(aduan.id, tujuanId));
+  if (!tujuan) return { ok: false, pesan: "Aduan tujuan tidak ditemukan." };
+  if ((STATUS_NONAKTIF as readonly string[]).includes(tujuan.status)) return { ok: false, pesan: PESAN_TUJUAN_DITUTUP };
+
+  const catatanAdmin = catatan?.trim();
+  const kodeTujuan = tujuan.kode;
+  const catatanRiwayat = `Digabung ke ${kodeTujuan}${catatanAdmin ? `: ${catatanAdmin}` : ""}`;
+  let dipindah = 0;
+  try {
+    await ubahStatusAduan(
+      { sesi },
+      sumberId,
+      "ditolak",
+      catatanRiwayat,
+      undefined,
+      async (tx) => {
+        const [t] = await tx
+          .select({ status: aduan.status })
+          .from(aduan)
+          .where(eq(aduan.id, tujuanId))
+          .for("update");
+        if (!t) throw new TujuanTidakAdaError();
+        if ((STATUS_NONAKTIF as readonly string[]).includes(t.status)) throw new TujuanDitutupError();
+        const pindah = await tx
+          .update(laporan)
+          .set({ aduanId: tujuanId, peran: "pendukung", statusLaporan: "digabung" })
+          .where(eq(laporan.aduanId, sumberId))
+          .returning({ id: laporan.id });
+        dipindah = pindah.length;
+        await tx
+          .update(kandidatDuplikat)
+          .set({ status: "digabung", diputuskanOleh: sesi.id, diputuskanPada: new Date() })
+          .where(
+            and(
+              eq(kandidatDuplikat.status, "terbuka"),
+              or(
+                and(eq(kandidatDuplikat.aduanId, sumberId), eq(kandidatDuplikat.aduanMiripId, tujuanId)),
+                and(eq(kandidatDuplikat.aduanId, tujuanId), eq(kandidatDuplikat.aduanMiripId, sumberId)),
+              ),
+            ),
+          );
+        await hitungUlangSkor(tx, tujuanId);
+      },
+    );
+  } catch (e) {
+    if (e instanceof TujuanDitutupError) return { ok: false, pesan: PESAN_TUJUAN_DITUTUP };
+    if (e instanceof TujuanTidakAdaError) return { ok: false, pesan: "Aduan tujuan tidak ditemukan." };
+    if (e instanceof TransisiTidakSahError) return { ok: false, pesan: PESAN_SUMBER };
+    throw e;
+  }
+  return { ok: true, kodeTujuan, jumlahLaporanDipindah: dipindah };
+}
+
+/** Abaikan kandidat duplikat yang masih terbuka (admin saja). */
+export async function abaikanKandidatDuplikat(
+  sesi: SesiPengguna,
+  kandidatId: string,
+): Promise<{ ok: true } | { ok: false; pesan: string }> {
+  pastikanAdmin(sesi);
+  const r = await db
+    .update(kandidatDuplikat)
+    .set({ status: "diabaikan", diputuskanOleh: sesi.id, diputuskanPada: new Date() })
+    .where(and(eq(kandidatDuplikat.id, kandidatId), eq(kandidatDuplikat.status, "terbuka")))
+    .returning({ id: kandidatDuplikat.id });
+  if (r.length === 0) return { ok: false, pesan: "Kandidat duplikat tidak ditemukan atau sudah diputuskan." };
+  return { ok: true };
 }

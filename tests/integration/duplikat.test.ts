@@ -1,13 +1,14 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { eq, inArray } from "drizzle-orm";
-import { aduan, cekKemiripan, kandidatDuplikat, laporan, profil } from "@/db/schema";
+import { aduan, cekKemiripan, kandidatDuplikat, laporan, profil, riwayatStatus } from "@/db/schema";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { HasilAnalisis } from "@/server/ai/analisis-laporan";
 import type { bandingkanFotoLaporan } from "@/server/ai/bandingkan-foto";
 import type { SesiPengguna } from "@/server/auth";
 import { getDetailAduan, listLaporanMasuk } from "@/server/dal/admin-aduan";
+import { AksesDitolakError } from "@/server/dal/aduan";
 import { getSesiDariUserId } from "@/server/auth";
-import { catatKandidatDuplikat, listKandidatSerupa } from "@/server/dal/duplikat";
+import { abaikanKandidatDuplikat, catatKandidatDuplikat, gabungkanAduan, listKandidatSerupa } from "@/server/dal/duplikat";
 import { buatProfilWarga } from "@/server/dal/profil";
 import { hapusFotoLaporan, simpanFotoLaporan, unduhFotoLaporan, urlFotoLaporan } from "@/server/foto";
 import { prosesCekDuplikat, sha256Foto } from "@/server/lapor/cek-duplikat";
@@ -267,5 +268,107 @@ describe("deteksi laporan serupa", () => {
     if (!r.ok) throw new Error(r.pesan);
     kodeLaporan.push(r.laporanKode);
     expect(await testDb.select().from(kandidatDuplikat).where(eq(kandidatDuplikat.aduanId, aduanA))).toHaveLength(0);
+  });
+
+  describe("gabungkan dan abaikan", () => {
+    const P2 = { lat: -7.62, lng: 111.62 };
+    let u1: SesiPengguna;
+    let u2: SesiPengguna;
+    beforeAll(async () => {
+      u1 = await userBaru("Warga Tiga");
+      u2 = await userBaru("Warga Empat");
+    });
+    const dukung = async (s: SesiPengguna, f: File, aduanId: string) => {
+      const r = await prosesKirimLaporan(
+        s,
+        { foto: f, ...P2, alamat: "x", deskripsi: "Saya juga mengalami ini", kategoriKode: "jalan_jembatan", keparahan: 3, dukungAduanId: aduanId, dariAi: false } as Parameters<typeof prosesKirimLaporan>[1],
+        depsKirim,
+      );
+      if (!r.ok) throw new Error(r.pesan);
+      kodeLaporan.push(r.laporanKode);
+    };
+    const skor = async (id: string) => (await testDb.select({ s: aduan.skorPrioritas }).from(aduan).where(eq(aduan.id, id)))[0].s;
+
+    it("gabung sah: semua laporan pindah, sumber ditolak dengan catatan, skor tujuan naik, kandidat digabung", async () => {
+      const tujuan = await kirim(u1, foto(50), P2);
+      const sumber = await kirim(u2, foto(51), P2);
+      const idT = await idAduan(tujuan.aduanKode!);
+      const idS = await idAduan(sumber.aduanKode!);
+      await dukung(u1, foto(52), idS); // sumber punya 2 laporan
+      await testDb.insert(kandidatDuplikat).values({ aduanId: idS, aduanMiripId: idT, keyakinan: 0.8, alasan: "x" }).onConflictDoNothing();
+      const sebelum = await skor(idT);
+      const h = await gabungkanAduan(sesiAdmin, idS, idT, "Foto sama");
+      expect(h).toEqual({ ok: true, kodeTujuan: tujuan.aduanKode, jumlahLaporanDipindah: 2 });
+      const lap = await testDb.select().from(laporan).where(eq(laporan.aduanId, idT));
+      expect(lap).toHaveLength(3);
+      expect(lap.filter((l) => l.statusLaporan === "digabung" && l.peran === "pendukung")).toHaveLength(2);
+      expect(await testDb.select().from(laporan).where(eq(laporan.aduanId, idS))).toHaveLength(0);
+      const [s] = await testDb.select().from(aduan).where(eq(aduan.id, idS));
+      expect(s.status).toBe("ditolak");
+      const r = (await testDb.select().from(riwayatStatus).where(eq(riwayatStatus.aduanId, idS))).find((x) => x.ke === "ditolak")!;
+      expect(r.catatan).toContain(`Digabung ke ${tujuan.aduanKode}`);
+      expect(r.catatan).toContain("Foto sama");
+      expect(await skor(idT)).toBeGreaterThan(sebelum);
+      const [kd] = await testDb.select().from(kandidatDuplikat).where(eq(kandidatDuplikat.aduanId, idS));
+      expect(kd).toMatchObject({ status: "digabung", diputuskanOleh: sesiAdmin.id });
+      expect(kd.diputuskanPada).not.toBeNull();
+
+      // panggilan kedua: tanpa perubahan
+      const n = (await testDb.select().from(laporan).where(eq(laporan.aduanId, idT))).length;
+      expect(await gabungkanAduan(sesiAdmin, idS, idT)).toEqual({ ok: false, pesan: "Hanya aduan yang menunggu verifikasi yang dapat digabung." });
+      expect(await testDb.select().from(laporan).where(eq(laporan.aduanId, idT))).toHaveLength(n);
+      expect(await testDb.select().from(riwayatStatus).where(eq(riwayatStatus.aduanId, idS))).toHaveLength(2);
+    });
+
+    it("penolakan: diri sendiri, tujuan ditutup, sumber bukan menunggu_verifikasi", async () => {
+      const a = await kirim(u1, foto(53), P2);
+      const b = await kirim(u2, foto(54), P2);
+      const idA = await idAduan(a.aduanKode!);
+      const idB = await idAduan(b.aduanKode!);
+      expect(await gabungkanAduan(sesiAdmin, idA, idA)).toEqual({ ok: false, pesan: "Aduan tidak dapat digabung dengan dirinya sendiri." });
+      for (const st of ["ditolak", "selesai", "selesai_terverifikasi"] as const) {
+        await testDb.update(aduan).set({ status: st }).where(eq(aduan.id, idB));
+        expect(await gabungkanAduan(sesiAdmin, idA, idB)).toEqual({ ok: false, pesan: "Aduan tujuan sudah ditutup." });
+      }
+      await testDb.update(aduan).set({ status: "menunggu_verifikasi" }).where(eq(aduan.id, idB));
+      await testDb.update(aduan).set({ status: "didisposisikan" }).where(eq(aduan.id, idA));
+      expect(await gabungkanAduan(sesiAdmin, idA, idB)).toEqual({ ok: false, pesan: "Hanya aduan yang menunggu verifikasi yang dapat digabung." });
+      expect(await testDb.select().from(laporan).where(eq(laporan.aduanId, idA))).toHaveLength(1);
+      expect(await testDb.select().from(riwayatStatus).where(eq(riwayatStatus.aduanId, idA))).toHaveLength(1);
+    });
+
+    it("non-admin ditolak: AksesDitolakError", async () => {
+      const op = { ...u1, role: "operator" } as SesiPengguna;
+      await expect(gabungkanAduan(op, aduanA, aduanA)).rejects.toBeInstanceOf(AksesDitolakError);
+      await expect(abaikanKandidatDuplikat(op, crypto.randomUUID())).rejects.toBeInstanceOf(AksesDitolakError);
+    });
+
+    it("abaikan: status kandidat berubah dan penanda duplikat hilang", async () => {
+      const a = await kirim(u1, foto(55), { lat: -7.8, lng: 111.8 });
+      const id = await idAduan(a.aduanKode!);
+      const [kd] = await testDb.insert(kandidatDuplikat).values({ aduanId: id, aduanMiripId: aduanA, keyakinan: 0.8, alasan: "x" }).returning();
+      const tandai = async () => (await listLaporanMasuk(sesiAdmin, { limit: 500 })).find((m) => m.id === id)?.kemungkinanDuplikat;
+      expect(await tandai()).toBe(true);
+      expect(await abaikanKandidatDuplikat(sesiAdmin, kd.id)).toEqual({ ok: true });
+      const [baru] = await testDb.select().from(kandidatDuplikat).where(eq(kandidatDuplikat.id, kd.id));
+      expect(baru).toMatchObject({ status: "diabaikan", diputuskanOleh: sesiAdmin.id });
+      expect(baru.diputuskanPada).not.toBeNull();
+      expect(await tandai()).toBe(false);
+      expect(await abaikanKandidatDuplikat(sesiAdmin, kd.id)).toEqual({ ok: false, pesan: "Kandidat duplikat tidak ditemukan atau sudah diputuskan." });
+      expect(await abaikanKandidatDuplikat(sesiAdmin, crypto.randomUUID())).toEqual({ ok: false, pesan: "Kandidat duplikat tidak ditemukan atau sudah diputuskan." });
+    });
+
+    it("kandidat ke aduan tertutup tidak menandai dan tidak tampil di detail", async () => {
+      const a = await kirim(u1, foto(56), { lat: -7.81, lng: 111.81 });
+      const m = await kirim(u2, foto(57), { lat: -7.9, lng: 111.9 });
+      const id = await idAduan(a.aduanKode!);
+      const idM = await idAduan(m.aduanKode!);
+      await testDb.insert(kandidatDuplikat).values({ aduanId: id, aduanMiripId: idM, keyakinan: 0.8, alasan: "x" });
+      const tandai = async () => (await listLaporanMasuk(sesiAdmin, { limit: 500 })).find((x) => x.id === id)?.kemungkinanDuplikat;
+      expect(await tandai()).toBe(true);
+      await testDb.update(aduan).set({ status: "ditolak" }).where(eq(aduan.id, idM));
+      expect(await tandai()).toBe(false);
+      expect((await getDetailAduan(sesiAdmin, id))!.kandidatDuplikat).toEqual([]);
+    });
   });
 });

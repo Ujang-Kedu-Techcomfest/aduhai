@@ -33,11 +33,15 @@ const AMBANG_PRIORITAS_TINGGI = 60;
  * ("aduan"."lokasi"): pada select satu tabel Drizzle membuang nama tabel dari kolom, sehingga
  * `${aduan.lokasi}` di subquery akan terikat ke tabel dalam (selalu true).
  */
-function adaTetanggaSekategori(radiusM: number): SQL<boolean> {
-  const nonaktif = sql.join(
+function nonaktifSql(): SQL {
+  return sql.join(
     STATUS_NONAKTIF.map((s) => sql`${s}`),
     sql`, `,
   );
+}
+
+function adaTetanggaSekategori(radiusM: number): SQL<boolean> {
+  const nonaktif = nonaktifSql();
   return sql<boolean>`exists (
     select 1 from aduan d
     where d.id <> "aduan"."id"
@@ -46,11 +50,13 @@ function adaTetanggaSekategori(radiusM: number): SQL<boolean> {
       and ST_DWithin(d.lokasi::geography, "aduan"."lokasi"::geography, ${radiusM}))`;
 }
 
-/** Cabang "aduan ini punya kandidat duplikat berstatus terbuka" (nama tabel luar ditulis manual). */
+/** Cabang "aduan ini punya kandidat duplikat terbuka ke aduan yang masih aktif" (nama tabel luar ditulis manual). */
 function adaKandidatTerbuka(): SQL<boolean> {
   return sql<boolean>`exists (
     select 1 from kandidat_duplikat kd
-    where kd.aduan_id = "aduan"."id" and kd.status = 'terbuka')`;
+    join aduan m on m.id = kd.aduan_mirip_id
+    where kd.aduan_id = "aduan"."id" and kd.status = 'terbuka'
+      and m.status::text not in (${nonaktifSql()}))`;
 }
 
 /** Kondisi `kemungkinanDuplikat`: ada tetangga sekategori dalam radius, atau kandidat duplikat terbuka. */
@@ -211,7 +217,13 @@ export async function getDetailAduan(
           })
           .from(kandidatDuplikat)
           .innerJoin(aduan, eq(aduan.id, kandidatDuplikat.aduanMiripId))
-          .where(and(eq(kandidatDuplikat.aduanId, aduanId), eq(kandidatDuplikat.status, "terbuka")))
+          .where(
+            and(
+              eq(kandidatDuplikat.aduanId, aduanId),
+              eq(kandidatDuplikat.status, "terbuka"),
+              sql`${aduan.status}::text not in (${nonaktifSql()})`,
+            ),
+          )
           .orderBy(desc(kandidatDuplikat.keyakinan), asc(kandidatDuplikat.dibuatPada))
       : [];
   const fotoMirip = kandidat.length

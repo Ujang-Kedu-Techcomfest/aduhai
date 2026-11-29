@@ -883,6 +883,37 @@ Minimal salah satu dari `kategoriKode`/`keparahan` harus diisi. Hanya saat aduan
 
 Pesan: `Aduan tidak valid.` | `Kategori tidak valid.` | `Keparahan harus 1–5.` | `Isi kategori atau keparahan yang dikoreksi.` | `Koreksi hanya untuk aduan yang menunggu verifikasi.` | `Aduan tidak ditemukan atau bukan wewenang Anda.`
 
+### `gabungkan(input)` dan `abaikanDuplikat(input)`: gabungkan & abaikan duplikat
+
+Lokasi: DAL `gabungkanAduan` dan `abaikanKandidatDuplikat` di `src/server/dal/duplikat.ts`; server action di `src/app/admin/actions.ts`; skema `skemaGabung`, `skemaAbaikanDuplikat` di `src/server/skema-aksi.ts`. **Hanya admin** (DAL melempar `AksesDitolakError` untuk role lain). Input objek biasa. Saat sukses action memanggil `revalidateTag("aduan-publik", "max")`.
+
+`gabungkan({ sumberId, tujuanId, catatan? })`
+
+| Field | Tipe | Aturan |
+| --- | --- | --- |
+| `sumberId` | string | uuid; aduan yang digabung (harus `menunggu_verifikasi`) |
+| `tujuanId` | string | uuid; aduan penerima (harus belum ditutup) |
+| `catatan` | string, opsional | maks 500 karakter; ditambahkan ke catatan riwayat |
+
+Satu transaksi: semua laporan sumber (utama dan pendukung) pindah ke tujuan dengan `peran = pendukung`, `status_laporan = digabung`; sumber menjadi `ditolak` lewat `ubahStatusAduan` dengan catatan `Digabung ke {kodeTujuan}` (+ `: {catatan}`); `kandidat_duplikat` terbuka untuk pasangan ini (dua arah) menjadi `digabung` (`diputuskan_oleh/pada` terisi); skor tujuan dihitung ulang (`hitungUlangSkor`). Baris sumber dikunci lebih dulu, lalu tujuan (`for update`); urutan tetap, cukup untuk aksi admin tunggal. Memanggil ulang untuk sumber yang sama tidak mengubah apa pun.
+
+Hasil: `{ ok: true, kodeTujuan, jumlahLaporanDipindah }` atau `{ ok: false, pesan }`.
+
+Pesan: `Aduan tidak valid.` | `Catatan maksimal 500 karakter.` | `Aduan tidak dapat digabung dengan dirinya sendiri.` | `Hanya aduan yang menunggu verifikasi yang dapat digabung.` | `Aduan tujuan tidak ditemukan.` | `Aduan tujuan sudah ditutup.` (tujuan `ditolak`/`selesai`/`selesai_terverifikasi`) | `Aduan tidak ditemukan atau bukan wewenang Anda.` (sumber tidak ada)
+
+`abaikanDuplikat({ kandidatId })`: `kandidatId` uuid. Kandidat `terbuka` menjadi `diabaikan` (`diputuskan_oleh/pada` terisi); aduan tidak lagi ditandai `kemungkinanDuplikat` oleh kandidat itu. Hasil `{ ok: true }`.
+
+Pesan: `Kandidat tidak valid.` | `Kandidat duplikat tidak ditemukan atau sudah diputuskan.`
+
+Catatan: kandidat yang aduan atau aduan miripnya sudah ditutup tidak menaikkan `kemungkinanDuplikat` dan tidak muncul di `getDetailAduan(...).kandidatDuplikat`.
+
+```tsx
+const h = await gabungkan({ sumberId, tujuanId, catatan: "Foto sama" });
+if (h.ok) tampilkan(`Digabung ke ${h.kodeTujuan} (${h.jumlahLaporanDipindah} laporan)`);
+else setPesan(h.pesan);
+await abaikanDuplikat({ kandidatId });
+```
+
 ### Contoh dari client component
 
 ```tsx

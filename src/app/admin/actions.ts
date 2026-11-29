@@ -9,7 +9,8 @@ import {
   koreksiAduan,
   tolakAduan,
 } from "@/server/dal/admin-aduan";
-import { skemaDisposisi, skemaKoreksi, skemaTolak } from "@/server/skema-aksi";
+import { abaikanKandidatDuplikat, gabungkanAduan } from "@/server/dal/duplikat";
+import { skemaAbaikanDuplikat, skemaDisposisi, skemaGabung, skemaKoreksi, skemaTolak } from "@/server/skema-aksi";
 
 type HasilDal = { ok: true } | { ok: false; pesan: string };
 
@@ -51,4 +52,23 @@ export async function koreksi(input: {
   return jalankan(skemaKoreksi, input, (s, v) =>
     koreksiAduan(s, v.aduanId, { kategoriKode: v.kategoriKode, keparahan: v.keparahan as 1 | 2 | 3 | 4 | 5 | undefined }),
   );
+}
+
+export async function gabungkan(input: {
+  sumberId: string;
+  tujuanId: string;
+  catatan?: string;
+}): Promise<HasilAksi<{ kodeTujuan: string; jumlahLaporanDipindah: number }>> {
+  const sesi = await requireRole("admin");
+  const p = skemaGabung.safeParse(input);
+  if (!p.success) return { ok: false, pesan: p.error.issues[0].message };
+  const h = await jalankanAksi(() => gabungkanAduan(sesi, p.data.sumberId, p.data.tujuanId, p.data.catatan));
+  if (!h.ok) return h;
+  if (!h.data.ok) return h.data;
+  revalidateTag("aduan-publik", "max");
+  return { ok: true, kodeTujuan: h.data.kodeTujuan, jumlahLaporanDipindah: h.data.jumlahLaporanDipindah };
+}
+
+export async function abaikanDuplikat(input: { kandidatId: string }): Promise<HasilAksi> {
+  return jalankan(skemaAbaikanDuplikat, input, (s, v) => abaikanKandidatDuplikat(s, v.kandidatId));
 }

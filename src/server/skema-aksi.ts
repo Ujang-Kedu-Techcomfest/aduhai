@@ -44,6 +44,16 @@ export const skemaKoreksi = z
     message: "Isi kategori atau keparahan yang dikoreksi.",
   });
 
+export const skemaGabung = z.object({
+  sumberId: z.string().uuid("Aduan tidak valid."),
+  tujuanId: z.string().uuid("Aduan tidak valid."),
+  catatan: z.string().trim().max(500, "Catatan maksimal 500 karakter.").optional(),
+});
+
+export const skemaAbaikanDuplikat = z.object({
+  kandidatId: z.string().uuid("Kandidat tidak valid."),
+});
+
 export type InputDisposisi = z.infer<typeof skemaDisposisi>;
 export type InputTolak = z.infer<typeof skemaTolak>;
 export type InputKoreksi = z.infer<typeof skemaKoreksi>;
