@@ -1,10 +1,11 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { eq, sql } from "drizzle-orm";
 import { aduan, kategori, opd, riwayatStatus } from "@/db/schema";
 import { AKUN_DEMO, AKUN_DEMO_TAMBAHAN } from "@/lib/akun-demo";
 import { TransisiTidakSahError } from "@/domain/status";
 import { type SesiPengguna, getSesiDariUserId } from "@/server/auth";
 import {
+  AduanTidakDitemukanError,
   AksesDitolakError,
   CatatanWajibError,
   cariAduanDalamRadius,
@@ -165,7 +166,10 @@ describe("DAL aduan ber-role", () => {
 
   it("admin menyetujui: status berubah, tepat satu riwayat dengan oleh=admin", async () => {
     const sebelum = await jumlahRiwayat(id.menungguVerifikasi);
-    await ubahStatusAduan({ sesi: sesiAdmin }, id.menungguVerifikasi, "didisposisikan", "uji");
+    const [dpu] = (await testDb.select().from(opd)).filter((o) => o.singkatan === "DPU");
+    await ubahStatusAduan({ sesi: sesiAdmin }, id.menungguVerifikasi, "didisposisikan", "uji", {
+      opdId: dpu.id,
+    });
     const [a] = await testDb.select().from(aduan).where(eq(aduan.id, id.menungguVerifikasi));
     expect(a.status).toBe("didisposisikan");
     const r = await testDb
@@ -215,7 +219,10 @@ describe("DAL aduan ber-role", () => {
   it("operator Dishub boleh mengerjakan aduan Dishub-nya", async () => {
     const dishub = AKUN_DEMO_TAMBAHAN.find((x) => x.email === "operator.dishub@demo.aduhai.id")!;
     const sesi = await sesiDari(dishub.email);
-    await ubahStatusAduan({ sesi }, id.disposisiDishub, "dikerjakan");
+    const petugasDishub = await sesiDari("petugas.dishub@demo.aduhai.id");
+    await ubahStatusAduan({ sesi }, id.disposisiDishub, "dikerjakan", undefined, {
+      petugasId: petugasDishub.id,
+    });
     const [a] = await testDb.select().from(aduan).where(eq(aduan.id, id.disposisiDishub));
     expect(a.status).toBe("dikerjakan");
   });
@@ -234,6 +241,108 @@ describe("DAL aduan ber-role", () => {
     expect(r[r.length - 1]).toMatchObject({ oleh: null, dari: "menunggu_cek_bukti", ke: "selesai" });
     await expect(
       ubahStatusAduan("sistem", "00000000-0000-0000-0000-000000000000", "selesai"),
-    ).rejects.toThrow();
+    ).rejects.toBeInstanceOf(AduanTidakDitemukanError);
+  });
+
+  it("sistem menunggu_cek_bukti → dikerjakan tanpa set tetap berhasil", async () => {
+    await testDb.update(aduan).set({ status: "menunggu_cek_bukti" }).where(eq(aduan.id, id.ditolakDekat));
+    await ubahStatusAduan("sistem", id.ditolakDekat, "dikerjakan");
+    const [a] = await testDb.select().from(aduan).where(eq(aduan.id, id.ditolakDekat));
+    expect(a.status).toBe("dikerjakan");
+  });
+
+  describe("penugasan atomik dan efek", () => {
+    const acak = "00000000-0000-0000-0000-000000000000";
+
+    beforeEach(async () => {
+      const [dpu] = (await testDb.select().from(opd)).filter((o) => o.singkatan === "DPU");
+      await testDb
+        .update(aduan)
+        .set({ status: "didisposisikan", opdId: dpu.id, petugasId: null })
+        .where(eq(aduan.id, id.kembalikanDpu));
+    });
+
+    it("didisposisikan → dikerjakan tanpa set.petugasId: error, status tetap", async () => {
+      const [a0] = await testDb.select().from(aduan).where(eq(aduan.id, id.kembalikanDpu));
+      expect(a0.status).toBe("didisposisikan");
+      await expect(
+        ubahStatusAduan({ sesi: sesiOperatorDpu }, id.kembalikanDpu, "dikerjakan"),
+      ).rejects.toThrow("petugasId wajib untuk dikerjakan");
+      const [a] = await testDb.select().from(aduan).where(eq(aduan.id, id.kembalikanDpu));
+      expect(a.status).toBe("didisposisikan");
+      expect(a.petugasId).toBeNull();
+    });
+
+    it("dengan set.petugasId: status dan petugas_id tersimpan bersama", async () => {
+      await ubahStatusAduan({ sesi: sesiOperatorDpu }, id.kembalikanDpu, "dikerjakan", undefined, {
+        petugasId: sesiPetugasDpu.id,
+        targetSelesai: "2030-01-31",
+      });
+      const [a] = await testDb.select().from(aduan).where(eq(aduan.id, id.kembalikanDpu));
+      expect(a.status).toBe("dikerjakan");
+      expect(a.petugasId).toBe(sesiPetugasDpu.id);
+      expect(a.targetSelesai).toBe("2030-01-31");
+    });
+
+    it("didisposisikan wajib set.opdId; dengan opdId tersimpan", async () => {
+      const [dishub] = (await testDb.select().from(opd)).filter((o) => o.singkatan === "Dishub");
+      // siapkan status awal yang sah untuk disposisi
+      await testDb.update(aduan).set({ status: "menunggu_verifikasi" }).where(eq(aduan.id, id.radiusDekat));
+      await expect(
+        ubahStatusAduan({ sesi: sesiAdmin }, id.radiusDekat, "didisposisikan", "uji"),
+      ).rejects.toThrow("opdId wajib untuk didisposisikan");
+      await ubahStatusAduan({ sesi: sesiAdmin }, id.radiusDekat, "didisposisikan", "uji", {
+        opdId: dishub.id,
+      });
+      const [a] = await testDb.select().from(aduan).where(eq(aduan.id, id.radiusDekat));
+      expect(a).toMatchObject({ status: "didisposisikan", opdId: dishub.id });
+    });
+
+    it("admin pada id acak → AduanTidakDitemukanError", async () => {
+      await expect(
+        ubahStatusAduan({ sesi: sesiAdmin }, acak, "didisposisikan", "uji", { opdId: null }),
+      ).rejects.toBeInstanceOf(AduanTidakDitemukanError);
+    });
+
+    it("efek yang melempar membatalkan seluruh transaksi", async () => {
+      await testDb.update(aduan).set({ status: "menunggu_verifikasi", opdId: null }).where(eq(aduan.id, id.menungguVerifikasi));
+      const sebelum2 = await jumlahRiwayat(id.menungguVerifikasi);
+      const [dishub] = (await testDb.select().from(opd)).filter((o) => o.singkatan === "Dishub");
+      await expect(
+        ubahStatusAduan(
+          { sesi: sesiAdmin },
+          id.menungguVerifikasi,
+          "didisposisikan",
+          "uji",
+          { opdId: dishub.id },
+          async (tx) => {
+            await tx.update(aduan).set({ alamat: "DIUBAH-EFEK" }).where(eq(aduan.id, id.menungguVerifikasi));
+            throw new Error("efek gagal");
+          },
+        ),
+      ).rejects.toThrow("efek gagal");
+      const [a] = await testDb.select().from(aduan).where(eq(aduan.id, id.menungguVerifikasi));
+      expect(a.status).toBe("menunggu_verifikasi");
+      expect(a.opdId).toBeNull();
+      expect(a.alamat).not.toBe("DIUBAH-EFEK");
+      expect(await jumlahRiwayat(id.menungguVerifikasi)).toBe(sebelum2);
+    });
+
+    it("efek yang sukses ikut tersimpan", async () => {
+      await testDb.update(aduan).set({ status: "menunggu_verifikasi", opdId: null }).where(eq(aduan.id, id.menungguVerifikasi));
+      const [dishub] = (await testDb.select().from(opd)).filter((o) => o.singkatan === "Dishub");
+      await ubahStatusAduan(
+        { sesi: sesiAdmin },
+        id.menungguVerifikasi,
+        "didisposisikan",
+        "uji",
+        { opdId: dishub.id },
+        async (tx) => {
+          await tx.update(aduan).set({ alamat: "DARI-EFEK" }).where(eq(aduan.id, id.menungguVerifikasi));
+        },
+      );
+      const [a] = await testDb.select().from(aduan).where(eq(aduan.id, id.menungguVerifikasi));
+      expect(a).toMatchObject({ status: "didisposisikan", alamat: "DARI-EFEK" });
+    });
   });
 });

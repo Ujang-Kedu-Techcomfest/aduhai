@@ -15,6 +15,8 @@ import {
   smallint,
   text,
   timestamp,
+  unique,
+  uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
 import { authenticatedRole, authUsers } from "drizzle-orm/supabase";
@@ -55,6 +57,12 @@ export const statusPerpanjangan = pgEnum("status_perpanjangan", [
   "ditolak",
 ]);
 
+export const statusKandidatDuplikat = pgEnum("status_kandidat_duplikat", [
+  "terbuka",
+  "digabung",
+  "diabaikan",
+]);
+
 const waktu = (nama: string) => timestamp(nama, { withTimezone: true }).notNull().defaultNow();
 const titik = () => titik4326("lokasi");
 
@@ -80,15 +88,20 @@ export const kategori = pgTable("kategori", {
   aktif: boolean("aktif").notNull().default(true),
 }).enableRLS();
 
-export const opd = pgTable("opd", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  kabupatenKotaId: uuid("kabupaten_kota_id")
-    .notNull()
-    .references(() => kabupatenKota.id),
-  nama: text("nama").notNull(),
-  singkatan: text("singkatan").notNull(),
-  aktif: boolean("aktif").notNull().default(true),
-}).enableRLS();
+export const opd = pgTable(
+  "opd",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    kabupatenKotaId: uuid("kabupaten_kota_id")
+      .notNull()
+      .references(() => kabupatenKota.id),
+    nama: text("nama").notNull(),
+    singkatan: text("singkatan").notNull(),
+    aktif: boolean("aktif").notNull().default(true),
+  },
+  // Singkatan unik per kabupaten/kota tanpa membedakan huruf besar/kecil (menutup balapan antar pembuatan OPD).
+  (t) => [uniqueIndex("opd_kota_singkatan_lower_idx").on(t.kabupatenKotaId, sql`lower(${t.singkatan})`)],
+).enableRLS();
 
 export const opdKategori = pgTable(
   "opd_kategori",
@@ -284,8 +297,16 @@ export const perpanjangan = pgTable(
     alasan: text("alasan"),
     status: statusPerpanjangan("status").notNull().default("diajukan"),
     dibuatPada: waktu("dibuat_pada"),
+    diajukanOleh: uuid("diajukan_oleh").references(() => profil.id),
+    diputuskanOleh: uuid("diputuskan_oleh").references(() => profil.id),
+    diputuskanPada: timestamp("diputuskan_pada", { withTimezone: true }),
+    catatanKeputusan: text("catatan_keputusan"),
   },
-  (t) => [index("perpanjangan_aduan_id_idx").on(t.aduanId)],
+  (t) => [
+    index("perpanjangan_aduan_id_idx").on(t.aduanId),
+    // Paling banyak satu pengajuan menunggu keputusan per aduan (menutup balapan antar transaksi).
+    uniqueIndex("perpanjangan_satu_diajukan_idx").on(t.aduanId).where(sql`${t.status} = 'diajukan'`),
+  ],
 ).enableRLS();
 
 // Hanya ditambah, tidak diubah (trigger `riwayat_status_append_only`). Juga dipakai sebagai Log Aktivitas.
@@ -327,4 +348,48 @@ export const notifikasi = pgTable(
       using: sql`${t.penerimaId} = (select auth.uid())`,
     }),
   ],
+).enableRLS();
+
+// Hasil perbandingan foto warga dengan aduan kandidat (server-side). Dibaca saat kirim laporan
+// untuk mencatat kandidat duplikat; klien tidak pernah mengirim penilaian ini.
+export const cekKemiripan = pgTable(
+  "cek_kemiripan",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    pelaporId: uuid("pelapor_id")
+      .notNull()
+      .references(() => profil.id),
+    fotoSha256: text("foto_sha256").notNull(),
+    // Satu pemanggilan AI (satu batch) menghasilkan satu baris per kandidat; dipakai untuk membatasi jumlah panggilan.
+    batchId: uuid("batch_id").notNull(),
+    aduanId: uuid("aduan_id")
+      .notNull()
+      .references(() => aduan.id),
+    sama: boolean("sama").notNull(),
+    keyakinan: real("keyakinan").notNull(),
+    alasan: text("alasan").notNull(),
+    dibuatPada: waktu("dibuat_pada"),
+  },
+  (t) => [index("cek_kemiripan_pelapor_foto_idx").on(t.pelaporId, t.fotoSha256)],
+).enableRLS();
+
+// Aduan baru yang menurut AI sama dengan aduan lain tetapi warga menyatakan beda: bahan cek silang admin.
+export const kandidatDuplikat = pgTable(
+  "kandidat_duplikat",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    aduanId: uuid("aduan_id")
+      .notNull()
+      .references(() => aduan.id),
+    aduanMiripId: uuid("aduan_mirip_id")
+      .notNull()
+      .references(() => aduan.id),
+    keyakinan: real("keyakinan").notNull(),
+    alasan: text("alasan").notNull(),
+    status: statusKandidatDuplikat("status").notNull().default("terbuka"),
+    dibuatPada: waktu("dibuat_pada"),
+    diputuskanOleh: uuid("diputuskan_oleh").references(() => profil.id),
+    diputuskanPada: timestamp("diputuskan_pada", { withTimezone: true }),
+  },
+  (t) => [unique("kandidat_duplikat_pasangan_unik").on(t.aduanId, t.aduanMiripId)],
 ).enableRLS();

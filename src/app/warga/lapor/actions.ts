@@ -3,10 +3,10 @@
 import { revalidateTag } from "next/cache";
 import { KODE_KATEGORI } from "@/domain/kategori";
 import { ALASAN_TOLAK_BAWAAN, analisisFotoLaporan } from "@/server/ai/analisis-laporan";
+import { bandingkanFotoLaporan } from "@/server/ai/bandingkan-foto";
 import { requireRole } from "@/server/auth";
-import { listAduanDekat, type AduanDekat } from "@/server/dal/laporan";
-import { bacaPengaturan } from "@/server/dal/pengaturan";
-import { hapusFotoLaporan, simpanFotoLaporan, validasiFoto } from "@/server/foto";
+import { hapusFotoLaporan, simpanFotoLaporan, unduhFotoLaporan, urlFotoLaporan, validasiFoto } from "@/server/foto";
+import { type HasilCekDuplikat, prosesCekDuplikat } from "@/server/lapor/cek-duplikat";
 import { prosesKirimLaporan, type HasilKirimLaporan } from "@/server/lapor/kirim";
 
 export type HasilAnalisisFoto =
@@ -16,6 +16,9 @@ export type HasilAnalisisFoto =
       pesanAi: string | null;
     }
   | { ok: false; pesan: string };
+
+const teks = (v: FormDataEntryValue | null) => (typeof v === "string" ? v : "");
+const angka = (v: FormDataEntryValue | null) => (typeof v === "string" && v.trim() !== "" ? Number(v) : Number.NaN);
 
 const PESAN_AI_MATI = "Analisis otomatis sedang tidak tersedia. Silakan isi data laporan secara manual.";
 
@@ -32,24 +35,24 @@ export async function analisisFoto(formData: FormData): Promise<HasilAnalisisFot
   return { ok: true, ai: { kategoriKode, jenisKerusakan, keparahan, deskripsi }, pesanAi: null };
 }
 
-/** Aduan aktif di sekitar titik, untuk ditawarkan "Saya juga mengalami". */
-export async function cekDuplikat(
-  titik: { lat: number; lng: number },
-): Promise<{ ok: true; aduan: AduanDekat[] } | { ok: false; pesan: string }> {
-  await requireRole("warga");
-  const { lat, lng } = titik ?? {};
-  if (
-    typeof lat !== "number" || typeof lng !== "number" ||
-    !(lat >= -90 && lat <= 90) || !(lng >= -180 && lng <= 180)
-  ) {
-    return { ok: false, pesan: "Lokasi tidak valid." };
-  }
-  const { radiusDuplikatM } = await bacaPengaturan();
-  return { ok: true, aduan: await listAduanDekat({ lat, lng }, radiusDuplikatM) };
+/**
+ * Aduan serupa (sekategori, dalam radius) untuk ditawarkan "Saya juga mengalami", dengan
+ * penilaian AI atas foto warga. Menggantikan `cekDuplikat({ lat, lng })`.
+ */
+export async function cekDuplikat(formData: FormData): Promise<HasilCekDuplikat> {
+  const sesi = await requireRole("warga");
+  const foto = formData.get("foto");
+  return prosesCekDuplikat(
+    sesi,
+    {
+      foto: foto instanceof File ? foto : null,
+      lat: angka(formData.get("lat")),
+      lng: angka(formData.get("lng")),
+      kategoriKode: teks(formData.get("kategoriKode")),
+    },
+    { bandingkan: bandingkanFotoLaporan, unduhFoto: unduhFotoLaporan, urlFoto: urlFotoLaporan },
+  );
 }
-
-const teks = (v: FormDataEntryValue | null) => (typeof v === "string" ? v : "");
-const angka = (v: FormDataEntryValue | null) => (typeof v === "string" && v.trim() !== "" ? Number(v) : Number.NaN);
 
 /** Kirim laporan. Dipakai dengan useActionState: (state, formData). */
 export async function kirimLaporan(

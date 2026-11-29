@@ -43,6 +43,10 @@ erDiagram
     aduan ||--o{ riwayat_status : tercatat
     profil ||--o{ riwayat_status : oleh
     profil ||--o{ notifikasi : penerima
+    profil ||--o{ cek_kemiripan : pelapor
+    aduan ||--o{ cek_kemiripan : kandidat
+    aduan ||--o{ kandidat_duplikat : "aduan baru"
+    aduan ||--o{ kandidat_duplikat : "aduan mirip"
 
     aduan {
         uuid id PK
@@ -103,7 +107,7 @@ erDiagram
 | `kabupaten_kota` | Daftar kabupaten/kota | Saat ini hanya Kota Semarang. Disiapkan untuk cakupan nasional |
 | `kecamatan` | 16 kecamatan Semarang | Kolom batas wilayah boleh kosong |
 | `kategori` | 8 kategori aduan + batas waktu penanganan (hari) | Jalan & jembatan, drainase & saluran, trotoar, lampu penerangan, rambu & marka, pohon & taman, halte, taman bermain |
-| `opd` | Dinas (DPU, Dishub, DLH, Disperkim) | Terikat ke satu kabupaten/kota |
+| `opd` | Dinas (DPU, Dishub, DLH, Disperkim) | Terikat ke satu kabupaten/kota. Indeks unik `opd_kota_singkatan_lower_idx` pada `(kabupaten_kota_id, lower(singkatan))`: singkatan unik per kabupaten/kota tanpa membedakan huruf besar/kecil |
 | `opd_kategori` | Kategori yang ditangani tiap OPD | Dasar saran disposisi |
 | `profil` | Data pengguna dan role-nya | `id` sama dengan `auth.users.id`. `aktif = false` berarti tidak bisa masuk |
 | `lokasi_penting` | Sekolah, rumah sakit, jalan utama + radius pengaruh | Menaikkan skor prioritas aduan di sekitarnya |
@@ -113,8 +117,10 @@ erDiagram
 | `bukti` | Foto bukti perbaikan dari petugas | Hasil cek sistem dan AI disimpan di `hasil_cek` |
 | `tanggapan` | Penilaian warga "beres / belum beres" | "Belum beres" wajib foto |
 | `sengketa` | Keberatan warga, bukti yang diragukan AI, banding OPD | Diputuskan admin, catatan wajib |
-| `perpanjangan` | Pengajuan tambahan waktu dari OPD | Disetujui atau ditolak admin |
+| `perpanjangan` | Pengajuan tambahan waktu dari OPD | Disetujui atau ditolak admin. Kolom: `aduan_id`, `tambahan_hari` (1-14, dicek di skema aksi), `alasan`, `status` (enum `status_perpanjangan`: `diajukan` bawaan, `disetujui`, `ditolak`), `dibuat_pada`, `diajukan_oleh` (FK `profil`, null di skema demi baris lama; selalu diisi oleh kode), `diputuskan_oleh` (FK `profil`, null), `diputuskan_pada` (timestamptz, null), `catatan_keputusan` (text, null). Indeks unik parsial `perpanjangan_satu_diajukan_idx` pada `(aduan_id) where status = 'diajukan'`: paling banyak satu pengajuan menunggu keputusan per aduan, juga saat pengajuan serentak |
 | `riwayat_status` | Setiap perubahan status | Hanya bisa ditambah (dijaga trigger). Dipakai sebagai log aktivitas |
+| `cek_kemiripan` | Hasil perbandingan foto warga dengan foto aduan kandidat oleh AI (ditulis server saat `cekDuplikat`) | Kolom: `pelapor_id` (FK `profil`), `foto_sha256` (SHA-256 foto warga), `batch_id` (uuid, satu per panggilan AI; dihitung untuk batas 20 panggilan per pelapor per 60 menit dan tidak unik per baris), `aduan_id` (FK `aduan`, kandidat yang dibandingkan), `sama` (boolean), `keyakinan` (real 0-1), `alasan`, `dibuat_pada`. Index `(pelapor_id, foto_sha256)`. Dibaca `catatKandidatDuplikat` (jendela 60 menit) saat laporan dikirim, dan dipakai ulang `cekDuplikat` untuk foto yang sama dalam 60 menit; klien tidak bisa menulisnya |
+| `kandidat_duplikat` | Aduan baru yang menurut AI sama dengan aduan lain, tetapi warga tetap membuat aduan baru: bahan cek silang admin | Kolom: `aduan_id` (aduan baru), `aduan_mirip_id` (aduan yang diduga sama), `keyakinan` (real), `alasan`, `status` (enum `status_kandidat_duplikat`: `terbuka` bawaan, `digabung`, `diabaikan`), `dibuat_pada`, `diputuskan_oleh` (FK `profil`, null), `diputuskan_pada` (null). Unique `(aduan_id, aduan_mirip_id)`. Keputusan admin (Task 5) mengubah `status` |
 | `notifikasi` | Notifikasi di dalam web | Direncanakan (sub-rencana 07): satu-satunya tabel yang bisa dibaca lewat Realtime (pemilik saja). Publication Realtime belum disiapkan; policy RLS pemilik sudah ada |
 
 Nilai `status_aduan` dan artinya ada di [arsitektur.md](arsitektur.md#status-aduan).
@@ -125,4 +131,4 @@ Nilai `status_aduan` dan artinya ada di [arsitektur.md](arsitektur.md#status-adu
 
 ## Storage
 
-Bucket `laporan` (migrasi `kode_sequence_dan_bucket`, idempoten): `public = false`, `file_size_limit = 2097152` (2 MB), `allowed_mime_types = {image/jpeg,image/webp}`. Foto diakses lewat server (admin client / signed URL), bukan publik.
+Bucket `laporan` (migrasi `kode_sequence_dan_bucket`, idempoten): `public = false`, `file_size_limit = 2097152` (2 MB), `allowed_mime_types = {image/jpeg,image/webp}`. Foto diakses lewat server (admin client / signed URL), bukan publik. Path foto baru: `{yyyy}/{mm}/{uuid}.{jpg|webp}` (Asia/Jakarta, tanpa id pelapor); path lama `{userId}/{uuid}` tetap valid.

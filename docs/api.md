@@ -15,9 +15,15 @@ Frontend dan backend ADUHAI ada di satu project Next.js, jadi tidak ada REST API
 9. [AI](#ai)
 10. [Laporan (DAL)](#laporan-dal)
 11. [Lapor (warga)](#lapor-warga)
-12. [Domain (aman dipakai di komponen client)](#domain)
-13. [Daftar status aduan](#daftar-status-aduan)
-14. [Belum tersedia](#belum-tersedia)
+12. [Admin: Laporan Masuk & Detail](#admin-laporan-masuk--detail)
+13. [Admin: aksi verifikasi](#admin-aksi-verifikasi)
+14. [Operator OPD: tugas](#operator-opd-tugas)
+15. [Operator OPD: tim petugas](#operator-opd-tim-petugas)
+16. [Perpanjangan batas waktu](#perpanjangan-batas-waktu)
+17. [Domain (aman dipakai di komponen client)](#domain)
+18. [Daftar status aduan](#daftar-status-aduan)
+19. [Admin: kelola OPD](#admin-kelola-opd)
+20. [Belum tersedia](#belum-tersedia)
 
 ## Tiga jenis fungsi
 
@@ -308,13 +314,15 @@ Contoh isi (data seed):
 - **Tidak dibatasi role.** Fungsi ini dipakai untuk cek duplikat saat warga melapor (radius 20 m). Jangan tampilkan hasilnya sebagai daftar aduan, karena hanya berisi id, kode, dan jarak.
 - **Contoh:** `const dekat = await cariAduanDalamRadius({ lat: -7.0011, lng: 110.4792 }, 20, { statusAktifSaja: true });`
 
-### `ubahStatusAduan(aktor, aduanId, ke, catatan?)`: ubah status
+### `ubahStatusAduan(aktor, aduanId, ke, catatan?, set?, efek?)`: ubah status
 
 - **Input:**
   - `aktor`: `{ sesi }` untuk pengguna, atau `"sistem"` untuk proses otomatis.
   - `aduanId`: uuid aduan.
   - `ke`: status tujuan.
   - `catatan?`: teks, wajib untuk transisi tertentu (lihat `catatanWajib`).
+  - `set?: { opdId?: string | null; petugasId?: string | null; targetSelesai?: string | null }`: kolom penugasan yang di-update dalam `update` yang sama dengan status (`targetSelesai` berformat `YYYY-MM-DD`). Aturan: `ke = "didisposisikan"` mewajibkan `set.opdId` terisi; `ke = "dikerjakan"` dari `didisposisikan` mewajibkan `set.petugasId` terisi. Kalau tidak, dilempar `Error` biasa (`"opdId wajib untuk didisposisikan"` / `"petugasId wajib untuk dikerjakan"`), itu bug pemanggil, bukan input pengguna.
+  - `efek?: (tx: Transaksi) => Promise<void>`: dijalankan di transaksi yang sama, setelah update status dan insert riwayat. Kalau `efek` melempar error, status, riwayat, `set`, dan semua tulisan `efek` dibatalkan. Tipe `Transaksi` diekspor dari `@/server/dal/aduan`. Dipakai untuk aksi yang harus atomik dengan perubahan status (menolak aduan, menggabungkan aduan).
 - **Hasil:** tidak ada nilai kembalian. Status berubah dan satu baris riwayat tercatat dalam satu transaksi. Kalau terjadi error, tidak ada yang berubah.
 - **Error yang mungkin dilempar:**
 
@@ -322,10 +330,41 @@ Contoh isi (data seed):
 |---|---|---|
 | `TransisiTidakSahError` | `@/domain/status` | Perubahan status tidak diizinkan untuk role itu |
 | `AksesDitolakError` | `@/server/dal/aduan` | Operator atau petugas mengubah aduan milik OPD atau petugas lain, warga mencoba mengubah status, atau aduan tidak ada (untuk non-admin) |
+| `AduanTidakDitemukanError` | `@/server/dal/aduan` | Admin atau sistem mengubah aduan yang tidak ada |
 | `CatatanWajibError` | `@/server/dal/aduan` | Catatan wajib tapi kosong atau hanya spasi |
-| `Error` biasa | – | Admin atau sistem mengubah aduan yang tidak ada |
+| `Error` biasa | – | `set.opdId` / `set.petugasId` wajib tapi kosong (lihat di atas) |
 
-- **Catatan untuk frontend:** fungsi ini belum dibungkus server action. Saat server action-nya dibuat (sub-rencana 03), error di atas akan diubah menjadi `{ ok: false, pesan }`, dan cache halaman publik otomatis diperbarui. Sampai saat itu, jangan panggil fungsi ini langsung dari halaman.
+- **Catatan untuk frontend:** jangan panggil fungsi ini langsung dari halaman. Server action membungkusnya dengan `jalankanAksi` (lihat "Pola server action") dan memperbarui cache halaman publik.
+
+### Pola server action: `jalankanAksi`, `HasilAksi`, `idSchema`
+
+Lokasi: `src/server/aksi.ts` (modul server biasa, bukan `"use server"`).
+
+```ts
+type HasilAksi<T = {}> = ({ ok: true } & T) | { ok: false; pesan: string };
+jalankanAksi<T>(fn: () => Promise<T>): Promise<HasilAksi<{ data: T }>>;
+const idSchema = z.string().uuid();
+```
+
+`jalankanAksi` menjalankan `fn` dan memetakan error domain ke pesan untuk pengguna. Error lain (bug) dilempar ulang.
+
+| Error | `pesan` |
+|---|---|
+| `TransisiTidakSahError` | `Aksi ini tidak dapat dilakukan pada status aduan saat ini.` |
+| `AksesDitolakError`, `AduanTidakDitemukanError` | `Aduan tidak ditemukan atau bukan wewenang Anda.` |
+| `CatatanWajibError` | `Catatan wajib diisi untuk aksi ini.` |
+
+Pola tiap server action: `requireRole(...)` sendiri, validasi input dengan zod (id memakai `idSchema`; skema input action ditaruh di `src/server/skema-aksi.ts`, bukan di file `"use server"`), lalu `jalankanAksi(() => ubahStatusAduan(...))`, dan `revalidateTag("aduan-publik", "max")` bila berhasil.
+
+```ts
+const id = idSchema.safeParse(input.id);
+if (!id.success) return { ok: false, pesan: "Data tidak valid." };
+const hasil = await jalankanAksi(() =>
+  ubahStatusAduan({ sesi }, id.data, "dikerjakan", undefined, { petugasId }),
+);
+if (hasil.ok) revalidateTag("aduan-publik", "max");
+return hasil.ok ? { ok: true } : hasil;
+```
 
 ---
 
@@ -385,19 +424,23 @@ Batas body server action dinaikkan ke 3 MB di `next.config.ts` (`experimental.se
 ```ts
 const hasil = await validasiFoto(formData.get("foto") as File | null);
 if (!hasil.ok) return { ok: false, pesan: hasil.pesan };
-const path = await simpanFotoLaporan(sesi.id, hasil.foto);
+const path = await simpanFotoLaporan(hasil.foto);
 ```
 
 ### `simpanFotoLaporan` dan `hapusFotoLaporan`: internal server
 
 Dipakai oleh `kirimLaporan`, tidak dipanggil frontend.
 
-- `simpanFotoLaporan(userId, foto): Promise<string>` menyimpan ke bucket privat `laporan` di path `${userId}/${uuid}.jpg|webp` dan mengembalikan path. Melempar error jika upload gagal.
+- `simpanFotoLaporan(foto, sekarang?): Promise<string>` menyimpan ke bucket privat `laporan` di path `{yyyy}/{mm}/{uuid}.jpg|webp` (tahun dan bulan menurut Asia/Jakarta) dan mengembalikan path. Path **tidak memuat id pelapor**, sehingga signed URL yang dilihat admin/operator/petugas tidak membocorkannya. Foto lama dengan path `{userId}/{uuid}.jpg` tetap terbaca (path disimpan apa adanya di `laporan.foto_path`). Melempar error jika upload gagal.
 - `hapusFotoLaporan(path): Promise<void>` menghapus foto, untuk membatalkan jika penyimpanan laporan gagal. Melempar error jika gagal.
 
 ### `unduhFotoLaporan(path)`: internal (cron)
 
 `unduhFotoLaporan(path): Promise<FotoValid>` mengunduh foto dari bucket `laporan`; `mimeType` ditentukan dari isi file (magic bytes). Melempar error jika unduhan gagal atau isinya bukan JPEG atau WebP. Melempar `FotoTidakDapatDibacaError` bila foto tidak ada atau bukan JPEG/WebP. Hanya dipakai cron `prosesLaporanMenungguAi`, tidak dipanggil frontend.
+
+### `urlFotoLaporan(paths)`: internal (signed URL)
+
+`urlFotoLaporan(paths: string[]): Promise<Record<string, string>>` membuat signed URL (berlaku 600 detik) untuk foto di bucket privat `laporan`. Kunci hasil = path; path yang gagal ditandatangani tidak ada di hasil, jadi tangani kunci yang hilang. `paths` kosong mengembalikan `{}`. Melempar error bila panggilan storage gagal; pemanggil di halaman admin/detail (`getDetailAduan`) dan `cekDuplikat` menangkapnya, mencatat log, dan menampilkan `fotoUrl: null` alih-alih menggagalkan halaman/aksi. Dipakai server (Server Component atau action) untuk menampilkan foto ke admin/operator/petugas; jangan simpan URL-nya karena kedaluwarsa.
 
 ---
 
@@ -455,6 +498,21 @@ Nilai `alasan` pada `tidak_tersedia`:
 | `format` | Balasan bukan JSON atau tidak lolos validasi skema (mis. kategori di luar 8 kode, keparahan di luar 1-5) |
 
 Setiap kegagalan dicatat satu kali dengan `console.warn` tanpa isi foto. Model dibaca dari `GEMINI_MODEL` (bawaan `gemini-3.5-flash`).
+
+### `bandingkanFotoLaporan(fotoBaru, kandidat, deps?)`: internal (bandingkan foto dengan aduan serupa)
+
+**Lokasi:** `src/server/ai/bandingkan-foto.ts`. **Internal**: hanya dipanggil `cekDuplikat`; frontend tidak memanggilnya.
+
+**Input:** `fotoBaru: FotoValid`, `kandidat: Array<{ aduanId: string; foto: FotoValid }>`. `deps` hanya untuk test (`generate`, `model`, `apiKey`). Satu panggilan Gemini berisi semua foto: "FOTO BARU", lalu "KANDIDAT 1 (aduanId: ...)", dst., masing-masing label teks diikuti fotonya. Prompt bahasa Indonesia: `sama` hanya bila kerusakan yang sama di lokasi yang sama.
+
+**Hasil:** tidak pernah melempar. Tanpa kandidat: `{ status: "ok", hasil: [] }` tanpa memanggil AI.
+
+| `status` | Arti |
+|---|---|
+| `"ok"` | `hasil: Array<{ aduanId, sama: boolean, keyakinan: number (0-1), alasan: string (maks 200) }>`, tepat satu per kandidat |
+| `"tidak_tersedia"` | `alasan` sama seperti `analisisFotoLaporan` (`tanpa_kunci`, `kuota`, `error`, `format`). `format` juga bila jumlah hasil tidak sama dengan jumlah kandidat, `aduanId` tidak dikenal atau ganda, `keyakinan` di luar 0-1, atau `alasan` lebih dari 200 karakter |
+
+Timeout 20 detik (dihitung `error`). Kegagalan dicatat satu kali dengan `console.warn` tanpa isi foto.
 
 ## Laporan (DAL)
 
@@ -581,6 +639,18 @@ if (hasil.aduan) revalidateTag("aduan-publik", "max");
 
 ---
 
+### Deteksi laporan serupa (DAL, internal)
+
+Lokasi: `src/server/dal/duplikat.ts`. Dipanggil `cekDuplikat` dan `kirimLaporan`; bukan untuk frontend.
+
+- `listKandidatSerupa(titik, kategoriKode, radiusM, limit = 3)`: aduan **aktif** (bukan `ditolak`/`selesai`/`selesai_terverifikasi`) dengan **kategori sama** dalam `radiusM`, urut jarak. Hasil `Array<{ aduanId, kode, status, alamat, jarakM, jumlahPelapor, fotoPath: string | null }>` (`jumlahPelapor` = jumlah pelapor berbeda); `fotoPath` = foto laporan utama. Tanpa identitas pelapor. (`listAduanDekat` di atas tetap ada, hanya berdasar lokasi, tanpa kategori.)
+- `simpanCekKemiripan(pelaporId, fotoSha256, hasil[], batchId?)`: simpan hasil AI per kandidat ke `cek_kemiripan`; satu panggilan AI = satu `batch_id` (bawaan uuid baru).
+- `listCekKemiripanBerlaku(pelaporId, fotoSha256)`: penilaian terbaru per aduan dalam 60 menit terakhir (`Map<aduanId, { aduanId, sama, keyakinan, alasan }>`), untuk pemakaian ulang.
+- `hitungPanggilanAi(pelaporId)` dan `MAKS_PANGGILAN_AI_PER_JAM` (20): jumlah `batch_id` berbeda milik pelapor dalam 60 menit terakhir dan batasnya.
+- `catatKandidatDuplikat(pelaporId, fotoSha256, aduanBaruId, sekarang?)`: baca `cek_kemiripan` milik pelapor + hash itu dalam 60 menit terakhir dengan `sama = true` dan `keyakinan >= 0,7`, lalu insert `kandidat_duplikat` (`terbuka`; pasangan yang sudah ada diabaikan). Mengembalikan jumlah baris baru. Dipanggil `prosesKirimLaporan` hanya setelah **aduan baru** dibuat (bukan jalur dukung, bukan laporan `menunggu_ai`); kegagalan hanya dicatat di log dan tidak menggagalkan kirim.
+
+Penilaian AI tidak pernah datang dari klien: `kirimLaporan` tidak punya field semacam itu. Server mencocokkan lewat hash SHA-256 foto yang sama dengan yang dicek `cekDuplikat`.
+
 ## Lapor (warga)
 
 Status: **Tersedia**. Server action di `@/app/warga/lapor/actions` (`"use server"`), logika di `@/server/lapor/kirim` dan `@/server/lapor/proses-ai`. Semua action memanggil `requireRole("warga")` sendiri (bukan warga: redirect).
@@ -589,8 +659,10 @@ Status: **Tersedia**. Server action di `@/app/warga/lapor/actions` (`"use server
 
 1. Warga memilih atau memotret foto (kompres ke 2 MB atau kurang, buramkan wajah, di sisi klien) dan mengambil lokasi GPS.
 2. `analisisFoto(formData)` dengan field `foto`: hasilnya dipakai untuk mengisi awal form (kategori, keparahan, deskripsi). Foto belum disimpan.
-3. Warga mengisi atau mengedit form. Begitu lokasi diketahui (dan setiap kali pin digeser), panggil `cekDuplikat({ lat, lng })`. Bila ada aduan dekat, tawarkan "Saya juga mengalami".
-4. `kirimLaporan(state, formData)` dengan seluruh field form, termasuk foto yang sama. Server menganalisis ulang foto, hasil AI dari klien tidak dipercaya.
+3. Warga mengisi atau mengedit form. Setelah foto, lokasi, dan kategori sudah final (bukan setiap kali pin atau kategori berubah; tunggu pengguna berhenti mengubah, mis. debounce, atau panggil saat pindah ke langkah berikutnya), panggil `cekDuplikat(formData)` **sekali**. Ada batas 20 panggilan AI per pelapor per 60 menit (lihat `cekDuplikat`); hasil untuk foto yang sama dipakai ulang 60 menit tanpa memanggil AI lagi. Panggil `cekDuplikat(formData)` dengan `foto`, `lat`, `lng`, `kategoriKode`. Bila ada kandidat, tampilkan fotonya, penilaian AI (`ai`), dan pilihan "Saya juga mengalami" (kirim `dukungAduanId = aduanId`) atau "Laporan saya berbeda" (kirim biasa tanpa `dukungAduanId`).
+4. `kirimLaporan(state, formData)` dengan seluruh field form, termasuk foto yang **sama persis** dengan yang dicek. Server menganalisis ulang foto, hasil AI dari klien tidak dipercaya. Bila warga memilih "berbeda" padahal AI menilai `sama` dengan keyakinan >= 0,7, server mencatat kandidat duplikat untuk admin.
+
+> **Perubahan signature:** `cekDuplikat` dulu `cekDuplikat({ lat, lng })` dan mengembalikan `{ ok: true, aduan: AduanDekat[] }`. Sekarang `cekDuplikat(formData: FormData)` dan mengembalikan `{ ok: true, kandidat, pesanAi }`. Pemanggil lama harus diganti.
 
 ### `analisisFoto(formData)`: analisis foto untuk mengisi form
 
@@ -603,17 +675,33 @@ Status: **Tersedia**. Server action di `@/app/warga/lapor/actions` (`"use server
 | `{ ok: true, ai: null, pesanAi: "Analisis otomatis sedang tidak tersedia. Silakan isi data laporan secara manual." }` | AI tidak tersedia (kuota, error, tanpa kunci). Tampilkan `pesanAi`, form diisi manual, kirim dengan `dariAi=false` |
 | `{ ok: false, pesan }` | `pesan` dari `validasiFoto` (lihat bagian Foto), atau alasan AI menolak foto, atau "Foto tidak menunjukkan kerusakan fasilitas umum." bila AI tidak menulis alasan |
 
-### `cekDuplikat(titik)`: aduan aktif di sekitar lokasi
+### `cekDuplikat(formData)`: aduan serupa di sekitar lokasi + penilaian AI
 
-- **Input:** `{ lat: number, lng: number }`. `lat` antara -90 dan 90, `lng` antara -180 dan 180.
+- **Input (field form):** `foto` (File, aturan `validasiFoto`), `lat` (-90..90), `lng` (-180..180), `kategoriKode` (salah satu `KODE_KATEGORI`). Logika di `prosesCekDuplikat` (`src/server/lapor/cek-duplikat.ts`).
+- **Alur:** validasi, `listKandidatSerupa` (aduan aktif sekategori dalam `radius_duplikat_m`, maks 3), unduh foto kandidat (yang gagal diunduh tidak dibandingkan, tetap ditampilkan dengan `ai: null`), satu panggilan `bandingkanFotoLaporan`, simpan ke `cek_kemiripan` (hash SHA-256 foto, satu `batch_id` per panggilan AI), gabungkan. Tanpa kandidat AI tidak dipanggil.
+- **Hemat AI:** (1) *Pemakaian ulang*: sebelum memanggil AI, penilaian `cek_kemiripan` milik pelapor + hash foto yang sama dalam 60 menit terakhir (terbaru per aduan) dipakai ulang. AI hanya dipanggil untuk kandidat yang belum punya penilaian (bila semua sudah ada, tidak ada panggilan AI). (2) *Batas*: maks 20 panggilan AI per pelapor per 60 menit (dihitung dari `batch_id` berbeda). Bila batas tercapai dan masih ada kandidat yang perlu dinilai, tidak ada panggilan AI, semua `ai` bernilai `null`, dan `pesanAi` = "Batas perbandingan foto otomatis tercapai. Coba lagi nanti." Batas dicek sebelum panggilan, jadi permintaan bersamaan bisa melampaui sedikit.
 - **Hasil:**
 
 | Hasil | Kapan |
 |---|---|
-| `{ ok: true, aduan: AduanDekat[] }` | Aduan aktif dalam radius pengaturan (bawaan 20 m), terdekat dulu. Bentuk `AduanDekat` ada di `listAduanDekat`. Bisa kosong |
-| `{ ok: false, pesan: "Lokasi tidak valid." }` | `lat` atau `lng` di luar rentang atau bukan angka |
+| `{ ok: true, kandidat: [], pesanAi: null }` | Tidak ada aduan serupa |
+| `{ ok: true, kandidat, pesanAi: null }` | Ada kandidat dan AI menilai semuanya |
+| `{ ok: true, kandidat, pesanAi: "Perbandingan foto otomatis sedang tidak tersedia." }` | AI tidak tersedia (kuota, error, tanpa kunci, format salah), tidak ada foto kandidat yang bisa diunduh, atau penilaian gagal disimpan. Semua `ai` bernilai `null`; warga tetap boleh mendukung atau melapor baru |
+| `{ ok: true, kandidat, pesanAi: "Batas perbandingan foto otomatis tercapai. Coba lagi nanti." }` | Pelapor sudah 20 panggilan AI dalam 60 menit. Semua `ai` bernilai `null` |
+| `{ ok: false, pesan: "Lokasi tidak valid." }` | `lat`/`lng` bukan angka atau di luar rentang |
+| `{ ok: false, pesan: "Kategori tidak dikenal." }` | `kategoriKode` bukan salah satu 8 kode |
+| `{ ok: false, pesan }` | `pesan` dari `validasiFoto`: "Foto wajib diunggah.", "Ukuran foto maksimal 2 MB.", "Foto harus berformat JPEG atau WebP." |
 
-Pakai `aduan[].id` sebagai `dukungAduanId` pada `kirimLaporan`.
+`kandidat[]` = `{ aduanId, kode, status, alamat, jarakM, jumlahPelapor, fotoUrl: string | null, ai: { sama: boolean, keyakinan: number (0-1), alasan: string } | null }`. `fotoUrl` adalah signed URL 600 detik. Urutan terdekat dulu, maks 3.
+
+```json
+{ "ok": true, "pesanAi": null, "kandidat": [
+  { "aduanId": "5b1c...", "kode": "ADH-000042", "status": "menunggu_verifikasi", "alamat": "Jl. Pandanaran",
+    "jarakM": 6.4, "jumlahPelapor": 3, "fotoUrl": "https://.../laporan/...jpg?token=...",
+    "ai": { "sama": true, "keyakinan": 0.9, "alasan": "Lubang yang sama di depan toko." } } ] }
+```
+
+Pakai `kandidat[].aduanId` sebagai `dukungAduanId` pada `kirimLaporan`. Setiap pemanggilan dengan kandidat memakai satu panggilan Gemini; panggil saat foto, lokasi, atau kategori berubah, bukan setiap ketukan.
 
 ### `kirimLaporan(state, formData)`: kirim laporan
 
@@ -702,6 +790,293 @@ Cara memicu: lihat [panduan-setup.md](panduan-setup.md#memicu-cron-proses-ai).
 
 ---
 
+## Admin: Laporan Masuk & Detail
+
+Lokasi: `src/server/dal/admin-aduan.ts`. Dipanggil langsung dari Server Component (tanpa server action); halaman memanggil `requireRole(...)` dulu. Validasi `aduanId` sebagai uuid sebelum memanggil `getDetailAduan`.
+
+### `listLaporanMasuk(sesi, filter?)`: antrean verifikasi admin
+
+`filter: { tab?: "semua" | "prioritas_tinggi" | "kemungkinan_duplikat"; limit?: number }` (tab bawaan `semua`, `limit` bawaan 50).
+
+- Hanya **admin**. Role lain (operator, petugas, warga) mendapat `[]`.
+- Hanya aduan `menunggu_verifikasi`, urut `skorPrioritas` menurun lalu `dibuatPada` menaik.
+- `prioritas_tinggi`: `skorPrioritas >= 60`. `kemungkinan_duplikat`: hanya yang `kemungkinanDuplikat` true.
+- `kemungkinanDuplikat` true bila ada aduan **aktif** lain (status bukan `ditolak`/`selesai`/`selesai_terverifikasi`) dengan **kategori sama** dalam `pengaturan.radius_duplikat_m` (bawaan 20 m). Juga true bila aduan itu punya `kandidat_duplikat` berstatus `terbuka` (penilaian AI saat warga melapor, lihat `cekDuplikat`).
+- Hasil `AduanMasuk[]` = `AduanRingkas` + `keparahan`, `jumlahPelapor`, `kecamatanNama` (null bila belum terisi), `kemungkinanDuplikat`.
+
+```json
+[
+  {
+    "id": "5b1c...", "kode": "ADH-000042", "status": "menunggu_verifikasi",
+    "kategoriNama": "Jalan & Jembatan", "alamat": "Jl. Pandanaran", "skorPrioritas": 82,
+    "opdId": null, "petugasId": null, "dibuatPada": "2026-11-28T08:15:00.000Z",
+    "keparahan": 4, "jumlahPelapor": 3, "kecamatanNama": "Semarang Tengah", "kemungkinanDuplikat": true
+  }
+]
+```
+
+### `getDetailAduan(sesi, aduanId)`: detail aduan (admin dan operator)
+
+- Cakupan: admin semua; operator hanya aduan OPD-nya; petugas hanya aduan yang ditugaskan kepadanya; **warga selalu `null`** (warga memakai `getTimelineAduan`). Aduan tidak ada atau di luar cakupan: `null` (tampilkan `notFound()`).
+- Tanpa id/nama pelapor. `laporan[].fotoUrl` adalah signed URL berlaku 600 detik, `null` bila file tidak ada di Storage (mis. path contoh seed). Jangan disimpan atau di-cache lintas request. Bila pembuatan signed URL gagal (storage bermasalah), semua `fotoUrl` menjadi `null` dan halaman tetap dimuat.
+- `kandidatDuplikat` = kandidat duplikat berstatus `terbuka` untuk aduan ini (keyakinan tertinggi dulu): `{ id, aduanMirip: { id, kode, status, fotoUrl }, keyakinan, alasan }`, `fotoUrl` = foto laporan utama aduan mirip (signed URL 600 detik, bisa `null`). Hanya diisi untuk **admin** dan **hanya saat aduan `menunggu_verifikasi`** (setelah didisposisikan, ditolak, dst. menjadi `[]`); role lain mendapat `[]`.
+- `riwayat` = `LangkahTimeline[]` (lama ke baru). `saranOpd` = OPD aktif yang menangani kategori aduan (`opd_kategori`), urut nama.
+
+```json
+{
+  "id": "5b1c...", "kode": "ADH-000042", "status": "menunggu_verifikasi",
+  "kategori": { "id": "a1...", "kode": "jalan_jembatan", "nama": "Jalan & Jembatan" },
+  "keparahan": 4, "skorPrioritas": 82, "alamat": "Jl. Pandanaran",
+  "titik": { "lat": -6.9822, "lng": 110.4106 }, "kecamatanNama": "Semarang Tengah",
+  "opd": null, "petugas": null, "targetSelesai": null, "dibuatPada": "2026-11-28T08:15:00.000Z",
+  "laporan": [
+    { "kode": "ADU-2026-0391", "peran": "utama", "deskripsi": "Jalan berlubang", "fotoUrl": "https://.../laporan/...jpg?token=...",
+      "hasilAi": { "relevan": true, "kategoriKode": "jalan_jembatan", "keparahan": 4 }, "dibuatPada": "2026-11-28T08:15:00.000Z" }
+  ],
+  "riwayat": [
+    { "dari": null, "ke": "menunggu_verifikasi", "catatan": null, "olehRole": null, "dibuatPada": "2026-11-28T08:15:00.000Z" }
+  ],
+  "saranOpd": [ { "id": "c0...", "nama": "Dinas Pekerjaan Umum", "singkatan": "DPU" } ],
+  "kandidatDuplikat": [
+    { "id": "d1...", "aduanMirip": { "id": "5b1d...", "kode": "ADH-000040", "status": "menunggu_verifikasi", "fotoUrl": "https://.../laporan/...jpg?token=..." },
+      "keyakinan": 0.9, "alasan": "Lubang yang sama di depan toko." }
+  ]
+}
+```
+
+```ts
+// Server Component admin
+const sesi = await requireRole("admin");
+const masuk = await listLaporanMasuk(sesi, { tab: "prioritas_tinggi" });
+const detail = await getDetailAduan(sesi, aduanId);
+if (!detail) notFound();
+```
+
+## Admin: aksi verifikasi
+
+Lokasi: DAL di `src/server/dal/admin-aduan.ts`, server action di `src/app/admin/actions.ts` (`"use server"`), skema zod di `src/server/skema-aksi.ts` (`skemaDisposisi`, `skemaTolak`, `skemaKoreksi`). Semua aksi **hanya admin**: action memanggil `requireRole("admin")`, DAL melempar `AksesDitolakError` untuk role lain. Input action berupa **objek biasa** (bukan FormData). Setiap action mengembalikan `HasilAksi`: `{ ok: true }` atau `{ ok: false, pesan }`. Saat sukses, action memanggil `revalidateTag("aduan-publik", "max")`.
+
+### `disposisikan(input)`: disposisi aduan ke OPD
+
+| Field | Tipe | Aturan |
+| --- | --- | --- |
+| `aduanId` | string | uuid |
+| `opdId` | string | uuid, OPD harus aktif |
+| `targetSelesai` | string, opsional | `YYYY-MM-DD`, tidak sebelum hari ini dan maksimal 365 hari dari hari ini (Asia/Jakarta). Bawaan: hari ini + `kategori.batas_waktu_hari` |
+| `catatan` | string, opsional | maks 500 karakter; dicatat di `riwayat_status` |
+
+Status `menunggu_verifikasi` menjadi `didisposisikan`, kolom `opd_id` dan `target_selesai` terisi (satu transaksi lewat `ubahStatusAduan`).
+
+Pesan `{ ok: false }`: `Aduan tidak valid.` | `OPD tidak valid.` | `Target selesai harus berformat YYYY-MM-DD.` | `Catatan maksimal 500 karakter.` | `OPD tidak ditemukan atau nonaktif.` | `Target selesai tidak boleh di masa lalu.` | `Target selesai maksimal 365 hari dari hari ini.` | `Aksi ini tidak dapat dilakukan pada status aduan saat ini.` | `Aduan tidak ditemukan atau bukan wewenang Anda.`
+
+### `tolak(input)`: tolak aduan
+
+| Field | Tipe | Aturan |
+| --- | --- | --- |
+| `aduanId` | string | uuid |
+| `alasan` | string | 5-500 karakter setelah di-trim; jadi catatan riwayat dan `alasan_tolak` |
+
+Status menjadi `ditolak`, dan semua laporan aduan itu `status_laporan = ditolak` dengan `alasan_tolak` terisi, dalam satu transaksi.
+
+Pesan: `Aduan tidak valid.` | `Alasan penolakan 5–500 karakter.` | `Aksi ini tidak dapat dilakukan pada status aduan saat ini.` | `Aduan tidak ditemukan atau bukan wewenang Anda.`
+
+### `koreksi(input)`: koreksi kategori dan keparahan
+
+| Field | Tipe | Aturan |
+| --- | --- | --- |
+| `aduanId` | string | uuid |
+| `kategoriKode` | string, opsional | salah satu `KODE_KATEGORI` |
+| `keparahan` | number, opsional | bilangan bulat 1-5 |
+
+Minimal salah satu dari `kategoriKode`/`keparahan` harus diisi. Hanya saat aduan `menunggu_verifikasi`; skor prioritas dihitung ulang (`hitungUlangSkor`). Status tidak berubah dan tidak ada baris riwayat.
+
+Pesan: `Aduan tidak valid.` | `Kategori tidak valid.` | `Keparahan harus 1–5.` | `Isi kategori atau keparahan yang dikoreksi.` | `Kategori tidak ditemukan.` | `Koreksi hanya untuk aduan yang menunggu verifikasi.` | `Aduan tidak ditemukan atau bukan wewenang Anda.`
+
+### `gabungkan(input)` dan `abaikanDuplikat(input)`: gabungkan & abaikan duplikat
+
+Lokasi: DAL `gabungkanAduan` dan `abaikanKandidatDuplikat` di `src/server/dal/duplikat.ts`; server action di `src/app/admin/actions.ts`; skema `skemaGabung`, `skemaAbaikanDuplikat` di `src/server/skema-aksi.ts`. **Hanya admin** (DAL melempar `AksesDitolakError` untuk role lain). Input objek biasa. Saat sukses action memanggil `revalidateTag("aduan-publik", "max")`.
+
+`gabungkan({ sumberId, tujuanId, catatan? })`
+
+| Field | Tipe | Aturan |
+| --- | --- | --- |
+| `sumberId` | string | uuid; aduan yang digabung (harus `menunggu_verifikasi`) |
+| `tujuanId` | string | uuid; aduan penerima (harus belum ditutup) |
+| `catatan` | string, opsional | maks 500 karakter; ditambahkan ke catatan riwayat |
+
+Satu transaksi: semua laporan sumber (utama dan pendukung) pindah ke tujuan dengan `peran = pendukung`, `status_laporan = digabung`; sumber menjadi `ditolak` lewat `ubahStatusAduan` dengan catatan `Digabung ke {kodeTujuan}` (+ `: {catatan}`); `kandidat_duplikat` terbuka untuk pasangan ini (dua arah) menjadi `digabung` (`diputuskan_oleh/pada` terisi); skor tujuan dihitung ulang (`hitungUlangSkor`). Baris sumber dikunci lebih dulu, lalu tujuan (`for update`); urutan tetap, cukup untuk aksi admin tunggal. Kandidat terbuka lain yang menunjuk sumber dialihkan ke tujuan. Skor memakai jumlah **pelapor berbeda** (`count(distinct pelapor_id)`), jadi satu warga yang punya laporan di kedua aduan dihitung sekali. Memanggil ulang untuk sumber yang sama tidak mengubah apa pun.
+
+Hasil: `{ ok: true, kodeTujuan, jumlahLaporanDipindah }` atau `{ ok: false, pesan }`.
+
+Pesan: `Aduan tidak valid.` | `Catatan maksimal 500 karakter.` | `Aduan tidak dapat digabung dengan dirinya sendiri.` | `Hanya aduan yang menunggu verifikasi yang dapat digabung.` | `Aduan tujuan tidak ditemukan.` | `Aduan tujuan sudah ditutup.` (tujuan `ditolak`/`selesai`/`selesai_terverifikasi`) | `Aduan tidak ditemukan atau bukan wewenang Anda.` (sumber tidak ada) | `Aduan sedang diubah oleh proses lain. Coba lagi.` (deadlock/serialisasi Postgres 40P01/40001, mis. dua admin menggabung silang bersamaan; tidak ada perubahan, coba lagi)
+
+`abaikanDuplikat({ kandidatId })`: `kandidatId` uuid. Kandidat `terbuka` menjadi `diabaikan` (`diputuskan_oleh/pada` terisi); aduan tidak lagi ditandai `kemungkinanDuplikat` oleh kandidat itu. Hasil `{ ok: true }`.
+
+Pesan: `Kandidat tidak valid.` | `Kandidat duplikat tidak ditemukan atau sudah diputuskan.`
+
+Catatan: kandidat yang aduan atau aduan miripnya sudah ditutup tidak menaikkan `kemungkinanDuplikat` dan tidak muncul di `getDetailAduan(...).kandidatDuplikat`.
+
+```tsx
+const h = await gabungkan({ sumberId, tujuanId, catatan: "Foto sama" });
+if (h.ok) tampilkan(`Digabung ke ${h.kodeTujuan} (${h.jumlahLaporanDipindah} laporan)`);
+else setPesan(h.pesan);
+await abaikanDuplikat({ kandidatId });
+```
+
+### Contoh dari client component
+
+```tsx
+"use client";
+import { useState, useTransition } from "react";
+import { disposisikan, tolak } from "@/app/admin/actions";
+
+export function AksiVerifikasi({ aduanId, opdId }: { aduanId: string; opdId: string }) {
+  const [pesan, setPesan] = useState<string | null>(null);
+  const [sibuk, mulai] = useTransition();
+
+  const kirim = (aksi: () => ReturnType<typeof disposisikan>) =>
+    mulai(async () => {
+      const h = await aksi();
+      setPesan(h.ok ? null : h.pesan); // sukses: refresh data halaman
+    });
+
+  return (
+    <>
+      <button disabled={sibuk} onClick={() => kirim(() => disposisikan({ aduanId, opdId, catatan: "Segera" }))}>
+        Disposisikan
+      </button>
+      <button disabled={sibuk} onClick={() => kirim(() => tolak({ aduanId, alasan: "Bukan wewenang pemkot" }))}>
+        Tolak
+      </button>
+      {pesan && <p role="alert">{pesan}</p>}
+    </>
+  );
+}
+```
+
+Fungsi DAL (`disposisikanAduan(sesi, aduanId, input)`, `tolakAduan(sesi, aduanId, alasan)`, `koreksiAduan(sesi, aduanId, input)`) mengembalikan `{ ok: true } | { ok: false, pesan }` untuk pelanggaran aturan bisnis dan melempar `AksesDitolakError` untuk non-admin. `tolakAduan` memakai parameter `efek` dari `ubahStatusAduan` agar update laporan satu transaksi.
+
+## Operator OPD: tugas
+
+Lokasi: DAL di `src/server/dal/opd-tugas.ts`, server action di `src/app/opd/actions.ts` (`"use server"`), skema zod di `src/server/skema-aksi.ts` (`skemaTerimaTugaskan`, `skemaKembalikan`, `skemaGantiPetugas`), tanggal di `src/lib/tanggal.ts` (`hariIniJakarta`, `tambahHari`, `selisihHari`). Cakupan: operator hanya aduan dan petugas OPD-nya (`sesi.opdId`); fungsi daftar juga boleh dibaca admin (semua OPD); role lain mendapat `[]`.
+
+### Daftar (DAL, dibaca dari server component)
+
+`listTugasMasuk(sesi)`: aduan `didisposisikan`, skor tertinggi dulu (maks 200).
+
+```json
+{ "id": "…", "kode": "ADH-000123", "status": "didisposisikan", "kategoriNama": "Jalan & Jembatan",
+  "alamat": "Jl. Pandanaran", "skorPrioritas": 82, "opdId": "…", "petugasId": null,
+  "dibuatPada": "2026-11-29T03:00:00.000Z", "targetSelesai": "2026-12-04",
+  "catatanDisposisi": "Mohon segera" }
+```
+
+`catatanDisposisi` = catatan riwayat terakhir dengan `ke = didisposisikan` (`null` bila kosong).
+
+`listTugasAktif(sesi, { status? })`: `status` = `"dikerjakan"` (`dikerjakan`, `foto_ulang`, `dibuka_kembali`) | `"menunggu_cek"` (`menunggu_cek_bukti`, `perlu_tinjau_bukti`) | `"selesai"` (`selesai`, `selesai_terverifikasi`); tanpa filter = ketiganya. Urut target selesai terdekat.
+
+```json
+{ "id": "…", "kode": "ADH-000120", "status": "foto_ulang", "kategoriNama": "Drainase",
+  "alamat": null, "skorPrioritas": 55, "opdId": "…", "petugasId": "…", "dibuatPada": "…",
+  "petugasNama": "Slamet Riyadi", "targetSelesai": "2026-11-26", "sisaHari": -3 }
+```
+
+`sisaHari` = `targetSelesai` dikurangi hari ini (Asia/Jakarta); negatif = lewat target; `null` bila tanpa target.
+
+`listPetugasUntukPenugasan(sesi, aduanId)`: petugas aktif di OPD aduan (aduan harus dalam cakupan sesi, kalau tidak `[]`). Urut: `disarankan` dulu, lalu `tugasAktif` paling sedikit.
+
+```json
+{ "id": "…", "nama": "Slamet Riyadi", "kecamatanNama": "Semarang Tengah", "tugasAktif": 2, "disarankan": true }
+```
+
+`tugasAktif` = aduan petugas berstatus dikerjakan/foto ulang/dibuka kembali/menunggu cek bukti; `disarankan` = kecamatan petugas sama dengan kecamatan aduan.
+
+### Aksi (hanya operator)
+
+Action memanggil `requireRole("operator")`; input objek biasa; hasil `HasilAksi` (`{ ok: true }` atau `{ ok: false, pesan }`). Saat sukses memanggil `revalidateTag("aduan-publik", "max")`. DAL melempar `AksesDitolakError` bila bukan operator OPD tersebut; lewat action menjadi pesan `Aduan tidak ditemukan atau bukan wewenang Anda.`
+
+`terimaTugaskan({ aduanId, petugasId })`: `didisposisikan` menjadi `dikerjakan`, `petugas_id` terisi (satu transaksi lewat `ubahStatusAduan`). Petugas harus ada, role petugas, aktif, dan `opd_id` = OPD operator; dicek dalam transaksi yang sama (baris petugas dikunci `for share`), gagal = tidak ada perubahan. OPD operator juga harus aktif (dicek di transaksi yang sama); kalau nonaktif: `OPD Anda sedang nonaktif.`
+
+`kembalikan({ aduanId, alasan, saranOpdId? })`: `alasan` 5-500 karakter (di-trim); `saranOpdId` uuid opsional. `didisposisikan` menjadi `menunggu_verifikasi`, `opd_id` dan `target_selesai` dikosongkan; catatan riwayat = `alasan` (+ ` Saran OPD: {nama OPD}`).
+
+`gantiPetugasAksi({ aduanId, petugasId })`: hanya saat `dikerjakan`, `foto_ulang`, atau `dibuka_kembali`; validasi petugas sama seperti di atas. Hanya `petugas_id` berubah (status tetap, tanpa baris riwayat). Aduan dikunci `for update` selama pengecekan.
+
+Pesan `{ ok: false }`: `Aduan tidak valid.` | `Petugas tidak valid.` | `Alasan pengembalian 5–500 karakter.` | `OPD saran tidak valid.` | `Petugas tidak valid untuk OPD ini.` | `OPD saran tidak ditemukan.` | `Petugas hanya dapat diganti saat aduan sedang dikerjakan.` | `OPD Anda sedang nonaktif.` | `Aksi ini tidak dapat dilakukan pada status aduan saat ini.` | `Aduan tidak ditemukan atau bukan wewenang Anda.`
+
+```tsx
+const tugas = await listTugasMasuk(sesi);
+const petugas = await listPetugasUntukPenugasan(sesi, tugas[0].id);
+
+const h = await terimaTugaskan({ aduanId, petugasId: petugas[0].id });
+if (!h.ok) setPesan(h.pesan);
+await kembalikan({ aduanId, alasan: "Bukan wewenang DPU", saranOpdId });
+await gantiPetugasAksi({ aduanId, petugasId: petugasBaru });
+```
+
+## Operator OPD: tim petugas
+
+Lokasi: DAL di `src/server/dal/akun-dinas.ts` (`listPetugasOpd`, `ubahPetugas`, `aturAktifPetugas`), pembuatan akun di `src/server/akun-dinas.ts` (`buatAkunDinas`, dipakai ulang untuk akun operator oleh admin), insert profil di `src/server/dal/profil.ts` (`buatProfilDinas`), server action di `src/app/opd/actions.ts`, skema zod di `src/server/skema-aksi.ts` (`skemaTambahPetugas`, `skemaUbahPetugas`, `skemaAturAktifPetugas`). Cakupan: operator hanya petugas OPD-nya (`sesi.opdId`); admin semua OPD.
+
+### Daftar (DAL)
+
+`listPetugasOpd(sesi)`: petugas OPD sesi, urut nama. Admin: semua OPD. Role lain atau operator tanpa OPD: `[]`. Email dibaca dari `auth.users` lewat SQL.
+
+```json
+{ "id": "…", "nama": "Slamet Riyadi", "email": "slamet@dpu.go.id", "kecamatanNama": "Semarang Tengah",
+  "aktif": true, "tugasAktif": 3, "lewatBatas": 1, "opdSingkatan": "DPU" }
+```
+
+`tugasAktif` = aduan petugas berstatus `dikerjakan`, `foto_ulang`, `dibuka_kembali`, `menunggu_cek_bukti`, `perlu_tinjau_bukti`; `lewatBatas` = dari itu, yang `target_selesai` lebih awal dari hari ini (Asia/Jakarta). `kecamatanNama` bisa `null`.
+
+### Buat akun
+
+`buatAkunDinas({ nama, email, password, role: "operator" | "petugas", opdId, kecamatanId? }, deps?)` mengembalikan `{ ok: true, userId }` atau `{ ok: false, pesan }`. Membuat user auth (`email_confirm: true`) lalu baris `profil` (`aktif = true`); bila profil gagal, user auth dihapus lagi. `deps` (`buatUser`, `hapusUser`, `buatProfil`) hanya untuk uji. Aturan: nama 2-80 karakter (di-trim), email valid, password sementara minimal 8 karakter.
+
+### Aksi (server action)
+
+Input objek biasa, hasil `{ ok: true }` atau `{ ok: false, pesan }`. Tidak mengubah data publik, jadi tanpa `revalidateTag`.
+
+- `tambahPetugas({ nama, email, password, kecamatanId? })` (operator; DAL `tambahPetugasOpd`): role `petugas`, `opdId` = OPD operator. Ditolak dengan `OPD Anda sedang nonaktif.` bila OPD operator nonaktif. Sukses: `{ ok: true, userId }`. `kecamatanId` uuid atau `null`.
+- `ubahPetugasAksi({ petugasId, nama?, kecamatanId? })` (operator; ditolak dengan `OPD Anda sedang nonaktif.` bila OPD operator nonaktif; admin tidak terkena): minimal salah satu dari `nama` / `kecamatanId` (`null` mengosongkan kecamatan).
+- `aturAktifPetugasAksi({ petugasId, aktif })` (operator atau admin). Menonaktifkan ditolak bila petugas masih punya tugas aktif. Hitung dan update dalam satu transaksi dengan baris profil dikunci `for update`; `terimaTugaskan` dan `gantiPetugasAksi` mengunci baris yang sama `for share`, jadi penugasan serempak tidak lolos. Petugas nonaktif: `getSesiDariUserId` mengembalikan `null` (tidak punya sesi).
+
+Pesan `{ ok: false }`: `Nama 2–80 karakter.` | `Format email tidak valid.` | `Password sementara minimal 8 karakter.` | `Kecamatan tidak valid.` | `Petugas tidak valid.` | `Isi nama atau kecamatan yang diubah.` | `Status aktif tidak valid.` | `Email sudah dipakai akun lain.` | `Akun gagal dibuat. Coba lagi.` | `Akun operator belum terhubung ke OPD.` | `OPD Anda sedang nonaktif.` | `Kecamatan tidak ditemukan.` | `Petugas tidak ditemukan atau bukan wewenang Anda.` | `Petugas masih memiliki {n} tugas aktif. Alihkan dulu ke petugas lain.`
+
+```tsx
+const tim = await listPetugasOpd(sesi);
+const h = await tambahPetugas({ nama: "Slamet", email: "slamet@dpu.go.id", password: "sementara123" });
+if (!h.ok) setPesan(h.pesan);
+await aturAktifPetugasAksi({ petugasId: tim[0].id, aktif: false });
+```
+
+## Perpanjangan batas waktu
+
+Lokasi: `src/server/dal/perpanjangan.ts`; action: `ajukanPerpanjanganAksi` di `src/app/opd/actions.ts`, `putuskanPerpanjanganAksi` di `src/app/admin/actions.ts`; skema zod di `src/server/skema-aksi.ts`. Operator mengajukan tambahan 1-14 hari untuk aduan OPD-nya; admin menyetujui (target selesai bergeser) atau menolak. Paling banyak satu pengajuan `diajukan` per aduan.
+
+### `ajukanPerpanjangan(sesi, aduanId, { tambahanHari, alasan })` dan `ajukanPerpanjanganAksi(input)` (operator)
+
+Input action: `{ aduanId: uuid, tambahanHari: integer 1-14, alasan: 5-500 karakter (di-trim) }`. DAL: hanya operator ber-OPD; `aduan.opd_id` harus sama dengan `sesi.opdId`, kalau tidak `AksesDitolakError` (lewat action menjadi pesan `Aduan tidak ditemukan atau bukan wewenang Anda.`). Baris aduan dikunci `for update` sebelum cek "sudah ada pengajuan", dan indeks unik parsial menjadi pengaman terakhir. Status aduan harus `dikerjakan`, `foto_ulang`, atau `dibuka_kembali` dan `target_selesai` tidak null. Hasil DAL: `{ ok: true, id }` atau `{ ok: false, pesan }`; action mengembalikan `{ ok: true }`. Tidak memanggil `revalidateTag`: target selesai belum ditampilkan di data publik.
+
+Pesan `{ ok: false }`: `Aduan tidak valid.` | `Tambahan waktu 1–14 hari.` | `Alasan 5–500 karakter.` | `Masih ada pengajuan perpanjangan yang menunggu keputusan.` | `Perpanjangan hanya untuk aduan yang sedang dikerjakan.` | `Aduan tidak ditemukan atau bukan wewenang Anda.`
+
+### `listPerpanjangan(sesi, { status? })` (DAL, server component)
+
+Admin: semua pengajuan; operator: OPD-nya (fail-closed tanpa `opdId`); role lain: `[]`. Filter `status`: `diajukan | disetujui | ditolak`. Terbaru dulu, maksimal 200. Item: `{ id, aduan: { id, kode, kategoriNama }, tambahanHari, alasan, status, targetSaatIni, dibuatPada, opdSingkatan }` (`targetSaatIni` = `aduan.target_selesai`, `YYYY-MM-DD` atau `null`).
+
+### `putuskanPerpanjangan(sesi, perpanjanganId, { setujui, catatan? })` dan `putuskanPerpanjanganAksi(input)` (admin)
+
+Input action: `{ perpanjanganId: uuid, setujui: boolean, catatan?: maks 500 karakter }`. Hanya admin (`requireRole("admin")`; DAL melempar `AksesDitolakError` untuk role lain). Baris pengajuan dikunci `for update`. `setujui: true` menjadikan `status = disetujui` dan `aduan.target_selesai += tambahan_hari` (aritmetika tanggal di SQL, transaksi yang sama); `false` menjadikan `ditolak` dan target tetap. Untuk `setujui: true` baris aduan ikut dikunci dan statusnya harus masih `dikerjakan`, `foto_ulang`, atau `dibuka_kembali`; kalau tidak, ditolak dengan "Aduan sudah tidak dalam pengerjaan; pengajuan tidak dapat disetujui." (pengajuan tetap `diajukan`). Menolak (`setujui: false`) selalu boleh, jadi pengajuan basi bisa dibersihkan. Mengisi `diputuskan_oleh`, `diputuskan_pada`, `catatan_keputusan`. Hasil: `{ ok: true }` atau `{ ok: false, pesan }`.
+
+Pesan `{ ok: false }`: `Pengajuan tidak valid.` | `Keputusan tidak valid.` | `Catatan maksimal 500 karakter.` | `Pengajuan tidak ditemukan.` | `Pengajuan ini sudah diputuskan.` | `Aduan sudah tidak dalam pengerjaan; pengajuan tidak dapat disetujui.`
+
+```tsx
+const h = await ajukanPerpanjanganAksi({ aduanId, tambahanHari: 5, alasan: "Menunggu material" });
+if (!h.ok) setPesan(h.pesan);
+
+const menunggu = await listPerpanjangan(sesiAdmin, { status: "diajukan" });
+await putuskanPerpanjanganAksi({ perpanjanganId: menunggu[0].id, setujui: true, catatan: "Disetujui" });
+```
+
 ## Domain
 
 Status: **Tersedia** (`@/domain/*`). Semua fungsi di bagian ini murni, tanpa akses database, sehingga aman dipakai di komponen client.
@@ -748,13 +1123,49 @@ Label di kolom kedua mengikuti istilah di Figma. Alur lengkapnya ada di [arsitek
 | `selesai_terverifikasi` | Selesai Terverifikasi | Masa tanggapan lewat tanpa keberatan, atau admin mengesahkan |
 | `dibuka_kembali` | Dibuka Kembali | Warga menilai belum beres, perbaikan diulang |
 
+## Admin: kelola OPD
+
+Lokasi: DAL di `src/server/dal/opd.ts` (`listOpd`, `buatOpd`, `ubahOpd`, `aturAktifOpd`, `tambahOperatorOpd`), server action di `src/app/admin/actions.ts` (`tambahOpd`, `ubahOpdAksi`, `aturAktifOpdAksi`, `tambahOperator`; semuanya `requireRole("admin")`), skema zod di `src/server/skema-aksi.ts` (`skemaTambahOpd`, `skemaUbahOpd`, `skemaAturAktifOpd`, `skemaTambahOperator`). Akun operator dibuat lewat `buatAkunDinas` (lihat "Operator OPD: tim petugas"). Setiap fungsi DAL menerima `sesi` sebagai argumen pertama dan melempar `AksesDitolakError` bila bukan admin (server action juga memanggil `requireRole("admin")`). Kabupaten/kota OPD baru = baris pertama `kabupaten_kota` (Kota Semarang). Tidak ada `revalidateTag`: OPD tidak tampil di data publik.
+
+`listOpd(sesi)`: semua OPD (aktif dan nonaktif), urut nama:
+
+```ts
+{ id; nama; singkatan; aktif; kategori: Array<{ kode; nama }>; // urut nama kategori
+  jumlahOperator: number; jumlahPetugas: number; // semua akun role itu, termasuk yang nonaktif
+  aduanAktif: number } // aduan OPD berstatus selain ditolak/selesai/selesai_terverifikasi
+```
+
+`buatOpd(sesi, { nama, singkatan, kategoriKode, operator: { nama, email, password } })` mengembalikan `{ ok: true, opdId, operatorId }` atau `{ ok: false, pesan }`. Aturan: nama 3-120 karakter, singkatan 2-20, minimal satu kategori (kode dari `KODE_KATEGORI`), akun operator mengikuti aturan `buatAkunDinas`. OPD dan `opd_kategori` dibuat dalam satu transaksi dengan `aktif = false`, lalu akun operator dibuat dan OPD baru diaktifkan setelah akun berhasil (OPD setengah jadi tidak pernah muncul di saran/disposisi); bila akun gagal, OPD baru dihapus lagi (`opd_kategori` ikut terhapus lewat cascade) dan pesan akun dikembalikan. Argumen kedua `deps.buatAkun` hanya untuk uji.
+
+`ubahOpd(sesi, opdId, { nama?, singkatan?, kategoriKode? })`: minimal satu field. `kategoriKode` mengganti seluruh daftar kategori OPD. Satu transaksi dengan baris OPD dikunci `for update`. Singkatan milik OPD itu sendiri boleh dikirim ulang (termasuk beda huruf besar/kecil).
+
+`aturAktifOpd(sesi, opdId, aktif)`: menonaktifkan ditolak bila OPD masih punya aduan berstatus selain `ditolak`/`selesai`/`selesai_terverifikasi`. Hitung dan update dalam satu transaksi dengan baris OPD dikunci `for update`; `disposisikanAduan` mengecek ulang OPD (`for share`) di dalam transaksi perubahan statusnya, sehingga disposisi serentak dengan penonaktifan tidak bisa lolos ke OPD nonaktif (disposisi ditolak dengan "OPD tidak ditemukan atau nonaktif."). **Menonaktifkan OPD tidak menonaktifkan akun operator/petugasnya**; OPD nonaktif tidak muncul di `saranOpd` dan tidak bisa dipilih di `disposisikanAduan` ("OPD tidak ditemukan atau nonaktif."), sedangkan aduan lama tetap bisa diproses.
+
+`tambahOperatorOpd(sesi, opdId, { nama, email, password })` (action `tambahOperator({ opdId, nama, email, password })`): akun operator tambahan untuk OPD yang ada; hasil `{ ok: true, userId }` atau `{ ok: false, pesan }`.
+
+| Fungsi | `pesan` kegagalan |
+|---|---|
+| semua | pesan validasi zod: `Nama OPD 3–120 karakter.`, `Singkatan 2–20 karakter.`, `Pilih minimal satu kategori.`, `Kategori tidak valid.`, `OPD tidak valid.` (id bukan uuid), `Isi data OPD yang diubah.`, `Status aktif tidak valid.`, serta pesan akun (`Nama 2–80 karakter.`, `Format email tidak valid.`, `Password sementara minimal 8 karakter.`) |
+| `buatOpd`, `ubahOpd` | `Singkatan OPD sudah dipakai.` (tanpa membedakan huruf besar/kecil, unik **per kabupaten/kota**: kota lain boleh memakai singkatan yang sama; dicek dulu, dan indeks unik `opd_kota_singkatan_lower_idx` pada `(kabupaten_kota_id, lower(singkatan))` menutup balapan, kode Postgres 23505 dipetakan ke pesan yang sama) |
+| `buatOpd`, `tambahOperatorOpd` | `Email sudah dipakai akun lain.`, `Akun gagal dibuat. Coba lagi.` (dari `buatAkunDinas`) |
+| `ubahOpd`, `aturAktifOpd`, `tambahOperatorOpd` | `OPD tidak ditemukan.` |
+| `aturAktifOpd` | `OPD masih menangani {n} aduan aktif.` |
+
+```ts
+const h = await tambahOpd({
+  nama: "Dinas Kebersihan", singkatan: "DK", kategoriKode: ["pohon_taman"],
+  operator: { nama: "Budi", email: "budi@dk.go.id", password: "sementara123" },
+});
+if (!h.ok) return h.pesan;
+await aturAktifOpdAksi({ opdId: h.opdId, aktif: false });
+```
+
 ## Belum tersedia
 
 Fungsi berikut belum dibuat. Kontraknya ditulis di sini saat sub-rencananya dikerjakan.
 
 | Fitur | Sub-rencana |
 |---|---|
-| Admin: laporan masuk, gabung duplikat, disposisi. Operator: terima & tugaskan, kembalikan, tim petugas, perpanjangan | 03 |
 | Petugas: daftar dan peta tugas, unggah bukti, hasil cek | 04 |
 | Tanggapan warga, buka kembali otomatis, verifikasi bukti, keberatan, banding | 05 |
 | Peta publik, detail publik, statistik, titik rawan, papan transparansi, kinerja OPD | 06 |

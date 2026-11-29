@@ -7,8 +7,10 @@ import {
   type analisisFotoLaporan,
 } from "@/server/ai/analisis-laporan";
 import type { SesiPengguna } from "@/server/auth";
+import { catatKandidatDuplikat } from "@/server/dal/duplikat";
 import { buatLaporanBaru, dukungAduan, hitungLaporanSejak } from "@/server/dal/laporan";
 import { type FotoValid, validasiFoto } from "@/server/foto";
+import { sha256Foto } from "@/server/lapor/cek-duplikat";
 
 export const BATAS_LAPORAN_PER_JAM = 10;
 
@@ -30,7 +32,7 @@ export type HasilKirimLaporan =
 
 export type DepsKirimLaporan = {
   analisis: typeof analisisFotoLaporan;
-  simpanFoto: (userId: string, foto: FotoValid) => Promise<string>;
+  simpanFoto: (foto: FotoValid) => Promise<string>;
   hapusFoto: (path: string) => Promise<void>;
   sekarang?: () => Date;
 };
@@ -78,7 +80,7 @@ export async function prosesKirimLaporan(
 
   let fotoPath: string;
   try {
-    fotoPath = await deps.simpanFoto(sesi.id, fv.foto);
+    fotoPath = await deps.simpanFoto(fv.foto);
   } catch (e) {
     console.error(`[kirim-laporan] gagal menyimpan foto: ${e instanceof Error ? e.name : typeof e}`);
     return { ok: false, pesan: "Gagal menyimpan foto. Coba lagi." };
@@ -131,6 +133,15 @@ export async function prosesKirimLaporan(
       keparahan: data.keparahan,
       hasilAi,
     });
+    if (r.aduan) {
+      // Hanya aduan baru: bila AI (di server, saat cekDuplikat) menilai foto ini sama dengan aduan
+      // lain tetapi warga tetap membuat aduan baru, catat sebagai kandidat untuk cek silang admin.
+      try {
+        await catatKandidatDuplikat(sesi.id, sha256Foto(fv.foto), r.aduan.id);
+      } catch (e) {
+        console.error(`[kirim-laporan] gagal mencatat kandidat duplikat: ${e instanceof Error ? e.name : typeof e}`);
+      }
+    }
     return {
       ok: true,
       laporanKode: r.laporanKode,
