@@ -15,9 +15,10 @@ Frontend dan backend ADUHAI ada di satu project Next.js, jadi tidak ada REST API
 9. [AI](#ai)
 10. [Laporan (DAL)](#laporan-dal)
 11. [Lapor (warga)](#lapor-warga)
-12. [Domain (aman dipakai di komponen client)](#domain)
-13. [Daftar status aduan](#daftar-status-aduan)
-14. [Belum tersedia](#belum-tersedia)
+12. [Admin: Laporan Masuk & Detail](#admin-laporan-masuk--detail)
+13. [Domain (aman dipakai di komponen client)](#domain)
+14. [Daftar status aduan](#daftar-status-aduan)
+15. [Belum tersedia](#belum-tersedia)
 
 ## Tiga jenis fungsi
 
@@ -739,6 +740,63 @@ Cara memicu: lihat [panduan-setup.md](panduan-setup.md#memicu-cron-proses-ai).
 
 ---
 
+## Admin: Laporan Masuk & Detail
+
+Lokasi: `src/server/dal/admin-aduan.ts`. Dipanggil langsung dari Server Component (tanpa server action); halaman memanggil `requireRole(...)` dulu. Validasi `aduanId` sebagai uuid sebelum memanggil `getDetailAduan`.
+
+### `listLaporanMasuk(sesi, filter?)`: antrean verifikasi admin
+
+`filter: { tab?: "semua" | "prioritas_tinggi" | "kemungkinan_duplikat"; limit?: number }` (tab bawaan `semua`, `limit` bawaan 50).
+
+- Hanya **admin**. Role lain (operator, petugas, warga) mendapat `[]`.
+- Hanya aduan `menunggu_verifikasi`, urut `skorPrioritas` menurun lalu `dibuatPada` menaik.
+- `prioritas_tinggi`: `skorPrioritas >= 60`. `kemungkinan_duplikat`: hanya yang `kemungkinanDuplikat` true.
+- `kemungkinanDuplikat` true bila ada aduan **aktif** lain (status bukan `ditolak`/`selesai`/`selesai_terverifikasi`) dengan **kategori sama** dalam `pengaturan.radius_duplikat_m` (bawaan 20 m). Cabang kandidat duplikat dari AI ditambahkan di sub-rencana ini (Task 4).
+- Hasil `AduanMasuk[]` = `AduanRingkas` + `keparahan`, `jumlahPelapor`, `kecamatanNama` (null bila belum terisi), `kemungkinanDuplikat`.
+
+```json
+[
+  {
+    "id": "5b1c...", "kode": "ADH-000042", "status": "menunggu_verifikasi",
+    "kategoriNama": "Jalan & Jembatan", "alamat": "Jl. Pandanaran", "skorPrioritas": 82,
+    "opdId": null, "petugasId": null, "dibuatPada": "2026-11-28T08:15:00.000Z",
+    "keparahan": 4, "jumlahPelapor": 3, "kecamatanNama": "Semarang Tengah", "kemungkinanDuplikat": true
+  }
+]
+```
+
+### `getDetailAduan(sesi, aduanId)`: detail aduan (admin dan operator)
+
+- Cakupan: admin semua; operator hanya aduan OPD-nya; petugas hanya aduan yang ditugaskan kepadanya; **warga selalu `null`** (warga memakai `getTimelineAduan`). Aduan tidak ada atau di luar cakupan: `null` (tampilkan `notFound()`).
+- Tanpa id/nama pelapor. `laporan[].fotoUrl` adalah signed URL berlaku 600 detik, `null` bila file tidak ada di Storage (mis. path contoh seed). Jangan disimpan atau di-cache lintas request.
+- `riwayat` = `LangkahTimeline[]` (lama ke baru). `saranOpd` = OPD aktif yang menangani kategori aduan (`opd_kategori`), urut nama.
+
+```json
+{
+  "id": "5b1c...", "kode": "ADH-000042", "status": "menunggu_verifikasi",
+  "kategori": { "id": "a1...", "kode": "jalan_jembatan", "nama": "Jalan & Jembatan" },
+  "keparahan": 4, "skorPrioritas": 82, "alamat": "Jl. Pandanaran",
+  "titik": { "lat": -6.9822, "lng": 110.4106 }, "kecamatanNama": "Semarang Tengah",
+  "opd": null, "petugas": null, "targetSelesai": null, "dibuatPada": "2026-11-28T08:15:00.000Z",
+  "laporan": [
+    { "kode": "ADU-2026-0391", "peran": "utama", "deskripsi": "Jalan berlubang", "fotoUrl": "https://.../laporan/...jpg?token=...",
+      "hasilAi": { "relevan": true, "kategoriKode": "jalan_jembatan", "keparahan": 4 }, "dibuatPada": "2026-11-28T08:15:00.000Z" }
+  ],
+  "riwayat": [
+    { "dari": null, "ke": "menunggu_verifikasi", "catatan": null, "olehRole": null, "dibuatPada": "2026-11-28T08:15:00.000Z" }
+  ],
+  "saranOpd": [ { "id": "c0...", "nama": "Dinas Pekerjaan Umum", "singkatan": "DPU" } ]
+}
+```
+
+```ts
+// Server Component admin
+const sesi = await requireRole("admin");
+const masuk = await listLaporanMasuk(sesi, { tab: "prioritas_tinggi" });
+const detail = await getDetailAduan(sesi, aduanId);
+if (!detail) notFound();
+```
+
 ## Domain
 
 Status: **Tersedia** (`@/domain/*`). Semua fungsi di bagian ini murni, tanpa akses database, sehingga aman dipakai di komponen client.
@@ -791,7 +849,7 @@ Fungsi berikut belum dibuat. Kontraknya ditulis di sini saat sub-rencananya dike
 
 | Fitur | Sub-rencana |
 |---|---|
-| Admin: laporan masuk, gabung duplikat, disposisi. Operator: terima & tugaskan, kembalikan, tim petugas, perpanjangan | 03 |
+| Admin: gabung duplikat, disposisi. Operator: terima & tugaskan, kembalikan, tim petugas, perpanjangan | 03 |
 | Petugas: daftar dan peta tugas, unggah bukti, hasil cek | 04 |
 | Tanggapan warga, buka kembali otomatis, verifikasi bukti, keberatan, banding | 05 |
 | Peta publik, detail publik, statistik, titik rawan, papan transparansi, kinerja OPD | 06 |

@@ -53,7 +53,7 @@ const LIMIT_BAWAAN = 50;
  * Kondisi cakupan per role. `undefined` = tanpa batas (admin).
  * Fail-closed: operator tanpa opdId tidak melihat apa pun.
  */
-function cakupan(sesi: SesiPengguna): SQL | undefined {
+export function cakupan(sesi: SesiPengguna): SQL | undefined {
   switch (sesi.role) {
     case "admin":
       return undefined;
