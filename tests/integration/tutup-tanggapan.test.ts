@@ -273,6 +273,25 @@ describe("tutupMasaTanggapan", () => {
     expect((await ambil(b)).status).toBe("selesai_terverifikasi");
     expect((await ambil(c)).status).toBe("selesai_terverifikasi");
   });
+
+  it("pengambilan kandidat gagal di iterasi berikutnya: hasil sebagian dikembalikan; di panggilan pertama dilempar", async () => {
+    const a = await buat(KODE[0], { selesaiMsLalu: 40 * HARI });
+    const asli = await import("@/server/dal/tanggapan");
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    let n = 0;
+    const h = await jalan([a], 5, {
+      listKandidat: async (...x: Parameters<typeof asli.listAduanPenutupan>) => {
+        if (n++ > 0) throw new Error("db putus");
+        return asli.listAduanPenutupan(...x);
+      },
+    });
+    expect(h).toEqual({ diproses: 1, ditutup: 1, gagal: 1 });
+    expect((await ambil(a)).status).toBe("selesai_terverifikasi");
+    await expect(
+      jalan([a], 5, { listKandidat: async () => { throw new Error("db putus"); } }),
+    ).rejects.toThrow("db putus");
+    log.mockRestore();
+  });
 });
 
 describe("serempak dengan penilaian (barrier, fungsi asli)", () => {

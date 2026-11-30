@@ -1086,7 +1086,7 @@ Lokasi: DAL di `src/server/dal/opd-tugas.ts`, server action di `src/app/opd/acti
 { "id": "…", "nama": "Slamet Riyadi", "kecamatanNama": "Semarang Tengah", "tugasAktif": 2, "disarankan": true }
 ```
 
-`tugasAktif` = aduan petugas berstatus dikerjakan/foto ulang/dibuka kembali/menunggu cek bukti; `disarankan` = kecamatan petugas sama dengan kecamatan aduan.
+`tugasAktif` = aduan petugas berstatus dikerjakan/foto ulang/dibuka kembali (baris lama)/menunggu cek bukti; `disarankan` = kecamatan petugas sama dengan kecamatan aduan.
 
 ### Aksi (hanya operator)
 
@@ -1719,7 +1719,7 @@ const h = await tindaklanjutiKendalaAksi({ kendalaId });
 - **Tidak ada garansi.** Penilaian "belum beres" tidak memicu klaim garansi; ia membuat aduan baru (laporan ulang) atau menggabung ke yang sudah aktif, dan aduan lama tetap `selesai` dengan penanda "Ada laporan ulang" (`laporanUlang`).
 - Aduan `selesai` tanpa "belum beres" ditutup otomatis menjadi `selesai_terverifikasi` oleh cron setelah masa tanggapan (default 14 hari); penilaian "beres" utama menutupnya lebih cepat.
 - Sisa hari operator dibekukan seperti petugas (`menunggu_cek_bukti`, `perlu_tinjau_bukti`, `selesai`, `selesai_terverifikasi` selalu `sisaHari` `null` dan tidak dihitung `lewatBatas`).
-- Data contoh (seed): n=8 `dikerjakan`; n=9 `perlu_tinjau_bukti` dengan sengketa `bukti_ragu` terbuka; n=13 laporan ulang `didisposisikan` dari aduan `selesai` n=10 (yang sudah punya penilaian "belum beres").
+- Data contoh (seed): n=8 `dikerjakan`; n=9 `perlu_tinjau_bukti` dengan sengketa `bukti_ragu` terbuka; n=13 laporan ulang `didisposisikan` dari aduan `selesai` n=10 (yang sudah punya penilaian "belum beres" dalam masa tanggapannya); n=14 `selesai` sekitar 5 hari lalu, siap dinilai warga demo. Database yang sudah di-seed sebelumnya tetap memakai baris lama (seed hanya menambah baris baru), jadi data lokal/cloud lama tidak berubah bentuk tanpa reset.
 
 ## Belum tersedia
 

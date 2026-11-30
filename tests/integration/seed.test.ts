@@ -5,6 +5,7 @@ import { aduan, kategori, kecamatan, laporan, opd, pengaturan, profil, sengketa,
 import { AKUN_DEMO, AKUN_DEMO_TAMBAHAN } from "@/lib/akun-demo";
 import { ADUAN_CONTOH } from "../../scripts/data/semarang";
 import { formatKodeAduan } from "@/domain/kode";
+import { dalamMasaTanggapanSql, selesaiPadaSql } from "@/server/dal/tanggapan";
 import { seed } from "../../scripts/seed";
 import { adminAuthClient, closeTestDb, testDb } from "./helpers";
 
@@ -80,40 +81,59 @@ describe("seed Kota Semarang", () => {
     expect(r.filter((x) => x.singkatan === "Dishub").length).toBeGreaterThan(0);
   });
 
-  it("aduan perlu_tinjau_bukti (n=9) punya tepat satu sengketa bukti_ragu terbuka, tetap satu setelah seed ulang", async () => {
-    const [a] = await testDb.select({ id: aduan.id }).from(aduan).where(eq(aduan.kode, formatKodeAduan(9)));
-    const s = await testDb.select().from(sengketa).where(eq(sengketa.aduanId, a.id));
-    expect(s).toHaveLength(1);
-    expect(s[0]).toMatchObject({ jenis: "bukti_ragu", status: "terbuka", buktiId: null });
-    expect(s[0].alasan).toBeTruthy();
-  });
-
-  it("baris baru n=8 dan n=13 (diuji di transaksi yang dibatalkan, data lokal tidak berubah)", async () => {
+  it("data baru sub-rencana 05 (diuji dua kali di transaksi yang dibatalkan; data lokal tidak berubah)", async () => {
     class Batal extends Error {}
-    const kode = [formatKodeAduan(8), formatKodeAduan(13)];
+    const kode = [8, 9, 10, 13, 14].map(formatKodeAduan);
     const sebelum = await hitungSeed();
     await expect(
       testDb.transaction(async (tx) => {
         const ids = sql.join(kode.map((k) => sql`${k}`), sql`, `);
-        await tx.execute(sql`delete from tanggapan where aduan_id in (select id from aduan where kode in (${ids}))`);
-        await tx.execute(sql`delete from laporan where aduan_id in (select id from aduan where kode in (${ids}))`);
-        await tx.execute(sql`alter table riwayat_status disable trigger riwayat_status_append_only`);
-        await tx.execute(sql`delete from riwayat_status where aduan_id in (select id from aduan where kode in (${ids}))`);
-        await tx.execute(sql`alter table riwayat_status enable trigger riwayat_status_append_only`);
-        await tx.execute(sql`delete from aduan where kode in (${ids})`);
-        await seed(tx as unknown as Parameters<typeof seed>[0], adminAuthClient());
+        const dari = sql`select id from aduan where kode in (${ids})`;
+        // Hapus ulang dari nol; kedua kali dimulai dari baris berbentuk baru (tanggapan n=10 menunjuk laporan n=13).
+        const kosongkan = async () => {
+          await tx.execute(sql`delete from tanggapan where aduan_id in (${dari}) or laporan_id in (select id from laporan where aduan_id in (${dari}))`);
+          await tx.execute(sql`delete from sengketa where aduan_id in (${dari})`);
+          await tx.execute(sql`delete from laporan where aduan_id in (${dari})`);
+          await tx.execute(sql`alter table riwayat_status disable trigger riwayat_status_append_only`);
+          await tx.execute(sql`delete from riwayat_status where aduan_id in (${dari})`);
+          await tx.execute(sql`alter table riwayat_status enable trigger riwayat_status_append_only`);
+          await tx.execute(sql`delete from aduan where kode = ${formatKodeAduan(13)}`);
+          await tx.execute(sql`delete from aduan where kode in (${ids})`);
+        };
+        for (let putaran = 0; putaran < 2; putaran++) {
+          await kosongkan();
+          await seed(tx as unknown as Parameters<typeof seed>[0], adminAuthClient());
+          if (putaran === 0) await seed(tx as unknown as Parameters<typeof seed>[0], adminAuthClient()); // idempoten
 
-        const baris = await tx.select().from(aduan).where(inArray(aduan.kode, [formatKodeAduan(8), formatKodeAduan(10), formatKodeAduan(13)]));
-        const per = (n: number) => baris.find((b) => b.kode === formatKodeAduan(n))!;
-        expect(per(8).status).toBe("dikerjakan");
-        expect(per(13)).toMatchObject({ status: "didisposisikan", aduanAsalId: per(10).id, kategoriId: per(10).kategoriId, alamat: per(10).alamat });
-        expect(per(13).lokasi).toEqual(per(10).lokasi);
-        const t = await tx.select().from(tanggapan).where(eq(tanggapan.aduanId, per(10).id));
-        expect(t).toHaveLength(1);
-        expect(t[0].nilai).toBe("belum_beres");
+          const baris = await tx.select().from(aduan).where(inArray(aduan.kode, kode));
+          const per = (n: number) => baris.find((b) => b.kode === formatKodeAduan(n))!;
+          expect(per(8).status).toBe("dikerjakan");
+          expect(per(13)).toMatchObject({ status: "didisposisikan", aduanAsalId: per(10).id, kategoriId: per(10).kategoriId, alamat: per(10).alamat });
+          expect(per(13).lokasi).toEqual(per(10).lokasi);
+          const t = await tx.select().from(tanggapan).where(eq(tanggapan.aduanId, per(10).id));
+          expect(t).toHaveLength(1);
+          expect(t[0].nilai).toBe("belum_beres");
+
+          // Sengketa n=9: tepat satu, terbuka.
+          const s9 = await tx.select().from(sengketa).where(eq(sengketa.aduanId, per(9).id));
+          expect(s9).toHaveLength(1);
+          expect(s9[0]).toMatchObject({ jenis: "bukti_ragu", status: "terbuka", buktiId: null });
+
+          // Masa tanggapan: "belum beres" n=10 jatuh di dalam 14 hari sejak selesai; n=14 masih bisa dinilai.
+          const [w] = await tx.execute<{ dalam: boolean }>(sql`
+            select (t.dibuat_pada <= ${selesaiPadaSql(sql`a.id`)} + interval '14 days') as dalam
+            from tanggapan t join aduan a on a.id = t.aduan_id where a.kode = ${formatKodeAduan(10)}`);
+          expect(w.dalam).toBe(true);
+          const [b14] = await tx.execute<{ dalam: boolean; selesai: boolean }>(sql`
+            select ${dalamMasaTanggapanSql(selesaiPadaSql(sql`a.id`), 14)} as dalam, a.status = 'selesai' as selesai
+            from aduan a where a.kode = ${formatKodeAduan(14)}`);
+          expect(b14).toEqual({ dalam: true, selesai: true });
+          const [l14] = await tx.execute<{ n: number }>(sql`select count(*)::int n from laporan l join aduan a on a.id = l.aduan_id where a.kode = ${formatKodeAduan(14)}`);
+          expect(l14.n).toBe(1);
+        }
         throw new Batal();
       }),
     ).rejects.toBeInstanceOf(Batal);
     expect(await hitungSeed()).toBe(sebelum);
-  }, 60000);
+  }, 90000);
 });

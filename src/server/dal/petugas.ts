@@ -96,7 +96,7 @@ export async function listTugasPetugas(
     .orderBy(
       desc(aduan.skorPrioritas),
       // Baris dibekukan (menunggu cek), selesai, atau tanpa target: sisaHari null, urut terakhir.
-      sql`case when ${aduan.status} in ('menunggu_cek_bukti', 'perlu_tinjau_bukti', 'selesai', 'selesai_terverifikasi') or ${aduan.targetSelesai} is null then 1 else 0 end`,
+      sql`case when ${aduan.status} in (${sql.join(STATUS_TANPA_SISA.map((x) => sql`${x}`), sql`, `)}) or ${aduan.targetSelesai} is null then 1 else 0 end`,
       asc(aduan.targetSelesai),
       asc(aduan.dibuatPada),
       asc(aduan.id),

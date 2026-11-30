@@ -7,7 +7,7 @@
 | Publik (tanpa login) | Desktop/HP | Lihat landing, peta aduan, detail aduan publik, statistik, papan transparansi |
 | Warga | HP/desktop | Lapor, dukung laporan yang sudah ada ("Saya juga mengalami"), pantau laporan sendiri, menilai hasil perbaikan |
 | Admin | Desktop | Verifikasi laporan masuk, gabung laporan ganda, disposisi ke OPD, putuskan sengketa, kelola OPD dan akun operator, atur pengaturan |
-| Operator OPD | Desktop | Terima aduan dan tugaskan ke petugas, kembalikan disposisi, kelola akun petugas OPD-nya, ajukan perpanjangan dan banding |
+| Operator OPD | Desktop | Terima aduan dan tugaskan ke petugas, kembalikan disposisi, kelola akun petugas OPD-nya, ajukan perpanjangan |
 | Petugas Lapangan | HP | Lihat tugas, ambil foto bukti di lokasi, foto ulang bila diminta |
 
 Hanya ada satu tingkat admin. Akun petugas dibuat oleh operator OPD masing-masing, bukan oleh admin.
@@ -20,7 +20,7 @@ Hanya ada satu tingkat admin. Akun petugas dibuat oleh operator OPD masing-masin
 4. Admin memverifikasi lalu mendisposisikan aduan ke OPD.
 5. Operator OPD menerima aduan dan menugaskannya ke petugas.
 6. Petugas mengirim foto bukti dari kamera. Sistem memeriksa jarak (≤ 30 m), memastikan foto dari kamera langsung, dan mencatat waktu server. Setelah itu Gemini membandingkan foto sebelum dan sesudah.
-7. Jika lolos, status menjadi `selesai` dan warga punya 14 hari untuk menilai. Dua penilaian "belum beres" yang disertai foto membuka kembali aduan secara otomatis.
+7. Jika lolos, status menjadi `selesai` dan warga punya 14 hari untuk menilai. Hanya pelapor yang menilai. "Beres" dari pelapor utama menutup aduan (`selesai_terverifikasi`); "belum beres" (alasan wajib, foto opsional) membuat aduan baru untuk kerusakan yang sama, sedangkan aduan lama tetap `selesai`. Tanpa "belum beres" sampai masa habis, cron menutupnya otomatis. Tidak ada buka kembali (spec §16).
 
 Operator dan petugas tidak pernah bisa mengubah status menjadi `selesai` secara langsung. Hanya sistem (setelah bukti lolos) atau admin (setelah meninjau) yang bisa.
 

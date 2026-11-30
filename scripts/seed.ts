@@ -224,14 +224,17 @@ export async function seed(db: Db, authAdmin: AuthAdmin): Promise<void> {
       // Laporan ulang: pelapor aduan asal menilai "belum beres" lewat laporan ini (menjaga aduan asal
       // `selesai`, bukan otomatis terverifikasi oleh cron).
       if (asalId) {
-        await tx.insert(schema.tanggapan).values({
-          aduanId: asalId,
-          wargaId,
-          nilai: "belum_beres",
-          komentar: c.deskripsi,
-          laporanId: lap.id,
-          dibuatPada: dibuat,
-        });
+        await tx
+          .insert(schema.tanggapan)
+          .values({
+            aduanId: asalId,
+            wargaId,
+            nilai: "belum_beres",
+            komentar: c.deskripsi,
+            laporanId: lap.id,
+            dibuatPada: dibuat,
+          })
+          .onConflictDoNothing({ target: [schema.tanggapan.aduanId, schema.tanggapan.wargaId] });
       }
       // Riwayat: langkah ke-i terjadi i jam setelah dibuat, pelaku sesuai peran.
       const pelaku = (ke: keyof typeof ALUR_STATUS) => {
@@ -259,8 +262,12 @@ export async function seed(db: Db, authAdmin: AuthAdmin): Promise<void> {
   // (bukti_id null = bukti terbaru aduan). Terpisah dari penyisipan aduan supaya idempoten dan ikut
   // menambal data seed lama; sengketa yang sudah ada (terbuka maupun diputuskan) tidak digandakan.
   for (const c of ADUAN_CONTOH.filter((x) => x.status === "perlu_tinjau_bukti")) {
-    const [a] = await db.select({ id: schema.aduan.id }).from(schema.aduan).where(eq(schema.aduan.kode, formatKodeAduan(c.n)));
-    if (!a) continue;
+    const [a] = await db
+      .select({ id: schema.aduan.id, status: schema.aduan.status })
+      .from(schema.aduan)
+      .where(eq(schema.aduan.kode, formatKodeAduan(c.n)));
+    // Hanya bila aduan di DB masih menunggu tinjauan (sudah diputuskan admin = jangan dihidupkan lagi).
+    if (!a || a.status !== "perlu_tinjau_bukti") continue;
     const [ada] = await db.select({ id: schema.sengketa.id }).from(schema.sengketa).where(eq(schema.sengketa.aduanId, a.id)).limit(1);
     if (ada) continue;
     await db.insert(schema.sengketa).values({
