@@ -170,8 +170,13 @@ export async function seed(db: Db, authAdmin: AuthAdmin): Promise<void> {
       BOBOT_BAWAAN,
     );
     const target = new Date(dibuat.getTime() + katHari.get(c.kategori)! * HARI_MS);
+    const asalKode = c.asalN ? formatKodeAduan(c.asalN) : null;
 
     await db.transaction(async (tx) => {
+      const asalId = asalKode
+        ? (await tx.select({ id: schema.aduan.id }).from(schema.aduan).where(eq(schema.aduan.kode, asalKode)))[0]?.id
+        : undefined;
+      if (asalKode && !asalId) throw new Error(`Aduan asal ${asalKode} untuk ${kodeAduan} belum ada`);
       const [baru] = await tx
         .insert(schema.aduan)
         .values({
@@ -186,6 +191,7 @@ export async function seed(db: Db, authAdmin: AuthAdmin): Promise<void> {
           keparahan: c.keparahan,
           skorPrioritas: skor,
           targetSelesai: sudahDisposisi ? target.toISOString().slice(0, 10) : null,
+          aduanAsalId: asalId ?? null,
           dibuatPada: dibuat,
           diperbaruiPada: dibuat,
         })
@@ -194,7 +200,7 @@ export async function seed(db: Db, authAdmin: AuthAdmin): Promise<void> {
       if (!baru) return;
 
       const ditolak = c.status === "ditolak";
-      await tx.insert(schema.laporan).values({
+      const [lap] = await tx.insert(schema.laporan).values({
         kode: formatKodeLaporan(TAHUN, c.n),
         aduanId: baru.id,
         pelaporId: wargaId,
@@ -213,8 +219,20 @@ export async function seed(db: Db, authAdmin: AuthAdmin): Promise<void> {
         statusLaporan: ditolak ? "ditolak" : "jadi_aduan",
         alasanTolak: ditolak ? "Foto bukan fasilitas umum" : null,
         dibuatPada: dibuat,
-      });
+      }).returning({ id: schema.laporan.id });
 
+      // Laporan ulang: pelapor aduan asal menilai "belum beres" lewat laporan ini (menjaga aduan asal
+      // `selesai`, bukan otomatis terverifikasi oleh cron).
+      if (asalId) {
+        await tx.insert(schema.tanggapan).values({
+          aduanId: asalId,
+          wargaId,
+          nilai: "belum_beres",
+          komentar: c.deskripsi,
+          laporanId: lap.id,
+          dibuatPada: dibuat,
+        });
+      }
       // Riwayat: langkah ke-i terjadi i jam setelah dibuat, pelaku sesuai peran.
       const pelaku = (ke: keyof typeof ALUR_STATUS) => {
         const peran = PERAN_PELAKU[ke];
@@ -234,6 +252,21 @@ export async function seed(db: Db, authAdmin: AuthAdmin): Promise<void> {
           dibuatPada: new Date(dibuat.getTime() + i * 3_600_000),
         })),
       );
+    });
+  }
+
+  // Aduan `perlu_tinjau_bukti` diberi sengketa `bukti_ragu` terbuka bila belum punya sengketa apa pun
+  // (bukti_id null = bukti terbaru aduan). Terpisah dari penyisipan aduan supaya idempoten dan ikut
+  // menambal data seed lama; sengketa yang sudah ada (terbuka maupun diputuskan) tidak digandakan.
+  for (const c of ADUAN_CONTOH.filter((x) => x.status === "perlu_tinjau_bukti")) {
+    const [a] = await db.select({ id: schema.aduan.id }).from(schema.aduan).where(eq(schema.aduan.kode, formatKodeAduan(c.n)));
+    if (!a) continue;
+    const [ada] = await db.select({ id: schema.sengketa.id }).from(schema.sengketa).where(eq(schema.sengketa.aduanId, a.id)).limit(1);
+    if (ada) continue;
+    await db.insert(schema.sengketa).values({
+      aduanId: a.id,
+      jenis: "bukti_ragu",
+      alasan: "Foto sesudah diragukan AI; perlu ditinjau admin.",
     });
   }
 

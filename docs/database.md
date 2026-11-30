@@ -133,7 +133,7 @@ Nilai `status_aduan` dan artinya ada di [arsitektur.md](arsitektur.md#status-adu
 
 ## Sequence kode
 
-`public.kode_aduan_seq` dan `public.kode_laporan_seq` menghasilkan nomor urut untuk kode `ADU-<tahun>-NNNN` dan `ADH-NNNNNN`. Nilai awal dihitung di migrasi `kode_sequence_dan_bucket` dari angka terbesar di akhir kode yang sudah ada, jadi `nextval` pertama = angka terbesar + 1 (seed ADH-000013 berarti 14). `scripts/seed.ts` menyinkronkan ulang kedua sequence di akhir seed karena seed menyisipkan kode eksplisit.
+`public.kode_aduan_seq` dan `public.kode_laporan_seq` menghasilkan nomor urut untuk kode `ADU-<tahun>-NNNN` dan `ADH-NNNNNN`. Nilai awal dihitung di migrasi `kode_sequence_dan_bucket` dari angka terbesar di akhir kode yang sudah ada, jadi `nextval` pertama = angka terbesar + 1 (seed ADH-000013 berarti 14). Data contoh sub-rencana 05: n=8 `dikerjakan`, n=13 laporan ulang (`aduan_asal_id` = n=10, status `didisposisikan`, plus satu `tanggapan` "belum beres" pada n=10), dan aduan `perlu_tinjau_bukti` mendapat sengketa `bukti_ragu` terbuka (`bukti_id` null) bila belum punya sengketa. Baris seed yang sudah ada tidak diubah (seed hanya menambah), jadi database lama tidak berganti bentuk tanpa reset. `scripts/seed.ts` menyinkronkan ulang kedua sequence di akhir seed karena seed menyisipkan kode eksplisit.
 
 ## Storage
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { bolehTransisi, STATUS_ADUAN, type Aktor } from "../../src/domain/status";
-import { ALUR_STATUS, PERAN_PELAKU } from "./semarang";
+import { ADUAN_CONTOH, ALUR_STATUS, PERAN_PELAKU } from "./semarang";
 
 const AKTOR: Aktor[] = ["sistem", "admin", "operator", "petugas"];
 
@@ -29,5 +29,29 @@ describe("ALUR_STATUS seed", () => {
 
   it("mencakup semua status", () => {
     expect(Object.keys(ALUR_STATUS).sort()).toEqual([...STATUS_ADUAN].sort());
+  });
+});
+
+describe("ADUAN_CONTOH sub-rencana 05", () => {
+  const per = (n: number) => ADUAN_CONTOH.find((c) => c.n === n)!;
+
+  it("n=8 sudah dikerjakan (bukan menunggu cek) dan n=9 perlu tinjau bukti", () => {
+    expect(per(8).status).toBe("dikerjakan");
+    expect(per(9).status).toBe("perlu_tinjau_bukti");
+  });
+
+  it("n=13 adalah laporan ulang didisposisikan dari n=10 (selesai) dengan kategori dan lokasi sama", () => {
+    const asal = per(10);
+    const ulang = per(13);
+    expect(asal.status).toBe("selesai");
+    expect(ulang.status).toBe("didisposisikan");
+    expect(ulang.asalN).toBe(10);
+    expect(ulang.kategori).toBe(asal.kategori);
+    expect([ulang.x, ulang.y, ulang.alamat, ulang.kecamatan, ulang.keparahan]).toEqual([asal.x, asal.y, asal.alamat, asal.kecamatan, asal.keparahan]);
+  });
+
+  it("tidak ada aduan contoh yang masih dibuka_kembali; asalN menunjuk aduan yang ada", () => {
+    expect(ADUAN_CONTOH.some((c) => c.status === "dibuka_kembali")).toBe(false);
+    for (const c of ADUAN_CONTOH) if (c.asalN) expect(ADUAN_CONTOH.some((x) => x.n === c.asalN && x.n < c.n)).toBe(true);
   });
 });

@@ -93,7 +93,16 @@ async function bersihkan() {
   const l = kodeLaporan.length
     ? await testDb.select({ p: laporan.fotoPath }).from(laporan).where(inArray(laporan.kode, kodeLaporan))
     : [];
-  await hapusAduanUji(kodeAduan);
+  // Aduan yang lahir dari laporan terlacak lewat proses cron (mis. laporan `menunggu_ai` yang baru jadi
+  // aduan di run berikutnya) tidak pernah masuk `kodeAduan`; tanpa ini satu aduan "Jl. Uji" bocor per run.
+  const turunan = kodeLaporan.length
+    ? await testDb
+        .select({ kode: aduan.kode })
+        .from(aduan)
+        .innerJoin(laporan, eq(laporan.aduanId, aduan.id))
+        .where(inArray(laporan.kode, kodeLaporan))
+    : [];
+  await hapusAduanUji([...new Set([...kodeAduan, ...turunan.map((t) => t.kode)])]);
   await hapusLaporanUji(kodeLaporan);
   if (l.length) await createAdminClient().storage.from("laporan").remove(l.flatMap((x) => (x.p ? [x.p] : [])));
   kodeAduan.length = 0;

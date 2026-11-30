@@ -1,7 +1,7 @@
 import type { PgTable } from "drizzle-orm/pg-core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { count, inArray, sql } from "drizzle-orm";
-import { aduan, kategori, kecamatan, laporan, opd, pengaturan, profil } from "@/db/schema";
+import { count, eq, inArray, sql } from "drizzle-orm";
+import { aduan, kategori, kecamatan, laporan, opd, pengaturan, profil, sengketa, tanggapan } from "@/db/schema";
 import { AKUN_DEMO, AKUN_DEMO_TAMBAHAN } from "@/lib/akun-demo";
 import { ADUAN_CONTOH } from "../../scripts/data/semarang";
 import { formatKodeAduan } from "@/domain/kode";
@@ -79,4 +79,41 @@ describe("seed Kota Semarang", () => {
     expect(r.some((x) => x.status === "menunggu_verifikasi")).toBe(true);
     expect(r.filter((x) => x.singkatan === "Dishub").length).toBeGreaterThan(0);
   });
+
+  it("aduan perlu_tinjau_bukti (n=9) punya tepat satu sengketa bukti_ragu terbuka, tetap satu setelah seed ulang", async () => {
+    const [a] = await testDb.select({ id: aduan.id }).from(aduan).where(eq(aduan.kode, formatKodeAduan(9)));
+    const s = await testDb.select().from(sengketa).where(eq(sengketa.aduanId, a.id));
+    expect(s).toHaveLength(1);
+    expect(s[0]).toMatchObject({ jenis: "bukti_ragu", status: "terbuka", buktiId: null });
+    expect(s[0].alasan).toBeTruthy();
+  });
+
+  it("baris baru n=8 dan n=13 (diuji di transaksi yang dibatalkan, data lokal tidak berubah)", async () => {
+    class Batal extends Error {}
+    const kode = [formatKodeAduan(8), formatKodeAduan(13)];
+    const sebelum = await hitungSeed();
+    await expect(
+      testDb.transaction(async (tx) => {
+        const ids = sql.join(kode.map((k) => sql`${k}`), sql`, `);
+        await tx.execute(sql`delete from tanggapan where aduan_id in (select id from aduan where kode in (${ids}))`);
+        await tx.execute(sql`delete from laporan where aduan_id in (select id from aduan where kode in (${ids}))`);
+        await tx.execute(sql`alter table riwayat_status disable trigger riwayat_status_append_only`);
+        await tx.execute(sql`delete from riwayat_status where aduan_id in (select id from aduan where kode in (${ids}))`);
+        await tx.execute(sql`alter table riwayat_status enable trigger riwayat_status_append_only`);
+        await tx.execute(sql`delete from aduan where kode in (${ids})`);
+        await seed(tx as unknown as Parameters<typeof seed>[0], adminAuthClient());
+
+        const baris = await tx.select().from(aduan).where(inArray(aduan.kode, [formatKodeAduan(8), formatKodeAduan(10), formatKodeAduan(13)]));
+        const per = (n: number) => baris.find((b) => b.kode === formatKodeAduan(n))!;
+        expect(per(8).status).toBe("dikerjakan");
+        expect(per(13)).toMatchObject({ status: "didisposisikan", aduanAsalId: per(10).id, kategoriId: per(10).kategoriId, alamat: per(10).alamat });
+        expect(per(13).lokasi).toEqual(per(10).lokasi);
+        const t = await tx.select().from(tanggapan).where(eq(tanggapan.aduanId, per(10).id));
+        expect(t).toHaveLength(1);
+        expect(t[0].nilai).toBe("belum_beres");
+        throw new Batal();
+      }),
+    ).rejects.toBeInstanceOf(Batal);
+    expect(await hitungSeed()).toBe(sebelum);
+  }, 60000);
 });

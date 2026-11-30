@@ -3,7 +3,6 @@ import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { aduan, kategori, kecamatan, opd, profil } from "@/db/schema";
 import type { StatusAduan } from "@/domain/status";
-import { hariIniJakarta, selisihHari } from "@/lib/tanggal";
 import type { SesiPengguna } from "@/server/auth";
 import { PESAN_OPD_NONAKTIF, opdAktif } from "@/server/dal/akun-dinas";
 import { hitungSisaHari } from "@/server/dal/petugas";
@@ -93,11 +92,8 @@ export async function listTugasAktif(
     .where(and(inArray(aduan.status, status), cakupan(sesi)))
     .orderBy(asc(aduan.targetSelesai), desc(aduan.skorPrioritas))
     .limit(LIMIT);
-  const hari = hariIniJakarta();
-  return baris.map((b) => ({
-    ...b,
-    sisaHari: b.targetSelesai ? selisihHari(b.targetSelesai, hari) : null,
-  }));
+  // Aturan sama dengan petugas: dibekukan di menunggu cek/tinjau dan tidak berlaku setelah selesai.
+  return baris.map((b) => ({ ...b, sisaHari: hitungSisaHari(b.status, b.targetSelesai) }));
 }
 
 export type PetugasUntukPenugasan = {

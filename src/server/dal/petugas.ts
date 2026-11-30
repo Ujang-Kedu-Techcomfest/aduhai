@@ -2,7 +2,7 @@ import "server-only";
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { aduan, bukti, kategori, kendala, riwayatStatus } from "@/db/schema";
-import type { StatusAduan } from "@/domain/status";
+import { STATUS_TANPA_SISA, type StatusAduan } from "@/domain/status";
 import { hariIniJakarta, selisihHari } from "@/lib/tanggal";
 import type { SesiPengguna } from "@/server/auth";
 import { AksesDitolakError, type AduanRingkas, cakupan } from "@/server/dal/aduan";
@@ -51,7 +51,6 @@ const KELOMPOK: Record<TabTugas, StatusAduan[]> = {
 };
 const LIMIT = 500;
 const STATUS_BEKU: StatusAduan[] = ["menunggu_cek_bukti", "perlu_tinjau_bukti"];
-const STATUS_TANPA_SISA: StatusAduan[] = [...STATUS_BEKU, "selesai", "selesai_terverifikasi"];
 const STATUS_MULAI: StatusAduan[] = ["dikerjakan", "foto_ulang", "dibuka_kembali"];
 
 /** Hari sampai target; `null` saat dibekukan (menunggu cek), sudah selesai, atau tanpa target. */

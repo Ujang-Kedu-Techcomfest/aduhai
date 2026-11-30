@@ -63,6 +63,8 @@ export type AduanContoh = {
   umurHari: number;
   deskripsi: string;
   jenisKerusakan: string;
+  /** Laporan ulang: nomor aduan asal (harus `selesai`, n lebih kecil). Kategori, lokasi, dan keparahan disalin. */
+  asalN?: number;
 };
 
 // Koordinat mengikuti jalan nyata di Kota Semarang (x = lng, y = lat).
@@ -74,12 +76,12 @@ export const ADUAN_CONTOH: AduanContoh[] = [
   { n: 5, kategori: "rambu_marka", status: "didisposisikan", kecamatan: "Semarang Selatan", alamat: "Jl. Veteran, Semarang Selatan", x: 110.4163, y: -6.9934, keparahan: 2, umurHari: 3, deskripsi: "Marka zebra cross di depan sekolah sudah pudar.", jenisKerusakan: "marka_pudar" },
   { n: 6, kategori: "jalan_jembatan", status: "dikerjakan", kecamatan: "Tembalang", alamat: "Jl. Mulawarman Raya, Tembalang", x: 110.4561, y: -7.0624, keparahan: 5, umurHari: 8, deskripsi: "Aspal amblas dan retak memanjang, sebagian badan jalan runtuh.", jenisKerusakan: "amblas" },
   { n: 7, kategori: "lampu_penerangan", status: "dikerjakan", kecamatan: "Pedurungan", alamat: "Jl. Majapahit, Pedurungan", x: 110.4658, y: -6.9894, keparahan: 3, umurHari: 6, deskripsi: "Tiga tiang lampu jalan mati berurutan di dekat halte.", jenisKerusakan: "lampu_mati" },
-  { n: 8, kategori: "trotoar", status: "menunggu_cek_bukti", kecamatan: "Semarang Selatan", alamat: "Jl. Imam Barjo, Semarang Selatan", x: 110.4271, y: -6.9917, keparahan: 3, umurHari: 10, deskripsi: "Ubin trotoar terangkat dan pecah, menyulitkan pejalan kaki.", jenisKerusakan: "ubin_rusak" },
+  { n: 8, kategori: "trotoar", status: "dikerjakan", kecamatan: "Semarang Selatan", alamat: "Jl. Imam Barjo, Semarang Selatan", x: 110.4271, y: -6.9917, keparahan: 3, umurHari: 10, deskripsi: "Ubin trotoar terangkat dan pecah, menyulitkan pejalan kaki.", jenisKerusakan: "ubin_rusak" },
   { n: 9, kategori: "jalan_jembatan", status: "perlu_tinjau_bukti", kecamatan: "Tembalang", alamat: "Jl. Ngesrep Timur, Tembalang", x: 110.4412, y: -7.0562, keparahan: 3, umurHari: 12, deskripsi: "Jalan berlubang di tikungan menuju kampus.", jenisKerusakan: "lubang" },
   { n: 10, kategori: "drainase", status: "selesai", kecamatan: "Pedurungan", alamat: "Jl. Kolonel Sugiono, Pedurungan", x: 110.4716, y: -7.0043, keparahan: 2, umurHari: 20, deskripsi: "Penutup gorong-gorong hilang, lubang terbuka di tepi jalan.", jenisKerusakan: "penutup_hilang" },
   { n: 11, kategori: "halte", status: "selesai_terverifikasi", kecamatan: "Semarang Selatan", alamat: "Jl. Dr. Sutomo, Semarang Selatan", x: 110.4256, y: -6.9996, keparahan: 2, umurHari: 25, deskripsi: "Atap halte bocor dan bangku patah.", jenisKerusakan: "halte_rusak" },
   { n: 12, kategori: "taman_bermain", status: "ditolak", kecamatan: "Tembalang", alamat: "Jl. Banjarsari, Tembalang", x: 110.4475, y: -7.0589, keparahan: 1, umurHari: 5, deskripsi: "Foto tidak menunjukkan fasilitas umum (ditolak verifikasi).", jenisKerusakan: "lainnya" },
-  { n: 13, kategori: "drainase", status: "dibuka_kembali", kecamatan: "Semarang Selatan", alamat: "Jl. Dr. Wahidin, Semarang Selatan", x: 110.4143, y: -6.9982, keparahan: 4, umurHari: 30, deskripsi: "Warga melaporkan saluran kembali tersumbat setelah perbaikan.", jenisKerusakan: "saluran_tersumbat" },
+  { n: 13, kategori: "drainase", status: "didisposisikan", kecamatan: "Pedurungan", alamat: "Jl. Kolonel Sugiono, Pedurungan", x: 110.4716, y: -7.0043, keparahan: 2, umurHari: 5, deskripsi: "Laporan ulang: saluran kembali tersumbat setelah perbaikan dinyatakan selesai.", jenisKerusakan: "penutup_hilang", asalN: 10 },
 ];
 
 // Alur status per status akhir (sesuai transisi spec §7/§16; `dibuka_kembali` = data warisan, lihat semarang.test.ts).

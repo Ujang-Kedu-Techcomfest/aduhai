@@ -20,18 +20,20 @@ Frontend dan backend ADUHAI ada di satu project Next.js, jadi tidak ada REST API
 14. [Operator OPD: tugas](#operator-opd-tugas)
 15. [Operator OPD: tim petugas](#operator-opd-tim-petugas)
 16. [Perpanjangan batas waktu](#perpanjangan-batas-waktu)
-    - [Verifikasi bukti (admin) dan tindak lanjut OPD](#verifikasi-bukti-admin-dan-tindak-lanjut-opd)
-    - [Verifikasi perbaikan (warga, baca)](#verifikasi-perbaikan-warga-baca)
-    - [Kirim penilaian perbaikan (warga)](#kirim-penilaian-perbaikan-warga)
-17. [Domain (aman dipakai di komponen client)](#domain)
-18. [Daftar status aduan](#daftar-status-aduan)
-19. [Admin: kelola OPD](#admin-kelola-opd)
-20. [Petugas — beranda & daftar tugas](#petugas--beranda--daftar-tugas)
-21. [Petugas — detail tugas & mulai kerjakan](#petugas--detail-tugas--mulai-kerjakan)
-22. [Petugas — cek awal bukti](#petugas--cek-awal-bukti)
-23. [Petugas — kirim bukti dan keputusan otomatis](#petugas--kirim-bukti-dan-keputusan-otomatis)
-24. [Petugas — laporkan kendala](#petugas--laporkan-kendala)
-25. [Belum tersedia](#belum-tersedia)
+17. [Verifikasi bukti (admin) dan tindak lanjut OPD](#verifikasi-bukti-admin-dan-tindak-lanjut-opd)
+18. [Verifikasi perbaikan (warga, baca)](#verifikasi-perbaikan-warga-baca)
+19. [Kirim penilaian perbaikan (warga)](#kirim-penilaian-perbaikan-warga)
+20. [Domain](#domain)
+21. [Daftar status aduan](#daftar-status-aduan)
+22. [Laporan tanpa foto (placeholder)](#laporan-tanpa-foto-placeholder)
+23. [Admin: kelola OPD](#admin-kelola-opd)
+24. [Petugas — beranda & daftar tugas](#petugas--beranda--daftar-tugas)
+25. [Petugas — detail tugas & mulai kerjakan](#petugas--detail-tugas--mulai-kerjakan)
+26. [Petugas — cek awal bukti](#petugas--cek-awal-bukti)
+27. [Petugas — kirim bukti dan keputusan otomatis](#petugas--kirim-bukti-dan-keputusan-otomatis)
+28. [Petugas — laporkan kendala](#petugas--laporkan-kendala)
+29. [Catatan untuk frontend: sub-rencana 05 (verifikasi dan penilaian)](#catatan-untuk-frontend-sub-rencana-05-verifikasi-dan-penilaian)
+30. [Belum tersedia](#belum-tersedia)
 
 ## Tiga jenis fungsi
 
@@ -1076,7 +1078,7 @@ Lokasi: DAL di `src/server/dal/opd-tugas.ts`, server action di `src/app/opd/acti
   "petugasNama": "Slamet Riyadi", "targetSelesai": "2026-11-26", "sisaHari": -3 }
 ```
 
-`sisaHari` = `targetSelesai` dikurangi hari ini (Asia/Jakarta); negatif = lewat target; `null` bila tanpa target.
+`sisaHari` = `targetSelesai` dikurangi hari ini (Asia/Jakarta); negatif = lewat target; `null` bila tanpa target atau status dibekukan/selesai (`menunggu_cek_bukti`, `perlu_tinjau_bukti`, `selesai`, `selesai_terverifikasi`; aturan sama dengan `hitungSisaHari` petugas, konstanta `STATUS_TANPA_SISA` di `@/domain/status`).
 
 `listPetugasUntukPenugasan(sesi, aduanId)`: petugas aktif di OPD aduan (aduan harus dalam cakupan sesi, kalau tidak `[]`). Urut: `disarankan` dulu, lalu `tugasAktif` paling sedikit.
 
@@ -1121,7 +1123,7 @@ Lokasi: DAL di `src/server/dal/akun-dinas.ts` (`listPetugasOpd`, `ubahPetugas`, 
   "aktif": true, "tugasAktif": 3, "lewatBatas": 1, "opdSingkatan": "DPU" }
 ```
 
-`tugasAktif` = aduan petugas berstatus `dikerjakan`, `foto_ulang`, `dibuka_kembali`, `menunggu_cek_bukti`, `perlu_tinjau_bukti`; `lewatBatas` = dari itu, yang `target_selesai` lebih awal dari hari ini (Asia/Jakarta). `kecamatanNama` bisa `null`.
+`tugasAktif` = aduan petugas berstatus `dikerjakan`, `foto_ulang`, `dibuka_kembali`, `menunggu_cek_bukti`, `perlu_tinjau_bukti`; `lewatBatas` = dari itu, yang `target_selesai` lebih awal dari hari ini (Asia/Jakarta), tidak menghitung status `menunggu_cek_bukti`/`perlu_tinjau_bukti` (dibekukan, aturan `STATUS_TANPA_SISA`). `kecamatanNama` bisa `null`.
 
 ### Buat akun
 
@@ -1711,12 +1713,19 @@ const h = await tindaklanjutiKendalaAksi({ kendalaId });
 // { ok: true } | { ok: false, pesan: "Kendala ini sudah ditindaklanjuti." }
 ```
 
+## Catatan untuk frontend: sub-rencana 05 (verifikasi dan penilaian)
+
+- **Tidak ada buka kembali, keberatan warga, maupun banding OPD** (spec §16.1). Status `dibuka_kembali` serta jenis sengketa `keberatan_warga`/`banding_opd` hanya tersisa di enum; jangan membuat tombol atau layar untuk itu. Baris lama `dibuka_kembali` masih bisa diselesaikan petugas lewat kirim bukti.
+- **Tidak ada garansi.** Penilaian "belum beres" tidak memicu klaim garansi; ia membuat aduan baru (laporan ulang) atau menggabung ke yang sudah aktif, dan aduan lama tetap `selesai` dengan penanda "Ada laporan ulang" (`laporanUlang`).
+- Aduan `selesai` tanpa "belum beres" ditutup otomatis menjadi `selesai_terverifikasi` oleh cron setelah masa tanggapan (default 14 hari); penilaian "beres" utama menutupnya lebih cepat.
+- Sisa hari operator dibekukan seperti petugas (`menunggu_cek_bukti`, `perlu_tinjau_bukti`, `selesai`, `selesai_terverifikasi` selalu `sisaHari` `null` dan tidak dihitung `lewatBatas`).
+- Data contoh (seed): n=8 `dikerjakan`; n=9 `perlu_tinjau_bukti` dengan sengketa `bukti_ragu` terbuka; n=13 laporan ulang `didisposisikan` dari aduan `selesai` n=10 (yang sudah punya penilaian "belum beres").
+
 ## Belum tersedia
 
 Fungsi berikut belum dibuat. Kontraknya ditulis di sini saat sub-rencananya dikerjakan.
 
 | Fitur | Sub-rencana |
 |---|---|
-| Penutupan otomatis masa tanggapan (cron) | 05 |
 | Peta publik, detail publik, statistik, titik rawan, papan transparansi, kinerja OPD | 06 |
 | Notifikasi realtime, pengaturan admin | 07 |

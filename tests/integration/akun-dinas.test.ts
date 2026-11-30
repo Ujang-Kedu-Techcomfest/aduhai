@@ -12,7 +12,7 @@ import { adminAuthClient, anonClient, closeTestDb, hapusAduanUji, testDb } from 
 const auth = adminAuthClient();
 const EMAIL = (s: string) => `akun-dinas-${s}@aduhai.test`;
 const PASS = "sementara123";
-const K = { aktif: "ADH-UAD-001", lewat: "ADH-UAD-002", selesai: "ADH-UAD-003" };
+const K = { aktif: "ADH-UAD-001", lewat: "ADH-UAD-002", selesai: "ADH-UAD-003", cek: "ADH-UAD-004", tinjau: "ADH-UAD-005" };
 const dibuat: string[] = [];
 let admin: SesiPengguna;
 let opDpu: SesiPengguna;
@@ -130,13 +130,16 @@ describe("akun dinas: tim petugas", () => {
     await isi(K.aktif, 1, {});
     await isi(K.lewat, 2, { status: "foto_ulang", targetSelesai: tambahHari(hari, -2) });
     await isi(K.selesai, 3, { status: "selesai", targetSelesai: tambahHari(hari, -5) });
+    // Menunggu cek / perlu tinjau: tetap tugas aktif tetapi sisa harinya dibekukan, tidak dihitung lewat batas.
+    await isi(K.cek, 4, { status: "menunggu_cek_bukti", targetSelesai: tambahHari(hari, -4) });
+    await isi(K.tinjau, 5, { status: "perlu_tinjau_bukti", targetSelesai: tambahHari(hari, -4) });
 
     const d = await listPetugasOpd(opDpu);
     const emails = d.map((x) => x.email);
     expect(emails).toContain(EMAIL("a"));
     expect(emails).not.toContain(EMAIL("dishub"));
     const b = d.find((x) => x.id === uidB)!;
-    expect(b).toMatchObject({ nama: "Petugas B", email: EMAIL("b"), aktif: true, tugasAktif: 2, lewatBatas: 1 });
+    expect(b).toMatchObject({ nama: "Petugas B", email: EMAIL("b"), aktif: true, tugasAktif: 4, lewatBatas: 1 });
     expect(b.kecamatanNama).toBeTruthy();
     expect(d.find((x) => x.email === EMAIL("a"))).toMatchObject({ tugasAktif: 0, lewatBatas: 0 });
 
@@ -175,7 +178,7 @@ describe("akun dinas: tim petugas", () => {
     const [p] = await testDb.select().from(profil).where(eq(profil.nama, "Petugas B"));
     expect(await aturAktifPetugas(opDpu, p.id, false)).toEqual({
       ok: false,
-      pesan: "Petugas masih memiliki 2 tugas aktif. Alihkan dulu ke petugas lain.",
+      pesan: "Petugas masih memiliki 4 tugas aktif. Alihkan dulu ke petugas lain.",
     });
     const [s] = await testDb.select().from(profil).where(eq(profil.id, p.id));
     expect(s.aktif).toBe(true);

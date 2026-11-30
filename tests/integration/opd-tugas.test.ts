@@ -98,8 +98,8 @@ describe("operator: tugas masuk, penugasan, kembalikan", () => {
     await sisip(K.dishub, { opdId: opdDishubId }, 99, 4);
     await sisip(K.aktif, { status: "dikerjakan", petugasId: petDpu.id }, 10, 5);
     await sisip(K.lewat, { status: "foto_ulang", petugasId: petDpu.id, targetSelesai: tambahHari(hari, -3) }, 10, 6);
-    await sisip(K.cek, { status: "menunggu_cek_bukti", petugasId: petDpu.id }, 10, 7);
-    await sisip(K.selesai, { status: "selesai", petugasId: petDpu.id }, 10, 8);
+    await sisip(K.cek, { status: "menunggu_cek_bukti", petugasId: petDpu.id, targetSelesai: tambahHari(hari, -2) }, 10, 7);
+    await sisip(K.selesai, { status: "selesai", petugasId: petDpu.id, targetSelesai: tambahHari(hari, -4) }, 10, 8);
     await sisip(K.ganti, { status: "dikerjakan", petugasId: petDpu.id }, 10, 9);
     await sisip(K.salahStatus, { status: "menunggu_cek_bukti", petugasId: petDpu.id }, 10, 10);
     // Catatan disposisi dari admin.
@@ -137,8 +137,13 @@ describe("operator: tugas masuk, penugasan, kembalikan", () => {
     expect(lewat.sisaHari).toBe(-3);
     expect(lewat.petugasNama).toBe(petDpu.nama);
     expect(dik.find((x) => x.kode === K.aktif)!.sisaHari).toBe(5);
-    expect((await listTugasAktif(opDpu, { status: "menunggu_cek" })).map((x) => x.kode)).toContain(K.cek);
-    expect((await listTugasAktif(opDpu, { status: "selesai" })).map((x) => x.kode)).toContain(K.selesai);
+    const cek = await listTugasAktif(opDpu, { status: "menunggu_cek" });
+    expect(cek.map((x) => x.kode)).toContain(K.cek);
+    // Dibekukan seperti petugas: target sudah lewat tetapi sisaHari null.
+    expect(cek.find((x) => x.kode === K.cek)!.sisaHari).toBeNull();
+    const sel = await listTugasAktif(opDpu, { status: "selesai" });
+    expect(sel.map((x) => x.kode)).toContain(K.selesai);
+    expect(sel.find((x) => x.kode === K.selesai)!.sisaHari).toBeNull();
     expect((await listTugasAktif(opDishub)).map((x) => x.kode)).not.toContain(K.aktif);
   });
 

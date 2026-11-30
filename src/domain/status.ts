@@ -91,3 +91,15 @@ export function catatanWajib(
   }
   return false;
 }
+
+/**
+ * Status yang sisa harinya dibekukan atau tidak berlaku (menunggu cek bukti, perlu tinjau bukti, selesai,
+ * selesai terverifikasi). SATU aturan untuk `hitungSisaHari` (petugas), `listTugasAktif` (operator) dan
+ * `lewatBatas` pada `listPetugasOpd`: aduan di status ini tidak pernah dianggap sisa hari / lewat batas.
+ */
+export const STATUS_TANPA_SISA: readonly StatusAduan[] = [
+  "menunggu_cek_bukti",
+  "perlu_tinjau_bukti",
+  "selesai",
+  "selesai_terverifikasi",
+];
