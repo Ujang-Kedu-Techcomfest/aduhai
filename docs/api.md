@@ -21,6 +21,8 @@ Frontend dan backend ADUHAI ada di satu project Next.js, jadi tidak ada REST API
 15. [Operator OPD: tim petugas](#operator-opd-tim-petugas)
 16. [Perpanjangan batas waktu](#perpanjangan-batas-waktu)
     - [Verifikasi bukti (admin) dan tindak lanjut OPD](#verifikasi-bukti-admin-dan-tindak-lanjut-opd)
+    - [Verifikasi perbaikan (warga, baca)](#verifikasi-perbaikan-warga-baca)
+    - [Kirim penilaian perbaikan (warga)](#kirim-penilaian-perbaikan-warga)
 17. [Domain (aman dipakai di komponen client)](#domain)
 18. [Daftar status aduan](#daftar-status-aduan)
 19. [Admin: kelola OPD](#admin-kelola-opd)
@@ -696,7 +698,21 @@ Menghitung dan menyimpan `aduan.skor_prioritas` (keparahan, dekat lokasi penting
 
 ### `hitungLaporanSejak(sesi, sejak)`: anti-spam
 
-Mengembalikan `number`, jumlah laporan warga itu sejak `sejak` (`Date`). Batas 10 laporan per 60 menit ditegakkan oleh `kirimLaporan`.
+Mengembalikan `number`, jumlah laporan warga itu sejak `sejak` (`Date`). Batas 10 laporan per 60 menit ditegakkan oleh `kirimLaporan`. Laporan ulang otomatis dari penilaian "belum beres" tidak dihitung dan tidak diblokir batas ini (sudah dibatasi satu penilaian per aduan): dikenali dari `tanggapan.laporan_id` dengan `dibuat_pada` yang sama persis (satu transaksi). Laporan biasa yang kemudian ditunjuk penilaian tetap dihitung.
+
+### `buatAduanDenganLaporanTx`, `tambahPendukungTx`, `laporanWargaDiAduanTx`: internal (transaksi pemanggil)
+
+Dipakai bersama oleh `buatLaporanBaru`, `dukungAduan`, dan `catatTanggapan`. `fotoPath` boleh `null`.
+
+| Fungsi | Hasil |
+|---|---|
+| `buatAduanDenganLaporanTx(tx, data)` | `{ laporan: { id, kode }, aduan: { id, kode } }`: laporan `utama`/`jadi_aduan`, aduan `menunggu_verifikasi`, riwayat sistem, skor. `kecamatanId`/`aduanAsalId` hanya untuk laporan ulang |
+| `tambahPendukungTx(tx, data)` | `{ id, kode }`: laporan `pendukung`/`digabung` dan skor. Pemanggil sudah mengunci aduan dan memastikan warga belum melapor |
+| `laporanWargaDiAduanTx(tx, aduanId, wargaId)` | id laporan warga itu pada aduan, atau `null` |
+
+```ts
+const { aduan, laporan } = await buatAduanDenganLaporanTx(tx, { pelaporId, kategoriId, keparahan: 4, lokasi, alamat, deskripsi, fotoPath: null, hasilAi: null, aduanAsalId });
+```
 
 ### `bacaPengaturan(klien?)`: internal
 
@@ -1200,7 +1216,7 @@ const tindakLanjut = await listPerluTindakLanjutOpd(sesiOperator);
 
 ## Verifikasi perbaikan (warga, baca)
 
-Lokasi: `src/server/dal/tanggapan.ts`. Dipanggil dari Server Component warga; role selain warga: `AksesDitolakError`. Pelapor = warga dengan baris `laporan` ber-`aduan_id` aduan itu (utama atau pendukung; bila punya dua baris, `peranSaya` = `utama`, tetap satu item). Laporan ditolak tanpa aduan diabaikan. Penilaian dikirim di task berikutnya (fungsi ini hanya membaca).
+Lokasi: `src/server/dal/tanggapan.ts`. Dipanggil dari Server Component warga; role selain warga: `AksesDitolakError`. Pelapor = warga dengan baris `laporan` ber-`aduan_id` aduan itu (utama atau pendukung; bila punya dua baris, `peranSaya` = `utama`, tetap satu item). Laporan ditolak tanpa aduan diabaikan. Pengiriman penilaian: lihat [Kirim penilaian perbaikan](#kirim-penilaian-perbaikan-warga).
 
 **Aturan waktu (satu sumber, dipakai ulang oleh penilaian dan cron):** `selesaiPada` = `max(riwayat_status.dibuat_pada)` dengan `ke = 'selesai'`; `batasTanggapan` = `selesaiPada + masa_tanggapan_hari * 24 jam` (default 14); `now()` memakai jam DB. Diekspor dari `tanggapan.ts`: `selesaiPadaSql(aduanIdSql)`, `batasTanggapanSql(selesaiPadaExpr, masaHari)`, `dalamMasaTanggapanSql(selesaiPadaExpr, masaHari)`, `STATUS_BISA_DINILAI`, dan `ringkasanTanggapan(aduanId)`. Kolom luar di subquery ditulis manual (`a.id` / `"aduan"."id"`), bukan kolom Drizzle.
 
@@ -1230,6 +1246,73 @@ const perlu = await listVerifikasiPerbaikan(sesiWarga, { tab: "perlu_dinilai" })
 const d = await getVerifikasiPerbaikan(sesiWarga, aduanId);
 if (!d) notFound();
 <img src={d.fotoSesudahUrl ?? FOTO_PLACEHOLDER} />
+```
+
+## Kirim penilaian perbaikan (warga)
+
+Status: **Tersedia**. Pelapor (utama atau pendukung) menilai satu kali per aduan selama masa tanggapan (aturan waktu di atas). Tanpa cek HP, GPS, atau AI.
+
+### `kirimTanggapanAksi(formData)`
+
+Lokasi: `src/app/warga/verifikasi/actions.ts` (server action, hanya warga). Field:
+
+| Field | Aturan |
+|---|---|
+| `aduanId` | uuid |
+| `nilai` | `beres` atau `belum_beres` |
+| `bintang` | Hanya `beres`, opsional; `""`/absen = tanpa bintang, selain itu persis `1`–`5`. Terisi pada `belum_beres` ditolak |
+| `komentar` | Hanya `beres`, opsional, ≤ 500 (trim; kosong = tidak ada). Diabaikan pada `belum_beres` |
+| `alasan` | Wajib pada `belum_beres`, 5–500 (trim). Diabaikan pada `beres` |
+| `foto` | Hanya `belum_beres`, opsional, ≤ 2 MB JPEG/WebP; `File` kosong = tanpa foto. Diabaikan dan tidak disimpan pada `beres` |
+
+| Hasil | Kondisi |
+|---|---|
+| `{ ok: true, status, laporanUlang: null }` | Beres tercatat. `status` = status aduan di DB setelah penilaian |
+| `{ ok: true, status, laporanUlang: { aduanId, kode, baru } }` | Belum beres tercatat; `baru: true` = aduan laporan ulang dibuat, `false` = digabung ke yang masih aktif |
+| `{ ok: false, pesan: "Aduan tidak valid." }` / `"Penilaian tidak valid."` | `aduanId` / `nilai` salah |
+| `{ ok: false, pesan: "Bintang harus 1–5." }` / `"Bintang hanya untuk perbaikan yang sudah beres."` | `bintang` salah / terisi pada `belum_beres` |
+| `{ ok: false, pesan: "Komentar maksimal 500 karakter." }` / `"Komentar tidak valid."` | `komentar` terlalu panjang / bukan teks |
+| `{ ok: false, pesan: "Alasan 5–500 karakter." }` | `alasan` salah |
+| `{ ok: false, pesan: "Aduan tidak ditemukan atau bukan laporan Anda." }` | Aduan tidak ada atau warga bukan pelapornya |
+| `{ ok: false, pesan: "Aduan ini belum bisa dinilai." }` | Status bukan `selesai`/`selesai_terverifikasi` |
+| `{ ok: false, pesan: "Masa penilaian sudah berakhir." }` | Lewat masa tanggapan, atau tanpa riwayat `selesai` |
+| `{ ok: false, pesan: "Anda sudah menilai perbaikan ini." }` | Penilaian kedua (juga bila dua kiriman serentak) |
+| `{ ok: false, pesan: "Ukuran foto maksimal 2 MB." }` / `"Foto harus berformat JPEG atau WebP."` / `"Gagal menyimpan foto. Coba lagi."` | Foto |
+| `{ ok: false, pesan: "Aduan sedang diubah oleh proses lain. Coba lagi." }` | Konflik kunci database |
+
+`revalidateTag("aduan-publik", "max")` hanya bila status berubah atau aduan baru dibuat.
+
+```tsx
+const fd = new FormData();
+fd.set("aduanId", aduanId);
+fd.set("nilai", "belum_beres");
+fd.set("alasan", "Lubang muncul lagi setelah hujan");
+const h = await kirimTanggapanAksi(fd);
+if (!h.ok) tampilkan(h.pesan);
+else if (h.laporanUlang) router.push(`/warga/laporanku`); // h.laporanUlang.kode
+```
+
+### Aturan
+
+- **Beres**: dari pelapor utama, status `selesai`, dan belum ada "belum beres" → `selesai_terverifikasi` (sistem, catatan "Dinyatakan beres oleh pelapor."). Dari pendukung, saat sudah `selesai_terverifikasi`, atau sudah ada "belum beres": hanya dicatat.
+- **Belum beres**: bila ada laporan ulang (`aduan_asal_id`) yang masih aktif (bukan `ditolak|selesai|selesai_terverifikasi`), warga menjadi pendukungnya (`digabung`, skor dihitung ulang). Selain itu dibuat aduan baru `menunggu_verifikasi`: kategori, lokasi, alamat, kecamatan, keparahan disalin; OPD, petugas, target kosong; laporan `utama`/`jadi_aduan` dengan deskripsi = alasan; riwayat oleh sistem. Status dan riwayat aduan asal tidak berubah, juga bila sudah `selesai_terverifikasi`.
+- Laporan ulang yang sudah `ditolak`, termasuk yang digabung admin ke aduan lain, tidak dipakai lagi: penilai berikutnya membuat aduan baru.
+- **Sudah menjadi pelapor laporan ulang** (mis. lewat "Saya juga mengalami"): tidak dibuat laporan kedua dan skor tidak berubah; `tanggapan.laporan_id` menunjuk laporan lama itu. Alasan dan foto tetap tersimpan di `tanggapan` (`komentar`, `foto_path`).
+- Pada "belum beres" `tanggapan.komentar` = alasan, dan `tanggapan.foto_path` = foto yang sama dengan laporan (bucket `laporan`). `tanggapan.lokasi` selalu null.
+- Menilai laporan ulang yang selesai memakai aturan yang sama (rantai `aduan_asal_id`).
+- Laporan ulang adalah aduan aktif biasa bagi `cekDuplikat`/`dukungAduan` (20 m).
+- Laporan ulang otomatis tidak masuk hitungan anti-spam dan tidak diblokir olehnya (lihat `hitungLaporanSejak`).
+
+### `prosesTanggapan(sesi, input, deps)`: internal
+
+Lokasi: `src/server/tanggapan/kirim.ts`. Inti action; hasil dan pesan sama. Urutan: zod → pra-cek hak (`periksaHakMenilai`, sebelum unggah) → `validasiFoto` → simpan foto → `catatTanggapan`; gagal atau melempar → foto dihapus. `deps`: `{ simpanFoto, hapusFoto, dataPublikBerubah? }` (`dataPublikBerubah` dipanggil setelah commit). Role selain warga: `AksesDitolakError`.
+
+### `periksaHakMenilai(sesi, aduanId)` dan `catatTanggapan(sesi, input)`: internal (DAL)
+
+`periksaHakMenilai`: `{ ok: true } | { ok: false, pesan }` tanpa kunci. `catatTanggapan` (input sudah tervalidasi, `fotoPath` dari server): `{ ok: true, status, laporanUlang, dataPublikBerubah } | { ok: false, pesan }`; satu transaksi, mengunci aduan asal lalu laporan ulang aktif (selalu induk ke anak), semua cek diulang di bawah kunci.
+
+```ts
+const h = await catatTanggapan(sesiWarga, { aduanId, nilai: "beres", bintang: 5, komentar: "Rapi" });
 ```
 
 ## Domain
@@ -1633,6 +1716,6 @@ Fungsi berikut belum dibuat. Kontraknya ditulis di sini saat sub-rencananya dike
 
 | Fitur | Sub-rencana |
 |---|---|
-| Tanggapan warga, buka kembali otomatis, verifikasi bukti, keberatan, banding | 05 |
+| Penutupan otomatis masa tanggapan (cron) | 05 |
 | Peta publik, detail publik, statistik, titik rawan, papan transparansi, kinerja OPD | 06 |
 | Notifikasi realtime, pengaturan admin | 07 |

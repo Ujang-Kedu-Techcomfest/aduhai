@@ -107,6 +107,8 @@ async function buatAduanBaru(
     keparahan: number;
     lokasi: { x: number; y: number };
     alamat: string | null;
+    kecamatanId?: string | null;
+    aduanAsalId?: string;
   },
   tautkanLaporan: (aduanId: string) => Promise<void>,
 ): Promise<{ id: string; kode: string }> {
@@ -120,6 +122,8 @@ async function buatAduanBaru(
       status: "menunggu_verifikasi",
       lokasi: data.lokasi,
       alamat: data.alamat,
+      kecamatanId: data.kecamatanId,
+      aduanAsalId: data.aduanAsalId,
     })
     .returning({ id: aduan.id });
   await tx
@@ -128,6 +132,84 @@ async function buatAduanBaru(
   await tautkanLaporan(a.id);
   await hitungUlangSkor(tx, a.id);
   return { id: a.id, kode };
+}
+
+export type DataLaporanAduan = {
+  pelaporId: string;
+  kategoriId: string;
+  keparahan: number;
+  lokasi: { x: number; y: number };
+  alamat: string | null;
+  deskripsi: string;
+  fotoPath: string | null;
+  hasilAi: HasilAi | null;
+  /** Hanya laporan ulang: disalin dari / menunjuk aduan asal. */
+  kecamatanId?: string | null;
+  aduanAsalId?: string;
+};
+
+/**
+ * Laporan utama (`jadi_aduan`) + aduan baru `menunggu_verifikasi`, riwayat sistem, dan skor, di transaksi
+ * pemanggil. Dipakai `buatLaporanBaru` dan laporan ulang (`catatTanggapan`).
+ */
+export async function buatAduanDenganLaporanTx(
+  tx: Transaksi,
+  data: DataLaporanAduan,
+): Promise<{ laporan: { id: string; kode: string }; aduan: { id: string; kode: string } }> {
+  const { kecamatanId, aduanAsalId, ...dasar } = data;
+  const kode = await kodeLaporanBaru(tx);
+  let laporanId = "";
+  const a = await buatAduanBaru(
+    tx,
+    {
+      kategoriId: data.kategoriId,
+      keparahan: data.keparahan,
+      lokasi: data.lokasi,
+      alamat: data.alamat,
+      kecamatanId,
+      aduanAsalId,
+    },
+    async (aduanId) => {
+      const [l] = await tx
+        .insert(laporan)
+        .values({ ...dasar, kode, aduanId, peran: "utama", statusLaporan: "jadi_aduan" })
+        .returning({ id: laporan.id });
+      laporanId = l.id;
+    },
+  );
+  return { laporan: { id: laporanId, kode }, aduan: a };
+}
+
+/** Id laporan warga ini pada aduan itu (utama dulu, lalu terlama); `null` bila belum melapor. */
+export async function laporanWargaDiAduanTx(
+  tx: Transaksi,
+  aduanId: string,
+  wargaId: string,
+): Promise<string | null> {
+  const [l] = await tx
+    .select({ id: laporan.id })
+    .from(laporan)
+    .where(and(eq(laporan.aduanId, aduanId), eq(laporan.pelaporId, wargaId)))
+    .orderBy(sql`(${laporan.peran} = 'utama') desc`, asc(laporan.dibuatPada), asc(laporan.id))
+    .limit(1);
+  return l?.id ?? null;
+}
+
+/**
+ * Laporan `pendukung`/`digabung` pada aduan yang SUDAH dikunci pemanggil (`for update`), lalu hitung ulang
+ * skor. Pemanggil memastikan aduan aktif dan warga belum melapor (`laporanWargaDiAduanTx`).
+ */
+export async function tambahPendukungTx(
+  tx: Transaksi,
+  data: Pick<DataLaporanAduan, "pelaporId" | "lokasi" | "alamat" | "deskripsi" | "fotoPath" | "hasilAi"> & { aduanId: string },
+): Promise<{ id: string; kode: string }> {
+  const kode = await kodeLaporanBaru(tx);
+  const [l] = await tx
+    .insert(laporan)
+    .values({ ...data, kode, peran: "pendukung", statusLaporan: "digabung" })
+    .returning({ id: laporan.id });
+  await hitungUlangSkor(tx, data.aduanId);
+  return { id: l.id, kode };
 }
 
 export async function buatLaporanBaru(
@@ -142,7 +224,6 @@ export async function buatLaporanBaru(
     const lokasi = { x: input.titik.lng, y: input.titik.lat };
     const dasar = {
       pelaporId: sesi.id,
-      peran: "utama" as const,
       fotoPath: input.fotoPath,
       lokasi,
       alamat: input.alamat,
@@ -151,25 +232,17 @@ export async function buatLaporanBaru(
       keparahan: input.keparahan,
       hasilAi: input.hasilAi,
     };
-    const kode = await kodeLaporanBaru(tx);
 
     if (input.hasilAi === null) {
+      const kode = await kodeLaporanBaru(tx);
       await tx
         .insert(laporan)
-        .values({ ...dasar, kode, aduanId: null, statusLaporan: "menunggu_ai" });
+        .values({ ...dasar, kode, peran: "utama", aduanId: null, statusLaporan: "menunggu_ai" });
       return { laporanKode: kode, aduan: null };
     }
 
-    const a = await buatAduanBaru(
-      tx,
-      { kategoriId, keparahan: input.keparahan, lokasi, alamat: input.alamat },
-      async (aduanId) => {
-        await tx
-          .insert(laporan)
-          .values({ ...dasar, kode, aduanId, statusLaporan: "jadi_aduan" });
-      },
-    );
-    return { laporanKode: kode, aduan: a };
+    const h = await buatAduanDenganLaporanTx(tx, dasar);
+    return { laporanKode: h.laporan.kode, aduan: h.aduan };
   });
 }
 
@@ -209,33 +282,28 @@ export async function dukungAduan(
       };
     }
 
-    const [sudah] = await tx
-      .select({ id: laporan.id })
-      .from(laporan)
-      .where(and(eq(laporan.aduanId, aduanId), eq(laporan.pelaporId, sesi.id)))
-      .limit(1);
-    if (sudah)
+    if (await laporanWargaDiAduanTx(tx, aduanId, sesi.id))
       return { ok: false as const, pesan: "Anda sudah melaporkan aduan ini." };
 
-    const kode = await kodeLaporanBaru(tx);
-    await tx.insert(laporan).values({
-      kode,
+    const l = await tambahPendukungTx(tx, {
       aduanId,
       pelaporId: sesi.id,
-      peran: "pendukung",
       fotoPath: input.fotoPath,
       lokasi: { x: input.titik.lng, y: input.titik.lat },
       alamat: input.alamat,
       deskripsi: input.deskripsi,
       hasilAi: input.hasilAi,
-      statusLaporan: "digabung",
     });
-    await hitungUlangSkor(tx, aduanId);
-    return { ok: true as const, laporanKode: kode, aduanKode: a.kode };
+    return { ok: true as const, laporanKode: l.kode, aduanKode: a.kode };
   });
 }
 
-/** Jumlah laporan warga ini sejak `sejak` (untuk anti-spam). */
+/**
+ * Jumlah laporan warga ini sejak `sejak` (untuk anti-spam). Laporan ulang otomatis dari penilaian "belum
+ * beres" tidak dihitung (sudah dibatasi satu penilaian per aduan): ditunjuk `tanggapan.laporan_id` dan
+ * dibuat di transaksi yang sama, jadi `dibuat_pada` keduanya identik (`now()`). Laporan biasa yang
+ * kebetulan ditunjuk penilaian (warga sudah pelapor anak) lebih tua, sehingga tetap dihitung.
+ */
 export async function hitungLaporanSejak(
   sesi: SesiPengguna,
   sejak: Date,
@@ -243,7 +311,17 @@ export async function hitungLaporanSejak(
   const [{ n }] = await db
     .select({ n: count() })
     .from(laporan)
-    .where(and(eq(laporan.pelaporId, sesi.id), gte(laporan.dibuatPada, sejak)));
+    .where(
+      and(
+        eq(laporan.pelaporId, sesi.id),
+        gte(laporan.dibuatPada, sejak),
+        // Kolom luar ditulis manual (lihat hitungUlangSkor).
+        sql`not exists (
+          select 1 from tanggapan t
+          where t.laporan_id = "laporan"."id" and t.warga_id = "laporan"."pelapor_id"
+            and t.dibuat_pada = "laporan"."dibuat_pada")`,
+      ),
+    );
   return Number(n);
 }
 

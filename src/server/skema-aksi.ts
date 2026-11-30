@@ -213,3 +213,38 @@ export const skemaPutuskanVerifikasiBukti = z.object({
   keputusan: z.enum(["sahkan", "foto_ulang"], { message: "Keputusan tidak valid." }),
   catatan: z.string().trim().min(5, "Catatan 5–500 karakter.").max(500, "Catatan 5–500 karakter."),
 });
+
+const kosong = (v: unknown) => (v === null || v === "" ? undefined : v);
+
+/** Bagian umum penilaian; cabangnya `skemaTanggapanBeres` / `skemaTanggapanBelumBeres` menurut `nilai`. */
+export const skemaTanggapan = z.object({
+  aduanId,
+  nilai: z.enum(["beres", "belum_beres"], { message: "Penilaian tidak valid." }),
+});
+
+export const skemaTanggapanBeres = z.object({
+  // Absen/null/"" = tanpa bintang; string FormData hanya persis "1".."5".
+  bintang: z.preprocess(
+    (v) => (typeof v === "string" && /^[1-5]$/.test(v) ? Number(v) : kosong(v)),
+    z.literal([1, 2, 3, 4, 5], { message: "Bintang harus 1–5." }).optional(),
+  ),
+  komentar: z.preprocess(
+    kosong,
+    z
+      .string({ message: "Komentar tidak valid." })
+      .trim()
+      .max(500, "Komentar maksimal 500 karakter.")
+      .optional()
+      .transform((v) => (v ? v : undefined)),
+  ),
+});
+
+const PESAN_ALASAN_TANGGAPAN = "Alasan 5–500 karakter.";
+export const skemaTanggapanBelumBeres = z.object({
+  bintang: z.preprocess(kosong, z.undefined({ message: "Bintang hanya untuk perbaikan yang sudah beres." })),
+  alasan: z
+    .string({ message: PESAN_ALASAN_TANGGAPAN })
+    .trim()
+    .min(5, PESAN_ALASAN_TANGGAPAN)
+    .max(500, PESAN_ALASAN_TANGGAPAN),
+});

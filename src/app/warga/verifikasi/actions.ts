@@ -1,0 +1,37 @@
+"use server";
+
+import { revalidateTag } from "next/cache";
+import { jalankanAksi } from "@/server/aksi";
+import { requireRole } from "@/server/auth";
+import { hapusFotoLaporan, simpanFotoLaporan } from "@/server/foto";
+import { type HasilTanggapan, prosesTanggapan } from "@/server/tanggapan/kirim";
+
+const teks = (v: FormDataEntryValue | null) => (typeof v === "string" ? v : "");
+
+/**
+ * Kirim penilaian perbaikan. Field: `aduanId`, `nilai` (`beres` | `belum_beres`), `bintang?`, `komentar?`
+ * (beres), `alasan`, `foto?` (belum beres). `revalidateTag` hanya bila status berubah atau aduan baru dibuat.
+ */
+export async function kirimTanggapanAksi(formData: FormData): Promise<HasilTanggapan> {
+  const sesi = await requireRole("warga");
+  const foto = formData.get("foto");
+  const h = await jalankanAksi(() =>
+    prosesTanggapan(
+      sesi,
+      {
+        aduanId: teks(formData.get("aduanId")),
+        nilai: teks(formData.get("nilai")),
+        bintang: formData.get("bintang"),
+        komentar: formData.get("komentar"),
+        alasan: formData.get("alasan"),
+        foto: foto instanceof File ? foto : null,
+      },
+      {
+        simpanFoto: (f) => simpanFotoLaporan(f),
+        hapusFoto: hapusFotoLaporan,
+        dataPublikBerubah: () => revalidateTag("aduan-publik", "max"),
+      },
+    ),
+  );
+  return h.ok ? h.data : h;
+}
