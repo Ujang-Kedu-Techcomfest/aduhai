@@ -864,7 +864,8 @@ Catatan: input file tidak bisa diisi ulang setelah action selesai; simpan `File`
 ### `prosesLaporanMenungguAi(limit, deps)` dan route cron: internal
 
 - **Lokasi:** `@/server/lapor/proses-ai` dan `GET /api/cron/proses-ai`. Bukan untuk frontend.
-- **Perubahan bentuk respons (sub-rencana 04):** route sekarang memproses laporan lalu bukti dan menjawab `{ laporan: { diproses, jadiAduan, ditolak, tertunda, gagal }, bukti: { diproses, selesai, perluTinjau, tertunda, gagal } }`. Sebelumnya respons adalah ringkasan laporan saja di tingkat atas.
+- **Bentuk respons:** route menjalankan tiga tahap berurutan dan menjawab `{ tanggapan: { diproses, ditutup, gagal }, laporan: { diproses, jadiAduan, ditolak, tertunda, gagal }, bukti: { diproses, selesai, perluTinjau, tertunda, gagal } }`. Tahap `tanggapan` (sub-rencana 05) berjalan **pertama** (hanya DB, limit 100) agar tidak tersingkir tahap AI. Sub-rencana 04 menambah `bukti`; sebelumnya respons hanya ringkasan laporan di tingkat atas.
+- **`tutupMasaTanggapan(limit, deps?)`** (`@/server/tanggapan/tutup`): menutup aduan `selesai` yang masa tanggapannya habis (`now() > batasTanggapan`, kebalikan tepat aturan penilaian `now() <= batas`) dan tidak punya penilaian `belum_beres` menjadi `selesai_terverifikasi`, aktor sistem (riwayat `oleh = null`, catatan "Masa penilaian berakhir tanpa keberatan."). Terlama dulu. Aduan tanpa riwayat `selesai` tidak pernah ditutup. Tiap aduan satu transaksi: baris aduan dikunci `for update` (kunci yang sama dengan `catatTanggapan`), lalu status, masa, dan ketiadaan `belum_beres` dicek ulang; bila syarat berubah (mis. penilaian yang mulai di dalam masa dan menang kunci) aduan dilewati tanpa perubahan, sehingga tidak ada penilaian hilang maupun dua keputusan. Hasil `{ diproses, ditutup, gagal }`: `diproses` = aduan yang dicoba, `ditutup` = benar-benar ditutup, `gagal` = melempar error (dilog nama errornya saja). Item rusak tidak menghalangi sisanya: ia dikecualikan dari pengambilan berikutnya di run yang sama, dan jatah `limit` hanya dihitung untuk yang berhasil ditutup, jadi item rusak terlama tidak membuat batch kelaparan (ia tetap kandidat di run berikutnya; run berhenti bila `ditutup` atau `gagal` mencapai `limit`). `deps.aduanIds` (hanya test) membatasi kandidat ke id tertentu.
 - `prosesLaporanMenungguAi` memproses laporan `menunggu_ai` (terlama dulu): unduh foto (`unduhFotoLaporan`), analisis, lalu `jadikanAduanDariLaporan`. Berhenti di laporan pertama yang tertunda karena `kuota` atau `tanpa_kunci` (dihitung `tertunda`). Kegagalan `format`/`error` dan error tak terduga dihitung `gagal`, loop lanjut ke laporan berikutnya, dan `percobaan_ai` bertambah; pada percobaan ke-3 laporan ditolak dengan alasan "Foto tidak dapat dianalisis otomatis. Silakan kirim ulang laporan dengan foto lain." (dihitung `diproses` dan `ditolak`). Mengembalikan `{ diproses, jadiAduan, ditolak, tertunda, gagal }`. Bila run lain sedang berjalan (kunci advisory), mengembalikan semua `0` tanpa memanggil AI.
 - Route: header `Authorization: Bearer ${CRON_SECRET}` wajib.
 
@@ -872,8 +873,8 @@ Catatan: input file tidak bisa diisi ulang setelah action selesai; simpan `File`
 |---|---|
 | `503` | `CRON_SECRET` tidak diset atau kosong |
 | `401` | Header tidak ada atau salah |
-| `200` | JSON `{ laporan, bukti }` (bentuk di atas). Memicu `revalidateTag("aduan-publik", "max")` bila `laporan.jadiAduan > 0` atau `bukti.diproses > 0` |
-| `500` | Salah satu tahap melempar error; tahap itu `null` di JSON, tahap lain tetap dijalankan dan hasilnya dikembalikan |
+| `200` | JSON `{ tanggapan, laporan, bukti }` (bentuk di atas). Memicu `revalidateTag("aduan-publik", "max")` per tahap bila `tanggapan.ditutup > 0`, `laporan.jadiAduan > 0`, atau `bukti.diproses > 0` |
+| `500` | Salah satu tahap melempar error; tahap itu `null` di JSON (`tanggapan`, `laporan`, atau `bukti`), tahap lain tetap dijalankan dan hasilnya dikembalikan |
 
 Cara memicu: lihat [panduan-setup.md](panduan-setup.md#memicu-cron-proses-ai).
 
@@ -1218,7 +1219,7 @@ const tindakLanjut = await listPerluTindakLanjutOpd(sesiOperator);
 
 Lokasi: `src/server/dal/tanggapan.ts`. Dipanggil dari Server Component warga; role selain warga: `AksesDitolakError`. Pelapor = warga dengan baris `laporan` ber-`aduan_id` aduan itu (utama atau pendukung; bila punya dua baris, `peranSaya` = `utama`, tetap satu item). Laporan ditolak tanpa aduan diabaikan. Pengiriman penilaian: lihat [Kirim penilaian perbaikan](#kirim-penilaian-perbaikan-warga).
 
-**Aturan waktu (satu sumber, dipakai ulang oleh penilaian dan cron):** `selesaiPada` = `max(riwayat_status.dibuat_pada)` dengan `ke = 'selesai'`; `batasTanggapan` = `selesaiPada + masa_tanggapan_hari * 24 jam` (default 14); `now()` memakai jam DB. Diekspor dari `tanggapan.ts`: `selesaiPadaSql(aduanIdSql)`, `batasTanggapanSql(selesaiPadaExpr, masaHari)`, `dalamMasaTanggapanSql(selesaiPadaExpr, masaHari)`, `STATUS_BISA_DINILAI`, dan `ringkasanTanggapan(aduanId)`. Kolom luar di subquery ditulis manual (`a.id` / `"aduan"."id"`), bukan kolom Drizzle.
+**Aturan waktu (satu sumber, dipakai ulang oleh penilaian dan cron):** `selesaiPada` = `max(riwayat_status.dibuat_pada)` dengan `ke = 'selesai'`; `batasTanggapan` = `selesaiPada + masa_tanggapan_hari * 24 jam` (default 14); `now()` memakai jam DB. Diekspor dari `tanggapan.ts`: `selesaiPadaSql(aduanIdSql)`, `batasTanggapanSql(selesaiPadaExpr, masaHari)`, `dalamMasaTanggapanSql(selesaiPadaExpr, masaHari)` (`now() <= batas`), kebalikannya `laluMasaTanggapanSql` (`now() > batas`, dipakai cron), `STATUS_BISA_DINILAI`, dan `ringkasanTanggapan(aduanId)`. Kolom luar di subquery ditulis manual (`a.id` / `"aduan"."id"`), bukan kolom Drizzle.
 
 `bolehMenilai` = status `selesai|selesai_terverifikasi`, `selesaiPada` ada, `now() <= batasTanggapan`, dan warga ini belum punya baris `tanggapan` untuk aduan itu. Tanpa riwayat `selesai`: `selesaiPada` dan `batasTanggapan` `null`, `bolehMenilai` false.
 

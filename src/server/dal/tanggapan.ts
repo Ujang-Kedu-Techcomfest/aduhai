@@ -38,6 +38,15 @@ export function dalamMasaTanggapanSql(selesaiPadaExpr: SQL, masaHari: number): S
   return sql`(now() <= ${batasTanggapanSql(selesaiPadaExpr, masaHari)})`;
 }
 
+/**
+ * Kebalikan tepat `dalamMasaTanggapanSql`: masa sudah lewat (`now() > batas`). Null (tanpa riwayat selesai)
+ * menghasilkan null/false, jadi aduan tanpa riwayat `selesai` tidak pernah dianggap lewat. Sehingga untuk
+ * `batas` non-null tepat satu dari keduanya benar (penilaian boleh saat `<=`, penutupan hanya saat `>`).
+ */
+export function laluMasaTanggapanSql(selesaiPadaExpr: SQL, masaHari: number): SQL {
+  return sql`(now() > ${batasTanggapanSql(selesaiPadaExpr, masaHari)})`;
+}
+
 export type RingkasanTanggapan = { beres: number; belumBeres: number; rataBintang: number | null };
 
 /** Ringkasan agregat penilaian satu aduan (tanpa identitas). `rataBintang` dibulatkan 1 desimal, null bila belum ada bintang. */
@@ -411,4 +420,53 @@ export async function catatTanggapan(sesi: SesiPengguna, input: InputTanggapan):
     if (adalahKonflikKunci(e)) return { ok: false, pesan: PESAN_SEDANG_DIUBAH };
     throw e;
   }
+}
+
+export const CATATAN_MASA_BERAKHIR = "Masa penilaian berakhir tanpa keberatan.";
+
+/**
+ * Kandidat penutupan (internal, cron): aduan `selesai`, masa tanggapan lewat, tanpa penilaian `belum_beres`;
+ * terlama dulu (`selesaiPada`, lalu id). Hanya penyaring awal tanpa kunci; keputusan ada di `tutupAduanBilaMasaHabis`.
+ * `hanya` membatasi ke id tertentu (dipakai test supaya aduan lain tidak ikut ditutup), `kecuali` melewati id.
+ */
+export async function listAduanPenutupan(
+  limit: number,
+  o: { hanya?: string[]; kecuali?: string[] } = {},
+): Promise<string[]> {
+  if (o.hanya && o.hanya.length === 0) return [];
+  const { masaTanggapanHari } = await bacaPengaturan();
+  const selesai = selesaiPadaSql(sql`a.id`);
+  const idDaftar = (ids: string[]) => sql.join(ids.map((i) => sql`${i}::uuid`), sql`, `);
+  const baris = await db.execute<{ id: string }>(sql`
+    select a.id from aduan a
+    where a.status = 'selesai'
+      and ${laluMasaTanggapanSql(selesai, masaTanggapanHari)}
+      and not exists (select 1 from tanggapan t where t.aduan_id = a.id and t.nilai = 'belum_beres')
+      ${o.hanya ? sql`and a.id in (${idDaftar(o.hanya)})` : sql``}
+      ${o.kecuali && o.kecuali.length ? sql`and a.id not in (${idDaftar(o.kecuali)})` : sql``}
+    order by ${selesai} asc, a.id asc
+    limit ${limit}`);
+  return baris.map((b) => b.id);
+}
+
+/**
+ * Tutup satu aduan menjadi `selesai_terverifikasi` (aktor sistem, catatan `CATATAN_MASA_BERAKHIR`) bila
+ * SEMUA syarat masih berlaku di bawah kunci: baris aduan dikunci `for update` (kunci yang sama dengan
+ * `catatTanggapan`), lalu status `selesai`, masa lewat (jam DB, kebalikan aturan penilaian), dan tidak ada
+ * `belum_beres` dicek ulang. Mengembalikan `true` bila ditutup, `false` bila syarat tidak lagi berlaku.
+ */
+export async function tutupAduanBilaMasaHabis(aduanId: string): Promise<boolean> {
+  return db.transaction(async (tx) => {
+    await tx.select({ id: aduan.id }).from(aduan).where(eq(aduan.id, aduanId)).for("update");
+    const { masaTanggapanHari } = await bacaPengaturan(tx);
+    const [r] = await tx.execute<{ ok: boolean }>(sql`
+      select (a.status = 'selesai'
+              and ${laluMasaTanggapanSql(selesaiPadaSql(sql`a.id`), masaTanggapanHari)}
+              and not exists (select 1 from tanggapan t where t.aduan_id = a.id and t.nilai = 'belum_beres')
+             ) as ok
+      from aduan a where a.id = ${aduanId}`);
+    if (r?.ok !== true) return false;
+    await ubahStatusAduanTx(tx, "sistem", aduanId, "selesai_terverifikasi", CATATAN_MASA_BERAKHIR);
+    return true;
+  });
 }

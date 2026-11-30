@@ -62,7 +62,7 @@ Catatan build: `npm run build` memerlukan `DATABASE_URL` yang bisa dijangkau kar
 
 ## Memicu cron proses AI
 
-Laporan yang tersimpan saat AI tidak tersedia (kuota habis atau tanpa kunci) diproses ulang oleh route `GET /api/cron/proses-ai`, maksimal 10 laporan per panggilan. Route yang sama lalu memproses ulang bukti perbaikan petugas yang tertunda AI (maksimal 10 per panggilan; bukti yang masih berumur di bawah 2 menit dilewati agar tidak bentrok dengan kiriman yang AI-nya sedang berjalan). Wajib header `Authorization: Bearer $CRON_SECRET`; tanpa `CRON_SECRET` di env (atau kosong) route menjawab `503`, header salah `401`.
+Route ini juga menutup masa tanggapan warga lebih dulu (maksimal 100 aduan `selesai` yang masa penilaiannya habis tanpa "belum beres" menjadi `selesai_terverifikasi`). Laporan yang tersimpan saat AI tidak tersedia (kuota habis atau tanpa kunci) diproses ulang oleh route `GET /api/cron/proses-ai`, maksimal 10 laporan per panggilan. Route yang sama lalu memproses ulang bukti perbaikan petugas yang tertunda AI (maksimal 10 per panggilan; bukti yang masih berumur di bawah 2 menit dilewati agar tidak bentrok dengan kiriman yang AI-nya sedang berjalan). Wajib header `Authorization: Bearer $CRON_SECRET`; tanpa `CRON_SECRET` di env (atau kosong) route menjawab `503`, header salah `401`.
 
 ```bash
 curl -H "Authorization: Bearer $CRON_SECRET" http://localhost:3000/api/cron/proses-ai

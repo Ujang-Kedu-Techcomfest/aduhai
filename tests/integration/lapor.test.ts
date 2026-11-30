@@ -20,6 +20,9 @@ vi.mock("@/server/ai/analisis-laporan", async (impor) => ({
   analisisFotoLaporan: vi.fn(async () => ({ status: "tidak_tersedia", alasan: "tanpa_kunci" })),
 }));
 
+// Route cron juga menutup masa tanggapan: jangan menutup aduan seed/lain dari test ini.
+vi.mock("@/server/tanggapan/tutup", () => ({ tutupMasaTanggapan: vi.fn(async () => ({ diproses: 0, ditutup: 0, gagal: 0 })) }));
+
 vi.mock("@/server/ai/bandingkan-bukti", async (impor) => ({
   ...(await impor<typeof import("@/server/ai/bandingkan-bukti")>()),
   bandingkanBukti: vi.fn(async () => ({ status: "tidak_tersedia", alasan: "tanpa_kunci" })),
@@ -462,7 +465,8 @@ describe("prosesLaporanMenungguAi dan cron", () => {
       const res = await GET(req("Bearer rahasia-uji"));
       expect(res.status).toBe(200);
       const j = await res.json();
-      expect(Object.keys(j).sort()).toEqual(["bukti", "laporan"]);
+      expect(Object.keys(j).sort()).toEqual(["bukti", "laporan", "tanggapan"]);
+      expect(Object.keys(j.tanggapan).sort()).toEqual(["diproses", "ditutup", "gagal"]);
       expect(Object.keys(j.laporan).sort()).toEqual(["diproses", "ditolak", "gagal", "jadiAduan", "tertunda"]);
       expect(Object.keys(j.bukti).sort()).toEqual(["diproses", "gagal", "perluTinjau", "selesai", "tertunda"]);
     });
