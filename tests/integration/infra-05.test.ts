@@ -231,7 +231,7 @@ describe("pathFotoSebelumAduan", () => {
     await bersihkan();
   });
 
-  it("siklus aduan_asal_id berhenti tanpa menggantung", async () => {
+  it("siklus aduan_asal_id: query berhenti dan hasil benar (penjaga siklus dan batas kedalaman sama-sama menjamin ini; tidak diuji terpisah)", async () => {
     const a = await sisipAduan(K.a);
     const b = await sisipAduan(K.b, { aduanAsalId: a });
     await testDb.update(aduan).set({ aduanAsalId: b }).where(eq(aduan.id, a));

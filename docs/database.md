@@ -11,6 +11,9 @@ Konvensi:
 - Tipe `geometry(point, 4326)` dan `geometry(multipolygon, 4326)` ditulis lewat `src/db/geometri.ts`, karena `geometry()` bawaan Drizzle tidak menyimpan SRID dan tidak mendukung multipolygon.
 - Index: GiST di setiap kolom `lokasi`. Btree di `aduan(status)`, `aduan(opd_id)`, `aduan(petugas_id)`, `laporan(pelapor_id)`.
 - Index btree `aduan_aduan_asal_id_idx` pada `aduan(aduan_asal_id)` (menelusuri laporan ulang).
+- **Gerbang deploy wajib untuk migrasi `20261130153723_adorable_tempest`** (sub-rencana 05): sebelum dipasang ke DB cloud, kedua query ini harus mengembalikan 0 baris, kalau tidak pembuatan unique index/constraint gagal. Migrasi tidak mengubah data.
+  - `select aduan_id, jenis, count(*) from sengketa where status = 'terbuka' group by 1, 2 having count(*) > 1;`
+  - `select aduan_id, warga_id, count(*) from tanggapan group by 1, 2 having count(*) > 1;`
 - `laporan.foto_path` boleh null (laporan tanpa foto; frontend memakai `FOTO_PLACEHOLDER`).
 - Index btree tambahan di `aduan_id` pada `laporan`, `bukti`, `tanggapan`, `riwayat_status`, `sengketa`, `perpanjangan`, dan di `notifikasi(penerima_id)`.
 - `riwayat_status` append-only di level database: trigger `riwayat_status_append_only` menolak UPDATE, DELETE, dan TRUNCATE (migrasi `*_riwayat_status_append_only.sql`).

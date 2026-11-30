@@ -225,5 +225,4 @@ export async function ubahStatusAduanTx(
     catatan: catatan ?? null,
   });
   if (efek) await efek(tx);
-
 }
