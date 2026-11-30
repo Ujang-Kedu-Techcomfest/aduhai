@@ -232,7 +232,7 @@ export async function ringkasanBerandaPetugas(sesi: SesiPengguna): Promise<Ringk
 
 export type LangkahProgres = "diterima" | "dikerjakan" | "diperiksa" | "selesai";
 
-export type DetailTugasPetugas = DetailAduan & {
+export type DetailTugasPetugas = Omit<DetailAduan, "kendala"> & {
   /** Laporan pendukung dengan jarak (meter, geography) dari titik laporan utama. */
   laporanPendukung: Array<{
     kode: string;

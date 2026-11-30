@@ -8,6 +8,7 @@ import { type HasilAksi, jalankanAksi } from "@/server/aksi";
 import { mulaiKerjakan } from "@/server/dal/petugas";
 import { bandingkanBukti } from "@/server/ai/bandingkan-bukti";
 import { type HasilCekAwal, type HasilKirimBukti, cekAwalBukti, prosesKirimBukti } from "@/server/bukti/kirim";
+import { prosesLaporkanKendala } from "@/server/kendala/lapor";
 import { hapusFoto, simpanFoto, unduhFoto } from "@/server/foto";
 import { skemaCekAwalBukti, skemaMulaiKerjakan } from "@/server/skema-aksi";
 
@@ -77,4 +78,32 @@ export async function kirimBuktiAksi(formData: FormData): Promise<HasilKirimBukt
   if (!h.ok) return h;
   if (h.data.ok) revalidateTag("aduan-publik", "max");
   return h.data;
+}
+
+/**
+ * Laporkan kendala ke operator (foto kondisi opsional, hanya dari HP). Tidak mengubah status aduan,
+ * jadi tanpa `revalidateTag`. Field: `aduanId`, `alasan`, `catatan`, `usulanHari?`, `foto?`.
+ */
+export async function laporkanKendalaAksi(formData: FormData): Promise<HasilAksi> {
+  const sesi = await requireRole("petugas");
+  const foto = formData.get("foto");
+  const catatan = formData.get("catatan");
+  const mobile = adalahPerangkatMobile(await headers());
+  const h = await jalankanAksi(() =>
+    prosesLaporkanKendala(
+      sesi,
+      {
+        aduanId: String(formData.get("aduanId") ?? ""),
+        alasan: String(formData.get("alasan") ?? ""),
+        catatan: typeof catatan === "string" ? catatan : "",
+        usulanHari: formData.get("usulanHari") ?? undefined,
+        foto: foto instanceof File && foto.size > 0 ? foto : null,
+        mobile,
+      },
+      { simpanFoto: (f) => simpanFoto("bukti", f), hapusFoto: (path) => hapusFoto("bukti", path) },
+    ),
+  );
+  if (!h.ok) return h;
+  if (!h.data.ok) return h.data;
+  return { ok: true };
 }

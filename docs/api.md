@@ -859,6 +859,7 @@ Lokasi: `src/server/dal/admin-aduan.ts`. Dipanggil langsung dari Server Componen
 - Cakupan: admin semua; operator hanya aduan OPD-nya; petugas hanya aduan yang ditugaskan kepadanya; **warga selalu `null`** (warga memakai `getTimelineAduan`). Aduan tidak ada atau di luar cakupan: `null` (tampilkan `notFound()`).
 - Tanpa id/nama pelapor. `laporan[].fotoUrl` adalah signed URL berlaku 600 detik, `null` bila file tidak ada di Storage (mis. path contoh seed). Jangan disimpan atau di-cache lintas request. Bila pembuatan signed URL gagal (storage bermasalah), semua `fotoUrl` menjadi `null` dan halaman tetap dimuat.
 - `kandidatDuplikat` = kandidat duplikat berstatus `terbuka` untuk aduan ini (keyakinan tertinggi dulu): `{ id, aduanMirip: { id, kode, status, fotoUrl }, keyakinan, alasan }`, `fotoUrl` = foto laporan utama aduan mirip (signed URL 600 detik, bisa `null`). Hanya diisi untuk **admin** dan **hanya saat aduan `menunggu_verifikasi`** (setelah didisposisikan, ditolak, dst. menjadi `[]`); role lain mendapat `[]`.
+- `kendala` (opsional, `ItemKendala[]`, terbaru dulu, bentuk sama dengan `listKendala`): **hanya ada untuk operator (OPD-nya) dan admin**; `[]` bila belum ada kendala. Untuk petugas field ini **tidak ada** (petugas memakai `kendala` milik `getDetailTugasPetugas`, bentuk berbeda). Signed URL foto kendala (bucket `bukti`, 600 detik) dibuat sekali untuk semua kendala; gagal membuat URL membuat `fotoUrl` menjadi `null`.
 - `riwayat` = `LangkahTimeline[]` (lama ke baru). `saranOpd` = OPD aktif yang menangani kategori aduan (`opd_kategori`), urut nama.
 
 ```json
@@ -1435,13 +1436,74 @@ await putuskanBukti(buktiId, { tidakTersedia: true }); // { diputuskan: false, k
 
 Mengembalikan `{ diproses, selesai, perluTinjau, tertunda, gagal }`. Bukti yang sudah diputuskan pihak lain tidak dihitung.
 
+## Petugas — laporkan kendala
+
+Lokasi: DAL `laporkanKendala`, `listKendala`, `tindaklanjutiKendala`, `kendalaUntukAduan`, `periksaAduanUntukKendala` di `src/server/dal/kendala.ts`; inti `prosesLaporkanKendala` di `src/server/kendala/lapor.ts`; server action `laporkanKendalaAksi` di `src/app/petugas/actions.ts` dan `tindaklanjutiKendalaAksi` di `src/app/opd/actions.ts`; skema `skemaLaporkanKendala`, `skemaTindaklanjutiKendala` di `src/server/skema-aksi.ts`. Petugas melaporkan hambatan ke operator OPD, boleh mengusulkan tambahan waktu 1/3/7 hari dan melampirkan foto dari HP. Operator menandai kendala sudah ditindaklanjuti. Kendala **tidak mengubah status aduan maupun target selesai** (usulan hari hanya informasi; perpanjangan resmi lewat modul perpanjangan), jadi action tidak memanggil `revalidateTag`. Tanpa anti-spam (tidak ada di spesifikasi).
+
+### `laporkanKendalaAksi(formData)` (petugas)
+
+| Field `FormData` | Aturan |
+|---|---|
+| `aduanId` | uuid |
+| `alasan` | `menunggu_material` \| `cuaca` \| `koordinasi_dinas` \| `lainnya` |
+| `catatan` | dipangkas, 5-500 karakter |
+| `usulanHari` | opsional. Absen atau string kosong = tidak ada. Selain itu hanya `1`, `3`, atau `7` (string angka diterima) |
+| `foto` | opsional. `File` kosong (ukuran 0, yang dikirim browser saat input foto tidak diisi) = tanpa foto. Bila ada: wajib dari HP dan `validasiFoto` (JPEG/WebP, maks. 2 MB) |
+
+`fotoPath` tidak pernah diterima dari klien; path dibuat server (`{yyyy}/{mm}/{uuid}.{ext}`, bucket `bukti`). `mobile` diturunkan dari header (`adalahPerangkatMobile(await headers())`); HP hanya diwajibkan bila ada foto, laporan tanpa foto boleh dari desktop.
+
+Inti `prosesLaporkanKendala(sesi, { aduanId, alasan, catatan, usulanHari?, foto, mobile }, { simpanFoto, hapusFoto })`. Urutan: zod, lalu pre-check petugas pemilik + status (`periksaAduanUntukKendala`), lalu cek HP + `validasiFoto`, lalu simpan foto, lalu `laporkanKendala`. Semua penolakan sebelum simpan terjadi **sebelum foto diunggah**, jadi pemanggil yang ditolak tidak meninggalkan foto. `laporkanKendala` mengunci baris aduan (`for update`) dan mengecek ulang kepemilikan dan status di transaksi insert (`aduan.petugas_id = sesi.id`, status `dikerjakan|foto_ulang|dibuka_kembali`); bila gagal di sini (mis. status berubah sejak pre-check) foto yang baru diunggah **dihapus**.
+
+Hasil: `{ ok: true }` atau `{ ok: false, pesan }`.
+
+Pesan `{ ok: false }`: `Aduan tidak valid.` | `Alasan kendala tidak valid.` | `Catatan 5–500 karakter.` | `Usulan tambahan waktu hanya 1, 3, atau 7 hari.` | `Aduan tidak ditemukan atau bukan wewenang Anda.` (bukan tugas petugas ini, aduan tidak ada) | `Kendala hanya bisa dilaporkan untuk tugas yang sedang dikerjakan.` | `Foto kondisi hanya bisa diambil lewat HP.` | `Foto harus berformat JPEG atau WebP.` | `Ukuran foto maksimal 2 MB.` | `Gagal menyimpan foto. Coba lagi.`
+
+DAL `laporkanKendala(sesi, { aduanId, alasan, catatan, usulanHari?, fotoPath? })` (hanya petugas, selain itu `AksesDitolakError`): `{ ok: true, id }`, `{ ok: false, pesan: "Kendala hanya bisa dilaporkan untuk tugas yang sedang dikerjakan." }`, atau `AksesDitolakError` untuk bukan pemilik atau aduan tidak ada.
+
+```ts
+const fd = new FormData();
+fd.set("aduanId", aduanId); fd.set("alasan", "cuaca");
+fd.set("catatan", "Hujan deras, pengaspalan belum bisa"); fd.set("usulanHari", "3");
+fd.set("foto", fileDariKamera); // opsional
+const h = await laporkanKendalaAksi(fd);
+// { ok: true }  |  { ok: false, pesan: "Usulan tambahan waktu hanya 1, 3, atau 7 hari." }
+```
+
+### `listKendala(sesi, { status? })` (DAL, server component)
+
+Operator: kendala aduan OPD-nya (fail-closed tanpa `opdId`, hasil kosong); admin: semua; role lain (`petugas`, `warga`): `AksesDitolakError`. Filter `status`: `baru | ditindaklanjuti`. Terbaru dulu (`dibuat_pada`, lalu id), maksimal 200. Signed URL foto (600 detik) dibuat dalam satu panggilan batch; gagal membuat URL membuat `fotoUrl` `null` tanpa menggagalkan daftar.
+
+Item `ItemKendala`: `{ id, aduan: { id, kode, kategoriNama }, petugasNama, alasan, catatan, usulanHari, fotoUrl, status, dibuatPada }` (`usulanHari`: `1 | 3 | 7 | null`; `fotoUrl`: string atau `null`).
+
+```json
+[
+  {
+    "id": "7f0c...", "aduan": { "id": "5b1c...", "kode": "ADH-000042", "kategoriNama": "Jalan & Jembatan" },
+    "petugasNama": "Budi Santoso", "alasan": "cuaca", "catatan": "Hujan deras, pengaspalan belum bisa",
+    "usulanHari": 3, "fotoUrl": "https://.../bukti/2026/11/...jpg?token=...", "status": "baru",
+    "dibuatPada": "2026-11-30T01:20:00.000Z"
+  }
+]
+```
+
+### `tindaklanjutiKendala(sesi, kendalaId)` dan `tindaklanjutiKendalaAksi({ kendalaId })` (operator)
+
+Hanya operator ber-OPD yang sama dengan OPD aduan kendala itu. Admin **tidak** diizinkan. Baris kendala dikunci `for update`: `baru` menjadi `ditindaklanjuti` dengan `ditindaklanjuti_oleh` dan `ditindaklanjuti_pada`. Dua panggilan serempak: tepat satu `{ ok: true }`, satunya `{ ok: false, pesan: "Kendala ini sudah ditindaklanjuti." }`. Operator OPD lain, admin, role lain, dan kendala yang tidak ada semuanya sama: DAL melempar `AksesDitolakError`, action memberi pesan umum (tidak membedakan tidak ada dan bukan wewenang).
+
+Pesan `{ ok: false }` (action): `Kendala tidak valid.` | `Kendala ini sudah ditindaklanjuti.` | `Aduan tidak ditemukan atau bukan wewenang Anda.`. Hasil sukses: `{ ok: true }`.
+
+```ts
+const h = await tindaklanjutiKendalaAksi({ kendalaId });
+// { ok: true } | { ok: false, pesan: "Kendala ini sudah ditindaklanjuti." }
+```
+
 ## Belum tersedia
 
 Fungsi berikut belum dibuat. Kontraknya ditulis di sini saat sub-rencananya dikerjakan.
 
 | Fitur | Sub-rencana |
 |---|---|
-| Petugas: peta tugas, kendala, (daftar tugas, beranda, detail tugas, mulai kerjakan, cek awal bukti, dan kirim bukti sudah ada) | 04 |
+| Petugas: peta tugas (daftar tugas, beranda, detail tugas, mulai kerjakan, cek awal bukti, kirim bukti, dan kendala sudah ada) | 04 |
 | Tanggapan warga, buka kembali otomatis, verifikasi bukti, keberatan, banding | 05 |
 | Peta publik, detail publik, statistik, titik rawan, papan transparansi, kinerja OPD | 06 |
 | Notifikasi realtime, pengaturan admin | 07 |

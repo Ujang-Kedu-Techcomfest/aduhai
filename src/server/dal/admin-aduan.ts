@@ -12,6 +12,7 @@ import {
   cakupan,
   ubahStatusAduan,
 } from "@/server/dal/aduan";
+import { type ItemKendala, kendalaUntukAduan } from "@/server/dal/kendala";
 import { type LangkahTimeline, getTimelineAduan, hitungUlangSkor } from "@/server/dal/laporan";
 import { hariIniJakarta, tambahHari } from "@/lib/tanggal";
 import { bacaPengaturan } from "@/server/dal/pengaturan";
@@ -148,6 +149,8 @@ export type DetailAduan = {
     keyakinan: number;
     alasan: string;
   }>;
+  /** Kendala dari petugas. Hanya untuk operator (OPD-nya) dan admin; petugas tidak mendapat field ini. */
+  kendala?: ItemKendala[];
 };
 
 /** Detail aduan untuk admin/operator/petugas (sesuai cakupan). Warga dan di luar cakupan: `null`. Tanpa data pelapor. */
@@ -208,6 +211,8 @@ export async function getDetailAduan(
       .where(and(eq(opdKategori.kategoriId, a.kategoriId), eq(opd.aktif, true)))
       .orderBy(asc(opd.nama)),
   ]);
+  const kendalaAduan =
+    sesi.role === "admin" || sesi.role === "operator" ? await kendalaUntukAduan(aduanId) : undefined;
   const kandidat =
     sesi.role === "admin" && a.status === "menunggu_verifikasi"
       ? await db
@@ -277,6 +282,7 @@ export async function getDetailAduan(
       keyakinan: k.keyakinan,
       alasan: k.alasan,
     })),
+    ...(kendalaAduan ? { kendala: kendalaAduan } : {}),
   };
 }
 

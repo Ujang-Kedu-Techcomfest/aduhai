@@ -5,6 +5,7 @@ import type { ZodType } from "zod";
 import { requireRole } from "@/server/auth";
 import { type HasilAksi, jalankanAksi } from "@/server/aksi";
 import { aturAktifPetugas, tambahPetugasOpd, ubahPetugas } from "@/server/dal/akun-dinas";
+import { tindaklanjutiKendala } from "@/server/dal/kendala";
 import { ajukanPerpanjangan } from "@/server/dal/perpanjangan";
 import { gantiPetugas, kembalikanDisposisi, terimaDanTugaskan } from "@/server/dal/opd-tugas";
 import {
@@ -12,6 +13,7 @@ import {
   skemaAturAktifPetugas,
   skemaGantiPetugas,
   skemaKembalikan,
+  skemaTindaklanjutiKendala,
   skemaTambahPetugas,
   skemaTerimaTugaskan,
   skemaUbahPetugas,
@@ -100,4 +102,14 @@ export async function ajukanPerpanjanganAksi(input: {
   if (!h.data.ok) return h.data;
   // Target selesai belum tampil di data publik: tidak perlu revalidateTag("aduan-publik").
   return { ok: true };
+}
+
+/** Tandai kendala petugas sudah ditindaklanjuti (operator OPD aduan itu). Status aduan tidak berubah, jadi tanpa `revalidateTag`. */
+export async function tindaklanjutiKendalaAksi(input: { kendalaId: string }): Promise<HasilAksi> {
+  const sesi = await requireRole("operator");
+  const p = skemaTindaklanjutiKendala.safeParse(input);
+  if (!p.success) return { ok: false, pesan: p.error.issues[0].message };
+  const h = await jalankanAksi(() => tindaklanjutiKendala(sesi, p.data.kendalaId));
+  if (!h.ok) return h;
+  return h.data;
 }

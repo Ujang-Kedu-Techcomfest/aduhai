@@ -118,6 +118,28 @@ export const skemaKirimBukti = skemaCekAwalBukti.extend({
     .transform((v) => (v ? v : undefined)),
 });
 
+const PESAN_USULAN = "Usulan tambahan waktu hanya 1, 3, atau 7 hari.";
+const PESAN_CATATAN_KENDALA = "Catatan 5–500 karakter.";
+
+/** Usulan hari: absen/null/"" = tidak ada; string angka (FormData) diubah ke angka; selain itu divalidasi 1|3|7. */
+const usulanHari = z.preprocess(
+  (v) => (v === undefined || v === null || (typeof v === "string" && v.trim() === "") ? undefined : typeof v === "string" ? Number(v) : v),
+  z.union([z.literal(1), z.literal(3), z.literal(7)], { message: PESAN_USULAN }).optional(),
+);
+
+export const skemaLaporkanKendala = z.object({
+  aduanId,
+  alasan: z.enum(["menunggu_material", "cuaca", "koordinasi_dinas", "lainnya"], { message: "Alasan kendala tidak valid." }),
+  catatan: z
+    .string({ message: PESAN_CATATAN_KENDALA })
+    .trim()
+    .min(5, PESAN_CATATAN_KENDALA)
+    .max(500, PESAN_CATATAN_KENDALA),
+  usulanHari,
+});
+
+export const skemaTindaklanjutiKendala = z.object({ kendalaId: z.string().uuid("Kendala tidak valid.") });
+
 const namaPetugas = z.string().trim().min(2, "Nama 2–80 karakter.").max(80, "Nama 2–80 karakter.");
 const petugasId = z.string().uuid("Petugas tidak valid.");
 const kecamatanId = z.string().uuid("Kecamatan tidak valid.");

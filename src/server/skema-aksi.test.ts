@@ -8,6 +8,8 @@ import {
   skemaGabung,
   skemaGantiPetugas,
   skemaMulaiKerjakan,
+  skemaLaporkanKendala,
+  skemaTindaklanjutiKendala,
   skemaCekAwalBukti,
   skemaKirimBukti,
   skemaKembalikan,
@@ -257,5 +259,45 @@ describe("skemaKirimBukti", () => {
     expect(pesan(skemaKirimBukti.safeParse({ ...ok, aduanId: "x" }))).toBe("Aduan tidak valid.");
     expect(pesan(skemaKirimBukti.safeParse({ ...ok, lat: 91 }))).toBe("Lokasi GPS tidak valid.");
     expect(pesan(skemaKirimBukti.safeParse({ ...ok, akurasiM: -1 }))).toBe("Akurasi GPS tidak valid.");
+  });
+});
+
+describe("skemaLaporkanKendala", () => {
+  const ok = { aduanId: UUID, alasan: "cuaca", catatan: "Hujan deras sejak pagi" };
+  it("input valid; catatan dipangkas; usulanHari opsional", () => {
+    const r = skemaLaporkanKendala.parse({ ...ok, catatan: "  Hujan deras  " });
+    expect(r.catatan).toBe("Hujan deras");
+    expect(r.usulanHari).toBeUndefined();
+    for (const a of ["menunggu_material", "cuaca", "koordinasi_dinas", "lainnya"]) {
+      expect(skemaLaporkanKendala.safeParse({ ...ok, alasan: a }).success).toBe(true);
+    }
+  });
+  it("usulanHari: kosong/absen = tidak ada; string angka diterima; hanya 1, 3, 7", () => {
+    for (const v of [undefined, null, ""]) {
+      expect(skemaLaporkanKendala.parse({ ...ok, usulanHari: v }).usulanHari).toBeUndefined();
+    }
+    expect(skemaLaporkanKendala.parse({ ...ok, usulanHari: "3" }).usulanHari).toBe(3);
+    expect(skemaLaporkanKendala.parse({ ...ok, usulanHari: 7 }).usulanHari).toBe(7);
+    for (const v of [0, 2, 5, 14, "2", "abc", 1.5, -1]) {
+      expect(pesan(skemaLaporkanKendala.safeParse({ ...ok, usulanHari: v }))).toBe("Usulan tambahan waktu hanya 1, 3, atau 7 hari.");
+    }
+  });
+  it("pesan tiap field", () => {
+    expect(pesan(skemaLaporkanKendala.safeParse({ ...ok, aduanId: "x" }))).toBe("Aduan tidak valid.");
+    expect(pesan(skemaLaporkanKendala.safeParse({ ...ok, alasan: "malas" }))).toBe("Alasan kendala tidak valid.");
+    expect(pesan(skemaLaporkanKendala.safeParse({ ...ok, alasan: undefined }))).toBe("Alasan kendala tidak valid.");
+    expect(pesan(skemaLaporkanKendala.safeParse({ ...ok, catatan: "abcd" }))).toBe("Catatan 5–500 karakter.");
+    expect(pesan(skemaLaporkanKendala.safeParse({ ...ok, catatan: "     " }))).toBe("Catatan 5–500 karakter.");
+    expect(pesan(skemaLaporkanKendala.safeParse({ ...ok, catatan: "a".repeat(501) }))).toBe("Catatan 5–500 karakter.");
+    expect(pesan(skemaLaporkanKendala.safeParse({ ...ok, catatan: null }))).toBe("Catatan 5–500 karakter.");
+    expect(skemaLaporkanKendala.safeParse({ ...ok, catatan: "a".repeat(500) }).success).toBe(true);
+    expect(skemaLaporkanKendala.safeParse({ ...ok, catatan: "abcde" }).success).toBe(true);
+  });
+});
+
+describe("skemaTindaklanjutiKendala", () => {
+  it("uuid wajib", () => {
+    expect(skemaTindaklanjutiKendala.safeParse({ kendalaId: UUID }).success).toBe(true);
+    expect(pesan(skemaTindaklanjutiKendala.safeParse({ kendalaId: "x" }))).toBe("Kendala tidak valid.");
   });
 });
