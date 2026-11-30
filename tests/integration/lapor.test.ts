@@ -20,6 +20,11 @@ vi.mock("@/server/ai/analisis-laporan", async (impor) => ({
   analisisFotoLaporan: vi.fn(async () => ({ status: "tidak_tersedia", alasan: "tanpa_kunci" })),
 }));
 
+vi.mock("@/server/ai/bandingkan-bukti", async (impor) => ({
+  ...(await impor<typeof import("@/server/ai/bandingkan-bukti")>()),
+  bandingkanBukti: vi.fn(async () => ({ status: "tidak_tersedia", alasan: "tanpa_kunci" })),
+}));
+
 const auth = adminAuthClient();
 let sesi: SesiPengguna;
 const kodeAduan: string[] = [];
@@ -457,7 +462,9 @@ describe("prosesLaporanMenungguAi dan cron", () => {
       const res = await GET(req("Bearer rahasia-uji"));
       expect(res.status).toBe(200);
       const j = await res.json();
-      expect(Object.keys(j).sort()).toEqual(["diproses", "ditolak", "gagal", "jadiAduan", "tertunda"]);
+      expect(Object.keys(j).sort()).toEqual(["bukti", "laporan"]);
+      expect(Object.keys(j.laporan).sort()).toEqual(["diproses", "ditolak", "gagal", "jadiAduan", "tertunda"]);
+      expect(Object.keys(j.bukti).sort()).toEqual(["diproses", "gagal", "perluTinjau", "selesai", "tertunda"]);
     });
   });
 });

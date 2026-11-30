@@ -62,12 +62,14 @@ Catatan build: `npm run build` memerlukan `DATABASE_URL` yang bisa dijangkau kar
 
 ## Memicu cron proses AI
 
-Laporan yang tersimpan saat AI tidak tersedia (kuota habis atau tanpa kunci) diproses ulang oleh route `GET /api/cron/proses-ai`, maksimal 10 laporan per panggilan. Wajib header `Authorization: Bearer $CRON_SECRET`; tanpa `CRON_SECRET` di env (atau kosong) route menjawab `503`, header salah `401`.
+Laporan yang tersimpan saat AI tidak tersedia (kuota habis atau tanpa kunci) diproses ulang oleh route `GET /api/cron/proses-ai`, maksimal 10 laporan per panggilan. Route yang sama lalu memproses ulang bukti perbaikan petugas yang tertunda AI (maksimal 10 per panggilan; bukti yang masih berumur di bawah 2 menit dilewati agar tidak bentrok dengan kiriman yang AI-nya sedang berjalan). Wajib header `Authorization: Bearer $CRON_SECRET`; tanpa `CRON_SECRET` di env (atau kosong) route menjawab `503`, header salah `401`.
 
 ```bash
 curl -H "Authorization: Bearer $CRON_SECRET" http://localhost:3000/api/cron/proses-ai
-# {"diproses":2,"jadiAduan":1,"ditolak":1,"tertunda":0,"gagal":0}
+# {"laporan":{"diproses":2,"jadiAduan":1,"ditolak":1,"tertunda":0,"gagal":0},"bukti":{"diproses":1,"selesai":1,"perluTinjau":0,"tertunda":0,"gagal":0}}
 ```
+
+Bentuk respons berubah dari sub-rencana 04: ringkasan laporan kini di `laporan`, ringkasan bukti di `bukti`. Status HTTP `500` bila salah satu tahap melempar error (tahap itu `null`; tahap lain tetap berjalan). Untuk bukti, `kuota`/`tanpa_kunci` menghentikan batch tanpa menaikkan `percobaan_ai`; kegagalan `format`/`error` menaikkannya dan pada percobaan ke-3 bukti dikirim ke tinjauan admin (`perlu_tinjau_bukti`, sengketa `bukti_ragu`).
 
 `gagal` menghitung laporan yang gagal dianalisis (`format`/`error` Gemini atau error tak terduga; lihat log server). Tiap kegagalan menambah `percobaan_ai`; di percobaan ke-3 laporan ditolak otomatis (dihitung `ditolak`). Laporan dengan foto hilang atau rusak ditolak otomatis dengan alasan "Foto laporan tidak dapat dibaca.", dihitung di `ditolak`.
 

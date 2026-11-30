@@ -814,6 +814,7 @@ Catatan: input file tidak bisa diisi ulang setelah action selesai; simpan `File`
 ### `prosesLaporanMenungguAi(limit, deps)` dan route cron: internal
 
 - **Lokasi:** `@/server/lapor/proses-ai` dan `GET /api/cron/proses-ai`. Bukan untuk frontend.
+- **Perubahan bentuk respons (sub-rencana 04):** route sekarang memproses laporan lalu bukti dan menjawab `{ laporan: { diproses, jadiAduan, ditolak, tertunda, gagal }, bukti: { diproses, selesai, perluTinjau, tertunda, gagal } }`. Sebelumnya respons adalah ringkasan laporan saja di tingkat atas.
 - `prosesLaporanMenungguAi` memproses laporan `menunggu_ai` (terlama dulu): unduh foto (`unduhFotoLaporan`), analisis, lalu `jadikanAduanDariLaporan`. Berhenti di laporan pertama yang tertunda karena `kuota` atau `tanpa_kunci` (dihitung `tertunda`). Kegagalan `format`/`error` dan error tak terduga dihitung `gagal`, loop lanjut ke laporan berikutnya, dan `percobaan_ai` bertambah; pada percobaan ke-3 laporan ditolak dengan alasan "Foto tidak dapat dianalisis otomatis. Silakan kirim ulang laporan dengan foto lain." (dihitung `diproses` dan `ditolak`). Mengembalikan `{ diproses, jadiAduan, ditolak, tertunda, gagal }`. Bila run lain sedang berjalan (kunci advisory), mengembalikan semua `0` tanpa memanggil AI.
 - Route: header `Authorization: Bearer ${CRON_SECRET}` wajib.
 
@@ -821,7 +822,8 @@ Catatan: input file tidak bisa diisi ulang setelah action selesai; simpan `File`
 |---|---|
 | `503` | `CRON_SECRET` tidak diset atau kosong |
 | `401` | Header tidak ada atau salah |
-| `200` | JSON `{ diproses, jadiAduan, ditolak, tertunda, gagal }`. Memicu `revalidateTag("aduan-publik", "max")` bila `jadiAduan > 0` |
+| `200` | JSON `{ laporan, bukti }` (bentuk di atas). Memicu `revalidateTag("aduan-publik", "max")` bila `laporan.jadiAduan > 0` atau `bukti.diproses > 0` |
+| `500` | Salah satu tahap melempar error; tahap itu `null` di JSON, tahap lain tetap dijalankan dan hasilnya dikembalikan |
 
 Cara memicu: lihat [panduan-setup.md](panduan-setup.md#memicu-cron-proses-ai).
 
@@ -1369,7 +1371,7 @@ Hasil:
 | `{ ok: true, keputusan: "lolos", cek, ai }` | AI: `perbaikanTerlihat && keyakinan >= ambang_keyakinan_ai (0,75) && !indikasiEditan`. Bukti `lolos`, aduan `→ selesai` oleh sistem |
 | `{ ok: true, keputusan: "perlu_tinjau", cek, ai }` | AI ragu (tidak terlihat atau keyakinan di bawah ambang) atau ada indikasi editan. Bukti `perlu_tinjau`, aduan `→ perlu_tinjau_bukti`, sengketa `bukti_ragu` dibuat |
 | `{ ok: true, keputusan: "perlu_tinjau", cek, ai: null }` | Foto sebelum tidak tersedia (AI tidak dipanggil) |
-| `{ ok: true, keputusan: "menunggu_ai", cek, ai: null }` | AI tidak tersedia (kuota, tanpa kunci, format, error). Bukti `keputusan` null, aduan tetap `menunggu_cek_bukti`; cron (Task 7) mengulang |
+| `{ ok: true, keputusan: "menunggu_ai", cek, ai: null }` | AI tidak tersedia (kuota, tanpa kunci, format, error). Bukti `keputusan` null, aduan tetap `menunggu_cek_bukti`; cron (`prosesBuktiMenungguAi`) mengulang |
 | `{ ok: false, pesan: "Batas 10 kiriman bukti per jam tercapai. Coba lagi nanti." }` | Anti-spam |
 | `{ ok: false, pesan: "Aduan tidak valid." }` / `"Lokasi GPS tidak valid."` / `"Akurasi GPS tidak valid."` / `"Catatan maksimal 500 karakter."` | Validasi field |
 | `{ ok: false, pesan: "Aduan tidak ditemukan atau bukan wewenang Anda." }` | Aduan tidak ada atau bukan milik petugas ini (termasuk petugas OPD lain) |
@@ -1389,7 +1391,7 @@ const h = await kirimBuktiAksi(formData); // aduanId, foto, lat, lng, akurasiM, 
 
 ### `putuskanBukti(buktiId, keputusan)`
 
-Satu-satunya fungsi keputusan otomatis bukti (aktor `sistem`, riwayat `oleh = null`); dipakai `prosesKirimBukti` dan cron. `keputusan`: `{ hasil: HasilBukti }` | `{ tidakTersedia: true }` | `{ tanpaFotoSebelum: true }`. Ambang dari `pengaturan.ambang_keyakinan_ai`.
+Satu-satunya fungsi keputusan otomatis bukti (aktor `sistem`, riwayat `oleh = null`); dipakai `prosesKirimBukti` dan cron. `keputusan`: `{ hasil: HasilBukti }` | `{ tidakTersedia: true }` | `{ tanpaFotoSebelum: true }` | `{ gagalAi: true }` (cron, percobaan AI ke-3 gagal: bukti `perlu_tinjau`, aduan `→ perlu_tinjau_bukti`, sengketa `bukti_ragu` dengan alasan `Analisis AI gagal 3 kali; perlu ditinjau admin.`, `hasil_cek.ai` null; aduan tidak kembali ke `dikerjakan`). Ambang dari `pengaturan.ambang_keyakinan_ai`.
 
 | Masukan | Efek |
 |---|---|
@@ -1415,6 +1417,23 @@ await putuskanBukti(buktiId, { tidakTersedia: true }); // { diputuskan: false, k
 | `catatBuktiMasuk(sesi, { aduanId, fotoPath, titik, jarakM, akurasiM, catatan, cek })` | Transisi `→ menunggu_cek_bukti` + insert bukti dalam satu transaksi; mengembalikan id bukti. Melempar `TransisiTidakSahError` / `AksesDitolakError` |
 | `pathFotoSebelumBukti(buktiId)` | Path foto laporan `utama` aduan bukti itu (bucket `laporan`), `null` bila tidak ada. Untuk sistem |
 | `buktiLolos(hasil, ambang)` | Aturan lolos murni |
+| `listBuktiMenungguAi(limit)` | Internal (cron). Bukti `keputusan` null, aduan `menunggu_cek_bukti`, `diambil_pada` lebih tua dari 2 menit (jam DB; menghindari tumpang tindih dengan kirim bukti yang AI-nya masih berjalan, maks. 20 dtk). Urut `percobaan_ai` menaik, `diambil_pada` menaik |
+| `catatPercobaanAiBuktiGagal(buktiId)` | Internal. `percobaan_ai + 1`; mengembalikan jumlah baru, `null` bila bukti sudah diputuskan |
+| `denganKunciCronBukti(fn)` | Internal. Kunci advisory transaksi `aduhai:cron:proses-ai-bukti` (terpisah dari laporan); `null` tanpa menjalankan `fn` bila run lain berjalan |
+
+### `prosesBuktiMenungguAi(limit, deps)`: internal (cron)
+
+**Lokasi:** `src/server/bukti/proses-ai.ts`. Bukan untuk frontend. `deps = { bandingkan, unduhFotoBukti, unduhFotoSebelum }`. Memproses bukti tertunda AI (lihat `listBuktiMenungguAi`): unduh foto bukti dan foto laporan utama, `bandingkanBukti`, lalu `putuskanBukti`. Panggilan AI di luar transaksi DB; hanya kunci advisory yang ditahan satu transaksi (pola sama dengan laporan).
+
+| Kejadian | Efek |
+|---|---|
+| Hasil AI | `putuskanBukti({ hasil })`: dihitung `selesai` (lolos) atau `perluTinjau`; keduanya masuk `diproses` |
+| `kuota` / `tanpa_kunci` | `tertunda` +1 dan loop **berhenti**; `percobaan_ai` tidak naik |
+| `format` / `error`, foto bukti hilang atau tak terbaca, error tak terduga (Storage/DB) | `percobaan_ai` +1, `gagal` +1, lanjut ke item berikut; percobaan ke-3 → `putuskanBukti({ gagalAi: true })` (dihitung `diproses` + `perluTinjau`) |
+| Foto sebelum tidak ada (tanpa laporan utama atau tak terbaca) | `putuskanBukti({ tanpaFotoSebelum: true })` tanpa memanggil AI |
+| Run lain berjalan | semua `0` |
+
+Mengembalikan `{ diproses, selesai, perluTinjau, tertunda, gagal }`. Bukti yang sudah diputuskan pihak lain tidak dihitung.
 
 ## Belum tersedia
 
@@ -1422,7 +1441,7 @@ Fungsi berikut belum dibuat. Kontraknya ditulis di sini saat sub-rencananya dike
 
 | Fitur | Sub-rencana |
 |---|---|
-| Petugas: peta tugas, kendala, proses ulang bukti tertunda AI (daftar tugas, beranda, detail tugas, mulai kerjakan, cek awal bukti, dan kirim bukti sudah ada) | 04 |
+| Petugas: peta tugas, kendala, (daftar tugas, beranda, detail tugas, mulai kerjakan, cek awal bukti, dan kirim bukti sudah ada) | 04 |
 | Tanggapan warga, buka kembali otomatis, verifikasi bukti, keberatan, banding | 05 |
 | Peta publik, detail publik, statistik, titik rawan, papan transparansi, kinerja OPD | 06 |
 | Notifikasi realtime, pengaturan admin | 07 |

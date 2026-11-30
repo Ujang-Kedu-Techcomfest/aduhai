@@ -1,12 +1,14 @@
 import { timingSafeEqual } from "node:crypto";
 import { revalidateTag } from "next/cache";
 import { analisisFotoLaporan } from "@/server/ai/analisis-laporan";
-import { unduhFotoLaporan } from "@/server/foto";
+import { bandingkanBukti } from "@/server/ai/bandingkan-bukti";
+import { prosesBuktiMenungguAi } from "@/server/bukti/proses-ai";
+import { unduhFoto, unduhFotoLaporan } from "@/server/foto";
 import { prosesLaporanMenungguAi } from "@/server/lapor/proses-ai";
 
 const BATAS_PER_RUN = 10;
 
-// Sampai 10 panggilan Gemini berurutan.
+// Sampai 10 panggilan Gemini untuk laporan, lalu sampai 10 untuk bukti, berurutan.
 export const maxDuration = 60;
 
 function samaAman(a: string, b: string): boolean {
@@ -15,17 +17,34 @@ function samaAman(a: string, b: string): boolean {
   return x.length === y.length && timingSafeEqual(x, y);
 }
 
-/** Cron: proses laporan yang menunggu AI. Wajib `Authorization: Bearer ${CRON_SECRET}`. */
+/** Cron: proses laporan lalu bukti yang menunggu AI. Wajib `Authorization: Bearer ${CRON_SECRET}`. */
 export async function GET(request: Request): Promise<Response> {
   const rahasia = process.env.CRON_SECRET?.trim();
   if (!rahasia) return Response.json({ pesan: "CRON_SECRET belum diatur." }, { status: 503 });
   if (!samaAman(request.headers.get("authorization") ?? "", `Bearer ${rahasia}`)) {
     return Response.json({ pesan: "Tidak diizinkan." }, { status: 401 });
   }
-  const hasil = await prosesLaporanMenungguAi(BATAS_PER_RUN, {
-    analisis: analisisFotoLaporan,
-    unduhFoto: unduhFotoLaporan,
-  });
-  if (hasil.jadiAduan > 0) revalidateTag("aduan-publik", "max");
-  return Response.json(hasil);
+  // Dua tahap independen: kegagalan satu tidak menghalangi yang lain.
+  let laporan: Awaited<ReturnType<typeof prosesLaporanMenungguAi>> | null = null;
+  let bukti: Awaited<ReturnType<typeof prosesBuktiMenungguAi>> | null = null;
+  try {
+    laporan = await prosesLaporanMenungguAi(BATAS_PER_RUN, {
+      analisis: analisisFotoLaporan,
+      unduhFoto: unduhFotoLaporan,
+    });
+  } catch (e) {
+    console.error(`[cron proses-ai] tahap laporan gagal: ${e instanceof Error ? e.name : typeof e}`);
+  }
+  try {
+    bukti = await prosesBuktiMenungguAi(BATAS_PER_RUN, {
+      bandingkan: bandingkanBukti,
+      unduhFotoBukti: (path) => unduhFoto("bukti", path),
+      unduhFotoSebelum: unduhFotoLaporan,
+    });
+  } catch (e) {
+    console.error(`[cron proses-ai] tahap bukti gagal: ${e instanceof Error ? e.name : typeof e}`);
+  }
+  if ((laporan?.jadiAduan ?? 0) > 0 || (bukti?.diproses ?? 0) > 0) revalidateTag("aduan-publik", "max");
+  // 500 bila ada tahap yang melempar (null di JSON) agar pemantau cron melihat kegagalan.
+  return Response.json({ laporan, bukti }, { status: laporan && bukti ? 200 : 500 });
 }

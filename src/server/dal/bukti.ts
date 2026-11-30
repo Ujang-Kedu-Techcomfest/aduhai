@@ -1,7 +1,7 @@
 import "server-only";
-import { and, asc, count, eq, gte, sql } from "drizzle-orm";
+import { and, asc, count, eq, gte, isNull, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { bukti, laporan, sengketa } from "@/db/schema";
+import { aduan, bukti, laporan, sengketa } from "@/db/schema";
 import { type StatusAduan, TransisiTidakSahError } from "@/domain/status";
 import { type HasilBukti, hasilBuktiSchema } from "@/server/ai/bandingkan-bukti";
 import type { SesiPengguna } from "@/server/auth";
@@ -121,6 +121,7 @@ export async function pathFotoSebelumBukti(buktiId: string): Promise<string | nu
 
 export type KeputusanAi =
   | { hasil: HasilBukti }
+  | { gagalAi: true }
   | { tidakTersedia: true }
   | { tanpaFotoSebelum: true };
 
@@ -141,6 +142,7 @@ export type HasilPutuskan = {
 };
 
 export const ALASAN_TANPA_FOTO_SEBELUM = "Foto sebelum tidak tersedia untuk dibandingkan.";
+export const ALASAN_GAGAL_AI = "Analisis AI gagal 3 kali; perlu ditinjau admin.";
 
 class SudahDiputuskan extends Error {}
 
@@ -178,7 +180,9 @@ export async function putuskanBukti(buktiId: string, k: KeputusanAi): Promise<Ha
   const keputusan = lolos ? "lolos" : "perlu_tinjau";
   const alasan =
     hasil === null
-      ? ALASAN_TANPA_FOTO_SEBELUM
+      ? "gagalAi" in k
+        ? ALASAN_GAGAL_AI
+        : ALASAN_TANPA_FOTO_SEBELUM
       : hasil.indikasiEditan
         ? `Indikasi ${LABEL_INDIKASI[hasil.jenisIndikasi as keyof typeof LABEL_INDIKASI]} pada foto bukti.`
         : hasil.catatan;
@@ -220,4 +224,52 @@ export async function putuskanBukti(buktiId: string, k: KeputusanAi): Promise<Ha
     throw e;
   }
   return { diputuskan: true, keputusan, ai: hasil };
+}
+
+/** Bukti baru dilewati cron selama ini, agar tidak menimpa panggilan AI kirim bukti yang masih berjalan (maks. 20 dtk). */
+export const UMUR_MIN_BUKTI_CRON_MENIT = 2;
+
+/**
+ * Bukti tertunda AI untuk cron: `keputusan` null, aduan `menunggu_cek_bukti`, `diambil_pada` lebih tua dari
+ * `UMUR_MIN_BUKTI_CRON_MENIT` menurut jam DB. Urut `percobaan_ai` menaik, lalu `diambil_pada` menaik.
+ */
+export async function listBuktiMenungguAi(
+  limit: number,
+): Promise<Array<{ id: string; aduanId: string; fotoPath: string; percobaanAi: number }>> {
+  return db
+    .select({ id: bukti.id, aduanId: bukti.aduanId, fotoPath: bukti.fotoPath, percobaanAi: bukti.percobaanAi })
+    .from(bukti)
+    .innerJoin(aduan, eq(aduan.id, bukti.aduanId))
+    .where(
+      and(
+        isNull(bukti.keputusan),
+        eq(aduan.status, "menunggu_cek_bukti"),
+        sql`${bukti.diambilPada} < now() - make_interval(mins => ${UMUR_MIN_BUKTI_CRON_MENIT})`,
+      ),
+    )
+    .orderBy(asc(bukti.percobaanAi), asc(bukti.diambilPada))
+    .limit(limit);
+}
+
+/** Tambah satu percobaan AI gagal; mengembalikan jumlah terbaru (null bila bukti sudah diputuskan). */
+export async function catatPercobaanAiBuktiGagal(buktiId: string): Promise<number | null> {
+  const r = await db
+    .update(bukti)
+    .set({ percobaanAi: sql`${bukti.percobaanAi} + 1` })
+    .where(and(eq(bukti.id, buktiId), isNull(bukti.keputusan)))
+    .returning({ n: bukti.percobaanAi });
+  return r.length > 0 ? r[0].n : null;
+}
+
+/**
+ * Kunci advisory (transaksi) terpisah dari laporan; pola sama dengan `denganKunciCronAi`: `fn` memakai
+ * koneksi lain, kunci hanya ditahan transaksi ini. Mengembalikan null bila run lain sedang berjalan.
+ */
+export async function denganKunciCronBukti<T>(fn: () => Promise<T>): Promise<T | null> {
+  return db.transaction(async (tx) => {
+    const [{ ok }] = await tx.execute<{ ok: boolean }>(
+      sql`select pg_try_advisory_xact_lock(hashtextextended('aduhai:cron:proses-ai-bukti', 0)) as ok`,
+    );
+    return ok ? fn() : null;
+  });
 }
