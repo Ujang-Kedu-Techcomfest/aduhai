@@ -16,6 +16,7 @@ import { type ItemKendala, kendalaUntukAduan } from "@/server/dal/kendala";
 import { type LangkahTimeline, getTimelineAduan, hitungUlangSkor } from "@/server/dal/laporan";
 import { hariIniJakarta, tambahHari } from "@/lib/tanggal";
 import { bacaPengaturan } from "@/server/dal/pengaturan";
+import { ringkasanTanggapan, type RingkasanTanggapan } from "@/server/dal/tanggapan";
 import { urlFotoLaporan } from "@/server/foto";
 import { MAKS_HARI_TARGET, PESAN_TARGET_JAUH } from "@/server/skema-aksi";
 
@@ -149,6 +150,12 @@ export type DetailAduan = {
     keyakinan: number;
     alasan: string;
   }>;
+  /** Aduan yang digantikan laporan ulang ini (`aduan_asal_id`), atau null. */
+  aduanAsal: { id: string; kode: string } | null;
+  /** Aduan baru dari penilaian "belum beres" atas aduan ini, terbaru dulu. */
+  laporanUlang: Array<{ id: string; kode: string; status: StatusAduan }>;
+  /** Ringkasan penilaian warga (angka saja). */
+  tanggapan: RingkasanTanggapan;
   /** Kendala dari petugas. Hanya untuk operator (OPD-nya) dan admin; petugas tidak mendapat field ini. */
   kendala?: ItemKendala[];
 };
@@ -180,6 +187,7 @@ export async function getDetailAduan(
       petugasNama: profil.nama,
       targetSelesai: aduan.targetSelesai,
       dibuatPada: aduan.dibuatPada,
+      aduanAsalId: aduan.aduanAsalId,
     })
     .from(aduan)
     .innerJoin(kategori, eq(kategori.id, aduan.kategoriId))
@@ -190,7 +198,7 @@ export async function getDetailAduan(
     .limit(1);
   if (!a) return null;
 
-  const [lap, riwayat, saran] = await Promise.all([
+  const [lap, riwayat, saran, asal, ulang, ringkasan] = await Promise.all([
     db
       .select({
         kode: laporan.kode,
@@ -210,6 +218,19 @@ export async function getDetailAduan(
       .innerJoin(opd, eq(opd.id, opdKategori.opdId))
       .where(and(eq(opdKategori.kategoriId, a.kategoriId), eq(opd.aktif, true)))
       .orderBy(asc(opd.nama)),
+    a.aduanAsalId
+      ? db
+          .select({ id: aduan.id, kode: aduan.kode })
+          .from(aduan)
+          .where(eq(aduan.id, a.aduanAsalId))
+          .then((r) => r[0] ?? null)
+      : Promise.resolve(null),
+    db
+      .select({ id: aduan.id, kode: aduan.kode, status: aduan.status })
+      .from(aduan)
+      .where(eq(aduan.aduanAsalId, aduanId))
+      .orderBy(desc(aduan.dibuatPada), desc(aduan.id)),
+    ringkasanTanggapan(aduanId),
   ]);
   const kendalaAduan =
     sesi.role === "admin" || sesi.role === "operator" ? await kendalaUntukAduan(aduanId) : undefined;
@@ -284,6 +305,9 @@ export async function getDetailAduan(
       keyakinan: k.keyakinan,
       alasan: k.alasan,
     })),
+    aduanAsal: asal,
+    laporanUlang: ulang,
+    tanggapan: ringkasan,
     ...(kendalaAduan ? { kendala: kendalaAduan } : {}),
   };
 }

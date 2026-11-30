@@ -894,6 +894,7 @@ Lokasi: `src/server/dal/admin-aduan.ts`. Dipanggil langsung dari Server Componen
 - Tanpa id/nama pelapor. `laporan[].fotoUrl` adalah signed URL berlaku 600 detik, `null` bila file tidak ada di Storage (mis. path contoh seed). Jangan disimpan atau di-cache lintas request. Bila pembuatan signed URL gagal (storage bermasalah), semua `fotoUrl` menjadi `null` dan halaman tetap dimuat.
 - `kandidatDuplikat` = kandidat duplikat berstatus `terbuka` untuk aduan ini (keyakinan tertinggi dulu): `{ id, aduanMirip: { id, kode, status, fotoUrl }, keyakinan, alasan }`, `fotoUrl` = foto laporan utama aduan mirip (signed URL 600 detik, bisa `null`). Hanya diisi untuk **admin** dan **hanya saat aduan `menunggu_verifikasi`** (setelah didisposisikan, ditolak, dst. menjadi `[]`); role lain mendapat `[]`.
 - `kendala` (opsional, `ItemKendala[]`, terbaru dulu, bentuk sama dengan `listKendala`): **hanya ada untuk operator (OPD-nya) dan admin**; `[]` bila belum ada kendala. Untuk petugas field ini **tidak ada** (petugas memakai `kendala` milik `getDetailTugasPetugas`, bentuk berbeda). Signed URL foto kendala (bucket `bukti`, 600 detik) dibuat sekali untuk semua kendala; gagal membuat URL membuat `fotoUrl` menjadi `null`.
+- `aduanAsal` (`{ id, kode } | null`): aduan yang digantikan laporan ulang ini (`aduan_asal_id`). `laporanUlang` (`{ id, kode, status }[]`, terbaru `dibuat_pada, id` dulu): aduan baru dari penilaian "belum beres" atas aduan ini. `tanggapan` (`{ beres, belumBeres, rataBintang }`): hitungan penilaian warga, `rataBintang` dibulatkan 1 desimal dan `null` bila belum ada bintang; hanya angka, tanpa identitas. Field ini ada untuk admin, operator, dan petugas (`getDetailTugasPetugas` mewarisinya lewat `DetailAduan`).
 - `riwayat` = `LangkahTimeline[]` (lama ke baru). `saranOpd` = OPD aktif yang menangani kategori aduan (`opd_kategori`), urut nama.
 
 ```json
@@ -911,6 +912,9 @@ Lokasi: `src/server/dal/admin-aduan.ts`. Dipanggil langsung dari Server Componen
     { "dari": null, "ke": "menunggu_verifikasi", "catatan": null, "olehRole": null, "dibuatPada": "2026-11-28T08:15:00.000Z" }
   ],
   "saranOpd": [ { "id": "c0...", "nama": "Dinas Pekerjaan Umum", "singkatan": "DPU" } ],
+  "aduanAsal": { "id": "5b10...", "kode": "ADH-000031" },
+  "laporanUlang": [ { "id": "5b2e...", "kode": "ADH-000051", "status": "menunggu_verifikasi" } ],
+  "tanggapan": { "beres": 2, "belumBeres": 1, "rataBintang": 4.5 },
   "kandidatDuplikat": [
     { "id": "d1...", "aduanMirip": { "id": "5b1d...", "kode": "ADH-000040", "status": "menunggu_verifikasi", "fotoUrl": "https://.../laporan/...jpg?token=..." },
       "keyakinan": 0.9, "alasan": "Lubang yang sama di depan toko." }
@@ -1192,6 +1196,40 @@ const d = await getVerifikasiBukti(sesiAdmin, antrean[0].sengketaId);
 const h = await putuskanVerifikasiBuktiAksi({ sengketaId: d!.sengketaId, keputusan: "foto_ulang", catatan: "Foto buram, ulangi." });
 if (!h.ok) setPesan(h.pesan);
 const tindakLanjut = await listPerluTindakLanjutOpd(sesiOperator);
+```
+
+## Verifikasi perbaikan (warga, baca)
+
+Lokasi: `src/server/dal/tanggapan.ts`. Dipanggil dari Server Component warga; role selain warga: `AksesDitolakError`. Pelapor = warga dengan baris `laporan` ber-`aduan_id` aduan itu (utama atau pendukung; bila punya dua baris, `peranSaya` = `utama`, tetap satu item). Laporan ditolak tanpa aduan diabaikan. Penilaian dikirim di task berikutnya (fungsi ini hanya membaca).
+
+**Aturan waktu (satu sumber, dipakai ulang oleh penilaian dan cron):** `selesaiPada` = `max(riwayat_status.dibuat_pada)` dengan `ke = 'selesai'`; `batasTanggapan` = `selesaiPada + masa_tanggapan_hari * 24 jam` (default 14); `now()` memakai jam DB. Diekspor dari `tanggapan.ts`: `selesaiPadaSql(aduanIdSql)`, `batasTanggapanSql(selesaiPadaExpr, masaHari)`, `dalamMasaTanggapanSql(selesaiPadaExpr, masaHari)`, `STATUS_BISA_DINILAI`, dan `ringkasanTanggapan(aduanId)`. Kolom luar di subquery ditulis manual (`a.id` / `"aduan"."id"`), bukan kolom Drizzle.
+
+`bolehMenilai` = status `selesai|selesai_terverifikasi`, `selesaiPada` ada, `now() <= batasTanggapan`, dan warga ini belum punya baris `tanggapan` untuk aduan itu. Tanpa riwayat `selesai`: `selesaiPada` dan `batasTanggapan` `null`, `bolehMenilai` false.
+
+### `listVerifikasiPerbaikan(sesi, { tab })`
+
+`tab`: `"perlu_dinilai"` (hanya `bolehMenilai` true, disaring di SQL sebelum limit) atau `"semua"`. Hanya aduan `selesai|selesai_terverifikasi`, maks. 200, `selesaiPada` terbaru dulu (yang tanpa riwayat di akhir). Satu query tanpa N+1. Item: `{ aduanId, kode, kategoriNama, alamat, opdNama, status, keparahan, skor, jumlahPelapor, selesaiPada, batasTanggapan, bolehMenilai, peranSaya, tanggapanSaya: { nilai, bintang, komentar, dibuatPada } | null, laporanUlang: { id, kode, status } | null }`. `laporanUlang` = aduan anak (`aduan_asal_id`) terbaru menurut `(dibuat_pada, id)`.
+
+### `getVerifikasiPerbaikan(sesi, aduanId, deps?)`
+
+Item di atas ditambah `{ fotoSebelumUrl, fotoSesudahUrl, jarakM, skorAi, ringkasan: { beres, belumBeres, rataBintang } }`; `null` bila bukan pelapor, aduan tidak ada, status belum selesai, atau id bukan uuid. Sesudah = bukti `lolos` terbaru (`diambil_pada, id`); `jarakM` dari bukti itu. `skorAi` = `round(keyakinan * 100)` dari `hasil_cek.ai`; `null` bila `ai` tidak ada (bukti disahkan admin) atau rusak, nilai rendah ditampilkan apa adanya. Foto sebelum lewat `pathFotoSebelumAduan`; signed URL 600 detik (bucket `laporan` dan `bukti`), foto hilang atau URL gagal menjadi `null`: frontend memakai `fotoUrl ?? FOTO_PLACEHOLDER` (lihat "Laporan tanpa foto"). `ringkasan` hanya angka (`rataBintang` 1 desimal, `null` bila belum ada bintang); tidak ada identitas, komentar, atau nama admin pelapor lain. `deps.urlFoto` hanya untuk uji.
+
+```json
+{
+  "aduanId": "5b1c...", "kode": "ADH-000042", "kategoriNama": "Jalan & Jembatan", "alamat": "Jl. Pandanaran",
+  "opdNama": "Dinas Pekerjaan Umum", "status": "selesai", "keparahan": 4, "skor": 82, "jumlahPelapor": 3,
+  "selesaiPada": "2026-11-28T08:15:00.000Z", "batasTanggapan": "2026-12-12T08:15:00.000Z",
+  "bolehMenilai": true, "peranSaya": "utama", "tanggapanSaya": null, "laporanUlang": null,
+  "fotoSebelumUrl": "https://.../laporan/...jpg?token=...", "fotoSesudahUrl": null,
+  "jarakM": 7.5, "skorAi": 91, "ringkasan": { "beres": 1, "belumBeres": 0, "rataBintang": 5 }
+}
+```
+
+```tsx
+const perlu = await listVerifikasiPerbaikan(sesiWarga, { tab: "perlu_dinilai" });
+const d = await getVerifikasiPerbaikan(sesiWarga, aduanId);
+if (!d) notFound();
+<img src={d.fotoSesudahUrl ?? FOTO_PLACEHOLDER} />
 ```
 
 ## Domain
