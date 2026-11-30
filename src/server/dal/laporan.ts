@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, count, countDistinct, desc, eq, gte, inArray, sql } from "drizzle-orm";
+import { and, asc, count, countDistinct, desc, eq, gte, inArray, isNotNull, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { aduan, kategori, laporan, profil, riwayatStatus } from "@/db/schema";
 import type { KodeKategori } from "@/domain/kategori";
@@ -412,11 +412,13 @@ export async function listLaporanMenungguAi(limit: number): Promise<
       deskripsi: laporan.deskripsi,
     })
     .from(laporan)
-    .where(eq(laporan.statusLaporan, "menunggu_ai"))
+    // Laporan tanpa foto tidak dianalisis AI (tidak pernah menunggu_ai); jaga di SQL juga.
+    .where(and(eq(laporan.statusLaporan, "menunggu_ai"), isNotNull(laporan.fotoPath)))
     .orderBy(asc(laporan.percobaanAi), asc(laporan.dibuatPada))
     .limit(limit);
-  return baris.map(({ lokasi, ...b }) => ({
+  return baris.map(({ lokasi, fotoPath, ...b }) => ({
     ...b,
+    fotoPath: fotoPath as string,
     titik: { lat: lokasi.y, lng: lokasi.x },
   }));
 }

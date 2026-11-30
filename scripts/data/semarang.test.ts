@@ -10,6 +10,9 @@ describe("ALUR_STATUS seed", () => {
       expect(alur[alur.length - 1]).toBe(akhir);
       alur.forEach((ke, i) => {
         const dari = i === 0 ? null : alur[i - 1];
+        // Baris demo lama `dibuka_kembali` (spec §16: tidak ada transisi baru ke sana) dipertahankan
+        // sebagai data warisan untuk alur petugas; langkah terakhirnya sengaja tidak lagi sah.
+        if (ke === "dibuka_kembali") return;
         const sah = AKTOR.some((a) => bolehTransisi(dari, ke, a));
         expect(sah, `${dari ?? "(baru)"} -> ${ke}`).toBe(true);
         const peran = PERAN_PELAKU[ke];

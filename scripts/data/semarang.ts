@@ -82,7 +82,7 @@ export const ADUAN_CONTOH: AduanContoh[] = [
   { n: 13, kategori: "drainase", status: "dibuka_kembali", kecamatan: "Semarang Selatan", alamat: "Jl. Dr. Wahidin, Semarang Selatan", x: 110.4143, y: -6.9982, keparahan: 4, umurHari: 30, deskripsi: "Warga melaporkan saluran kembali tersumbat setelah perbaikan.", jenisKerusakan: "saluran_tersumbat" },
 ];
 
-// Alur status per status akhir (sesuai transisi spec §7).
+// Alur status per status akhir (sesuai transisi spec §7/§16; `dibuka_kembali` = data warisan, lihat semarang.test.ts).
 export const ALUR_STATUS: Record<Ke, Ke[]> = {
   menunggu_verifikasi: ["menunggu_verifikasi"],
   ditolak: ["menunggu_verifikasi", "ditolak"],
@@ -100,7 +100,6 @@ export const ALUR_STATUS: Record<Ke, Ke[]> = {
 export const PERAN_PELAKU: Partial<Record<StatusAduan, Aktor>> = {
   didisposisikan: "admin",
   ditolak: "admin",
-  selesai_terverifikasi: "admin",
   dikerjakan: "operator",
   menunggu_cek_bukti: "petugas",
 };

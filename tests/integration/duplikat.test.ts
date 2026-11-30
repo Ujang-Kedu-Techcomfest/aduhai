@@ -93,7 +93,7 @@ async function bersihkan() {
     ? await testDb.select({ p: laporan.fotoPath }).from(laporan).where(inArray(laporan.kode, kodeLaporan))
     : [];
   await hapusAduanUji(kodeAduan);
-  if (l.length) await createAdminClient().storage.from("laporan").remove(l.map((x) => x.p));
+  if (l.length) await createAdminClient().storage.from("laporan").remove(l.flatMap((x) => (x.p ? [x.p] : [])));
   kodeAduan.length = 0;
   kodeLaporan.length = 0;
 }

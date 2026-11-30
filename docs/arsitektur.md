@@ -41,14 +41,12 @@ stateDiagram-v2
     menunggu_cek_bukti --> dikerjakan: sistem (cek gagal)
     perlu_tinjau_bukti --> selesai: admin
     perlu_tinjau_bukti --> foto_ulang: admin
-    selesai --> dibuka_kembali: sistem / admin
-    selesai --> selesai_terverifikasi: sistem / admin
-    dibuka_kembali --> selesai_terverifikasi: admin (banding diterima)
+    selesai --> selesai_terverifikasi: sistem (penilaian pelapor utama / masa tanggapan habis)
 ```
 
 Tabel transisi di kode: `src/domain/status.ts`. Transisi yang tidak ada di tabel ditolak dengan `TransisiTidakSahError`.
 
-Catatan wajib (`catatanWajib` di file yang sama, ditegakkan `ubahStatusAduan` dengan `CatatanWajibError`): operator yang mengembalikan disposisi (alasan wajib) dan admin yang memutuskan sengketa, yaitu transisi apa pun keluar dari `selesai` atau `dibuka_kembali`.
+Catatan wajib (`catatanWajib` di file yang sama, ditegakkan `ubahStatusAduan` dengan `CatatanWajibError`): operator yang mengembalikan disposisi (alasan wajib) dan admin yang memutuskan bukti yang diragukan AI, yaitu transisi keluar dari `perlu_tinjau_bukti`. Tidak ada lagi transisi baru ke `dibuka_kembali` (spec §16); baris lama berstatus itu masih bisa diselesaikan petugas.
 
 ## Skor prioritas
 

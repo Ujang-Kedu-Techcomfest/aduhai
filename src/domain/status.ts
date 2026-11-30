@@ -16,14 +16,13 @@ export type Aktor = "sistem" | "admin" | "operator" | "petugas" | "warga";
 
 type Transisi = [dari: StatusAduan | null, ke: StatusAduan];
 
-// Sumber kebenaran: spec §7. Transisi lain ditolak.
+// Sumber kebenaran: spec §7 dan §16 (tidak ada buka kembali; dibuka_kembali lama hanya bisa diselesaikan petugas). Transisi lain ditolak.
 const TABEL_TRANSISI: Record<Aktor, Transisi[]> = {
   sistem: [
     [null, "menunggu_verifikasi"],
     ["menunggu_cek_bukti", "selesai"],
     ["menunggu_cek_bukti", "perlu_tinjau_bukti"],
     ["menunggu_cek_bukti", "dikerjakan"],
-    ["selesai", "dibuka_kembali"],
     ["selesai", "selesai_terverifikasi"],
   ],
   admin: [
@@ -32,9 +31,6 @@ const TABEL_TRANSISI: Record<Aktor, Transisi[]> = {
     ["menunggu_verifikasi", "ditolak"],
     ["perlu_tinjau_bukti", "selesai"],
     ["perlu_tinjau_bukti", "foto_ulang"],
-    ["selesai", "selesai_terverifikasi"],
-    ["selesai", "dibuka_kembali"],
-    ["dibuka_kembali", "selesai_terverifikasi"],
   ],
   operator: [
     ["didisposisikan", "dikerjakan"],
@@ -78,9 +74,9 @@ export function assertTransisi(
 }
 
 /**
- * Spec §7: catatan wajib untuk operator yang mengembalikan disposisi
+ * Spec §7/§16: catatan wajib untuk operator yang mengembalikan disposisi
  * (didisposisikan -> menunggu_verifikasi, alasan wajib) dan untuk keputusan
- * sengketa admin (keluar dari selesai atau dibuka_kembali).
+ * admin atas bukti yang diragukan AI (keluar dari perlu_tinjau_bukti).
  */
 export function catatanWajib(
   dari: StatusAduan | null,
@@ -91,7 +87,7 @@ export function catatanWajib(
     return dari === "didisposisikan" && ke === "menunggu_verifikasi";
   }
   if (aktor === "admin") {
-    return dari === "selesai" || dari === "dibuka_kembali";
+    return dari === "perlu_tinjau_bukti";
   }
   return false;
 }

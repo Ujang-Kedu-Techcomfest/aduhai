@@ -92,7 +92,7 @@ async function bersihkan() {
     : [];
   await hapusAduanUji(kodeAduan);
   await hapusLaporanUji(kodeLaporan);
-  if (l.length) await createAdminClient().storage.from("laporan").remove(l.map((x) => x.p));
+  if (l.length) await createAdminClient().storage.from("laporan").remove(l.flatMap((x) => (x.p ? [x.p] : [])));
   kodeAduan.length = 0;
   kodeLaporan.length = 0;
 }
@@ -134,7 +134,7 @@ describe("prosesKirimLaporan", () => {
     const l = await fotoLaporan(r.laporanKode);
     expect(l.statusLaporan).toBe("jadi_aduan");
     expect(l.alamat).toBe("Jl. Uji");
-    expect(await adaDiStorage(l.fotoPath)).toBe(true);
+    expect(await adaDiStorage(l.fotoPath!)).toBe(true);
   });
 
   it("dariAi false: tidak memanggil AI, laporan menunggu AI", async () => {
@@ -317,7 +317,7 @@ describe("prosesLaporanMenungguAi dan cron", () => {
 
   it("unduhFotoLaporan membaca foto dari bucket", async () => {
     const l = await fotoLaporan(kodeMenunggu);
-    const foto = await unduhFotoLaporan(l.fotoPath);
+    const foto = await unduhFotoLaporan(l.fotoPath!);
     expect(foto.mimeType).toBe("image/jpeg");
     expect(foto.data.length).toBe(JPEG.length);
   });
@@ -379,7 +379,7 @@ describe("prosesLaporanMenungguAi dan cron", () => {
     const baik = await kirim(sesi, { lat: -8.2, lng: 112.2 }, async () => tidakTersedia);
     if (!baik.ok) throw new Error();
     const lb = await fotoLaporan(buruk.laporanKode);
-    await createAdminClient().storage.from("laporan").remove([lb.fotoPath]);
+    await createAdminClient().storage.from("laporan").remove([lb.fotoPath!]);
     const r = await prosesLaporanMenungguAi(50, { analisis: async () => ok(), unduhFoto: unduhFotoLaporan });
     expect(r).toEqual({ diproses: 2, jadiAduan: 1, ditolak: 1, tertunda: 0, gagal: 0 });
     expect(await fotoLaporan(buruk.laporanKode)).toMatchObject({

@@ -22,11 +22,14 @@ describe("bolehTransisi", () => {
     }
     expect(bolehTransisi("perlu_tinjau_bukti", "selesai", "admin")).toBe(true);
     expect(bolehTransisi("perlu_tinjau_bukti", "foto_ulang", "admin")).toBe(true);
-    expect(bolehTransisi("selesai", "dibuka_kembali", "sistem")).toBe(true);
     expect(bolehTransisi("selesai", "selesai_terverifikasi", "sistem")).toBe(true);
-    expect(bolehTransisi("selesai", "selesai_terverifikasi", "admin")).toBe(true);
-    expect(bolehTransisi("selesai", "dibuka_kembali", "admin")).toBe(true);
-    expect(bolehTransisi("dibuka_kembali", "selesai_terverifikasi", "admin")).toBe(true);
+  });
+
+  it("transisi buka kembali dan verifikasi manual admin dihapus (§16)", () => {
+    expect(bolehTransisi("selesai", "dibuka_kembali", "sistem")).toBe(false);
+    expect(bolehTransisi("selesai", "dibuka_kembali", "admin")).toBe(false);
+    expect(bolehTransisi("selesai", "selesai_terverifikasi", "admin")).toBe(false);
+    expect(bolehTransisi("dibuka_kembali", "selesai_terverifikasi", "admin")).toBe(false);
   });
 
   it("menolak transisi di luar tabel", () => {
@@ -35,6 +38,7 @@ describe("bolehTransisi", () => {
     expect(bolehTransisi(null, "menunggu_verifikasi", "admin")).toBe(false);
     expect(bolehTransisi("ditolak", "didisposisikan", "admin")).toBe(false);
     expect(bolehTransisi("selesai_terverifikasi", "dibuka_kembali", "admin")).toBe(false);
+    expect(bolehTransisi("dibuka_kembali", "menunggu_cek_bukti", "petugas")).toBe(true);
     expect(bolehTransisi("dikerjakan", "menunggu_cek_bukti", "operator")).toBe(false);
   });
 
@@ -83,17 +87,20 @@ describe("catatanWajib", () => {
     expect(catatanWajib("didisposisikan", "menunggu_verifikasi", "operator")).toBe(true);
   });
 
-  it("wajib: admin keluar dari selesai atau dibuka_kembali", () => {
-    expect(catatanWajib("selesai", "dibuka_kembali", "admin")).toBe(true);
-    expect(catatanWajib("selesai", "selesai_terverifikasi", "admin")).toBe(true);
-    expect(catatanWajib("dibuka_kembali", "selesai_terverifikasi", "admin")).toBe(true);
+  it("wajib: admin keluar dari perlu_tinjau_bukti", () => {
+    expect(catatanWajib("perlu_tinjau_bukti", "selesai", "admin")).toBe(true);
+    expect(catatanWajib("perlu_tinjau_bukti", "foto_ulang", "admin")).toBe(true);
+  });
+
+  it("tidak wajib: admin keluar dari selesai atau dibuka_kembali", () => {
+    expect(catatanWajib("selesai", "selesai_terverifikasi", "admin")).toBe(false);
+    expect(catatanWajib("dibuka_kembali", "selesai_terverifikasi", "admin")).toBe(false);
   });
 
   it("tidak wajib: transisi biasa", () => {
     expect(catatanWajib("didisposisikan", "dikerjakan", "operator")).toBe(false);
     expect(catatanWajib("menunggu_verifikasi", "didisposisikan", "admin")).toBe(false);
     expect(catatanWajib("menunggu_verifikasi", "ditolak", "admin")).toBe(false);
-    expect(catatanWajib("perlu_tinjau_bukti", "selesai", "admin")).toBe(false);
     expect(catatanWajib("dikerjakan", "menunggu_cek_bukti", "petugas")).toBe(false);
     expect(catatanWajib(null, "menunggu_verifikasi", "sistem")).toBe(false);
   });

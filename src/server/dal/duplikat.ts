@@ -73,7 +73,7 @@ export async function listKandidatSerupa(
       .orderBy(asc(laporan.dibuatPada)),
   ]);
   const n = new Map(jumlah.map((j) => [j.aduanId, Number(j.n)]));
-  const foto = new Map<string, string>();
+  const foto = new Map<string, string | null>();
   for (const u of utama) if (u.aduanId && !foto.has(u.aduanId)) foto.set(u.aduanId, u.fotoPath);
   return baris.map((b) => ({
     ...b,

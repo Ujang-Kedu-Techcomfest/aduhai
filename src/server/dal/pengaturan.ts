@@ -8,6 +8,8 @@ export type PengaturanSistem = {
   radiusBuktiM: number;
   akurasiGpsMaksM: number;
   ambangKeyakinanAi: number;
+  masaTanggapanHari: number;
+  batasFotoUlangHari: number;
   bobot: BobotPrioritas;
 };
 
@@ -15,6 +17,8 @@ const RADIUS_DUPLIKAT_BAWAAN_M = 20;
 const RADIUS_BUKTI_BAWAAN_M = 30;
 const AKURASI_GPS_MAKS_BAWAAN_M = 50;
 const AMBANG_KEYAKINAN_AI_BAWAAN = 0.75;
+const MASA_TANGGAPAN_BAWAAN_HARI = 14;
+const BATAS_FOTO_ULANG_BAWAAN_HARI = 3;
 
 /** Klien Drizzle: `db` atau `tx` dari `db.transaction`. */
 export type DbAtauTx = Pick<typeof db, "select">;
@@ -30,6 +34,8 @@ export async function bacaPengaturan(
       radiusBuktiM: RADIUS_BUKTI_BAWAAN_M,
       akurasiGpsMaksM: AKURASI_GPS_MAKS_BAWAAN_M,
       ambangKeyakinanAi: AMBANG_KEYAKINAN_AI_BAWAAN,
+      masaTanggapanHari: MASA_TANGGAPAN_BAWAAN_HARI,
+      batasFotoUlangHari: BATAS_FOTO_ULANG_BAWAAN_HARI,
       bobot: { ...BOBOT_BAWAAN },
     };
   return {
@@ -37,6 +43,8 @@ export async function bacaPengaturan(
     radiusBuktiM: p.radiusBuktiM,
     akurasiGpsMaksM: p.akurasiGpsMaksM,
     ambangKeyakinanAi: p.ambangKeyakinanAi,
+    masaTanggapanHari: p.masaTanggapanHari,
+    batasFotoUlangHari: p.batasFotoUlangHari,
     bobot: {
       keparahan: p.bobotKeparahan,
       lokasiPenting: p.bobotLokasiPenting,

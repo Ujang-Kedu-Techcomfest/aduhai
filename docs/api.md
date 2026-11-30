@@ -354,6 +354,21 @@ Contoh isi (data seed):
 
 - **Catatan untuk frontend:** jangan panggil fungsi ini langsung dari halaman. Server action membungkusnya dengan `jalankanAksi` (lihat "Pola server action") dan memperbarui cache halaman publik.
 
+### `ubahStatusAduanTx(tx, aktor, aduanId, ke, catatan?, set?, efek?)`: ubah status di transaksi pemanggil
+
+- **Lokasi:** `src/server/dal/aduan.ts`. Internal DAL; bukan untuk frontend.
+- **Input:** `tx: Transaksi` (dari `db.transaction`) lalu parameter yang sama persis dengan `ubahStatusAduan`. `ubahStatusAduan` kini hanya membungkusnya: `db.transaction((tx) => ubahStatusAduanTx(tx, ...))`.
+- **Hasil:** tidak ada nilai kembalian; error (`TransisiTidakSahError`, `AksesDitolakError`, `AduanTidakDitemukanError`, `CatatanWajibError`) sama dengan `ubahStatusAduan`. Perubahan ikut transaksi pemanggil: bila pemanggil melempar error sesudahnya, status dan riwayat ikut dibatalkan.
+- **Urutan kunci:** baris aduan dikunci (`for update`) paling dulu. Pemanggil yang perlu mengunci baris lain (bukti, tanggapan, aduan lain) melakukannya setelah memanggil fungsi ini, atau di `efek`.
+- **Contoh:**
+
+```ts
+await db.transaction(async (tx) => {
+  await ubahStatusAduanTx(tx, "sistem", aduanId, "selesai_terverifikasi");
+  await tx.insert(notifikasi).values({ /* ... */ });
+});
+```
+
 ### Pola server action: `jalankanAksi`, `HasilAksi`, `idSchema`
 
 Lokasi: `src/server/aksi.ts` (modul server biasa, bukan `"use server"`).
@@ -684,7 +699,7 @@ Mengembalikan `number`, jumlah laporan warga itu sejak `sejak` (`Date`). Batas 1
 
 ### `bacaPengaturan(klien?)`: internal
 
-Mengembalikan `{ radiusDuplikatM, radiusBuktiM, akurasiGpsMaksM, ambangKeyakinanAi: number; bobot: BobotPrioritas }` dari tabel `pengaturan`. Jika baris tidak ada: `20`, `30`, `50`, `0.75`, dan `BOBOT_BAWAAN`. `klien` opsional (`db` atau `tx`).
+Mengembalikan `{ radiusDuplikatM, radiusBuktiM, akurasiGpsMaksM, ambangKeyakinanAi, masaTanggapanHari, batasFotoUlangHari: number; bobot: BobotPrioritas }` dari tabel `pengaturan`. Jika baris tidak ada: `20`, `30`, `50`, `0.75`, `14` (`masa_tanggapan_hari`), `3` (`batas_foto_ulang_hari`, target foto ulang = hari ini + 3 hari), dan `BOBOT_BAWAAN`. `klien` opsional (`db` atau `tx`).
 
 ```ts
 // Hanya di dalam server action
@@ -1178,8 +1193,19 @@ Label di kolom kedua mengikuti istilah di Figma. Alur lengkapnya ada di [arsitek
 | `perlu_tinjau_bukti` | Bukti Perlu Ditinjau | AI ragu, admin yang memutuskan |
 | `foto_ulang` | Foto Ulang | Admin meminta petugas memotret ulang |
 | `selesai` | Selesai | Bukti lolos, warga punya waktu 14 hari untuk menilai |
-| `selesai_terverifikasi` | Selesai Terverifikasi | Masa tanggapan lewat tanpa keberatan, atau admin mengesahkan |
-| `dibuka_kembali` | Dibuka Kembali | Warga menilai belum beres, perbaikan diulang |
+| `selesai_terverifikasi` | Selesai Terverifikasi | Pelapor utama menilai "beres", atau masa tanggapan lewat tanpa penilaian "belum beres" (spec §16) |
+| `dibuka_kembali` | Dibuka Kembali | Hanya baris lama: tidak ada transisi baru ke status ini; petugas masih bisa menyelesaikannya lewat kirim bukti |
+
+## Laporan tanpa foto (placeholder)
+
+`laporan.foto_path` boleh `null` (laporan ulang dari penilaian warga, sub-rencana 05). Aturan untuk semua fungsi DAL yang mengembalikan foto laporan:
+
+- DAL mengembalikan `fotoUrl: string | null`. `null` berarti tanpa foto **atau** signed URL gagal dibuat; path foto tidak pernah dikirim ke klien.
+- Frontend memakai `FOTO_PLACEHOLDER` dari `@/lib/foto-tampilan` (`"/placeholder-foto.svg"`, berkas `public/placeholder-foto.svg`): `src={fotoUrl ?? FOTO_PLACEHOLDER}`.
+- `getDetailAduan`: tiap `laporan[].fotoUrl` bisa `null`; path `null` tidak pernah dikirim ke penanda tangan URL.
+- `listKandidatSerupa` (`KandidatSerupa.fotoPath: string | null`) dan `cekDuplikat`: kandidat tanpa foto tetap tampil (`fotoUrl: null`) tetapi tidak dikirim ke AI pembanding.
+- Cron analisis laporan (`listLaporanMenungguAi`): hanya laporan dengan `foto_path` tidak null; laporan tanpa foto tidak pernah `menunggu_ai`, dan SQL menjaganya juga.
+- Kirim bukti dan cron bukti: foto "sebelum" dicari lewat `pathFotoSebelumAduan`; bila tidak ada sama sekali, `putuskanBukti({ tanpaFotoSebelum: true })` (bukti `perlu_tinjau`).
 
 ## Admin: kelola OPD
 
@@ -1368,7 +1394,7 @@ Alur (M04–M10):
 4. **M07 Foto** (`validasiFoto`: JPEG/WebP, maks. 2 MB, dari isi berkas).
 5. **M08 Cek sistem** (`periksaSistemBukti`, sama dengan `cekAwalBukti`): gagal → `{ ok: false, pesan: pesan cek gagal pertama, cek }`, **tanpa menyimpan apa pun** (tanpa foto di storage, tanpa baris `bukti`, tanpa perubahan status).
 6. **M09 Simpan**: foto ke bucket `bukti` (`{yyyy}/{mm}/{uuid}.{ext}`), lalu `catatBuktiMasuk` dalam satu transaksi: `ubahStatusAduan({ sesi }, aduanId, "menunggu_cek_bukti")` (baris aduan dikunci, transisi ditegakkan) + insert `bukti` (`keputusan` null, `jarak_m`, `akurasi_m`, `diambil_pada` waktu server, `catatan`, `hasil_cek = { cek, ai: null }`). Bila transaksi gagal (mis. dua kiriman serempak: yang kalah melihat status sudah `menunggu_cek_bukti`) foto yang baru disimpan **dihapus** dan pesan dikembalikan. Transisi di bawah kunci baris adalah penentu: dari dua kiriman serempak tepat satu yang sukses.
-7. **M10 Keputusan otomatis** (di luar transaksi DB): unduh foto laporan `utama` aduan ("sebelum"). Tidak ada laporan utama, atau fotonya tidak ada/bukan JPEG/WebP → AI tidak dipanggil, `putuskanBukti({ tanpaFotoSebelum: true })`. Selain itu `bandingkanBukti(sebelum, sesudah)` lalu `putuskanBukti`. Error tak terduga setelah bukti tercatat tidak membatalkan kiriman: hasil `menunggu_ai` dan cron memutuskan nanti. Bila `putuskanBukti` menunjukkan pihak lain sudah memutuskan lebih dulu, jawaban memakai keputusan dan hasil AI yang tersimpan (bukan hasil panggilan ini); keputusan bukti `gagal` (tidak pernah ditetapkan jalur otomatis) dipetakan ke `perlu_tinjau` karena tipe hasil tidak memuat `gagal`.
+7. **M10 Keputusan otomatis** (di luar transaksi DB): unduh foto "sebelum" lewat `pathFotoSebelumBukti` (laporan utama, lalu pendukung tertua, lalu aduan asal; laporan tanpa foto dilewati). Tidak ada foto sebelum, atau fotonya tidak ada/bukan JPEG/WebP → AI tidak dipanggil, `putuskanBukti({ tanpaFotoSebelum: true })`. Selain itu `bandingkanBukti(sebelum, sesudah)` lalu `putuskanBukti`. Error tak terduga setelah bukti tercatat tidak membatalkan kiriman: hasil `menunggu_ai` dan cron memutuskan nanti. Bila `putuskanBukti` menunjukkan pihak lain sudah memutuskan lebih dulu, jawaban memakai keputusan dan hasil AI yang tersimpan (bukan hasil panggilan ini); keputusan bukti `gagal` (tidak pernah ditetapkan jalur otomatis) dipetakan ke `perlu_tinjau` karena tipe hasil tidak memuat `gagal`.
 
 ### `kirimBuktiAksi(formData)`
 
@@ -1417,7 +1443,7 @@ Satu-satunya fungsi keputusan otomatis bukti (aktor `sistem`, riwayat `oleh = nu
 | Masukan | Efek |
 |---|---|
 | `hasil` lolos (`buktiLolos(hasil, ambang)`) | bukti `keputusan = lolos`, `hasil_cek.ai = hasil`; aduan `menunggu_cek_bukti → selesai` |
-| `hasil` ragu / indikasi editan | bukti `perlu_tinjau`, `hasil_cek.ai = hasil`; aduan `→ perlu_tinjau_bukti`; insert `sengketa { jenis: bukti_ragu, status: terbuka, alasan }` dengan `alasan` = `Indikasi {label} pada foto bukti.` dengan label `foto layar`, `tangkapan layar`, `editan`, atau `buatan AI` (mis. `Indikasi foto layar pada foto bukti.`) bila ada indikasi, selain itu `catatan` AI |
+| `hasil` ragu / indikasi editan | bukti `perlu_tinjau`, `hasil_cek.ai = hasil`; aduan `→ perlu_tinjau_bukti`; insert `sengketa { jenis: bukti_ragu, status: terbuka, alasan, bukti_id }` (bila aduan itu sudah punya sengketa `bukti_ragu` terbuka, baris itu tidak digandakan: `bukti_id` dan `alasan`-nya diperbarui ke bukti terbaru, lewat `on conflict` pada indeks unik parsial) dengan `alasan` = `Indikasi {label} pada foto bukti.` dengan label `foto layar`, `tangkapan layar`, `editan`, atau `buatan AI` (mis. `Indikasi foto layar pada foto bukti.`) bila ada indikasi, selain itu `catatan` AI |
 | `tanpaFotoSebelum` | seperti ragu, `hasil_cek.ai = null`, `alasan = "Foto sebelum tidak tersedia untuk dibandingkan."` |
 | `tidakTersedia` | tidak ada perubahan (bukti tetap `null`, aduan tetap `menunggu_cek_bukti`) |
 
@@ -1436,7 +1462,8 @@ await putuskanBukti(buktiId, { tidakTersedia: true }); // { diputuskan: false, k
 | `periksaAduanUntukBukti(sesi, aduanId, { lat, lng })` | Petugas saja. `{ ok: true, jarakM }` \| `{ ok: false, alasan: "akses" \| "status" }`. Tanpa kunci (penentu akhir = transisi di `catatBuktiMasuk`) |
 | `hitungBuktiSejak(sesi, sejak)` | Jumlah bukti petugas dengan `diambil_pada >= sejak` |
 | `catatBuktiMasuk(sesi, { aduanId, fotoPath, titik, jarakM, akurasiM, catatan, cek })` | Transisi `→ menunggu_cek_bukti` + insert bukti dalam satu transaksi; mengembalikan id bukti. Melempar `TransisiTidakSahError` / `AksesDitolakError` |
-| `pathFotoSebelumBukti(buktiId)` | Path foto laporan `utama` aduan bukti itu (bucket `laporan`), `null` bila tidak ada. Untuk sistem |
+| `pathFotoSebelumAduan(aduanId)` | Path foto "sebelum" (bucket `laporan`) atau `null`. Satu query rekursif: foto laporan `utama` aduan itu (yang punya foto); bila tidak ada, foto laporan `pendukung` tertua; bila tidak ada, ulangi pada `aduan_asal_id` (maksimal 5 tingkat di atas aduan itu; siklus berhenti). Urutan deterministik: tingkat, utama dulu, `dibuat_pada`, `id`. Laporan dengan `foto_path` null dilewati. Untuk sistem |
+| `pathFotoSebelumBukti(buktiId)` | `pathFotoSebelumAduan` atas aduan bukti itu; `null` bila bukti atau foto tidak ada. Untuk sistem |
 | `buktiLolos(hasil, ambang)` | Aturan lolos murni |
 | `listBuktiMenungguAi(limit)` | Internal (cron). Bukti `keputusan` null, aduan `menunggu_cek_bukti`, `diambil_pada` lebih tua dari 2 menit (jam DB; menghindari tumpang tindih dengan kirim bukti yang AI-nya masih berjalan, maks. 20 dtk). Urut `percobaan_ai` menaik, `diambil_pada` menaik |
 | `catatPercobaanAiBuktiGagal(buktiId)` | Internal. `percobaan_ai + 1`; mengembalikan jumlah baru, `null` bila bukti sudah diputuskan |

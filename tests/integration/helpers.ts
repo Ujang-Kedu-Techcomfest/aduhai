@@ -37,22 +37,28 @@ export function adminAuthClient() {
  */
 export async function hapusAduanUji(kodes: string[]) {
   if (kodes.length === 0) return;
-  // laporan merujuk aduan; hapus dulu.
-  await testDb.execute(
-    sql`delete from laporan where aduan_id in (select id from aduan where kode in (${sql.join(
-      kodes.map((k) => sql`${k}`),
-      sql`, `,
-    )}))`,
-  );
   const daftarKode = sql.join(
     kodes.map((k) => sql`${k}`),
     sql`, `,
+  );
+  // Urutan FK: tanggapan (merujuk aduan dan laporan) dan sengketa (merujuk aduan dan bukti) dulu,
+  // lalu laporan dan bukti, lalu sisanya.
+  await testDb.execute(
+    sql`delete from tanggapan where aduan_id in (select id from aduan where kode in (${daftarKode}))
+      or laporan_id in (select id from laporan where aduan_id in (select id from aduan where kode in (${daftarKode})))`,
+  );
+  await testDb.execute(
+    sql`delete from sengketa where aduan_id in (select id from aduan where kode in (${daftarKode}))
+      or bukti_id in (select id from bukti where aduan_id in (select id from aduan where kode in (${daftarKode})))`,
+  );
+  await testDb.execute(
+    sql`delete from laporan where aduan_id in (select id from aduan where kode in (${daftarKode}))`,
   );
   await testDb.execute(
     sql`delete from kandidat_duplikat where aduan_id in (select id from aduan where kode in (${daftarKode}))
       or aduan_mirip_id in (select id from aduan where kode in (${daftarKode}))`,
   );
-  for (const tabel of ["bukti", "kendala", "sengketa"]) {
+  for (const tabel of ["bukti", "kendala"]) {
     await testDb.execute(
       sql`delete from ${sql.identifier(tabel)} where aduan_id in (select id from aduan where kode in (${daftarKode}))`,
     );
@@ -79,5 +85,11 @@ export async function hapusAduanUji(kodes: string[]) {
 /** Hapus laporan uji berdasarkan kode laporan. */
 export async function hapusLaporanUji(kodes: string[]) {
   if (kodes.length === 0) return;
+  await testDb.execute(
+    sql`delete from tanggapan where laporan_id in (select id from laporan where kode in (${sql.join(
+      kodes.map((k) => sql`${k}`),
+      sql`, `,
+    )}))`,
+  );
   await testDb.delete(laporan).where(inArray(laporan.kode, kodes));
 }

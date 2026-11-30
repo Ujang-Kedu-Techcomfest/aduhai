@@ -242,11 +242,13 @@ export async function getDetailAduan(
         .where(and(inArray(laporan.aduanId, kandidat.map((k) => k.miripId)), eq(laporan.peran, "utama")))
         .orderBy(asc(laporan.dibuatPada))
     : [];
-  const pathMirip = new Map<string, string>();
+  const pathMirip = new Map<string, string | null>();
   for (const f of fotoMirip) if (f.aduanId && !pathMirip.has(f.aduanId)) pathMirip.set(f.aduanId, f.fotoPath);
   let urls: Record<string, string> = {};
   try {
-    urls = await (deps.urlFoto ?? urlFotoLaporan)([...lap.map((l) => l.fotoPath), ...pathMirip.values()]);
+    urls = await (deps.urlFoto ?? urlFotoLaporan)(
+      [...lap.map((l) => l.fotoPath), ...pathMirip.values()].filter((p): p is string => !!p),
+    );
   } catch (e) {
     // Gagal membuat signed URL tidak boleh menggagalkan halaman: foto tampil kosong.
     console.error(`[getDetailAduan] gagal membuat URL foto: ${e instanceof Error ? e.name : typeof e}`);
@@ -268,7 +270,7 @@ export async function getDetailAduan(
     petugas: a.petugasId && a.petugasNama ? { id: a.petugasId, nama: a.petugasNama } : null,
     targetSelesai: a.targetSelesai,
     dibuatPada: a.dibuatPada,
-    laporan: lap.map(({ fotoPath, ...l }) => ({ ...l, fotoUrl: urls[fotoPath] ?? null })),
+    laporan: lap.map(({ fotoPath, ...l }) => ({ ...l, fotoUrl: fotoPath ? (urls[fotoPath] ?? null) : null })),
     riwayat: riwayat ?? [],
     saranOpd: saran,
     kandidatDuplikat: kandidat.map((k) => ({

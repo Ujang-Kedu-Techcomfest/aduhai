@@ -162,51 +162,68 @@ export async function ubahStatusAduan(
   set?: SetPenugasan,
   efek?: (tx: Transaksi) => Promise<void>,
 ): Promise<void> {
+  await db.transaction((tx) => ubahStatusAduanTx(tx, aktor, aduanId, ke, catatan, set, efek));
+}
+
+/**
+ * Isi `ubahStatusAduan` di dalam transaksi milik pemanggil, supaya langkah lain (insert aduan,
+ * laporan, tanggapan, dst.) bisa satu transaksi dengan perubahan status. Urutan kunci tetap:
+ * baris aduan dikunci (`for update`) lebih dulu, baru `efek` dan penulisan lain. Pemanggil yang
+ * mengunci tabel lain wajib melakukannya SETELAH memanggil fungsi ini.
+ */
+export async function ubahStatusAduanTx(
+  tx: Transaksi,
+  aktor: { sesi: SesiPengguna } | "sistem",
+  aduanId: string,
+  ke: StatusAduan,
+  catatan?: string,
+  set?: SetPenugasan,
+  efek?: (tx: Transaksi) => Promise<void>,
+): Promise<void> {
   const sesi = aktor === "sistem" ? null : aktor.sesi;
   const peran: Aktor = sesi ? sesi.role : "sistem";
 
-  await db.transaction(async (tx) => {
-    const [a] = await tx
-      .select({ status: aduan.status, opdId: aduan.opdId, petugasId: aduan.petugasId })
-      .from(aduan)
-      .where(eq(aduan.id, aduanId))
-      .for("update");
+  const [a] = await tx
+    .select({ status: aduan.status, opdId: aduan.opdId, petugasId: aduan.petugasId })
+    .from(aduan)
+    .where(eq(aduan.id, aduanId))
+    .for("update");
 
-    const privilese = peran === "admin" || peran === "sistem";
-    if (!a) {
-      if (privilese) throw new AduanTidakDitemukanError(aduanId);
-      throw new AksesDitolakError();
-    }
-    if (sesi && !privilese) {
-      const boleh =
-        (peran === "operator" && sesi.opdId !== null && a.opdId === sesi.opdId) ||
-        (peran === "petugas" && a.petugasId === sesi.id);
-      if (!boleh) throw new AksesDitolakError();
-    }
+  const privilese = peran === "admin" || peran === "sistem";
+  if (!a) {
+    if (privilese) throw new AduanTidakDitemukanError(aduanId);
+    throw new AksesDitolakError();
+  }
+  if (sesi && !privilese) {
+    const boleh =
+      (peran === "operator" && sesi.opdId !== null && a.opdId === sesi.opdId) ||
+      (peran === "petugas" && a.petugasId === sesi.id);
+    if (!boleh) throw new AksesDitolakError();
+  }
 
-    assertTransisi(a.status, ke, peran);
-    if (catatanWajib(a.status, ke, peran) && !catatan?.trim()) {
-      throw new CatatanWajibError();
-    }
+  assertTransisi(a.status, ke, peran);
+  if (catatanWajib(a.status, ke, peran) && !catatan?.trim()) {
+    throw new CatatanWajibError();
+  }
 
-    if (ke === "dikerjakan" && a.status === "didisposisikan" && !set?.petugasId) {
-      throw new Error("petugasId wajib untuk dikerjakan");
-    }
-    if (ke === "didisposisikan" && !set?.opdId) {
-      throw new Error("opdId wajib untuk didisposisikan");
-    }
+  if (ke === "dikerjakan" && a.status === "didisposisikan" && !set?.petugasId) {
+    throw new Error("petugasId wajib untuk dikerjakan");
+  }
+  if (ke === "didisposisikan" && !set?.opdId) {
+    throw new Error("opdId wajib untuk didisposisikan");
+  }
 
-    await tx
-      .update(aduan)
-      .set({ ...set, status: ke, diperbaruiPada: new Date() })
-      .where(eq(aduan.id, aduanId));
-    await tx.insert(riwayatStatus).values({
-      aduanId,
-      dari: a.status,
-      ke,
-      oleh: sesi?.id ?? null,
-      catatan: catatan ?? null,
-    });
-    if (efek) await efek(tx);
+  await tx
+    .update(aduan)
+    .set({ ...set, status: ke, diperbaruiPada: new Date() })
+    .where(eq(aduan.id, aduanId));
+  await tx.insert(riwayatStatus).values({
+    aduanId,
+    dari: a.status,
+    ke,
+    oleh: sesi?.id ?? null,
+    catatan: catatan ?? null,
   });
+  if (efek) await efek(tx);
+
 }

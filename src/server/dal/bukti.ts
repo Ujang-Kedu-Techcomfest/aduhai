@@ -1,7 +1,7 @@
 import "server-only";
 import { and, asc, count, eq, gte, isNull, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { aduan, bukti, laporan, sengketa } from "@/db/schema";
+import { aduan, bukti, sengketa } from "@/db/schema";
 import { type StatusAduan, TransisiTidakSahError } from "@/domain/status";
 import { type HasilBukti, hasilBuktiSchema } from "@/server/ai/bandingkan-bukti";
 import type { SesiPengguna } from "@/server/auth";
@@ -107,16 +107,39 @@ export async function catatBuktiMasuk(sesi: SesiPengguna, input: InputBuktiMasuk
   return buktiId;
 }
 
-/** Path foto laporan utama aduan pemilik bukti (foto "sebelum"); null bila tidak ada. Untuk sistem. */
+/** Kedalaman rantai `aduan_asal_id` yang ditelusuri `pathFotoSebelumAduan` (aduan itu sendiri tidak dihitung). */
+export const MAKS_TINGKAT_ADUAN_ASAL = 5;
+
+/**
+ * Path foto "sebelum" untuk sebuah aduan, atau null bila tidak ada. Satu query rekursif:
+ * per tingkat (aduan itu, lalu `aduan_asal_id`, dst. sampai `MAKS_TINGKAT_ADUAN_ASAL` tingkat) dipilih foto
+ * laporan utama yang punya foto; bila tidak ada, foto laporan pendukung tertua. Urutan deterministik:
+ * tingkat, utama dulu, `dibuat_pada`, `id`. Siklus `aduan_asal_id` berhenti sendiri. Untuk sistem.
+ */
+export async function pathFotoSebelumAduan(aduanId: string): Promise<string | null> {
+  const [r] = await db.execute<{ foto_path: string }>(sql`
+    with recursive rantai as (
+      select id, aduan_asal_id, 0 as tingkat, array[id] as jalur
+      from aduan where id = ${aduanId}
+      union all
+      select a.id, a.aduan_asal_id, r.tingkat + 1, r.jalur || a.id
+      from aduan a
+      join rantai r on a.id = r.aduan_asal_id
+      where r.tingkat < ${MAKS_TINGKAT_ADUAN_ASAL} and not (a.id = any(r.jalur))
+    )
+    select l.foto_path
+    from rantai r
+    join laporan l on l.aduan_id = r.id
+    where l.foto_path is not null
+    order by r.tingkat, (l.peran = 'utama') desc, l.dibuat_pada, l.id
+    limit 1`);
+  return r?.foto_path ?? null;
+}
+
+/** Foto "sebelum" untuk bukti: `pathFotoSebelumAduan` atas aduan pemilik bukti; null bila bukti/foto tidak ada. */
 export async function pathFotoSebelumBukti(buktiId: string): Promise<string | null> {
-  const [r] = await db
-    .select({ fotoPath: laporan.fotoPath })
-    .from(bukti)
-    .innerJoin(laporan, and(eq(laporan.aduanId, bukti.aduanId), eq(laporan.peran, "utama")))
-    .where(eq(bukti.id, buktiId))
-    .orderBy(asc(laporan.dibuatPada))
-    .limit(1);
-  return r?.fotoPath ?? null;
+  const [b] = await db.select({ aduanId: bukti.aduanId }).from(bukti).where(eq(bukti.id, buktiId));
+  return b ? pathFotoSebelumAduan(b.aduanId) : null;
 }
 
 export type KeputusanAi =
@@ -166,7 +189,8 @@ async function keputusanSaatIni(buktiId: string) {
  * Idempoten: bila `keputusan` bukti sudah terisi, tidak mengubah apa pun.
  * - `hasil` lolos → bukti `lolos`, aduan `menunggu_cek_bukti → selesai`.
  * - `hasil` ragu/indikasi atau `tanpaFotoSebelum` → bukti `perlu_tinjau`, aduan `→ perlu_tinjau_bukti`,
- *   insert `sengketa { jenis: bukti_ragu }`.
+ *   insert `sengketa { jenis: bukti_ragu, bukti_id }`; bila sudah ada sengketa terbuka sejenis, baris itu
+ *   diperbarui ke bukti dan alasan terbaru.
  * - `tidakTersedia` → tidak berubah (bukti tetap null, aduan tetap `menunggu_cek_bukti`).
  * Urutan kunci: baris aduan (di `ubahStatusAduan`) lalu baris bukti, keduanya dalam satu transaksi.
  */
@@ -210,7 +234,17 @@ export async function putuskanBukti(buktiId: string, k: KeputusanAi): Promise<Ha
           })
           .where(eq(bukti.id, buktiId));
         if (!lolos) {
-          await tx.insert(sengketa).values({ aduanId: awal.aduanId, jenis: "bukti_ragu", alasan });
+          // Unik parsial (aduan_id, jenis) where terbuka: bila bukti_ragu sudah terbuka untuk aduan ini
+          // (mis. siklus foto ulang lama tanpa keputusan admin), sengketa itu diarahkan ke bukti dan
+          // alasan terbaru, bukan dibuat ganda dan bukan membatalkan keputusan.
+          await tx
+            .insert(sengketa)
+            .values({ aduanId: awal.aduanId, jenis: "bukti_ragu", alasan, buktiId })
+            .onConflictDoUpdate({
+              target: [sengketa.aduanId, sengketa.jenis],
+              targetWhere: sql`${sengketa.status} = 'terbuka'`,
+              set: { buktiId, alasan },
+            });
         }
       },
     );

@@ -162,6 +162,7 @@ export const pengaturan = pgTable(
     masaTanggapanHari: integer("masa_tanggapan_hari").notNull().default(14),
     ambangBelumBeres: integer("ambang_belum_beres").notNull().default(2),
     akurasiGpsMaksM: integer("akurasi_gps_maks_m").notNull().default(50),
+    batasFotoUlangHari: integer("batas_foto_ulang_hari").notNull().default(3),
   },
   (t) => [check("pengaturan_satu_baris", sql`${t.id}`)],
 ).enableRLS();
@@ -193,6 +194,7 @@ export const aduan = pgTable(
     index("aduan_status_idx").on(t.status),
     index("aduan_opd_id_idx").on(t.opdId),
     index("aduan_petugas_id_idx").on(t.petugasId),
+    index("aduan_aduan_asal_id_idx").on(t.aduanAsalId),
     check("aduan_keparahan_1_5", sql`${t.keparahan} between 1 and 5`),
     check("aduan_skor_0_100", sql`${t.skorPrioritas} between 0 and 100`),
   ],
@@ -208,7 +210,8 @@ export const laporan = pgTable(
       .notNull()
       .references(() => profil.id),
     peran: peranLaporan("peran").notNull(),
-    fotoPath: text("foto_path").notNull(),
+    // Null = laporan tanpa foto (laporan ulang dari penilaian warga); tampilan memakai FOTO_PLACEHOLDER.
+    fotoPath: text("foto_path"),
     lokasi: titik().notNull(),
     alamat: text("alamat"),
     deskripsi: text("deskripsi"),
@@ -302,11 +305,15 @@ export const tanggapan = pgTable(
     komentar: text("komentar"),
     fotoPath: text("foto_path"),
     lokasi: titik(),
+    // Laporan ulang yang dibuat/digabung oleh penilaian "belum beres" ini (bila ada).
+    laporanId: uuid("laporan_id").references(() => laporan.id),
     dibuatPada: waktu("dibuat_pada"),
   },
   (t) => [
     index("tanggapan_lokasi_gist").using("gist", t.lokasi),
     index("tanggapan_aduan_id_idx").on(t.aduanId),
+    // Satu penilaian per warga per aduan.
+    unique("tanggapan_aduan_warga_unik").on(t.aduanId, t.wargaId),
     check("tanggapan_bintang_1_5", sql`${t.bintang} is null or ${t.bintang} between 1 and 5`),
   ],
 ).enableRLS();
@@ -323,9 +330,17 @@ export const sengketa = pgTable(
     status: statusSengketa("status").notNull().default("terbuka"),
     keputusan: text("keputusan"),
     catatanAdmin: text("catatan_admin"),
+    // Bukti yang diragukan AI (jenis bukti_ragu); null untuk jenis lain dan data lama.
+    buktiId: uuid("bukti_id").references(() => bukti.id),
+    diputuskanOleh: uuid("diputuskan_oleh").references(() => profil.id),
+    diputuskanPada: timestamp("diputuskan_pada", { withTimezone: true }),
     dibuatPada: waktu("dibuat_pada"),
   },
-  (t) => [index("sengketa_aduan_id_idx").on(t.aduanId)],
+  (t) => [
+    index("sengketa_aduan_id_idx").on(t.aduanId),
+    // Paling banyak satu sengketa terbuka per aduan per jenis.
+    uniqueIndex("sengketa_satu_terbuka_idx").on(t.aduanId, t.jenis).where(sql`${t.status} = 'terbuka'`),
+  ],
 ).enableRLS();
 
 export const perpanjangan = pgTable(
