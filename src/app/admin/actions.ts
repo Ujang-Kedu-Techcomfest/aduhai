@@ -10,6 +10,7 @@ import {
   tolakAduan,
 } from "@/server/dal/admin-aduan";
 import { aturAktifOpd, buatOpd, tambahOperatorOpd, ubahOpd } from "@/server/dal/opd";
+import { putuskanVerifikasiBukti } from "@/server/dal/verifikasi-bukti";
 import { putuskanPerpanjangan } from "@/server/dal/perpanjangan";
 import { abaikanKandidatDuplikat, gabungkanAduan } from "@/server/dal/duplikat";
 import {
@@ -19,6 +20,7 @@ import {
   skemaKoreksi,
   skemaAturAktifOpd,
   skemaPutuskanPerpanjangan,
+  skemaPutuskanVerifikasiBukti,
   skemaTambahOperator,
   skemaTambahOpd,
   skemaTolak,
@@ -100,6 +102,15 @@ export async function putuskanPerpanjanganAksi(input: {
   if (!h.ok) return h;
   // Target selesai belum tampil di data publik: tidak perlu revalidateTag("aduan-publik").
   return h.data;
+}
+
+/** Keputusan admin atas bukti yang diragukan AI. Status aduan publik berubah, jadi tag publik direvalidasi. */
+export async function putuskanVerifikasiBuktiAksi(input: {
+  sengketaId: string;
+  keputusan: "sahkan" | "foto_ulang";
+  catatan: string;
+}): Promise<HasilAksi> {
+  return jalankan(skemaPutuskanVerifikasiBukti, input, (s, v) => putuskanVerifikasiBukti(s, v));
 }
 
 // OPD tidak tampil di data publik: tanpa revalidateTag("aduan-publik").

@@ -55,7 +55,7 @@ const STATUS_TANPA_SISA: StatusAduan[] = [...STATUS_BEKU, "selesai", "selesai_te
 const STATUS_MULAI: StatusAduan[] = ["dikerjakan", "foto_ulang", "dibuka_kembali"];
 
 /** Hari sampai target; `null` saat dibekukan (menunggu cek), sudah selesai, atau tanpa target. */
-function hitungSisaHari(status: StatusAduan, targetSelesai: string | null): number | null {
+export function hitungSisaHari(status: StatusAduan, targetSelesai: string | null): number | null {
   if (STATUS_TANPA_SISA.includes(status) || !targetSelesai) return null;
   return selisihHari(targetSelesai, hariIniJakarta());
 }

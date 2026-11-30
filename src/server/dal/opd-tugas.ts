@@ -6,6 +6,7 @@ import type { StatusAduan } from "@/domain/status";
 import { hariIniJakarta, selisihHari } from "@/lib/tanggal";
 import type { SesiPengguna } from "@/server/auth";
 import { PESAN_OPD_NONAKTIF, opdAktif } from "@/server/dal/akun-dinas";
+import { hitungSisaHari } from "@/server/dal/petugas";
 import { type AduanRingkas, AksesDitolakError, cakupan, type Transaksi, ubahStatusAduan } from "@/server/dal/aduan";
 
 export type HasilTugas = { ok: true } | { ok: false; pesan: string };
@@ -227,4 +228,44 @@ export async function gantiPetugas(sesi: SesiPengguna, aduanId: string, petugasI
       .where(eq(aduan.id, aduanId));
     return { ok: true };
   });
+}
+
+export type TindakLanjutOpd = {
+  aduanId: string;
+  kode: string;
+  kategoriNama: string;
+  alamat: string | null;
+  skor: number;
+  petugasNama: string | null;
+  /** Catatan riwayat terbaru `→ foto_ulang` (alasan admin). */
+  catatanAdmin: string | null;
+  targetSelesai: string | null;
+  sisaHari: number | null;
+};
+
+/** Aduan `foto_ulang` milik OPD operator (hanya role operator; selain itu `AksesDitolakError`). Target terdekat dulu. */
+export async function listPerluTindakLanjutOpd(sesi: SesiPengguna): Promise<TindakLanjutOpd[]> {
+  const opdId = pastikanOperator(sesi);
+  const baris = await db
+    .select({
+      aduanId: aduan.id,
+      kode: aduan.kode,
+      status: aduan.status,
+      kategoriNama: kategori.nama,
+      alamat: aduan.alamat,
+      skor: aduan.skorPrioritas,
+      petugasNama: profil.nama,
+      catatanAdmin: sql<string | null>`(
+        select r.catatan from riwayat_status r
+        where r.aduan_id = "aduan"."id" and r.ke = 'foto_ulang'
+        order by r.dibuat_pada desc, r.id desc limit 1)`,
+      targetSelesai: aduan.targetSelesai,
+    })
+    .from(aduan)
+    .innerJoin(kategori, eq(kategori.id, aduan.kategoriId))
+    .leftJoin(profil, eq(profil.id, aduan.petugasId))
+    .where(and(eq(aduan.status, "foto_ulang"), eq(aduan.opdId, opdId)))
+    .orderBy(sql`${aduan.targetSelesai} asc nulls last`, desc(aduan.skorPrioritas), asc(aduan.id))
+    .limit(LIMIT);
+  return baris.map(({ status, ...b }) => ({ ...b, sisaHari: hitungSisaHari(status, b.targetSelesai) }));
 }

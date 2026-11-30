@@ -20,6 +20,7 @@ Frontend dan backend ADUHAI ada di satu project Next.js, jadi tidak ada REST API
 14. [Operator OPD: tugas](#operator-opd-tugas)
 15. [Operator OPD: tim petugas](#operator-opd-tim-petugas)
 16. [Perpanjangan batas waktu](#perpanjangan-batas-waktu)
+    - [Verifikasi bukti (admin) dan tindak lanjut OPD](#verifikasi-bukti-admin-dan-tindak-lanjut-opd)
 17. [Domain (aman dipakai di komponen client)](#domain)
 18. [Daftar status aduan](#daftar-status-aduan)
 19. [Admin: kelola OPD](#admin-kelola-opd)
@@ -1148,6 +1149,49 @@ if (!h.ok) setPesan(h.pesan);
 
 const menunggu = await listPerpanjangan(sesiAdmin, { status: "diajukan" });
 await putuskanPerpanjanganAksi({ perpanjanganId: menunggu[0].id, setujui: true, catatan: "Disetujui" });
+```
+
+## Verifikasi bukti (admin) dan tindak lanjut OPD
+
+Lokasi: `src/server/dal/verifikasi-bukti.ts` (antrean dan keputusan admin), `listPerluTindakLanjutOpd` di `src/server/dal/opd-tugas.ts`; action `putuskanVerifikasiBuktiAksi` di `src/app/admin/actions.ts`; skema `skemaPutuskanVerifikasiBukti` di `src/server/skema-aksi.ts`. Bukti yang diragukan AI membuat aduan `perlu_tinjau_bukti` dan satu sengketa `bukti_ragu` terbuka (`sengketa.bukti_id` menunjuk bukti terbaru). Admin mengesahkan (`selesai`) atau meminta foto ulang (`foto_ulang`).
+
+### `listVerifikasiBukti(sesi, { status, cari? })` (DAL, admin)
+
+`status`: `"terbuka" | "diputuskan"`. Hanya admin; role lain `AksesDitolakError`. Hanya jenis `bukti_ragu`. `cari` (di-trim, kosong = tanpa filter) mencocokkan `aduan.kode` atau `aduan.alamat` tanpa membedakan huruf; `%`, `_`, dan `\` dibaca apa adanya (di-escape). Maksimal 200 baris, urutan di SQL: terbuka = tertua dulu; diputuskan = terbaru diputuskan dulu. Item: `{ sengketaId, aduan: { id, kode, kategoriNama, alamat, kecamatanNama, opdNama }, petugasNama, alasan, dibuatPada, keputusan: "sahkan" | "foto_ulang" | null, diputuskanPada }`. `petugasNama` = pengirim bukti yang diragukan, atau petugas aduan bila sengketa belum tertaut bukti.
+
+### `getVerifikasiBukti(sesi, sengketaId, deps?)` (DAL, admin)
+
+Hasil: item di atas ditambah `{ fotoSebelumUrl, bukti, catatanAdmin, diputuskanOlehNama }`, atau `null` bila id bukan uuid, tidak ada, atau bukan sengketa `bukti_ragu`. `bukti` = bukti yang ditunjuk `bukti_id`, atau bukti terbaru aduan bila `bukti_id` null, atau `null` bila aduan belum punya bukti: `{ fotoUrl, jarakM, akurasiM, diambilPada, catatan, cek: CekBukti[], ai: HasilBukti | null }`. `hasil_cek` yang rusak menghasilkan `cek: []` dan `ai: null`, tidak pernah error. Foto sebelum dari bucket `laporan` (rantai `pathFotoSebelumAduan`), foto bukti dari bucket `bukti`; signed URL 600 detik dibuat satu kali per bucket, gagal menjadi `null`. `deps.urlFoto` hanya untuk uji.
+
+### `putuskanVerifikasiBukti(sesi, { sengketaId, keputusan, catatan })` dan `putuskanVerifikasiBuktiAksi(input)` (admin)
+
+Input action: `{ sengketaId: uuid, keputusan: "sahkan" | "foto_ulang", catatan: 5-500 karakter (di-trim) }`. Urutan kunci: `aduan_id` sengketa dibaca tanpa kunci, lalu baris aduan dikunci, lalu sengketa dan bukti yang ditunjuk saat itu (bisa sudah dialihkan ke bukti yang lebih baru oleh `putuskanBukti`), semua dalam satu transaksi dengan `ubahStatusAduanTx`.
+
+- `sahkan`: aduan `selesai`, bukti `lolos`.
+- `foto_ulang`: aduan `foto_ulang`, `target_selesai` = hari ini (Asia/Jakarta) + `pengaturan.batas_foto_ulang_hari` (bawaan 3), bukti `gagal`. Petugas lalu bisa mengirim bukti lagi dan sengketa baru terbentuk (yang lama sudah `diputuskan`).
+- Sengketa menjadi `diputuskan` dengan `keputusan`, `catatan_admin`, `diputuskan_oleh`, `diputuskan_pada`. Catatan yang sama masuk `riwayat_status` (petugas membacanya lewat catatan foto ulang).
+- Action memanggil `revalidateTag("aduan-publik", "max")` bila `ok`.
+
+Role selain admin: `AksesDitolakError` (action: `requireRole`). Hasil: `{ ok: true }` atau `{ ok: false, pesan }`:
+
+| Pesan | Kapan |
+|---|---|
+| `Catatan 5–500 karakter.` | catatan kosong, kurang dari 5, atau lebih dari 500 karakter |
+| `Permintaan verifikasi bukti tidak ditemukan.` | id bukan uuid, sengketa tidak ada, atau jenis bukan `bukti_ragu` (tidak dibedakan, tanpa error DB) |
+| `Bukti ini sudah diputuskan.` | sengketa sudah `diputuskan`; yang kalah dari dua admin serempak menerima ini |
+| `Aduan ini sudah tidak menunggu tinjauan bukti.` | sengketa masih terbuka tetapi aduan bukan `perlu_tinjau_bukti`; tidak ada yang berubah |
+| `Permintaan verifikasi tidak valid.` / `Keputusan tidak valid.` | hanya dari skema action |
+
+### `listPerluTindakLanjutOpd(sesi)` (DAL, operator)
+
+Hanya operator ber-OPD; role lain `AksesDitolakError`. Aduan `foto_ulang` milik OPD sesi saja, maksimal 200, target terdekat dulu. Item: `{ aduanId, kode, kategoriNama, alamat, skor, petugasNama, catatanAdmin, targetSelesai, sisaHari }`. `catatanAdmin` = catatan riwayat terbaru `-> foto_ulang`; `sisaHari` dihitung seperti `hitungSisaHari` petugas (selisih ke target, negatif = lewat).
+
+```tsx
+const antrean = await listVerifikasiBukti(sesiAdmin, { status: "terbuka", cari: "ADH-" });
+const d = await getVerifikasiBukti(sesiAdmin, antrean[0].sengketaId);
+const h = await putuskanVerifikasiBuktiAksi({ sengketaId: d!.sengketaId, keputusan: "foto_ulang", catatan: "Foto buram, ulangi." });
+if (!h.ok) setPesan(h.pesan);
+const tindakLanjut = await listPerluTindakLanjutOpd(sesiOperator);
 ```
 
 ## Domain

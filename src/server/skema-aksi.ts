@@ -207,3 +207,9 @@ export const skemaTambahOperator = z.object({
 
 export type InputTambahOpd = z.infer<typeof skemaTambahOpd>;
 export type InputUbahOpd = Omit<z.infer<typeof skemaUbahOpd>, "opdId">;
+
+export const skemaPutuskanVerifikasiBukti = z.object({
+  sengketaId: z.string().uuid("Permintaan verifikasi tidak valid."),
+  keputusan: z.enum(["sahkan", "foto_ulang"], { message: "Keputusan tidak valid." }),
+  catatan: z.string().trim().min(5, "Catatan 5–500 karakter.").max(500, "Catatan 5–500 karakter."),
+});
