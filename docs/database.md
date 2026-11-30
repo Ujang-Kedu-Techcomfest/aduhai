@@ -15,6 +15,7 @@ Konvensi:
   - `select aduan_id, jenis, count(*) from sengketa where status = 'terbuka' group by 1, 2 having count(*) > 1;`
   - `select aduan_id, warga_id, count(*) from tanggapan group by 1, 2 having count(*) > 1;`
 - `laporan.foto_path` boleh null (laporan tanpa foto; frontend memakai `FOTO_PLACEHOLDER`).
+- Index btree `tanggapan_laporan_id_idx` pada `tanggapan(laporan_id)` (FK ke laporan tanpa indeks otomatis; dipakai saat laporan ulang dihapus/ditelusuri).
 - Index btree tambahan di `aduan_id` pada `laporan`, `bukti`, `tanggapan`, `riwayat_status`, `sengketa`, `perpanjangan`, dan di `notifikasi(penerima_id)`.
 - `riwayat_status` append-only di level database: trigger `riwayat_status_append_only` menolak UPDATE, DELETE, dan TRUNCATE (migrasi `*_riwayat_status_append_only.sql`).
 - `sengketa` dan `perpanjangan` punya `dibuat_pada` (timestamptz, default now()).

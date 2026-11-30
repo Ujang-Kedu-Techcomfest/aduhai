@@ -227,8 +227,11 @@ export async function getVerifikasiBukti(
 }
 
 /**
- * Admin memutuskan bukti yang diragukan AI. Urutan kunci: baca `aduan_id` sengketa tanpa kunci, lalu
- * kunci aduan, lalu sengketa dan bukti yang ditunjuk SAAT ITU (bisa sudah dialihkan ke bukti lebih baru).
+ * Admin memutuskan bukti yang diragukan AI. Baca `aduan_id` sengketa tanpa kunci, lalu kunci aduan, lalu
+ * sengketa dan bukti yang ditunjuk SAAT ITU (bisa sudah dialihkan ke bukti lebih baru). Keamanannya dari
+ * kunci baris aduan yang sama dengan `putuskanBukti`/`catatBuktiMasuk`, dipegang sampai commit; urutan
+ * sengketa-lalu-bukti di bawah tidak harus sama dengan jalur lain karena tak ada yang memegangnya tanpa
+ * kunci aduan. Bila `bukti_id` sengketa null, bukti terbaru yang diputuskan dicatat ke `bukti_id`.
  * `sahkan`: aduan `selesai`, bukti `lolos`. `foto_ulang`: aduan `foto_ulang` dengan `target_selesai` =
  * hari ini (Jakarta) + `batas_foto_ulang_hari`, bukti `gagal`. Catatan masuk riwayat dan `catatan_admin`.
  */
@@ -249,7 +252,9 @@ export async function putuskanVerifikasiBukti(
   const { batasFotoUlangHari } = await bacaPengaturan();
   const foto = input.keputusan === "foto_ulang";
   return db.transaction(async (tx): Promise<HasilPutuskanVerifikasi> => {
-    // 1) aduan, 2) sengketa, 3) bukti (urutan sama dengan `putuskanBukti`).
+    // Kunci aduan dulu (penentu, dipegang seluruh transaksi dan dipakai juga oleh jalur bukti lain), lalu
+    // sengketa. Bukti dikunci di `efek`. Urutan ini tidak perlu sama dengan `putuskanBukti`: yang
+    // mencegah kebuntuan adalah kunci aduan bersama, bukan urutan kunci sengketa/bukti.
     const [a] = await tx.select({ status: aduan.status }).from(aduan).where(eq(aduan.id, awal.aduanId)).for("update");
     const [s] = await tx
       .select({ status: sengketa.status, buktiId: sengketa.buktiId })
@@ -271,11 +276,20 @@ export async function putuskanVerifikasiBukti(
         const [b] = await t
           .select({ id: bukti.id })
           .from(bukti)
-          .where(s.buktiId ? eq(bukti.id, s.buktiId) : eq(bukti.aduanId, awal.aduanId))
+          .where(
+            s.buktiId
+              ? and(eq(bukti.id, s.buktiId), eq(bukti.aduanId, awal.aduanId))
+              : eq(bukti.aduanId, awal.aduanId),
+          )
           .orderBy(desc(bukti.diambilPada), desc(bukti.id))
           .limit(1)
           .for("update");
-        if (b) await t.update(bukti).set({ keputusan: foto ? "gagal" : "lolos" }).where(eq(bukti.id, b.id));
+        if (b) {
+          await t
+            .update(bukti)
+            .set({ keputusan: foto ? "gagal" : "lolos" })
+            .where(and(eq(bukti.id, b.id), eq(bukti.aduanId, awal.aduanId)));
+        }
         await t
           .update(sengketa)
           .set({
@@ -284,6 +298,7 @@ export async function putuskanVerifikasiBukti(
             catatanAdmin: catatan,
             diputuskanOleh: sesi.id,
             diputuskanPada: new Date(),
+            ...(s.buktiId === null && b ? { buktiId: b.id } : {}),
           })
           .where(eq(sengketa.id, input.sengketaId));
       },

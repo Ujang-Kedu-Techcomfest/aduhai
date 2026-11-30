@@ -241,6 +241,40 @@ describe("putuskanVerifikasiBukti", () => {
     expect((await statusAduan(KODE[1])).status).toBe("selesai");
   });
 
+  it("dua bukti dan bukti_id null: hanya yang terbaru diputuskan dan id-nya disimpan di sengketa", async () => {
+    await buat(KODE[0], { tautBukti: false });
+    const [lama] = await testDb.select().from(bukti).where(eq(bukti.aduanId, id[KODE[0]]));
+    await testDb.update(bukti).set({ diambilPada: sql`now() - interval '2 hours'` }).where(eq(bukti.id, lama.id));
+    const [baru] = await testDb
+      .insert(bukti)
+      .values({
+        aduanId: id[KODE[0]],
+        petugasId: petugas.id,
+        fotoPath: "uji/terbaru.jpg",
+        lokasi: { x: 110.6, y: -7.6 },
+        jarakM: 5,
+        akurasiM: 8,
+        hasilCek: { cek: [], ai: null },
+        keputusan: "perlu_tinjau",
+      })
+      .returning();
+    expect((await sengketaBaris(KODE[0])).buktiId).toBeNull();
+    expect(await putuskanVerifikasiBukti(admin, { sengketaId: sengId[KODE[0]], keputusan: "sahkan", catatan: "Disahkan." })).toEqual({ ok: true });
+    const semua = await testDb.select().from(bukti).where(eq(bukti.aduanId, id[KODE[0]]));
+    expect(semua.find((b) => b.id === baru.id)!.keputusan).toBe("lolos");
+    expect(semua.find((b) => b.id === lama.id)!.keputusan).toBe("perlu_tinjau");
+    expect((await sengketaBaris(KODE[0])).buktiId).toBe(baru.id);
+  });
+
+  it("sengketa menunjuk bukti aduan lain: bukti itu tidak disentuh", async () => {
+    await buat(KODE[0]);
+    await buat(KODE[1]);
+    await testDb.update(sengketa).set({ buktiId: buktiId[KODE[1]] }).where(eq(sengketa.id, sengId[KODE[0]]));
+    expect(await putuskanVerifikasiBukti(admin, { sengketaId: sengId[KODE[0]], keputusan: "sahkan", catatan: "Disahkan." })).toEqual({ ok: true });
+    expect((await buktiBaris(KODE[1])).keputusan).toBe("perlu_tinjau");
+    expect((await buktiBaris(KODE[0])).keputusan).toBe("perlu_tinjau");
+  });
+
   it("setelah foto ulang petugas kirim bukti lagi dan sengketa baru terbentuk", async () => {
     await buat(KODE[0]);
     await putuskanVerifikasiBukti(admin, { sengketaId: sengId[KODE[0]], keputusan: "foto_ulang", catatan: "Ulangi foto." });
@@ -275,6 +309,20 @@ describe("listVerifikasiBukti dan getVerifikasiBukti", () => {
     const sudah = (await listVerifikasiBukti(admin, { status: "diputuskan" })).filter((x) => KODE.includes(x.aduan.kode));
     expect(sudah.map((x) => x.aduan.kode)).toEqual([KODE[0], KODE[1]]);
     expect(sudah.map((x) => x.keputusan)).toEqual(["foto_ulang", "sahkan"]);
+  });
+
+  it("petugasNama: pengirim bukti bila tertaut, petugas aduan bila bukti belum tertaut", async () => {
+    const lain = await sesiDari(AKUN_DEMO_TAMBAHAN.find((a) => a.opdSingkatan === "Dishub" && a.role === "petugas")!.email);
+    expect(lain.id).not.toBe(petugas.id);
+    await buat(KODE[0]);
+    await testDb.update(bukti).set({ petugasId: lain.id }).where(eq(bukti.id, buktiId[KODE[0]]));
+    await buat(KODE[1], { tautBukti: false });
+    await testDb.update(bukti).set({ petugasId: lain.id }).where(eq(bukti.id, buktiId[KODE[1]]));
+    const daftar = (await listVerifikasiBukti(admin, { status: "terbuka" })).filter((x) => KODE.includes(x.aduan.kode));
+    expect(daftar.find((x) => x.aduan.kode === KODE[0])!.petugasNama).toBe(lain.nama);
+    expect(daftar.find((x) => x.aduan.kode === KODE[1])!.petugasNama).toBe(petugas.nama);
+    expect((await getVerifikasiBukti(admin, sengId[KODE[0]]))!.petugasNama).toBe(lain.nama);
+    expect((await getVerifikasiBukti(admin, sengId[KODE[1]]))!.petugasNama).toBe(petugas.nama);
   });
 
   it("cari pada kode dan alamat; wildcard LIKE di-escape", async () => {

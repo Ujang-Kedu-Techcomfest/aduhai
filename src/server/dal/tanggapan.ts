@@ -118,7 +118,8 @@ async function ambil(
 ): Promise<ItemVerifikasiPerbaikan[]> {
   const { masaTanggapanHari } = await bacaPengaturan();
   const selesai = selesaiPadaSql(sql`a.id`);
-  const boleh = sql`(d.selesai_pada is not null and now() <= d.batas and t.id is null)`;
+  // Aturan masa tanggapan tunggal (`dalamMasaTanggapanSql`): null (tanpa riwayat selesai) = tidak boleh.
+  const boleh = sql`(${dalamMasaTanggapanSql(sql`d.selesai_pada`, masaTanggapanHari)} and t.id is null)`;
   const baris = await db.execute<Baris>(sql`
     with saya as (
       select distinct on (l.aduan_id) l.aduan_id, l.peran

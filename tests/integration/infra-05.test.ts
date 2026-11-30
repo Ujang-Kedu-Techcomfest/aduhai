@@ -137,9 +137,9 @@ describe("skema sub-rencana 05", () => {
     expect(kol.length).toBe(6);
     expect(kol.find((x) => x.c === "foto_path")!.n).toBe("YES");
     const idx = await testDb.execute<{ indexname: string }>(
-      sql`select indexname from pg_indexes where indexname in ('aduan_aduan_asal_id_idx','sengketa_satu_terbuka_idx')`,
+      sql`select indexname from pg_indexes where indexname in ('aduan_aduan_asal_id_idx','sengketa_satu_terbuka_idx','tanggapan_laporan_id_idx')`,
     );
-    expect(idx.length).toBe(2);
+    expect(idx.length).toBe(3);
     const uq = await testDb.execute<{ conname: string }>(
       sql`select conname from pg_constraint where conname = 'tanggapan_aduan_warga_unik'`,
     );

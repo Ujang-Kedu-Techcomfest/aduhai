@@ -312,6 +312,8 @@ export const tanggapan = pgTable(
   (t) => [
     index("tanggapan_lokasi_gist").using("gist", t.lokasi),
     index("tanggapan_aduan_id_idx").on(t.aduanId),
+    // Hapus/cari laporan ulang dan sengketa laporan lewat tanggapan (FK tanpa indeks otomatis).
+    index("tanggapan_laporan_id_idx").on(t.laporanId),
     // Satu penilaian per warga per aduan.
     unique("tanggapan_aduan_warga_unik").on(t.aduanId, t.wargaId),
     check("tanggapan_bintang_1_5", sql`${t.bintang} is null or ${t.bintang} between 1 and 5`),

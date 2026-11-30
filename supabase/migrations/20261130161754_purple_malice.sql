@@ -1,0 +1,1 @@
+CREATE INDEX "tanggapan_laporan_id_idx" ON "tanggapan" USING btree ("laporan_id");

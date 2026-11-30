@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
-import { eq, inArray, sql } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { aduan, bukti, kategori, kecamatan, laporan, opd, profil, riwayatStatus, tanggapan } from "@/db/schema";
 import { AKUN_DEMO } from "@/lib/akun-demo";
 import { type SesiPengguna, getSesiDariUserId } from "@/server/auth";
@@ -24,7 +24,8 @@ let kategoriId: string;
 let kecamatanId: string;
 const userSementara: string[] = [];
 const id: Record<string, string> = {};
-const urlStub = async (_b: string, paths: string[]) => Object.fromEntries(paths.map((p) => [p, `https://x/${p}`]));
+// URL memuat bucket supaya test memastikan foto sebelum (laporan) dan sesudah (bukti) dari bucket yang benar.
+const urlStub = async (bucket: string, paths: string[]) => Object.fromEntries(paths.map((p) => [p, `https://x/${bucket}/${p}`]));
 
 async function sesiDari(email: string): Promise<SesiPengguna> {
   const { data } = await auth.listUsers({ perPage: 1000 });
@@ -264,8 +265,8 @@ describe("getVerifikasiPerbaikan", () => {
     await buktiLolos(KODE[0], { ai: ai(0.912), menitLalu: 10 });
     await buktiLolos(KODE[0], { ai: ai(0.5), keputusan: "gagal", menitLalu: 1 });
     const d = (await getVerifikasiPerbaikan(warga, id[KODE[0]], { urlFoto: urlStub }))!;
-    expect(d.fotoSebelumUrl).toBe("https://x/uji/sebelum.jpg");
-    expect(d.fotoSesudahUrl).toBe(`https://x/uji/${KODE[0]}-bukti-10.jpg`);
+    expect(d.fotoSebelumUrl).toBe("https://x/laporan/uji/sebelum.jpg");
+    expect(d.fotoSesudahUrl).toBe(`https://x/bukti/uji/${KODE[0]}-bukti-10.jpg`);
     expect(d.jarakM).toBe(7.5);
     expect(d.skorAi).toBe(91);
     expect(d.kode).toBe(KODE[0]);
