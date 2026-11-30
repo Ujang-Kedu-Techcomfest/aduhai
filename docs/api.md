@@ -183,6 +183,19 @@ export function FormDaftar() {
 }
 ```
 
+### `getProfilSaya(sesi)`
+
+- **Lokasi:** `@/server/dal/profil`, fungsi DAL. Semua role. Hanya membaca baris `sesi.id`.
+- **Hasil:** `{ id, nama, email, role, opd: { id, nama, singkatan } | null, kecamatanNama: string | null, aktif }`. `email` dari `auth.users` (`null` bila tidak ada). `opd` dan `kecamatanNama` bernilai `null` bila profil tidak punya (warga, admin, atau petugas tanpa kecamatan). Melempar `Profil tidak ditemukan: {id}` bila baris profil hilang.
+- **NIP dan nomor HP** belum ada (ditunda).
+
+```ts
+await getProfilSaya(sesi);
+// { id: "…", nama: "Slamet Riyadi (Demo Petugas DPU)", email: "petugas.dpu@demo.aduhai.id", role: "petugas",
+//   opd: { id: "…", nama: "Dinas Pekerjaan Umum", singkatan: "DPU" }, kecamatanNama: "Gambir", aktif: true }
+// warga: { …, role: "warga", opd: null, kecamatanNama: null, aktif: true }
+```
+
 ### `buatProfilWarga(id, nama)`: internal
 
 - **Lokasi:** `@/server/dal/profil`. Dipanggil `daftarWarga` setelah signUp berhasil. Frontend tidak memanggilnya.
@@ -1404,9 +1417,9 @@ Satu-satunya fungsi keputusan otomatis bukti (aktor `sistem`, riwayat `oleh = nu
 Semua perubahan dalam satu transaksi (`ubahStatusAduan` dengan `efek`): kunci baris aduan lalu baris bukti. **Idempoten**: bila `keputusan` bukti sudah terisi (termasuk karena pemanggil serempak memutuskan lebih dulu), tidak mengubah apa pun. Hasil: `{ diputuskan: boolean; keputusan: "lolos" | "perlu_tinjau" | "gagal" | null; ai: HasilBukti | null }` (`diputuskan` true hanya untuk panggilan yang memutuskan; `keputusan` dan `ai` = nilai tersimpan di bukti setelah panggilan, jadi pemanggil yang kalah balapan melihat hasil pemenang). Melempar `Bukti tidak ditemukan: {id}` bila bukti tidak ada (termasuk hilang antara pembacaan awal dan kunci) atau aduan tidak di `menunggu_cek_bukti` sementara bukti belum diputuskan.
 
 ```ts
-await putuskanBukti(buktiId, { hasil });            // { diputuskan: true, keputusan: "lolos" }
-await putuskanBukti(buktiId, { hasil });            // { diputuskan: false, keputusan: "lolos" } (no-op)
-await putuskanBukti(buktiId, { tidakTersedia: true }); // { diputuskan: false, keputusan: null }
+await putuskanBukti(buktiId, { hasil });            // { diputuskan: true, keputusan: "lolos", ai: hasil }
+await putuskanBukti(buktiId, { hasil });            // { diputuskan: false, keputusan: "lolos", ai: hasil } (no-op)
+await putuskanBukti(buktiId, { tidakTersedia: true }); // { diputuskan: false, keputusan: null, ai: null }
 ```
 
 ### DAL pendukung (`src/server/dal/bukti.ts`)
@@ -1503,7 +1516,6 @@ Fungsi berikut belum dibuat. Kontraknya ditulis di sini saat sub-rencananya dike
 
 | Fitur | Sub-rencana |
 |---|---|
-| Petugas: peta tugas (daftar tugas, beranda, detail tugas, mulai kerjakan, cek awal bukti, kirim bukti, dan kendala sudah ada) | 04 |
 | Tanggapan warga, buka kembali otomatis, verifikasi bukti, keberatan, banding | 05 |
 | Peta publik, detail publik, statistik, titik rawan, papan transparansi, kinerja OPD | 06 |
 | Notifikasi realtime, pengaturan admin | 07 |
