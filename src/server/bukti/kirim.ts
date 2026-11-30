@@ -170,11 +170,12 @@ export async function prosesKirimBukti(
 
   // Bukti sudah diterima; kegagalan setelah ini tidak membatalkan kiriman (cron memutuskan ulang).
   const k = await nilaiAi(buktiId, fv.foto, deps);
-  const ai = "hasil" in k ? k.hasil : null;
   try {
     const r = await putuskanBukti(buktiId, k);
+    // `gagal` tidak pernah ditetapkan jalur otomatis; HasilKirimBukti tidak memuatnya, jadi dipetakan ke
+    // perlu_tinjau (didokumentasikan). Jawaban memakai keputusan dan hasil AI yang tersimpan, bukan `k`.
     const keputusan = r.keputusan === null ? "menunggu_ai" : r.keputusan === "lolos" ? "lolos" : "perlu_tinjau";
-    return { ok: true, keputusan, cek: sistem.cek, ai };
+    return { ok: true, keputusan, cek: sistem.cek, ai: r.ai };
   } catch (e) {
     console.error(`[kirim-bukti] gagal memutuskan bukti ${buktiId}: ${nama(e)}`);
     return { ok: true, keputusan: "menunggu_ai", cek: sistem.cek, ai: null };

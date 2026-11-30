@@ -3,7 +3,7 @@ import { and, asc, count, eq, gte, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { bukti, laporan, sengketa } from "@/db/schema";
 import { type StatusAduan, TransisiTidakSahError } from "@/domain/status";
-import type { HasilBukti } from "@/server/ai/bandingkan-bukti";
+import { type HasilBukti, hasilBuktiSchema } from "@/server/ai/bandingkan-bukti";
 import type { SesiPengguna } from "@/server/auth";
 import type { CekBukti } from "@/server/bukti/periksa";
 import { ubahStatusAduan } from "@/server/dal/aduan";
@@ -124,7 +124,16 @@ export type KeputusanAi =
   | { tidakTersedia: true }
   | { tanpaFotoSebelum: true };
 
+export const LABEL_INDIKASI: Record<Exclude<HasilBukti["jenisIndikasi"], "tidak_ada">, string> = {
+  foto_layar: "foto layar",
+  tangkapan_layar: "tangkapan layar",
+  editan: "editan",
+  buatan_ai: "buatan AI",
+};
+
 export type HasilPutuskan = {
+  /** Hasil AI tersimpan di bukti setelah panggilan (null bila belum ada). */
+  ai: HasilBukti | null;
   /** true bila panggilan ini yang memutuskan. */
   diputuskan: boolean;
   /** Keputusan bukti setelah panggilan; null = masih menunggu AI. */
@@ -142,11 +151,12 @@ export function buktiLolos(h: HasilBukti, ambang: number): boolean {
 
 async function keputusanSaatIni(buktiId: string) {
   const [b] = await db
-    .select({ aduanId: bukti.aduanId, keputusan: bukti.keputusan })
+    .select({ aduanId: bukti.aduanId, keputusan: bukti.keputusan, hasilCek: bukti.hasilCek })
     .from(bukti)
     .where(eq(bukti.id, buktiId));
   if (!b) throw new Error(`Bukti tidak ditemukan: ${buktiId}`);
-  return b;
+  const ai = hasilBuktiSchema.safeParse((b.hasilCek as { ai?: unknown } | null)?.ai);
+  return { aduanId: b.aduanId, keputusan: b.keputusan, ai: ai.success ? ai.data : null };
 }
 
 /**
@@ -160,7 +170,7 @@ async function keputusanSaatIni(buktiId: string) {
  */
 export async function putuskanBukti(buktiId: string, k: KeputusanAi): Promise<HasilPutuskan> {
   const awal = await keputusanSaatIni(buktiId);
-  if (awal.keputusan !== null || "tidakTersedia" in k) return { diputuskan: false, keputusan: awal.keputusan };
+  if (awal.keputusan !== null || "tidakTersedia" in k) return { diputuskan: false, keputusan: awal.keputusan, ai: awal.ai };
 
   const hasil = "hasil" in k ? k.hasil : null;
   const { ambangKeyakinanAi } = await bacaPengaturan();
@@ -170,7 +180,7 @@ export async function putuskanBukti(buktiId: string, k: KeputusanAi): Promise<Ha
     hasil === null
       ? ALASAN_TANPA_FOTO_SEBELUM
       : hasil.indikasiEditan
-        ? `Indikasi ${hasil.jenisIndikasi} pada foto bukti.`
+        ? `Indikasi ${LABEL_INDIKASI[hasil.jenisIndikasi as keyof typeof LABEL_INDIKASI]} pada foto bukti.`
         : hasil.catatan;
 
   try {
@@ -186,6 +196,7 @@ export async function putuskanBukti(buktiId: string, k: KeputusanAi): Promise<Ha
           .from(bukti)
           .where(eq(bukti.id, buktiId))
           .for("update");
+        if (!b) throw new Error(`Bukti tidak ditemukan: ${buktiId}`);
         if (b.keputusan !== null) throw new SudahDiputuskan();
         await tx
           .update(bukti)
@@ -204,9 +215,9 @@ export async function putuskanBukti(buktiId: string, k: KeputusanAi): Promise<Ha
     // menunggu_cek_bukti karena keputusan itu). Selain itu error asli dilempar ulang.
     if (e instanceof SudahDiputuskan || e instanceof TransisiTidakSahError) {
       const kini = await keputusanSaatIni(buktiId);
-      if (kini.keputusan !== null) return { diputuskan: false, keputusan: kini.keputusan };
+      if (kini.keputusan !== null) return { diputuskan: false, keputusan: kini.keputusan, ai: kini.ai };
     }
     throw e;
   }
-  return { diputuskan: true, keputusan };
+  return { diputuskan: true, keputusan, ai: hasil };
 }

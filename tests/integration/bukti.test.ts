@@ -5,6 +5,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import type { HasilBandingBukti, HasilBukti } from "@/server/ai/bandingkan-bukti";
 import { type DepsKirimBukti, prosesKirimBukti } from "@/server/bukti/kirim";
 import { putuskanBukti } from "@/server/dal/bukti";
+import { FotoTidakDapatDibacaError } from "@/server/foto";
 import { type FotoValid, hapusFoto, simpanFoto } from "@/server/foto";
 import { AKUN_DEMO } from "@/lib/akun-demo";
 import { type SesiPengguna, getSesiDariUserId } from "@/server/auth";
@@ -25,6 +26,9 @@ const K = {
   tanpa: "ADH-UBK-009",
   spam: "ADH-UBK-010",
   ulang: "ADH-UBK-011",
+  baca: "ADH-UBK-012",
+  galat: "ADH-UBK-013",
+  balap: "ADH-UBK-014",
 };
 const id: Record<string, string> = {};
 let petDpu: SesiPengguna;
@@ -167,7 +171,7 @@ function deps(bandingkan: DepsKirimBukti["bandingkan"], ekstra: Partial<DepsKiri
 }
 
 describe("prosesKirimBukti dan putuskanBukti", () => {
-  const KIRIM = [K.lolos, K.ragu, K.layar, K.mati, K.sistem, K.serempak, K.tanpa, K.spam, K.ulang];
+  const KIRIM = [K.lolos, K.ragu, K.layar, K.mati, K.sistem, K.serempak, K.tanpa, K.spam, K.ulang, K.baca, K.galat, K.balap];
   let wargaId: string;
 
   beforeAll(async () => {
@@ -275,7 +279,7 @@ describe("prosesKirimBukti dan putuskanBukti", () => {
     );
     expect(h.ok && h.keputusan).toBe("perlu_tinjau");
     expect(await statusAduan(K.layar)).toBe("perlu_tinjau_bukti");
-    expect((await sengketaAduan(K.layar)).map((x) => x.alasan)).toEqual(["Indikasi foto_layar pada foto bukti."]);
+    expect((await sengketaAduan(K.layar)).map((x) => x.alasan)).toEqual(["Indikasi foto layar pada foto bukti."]);
   });
 
   it("AI tidak tersedia: tetap menunggu_cek_bukti, keputusan bukti null", async () => {
@@ -299,6 +303,50 @@ describe("prosesKirimBukti dan putuskanBukti", () => {
     ]);
   });
 
+  it("foto sebelum ada tapi tidak terbaca: tanpaFotoSebelum, perlu tinjau", async () => {
+    const d = deps(ok(), {
+      unduhFotoSebelum: vi.fn(async () => {
+        throw new FotoTidakDapatDibacaError("rusak");
+      }),
+    });
+    const h = await prosesKirimBukti(petDpu, masuk(id[K.baca]), d);
+    expect(h).toMatchObject({ ok: true, keputusan: "perlu_tinjau", ai: null });
+    expect(d.bandingkan).not.toHaveBeenCalled();
+    expect(await statusAduan(K.baca)).toBe("perlu_tinjau_bukti");
+    expect((await sengketaAduan(K.baca)).map((x) => x.alasan)).toEqual([
+      "Foto sebelum tidak tersedia untuk dibandingkan.",
+    ]);
+  });
+
+  it("error tak terduga setelah bukti tercatat: menunggu_ai, keputusan bukti null", async () => {
+    // Status aduan diubah di tengah AI, sehingga putuskanBukti melempar TransisiTidakSahError.
+    const d = deps(async () => {
+      await testDb.update(aduan).set({ status: "dikerjakan" }).where(eq(aduan.id, id[K.galat]));
+      return { status: "ok", hasil: hasilAi() };
+    });
+    const h = await prosesKirimBukti(petDpu, masuk(id[K.galat]), d);
+    expect(h).toMatchObject({ ok: true, keputusan: "menunggu_ai", ai: null });
+    const [b] = await buktiAduan(K.galat);
+    expect(b.keputusan).toBeNull();
+  });
+
+  it("keputusan sudah diambil pihak lain saat AI berjalan: kembalikan keputusan dan AI tersimpan", async () => {
+    const d = deps(async () => {
+      const [b] = await buktiAduan(K.balap);
+      await putuskanBukti(b.id, { hasil: hasilAi({ keyakinan: 0.2, catatan: "Pihak lain." }) });
+      return { status: "ok", hasil: hasilAi() }; // hasil ini tidak boleh bocor ke jawaban
+    });
+    const h = await prosesKirimBukti(petDpu, masuk(id[K.balap]), d);
+    expect(h).toMatchObject({ ok: true, keputusan: "perlu_tinjau", ai: hasilAi({ keyakinan: 0.2, catatan: "Pihak lain." }) });
+    expect(await statusAduan(K.balap)).toBe("perlu_tinjau_bukti");
+  });
+
+  it("putuskanBukti: bukti tidak ada memberi error jelas", async () => {
+    await expect(putuskanBukti("00000000-0000-4000-8000-000000000000", { hasil: hasilAi() })).rejects.toThrow(
+      /Bukti tidak ditemukan/,
+    );
+  });
+
   it("status foto_ulang juga boleh kirim bukti", async () => {
     const h = await prosesKirimBukti(petDpu, masuk(id[K.ulang]), deps(ok()));
     expect(h.ok && h.keputusan).toBe("lolos");
@@ -308,8 +356,8 @@ describe("prosesKirimBukti dan putuskanBukti", () => {
   it("putuskanBukti idempoten: keputusan yang sudah ada tidak berubah", async () => {
     const [b] = await buktiAduan(K.lolos);
     const r = await putuskanBukti(b.id, { hasil: hasilAi({ keyakinan: 0.1 }) });
-    expect(r).toEqual({ diputuskan: false, keputusan: "lolos" });
-    expect(await putuskanBukti(b.id, { tanpaFotoSebelum: true })).toEqual({ diputuskan: false, keputusan: "lolos" });
+    expect(r).toEqual({ diputuskan: false, keputusan: "lolos", ai: hasilAi() });
+    expect(await putuskanBukti(b.id, { tanpaFotoSebelum: true })).toEqual({ diputuskan: false, keputusan: "lolos", ai: hasilAi() });
     expect(await statusAduan(K.lolos)).toBe("selesai");
     expect(await sengketaAduan(K.lolos)).toEqual([]);
     expect(
@@ -319,9 +367,9 @@ describe("prosesKirimBukti dan putuskanBukti", () => {
 
   it("putuskanBukti tidak tersedia: tidak mengubah apa pun; lalu hasil AI memutuskan", async () => {
     const [b] = await buktiAduan(K.mati);
-    expect(await putuskanBukti(b.id, { tidakTersedia: true })).toEqual({ diputuskan: false, keputusan: null });
+    expect(await putuskanBukti(b.id, { tidakTersedia: true })).toEqual({ diputuskan: false, keputusan: null, ai: null });
     expect(await statusAduan(K.mati)).toBe("menunggu_cek_bukti");
-    expect(await putuskanBukti(b.id, { hasil: hasilAi() })).toEqual({ diputuskan: true, keputusan: "lolos" });
+    expect(await putuskanBukti(b.id, { hasil: hasilAi() })).toEqual({ diputuskan: true, keputusan: "lolos", ai: hasilAi() });
     expect(await statusAduan(K.mati)).toBe("selesai");
   });
 
@@ -454,8 +502,8 @@ describe("prosesKirimBukti dan putuskanBukti", () => {
       .from(bukti)
       .where(and(eq(bukti.petugasId, petDpu.id), gte(bukti.diambilPada, sejak)));
     const sisa = 10 - ada.length;
-    expect(sisa).toBeGreaterThan(0);
-    await testDb.insert(bukti).values(
+    expect(sisa).toBeGreaterThanOrEqual(0);
+    if (sisa > 0) await testDb.insert(bukti).values(
       Array.from({ length: sisa }, () => ({
         aduanId: id[K.spam],
         petugasId: petDpu.id,
