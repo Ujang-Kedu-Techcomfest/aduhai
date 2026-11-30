@@ -146,6 +146,26 @@ describe("prosesBuktiMenungguAi", () => {
     expect(await statusAduan(KODE[0])).toBe("menunggu_cek_bukti");
   });
 
+  it("percobaan_ai >= 3: langsung gagalAi tanpa AI, tetap diproses walau item awal kena kuota", async () => {
+    await buat(KODE[0]);
+    await buat(KODE[1], { percobaan: 3 });
+    const d = deps(kuota);
+    const r = await prosesBuktiMenungguAi(50, d);
+    expect(r).toEqual({ diproses: 1, selesai: 0, perluTinjau: 1, tertunda: 1, gagal: 0 });
+    expect(d.bandingkan).toHaveBeenCalledTimes(1);
+    expect((await bukt(KODE[1])).keputusan).toBe("perlu_tinjau");
+    expect(await statusAduan(KODE[1])).toBe("perlu_tinjau_bukti");
+    expect((await bukt(KODE[0])).keputusan).toBeNull();
+  });
+
+  it("percobaan_ai >= 3 tetap terjangkau saat limit habis oleh item lain", async () => {
+    await buat(KODE[0]);
+    await buat(KODE[1], { percobaan: 3 });
+    const d = deps(kuota);
+    await prosesBuktiMenungguAi(1, d);
+    expect((await bukt(KODE[1])).keputusan).toBe("perlu_tinjau");
+  });
+
   it("tanpa_kunci juga berhenti tanpa menaikkan percobaan", async () => {
     await buat(KODE[0]);
     const r = await prosesBuktiMenungguAi(50, deps(async () => ({ status: "tidak_tersedia", alasan: "tanpa_kunci" })));

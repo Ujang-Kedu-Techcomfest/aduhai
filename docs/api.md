@@ -23,7 +23,12 @@ Frontend dan backend ADUHAI ada di satu project Next.js, jadi tidak ada REST API
 17. [Domain (aman dipakai di komponen client)](#domain)
 18. [Daftar status aduan](#daftar-status-aduan)
 19. [Admin: kelola OPD](#admin-kelola-opd)
-20. [Belum tersedia](#belum-tersedia)
+20. [Petugas — beranda & daftar tugas](#petugas--beranda--daftar-tugas)
+21. [Petugas — detail tugas & mulai kerjakan](#petugas--detail-tugas--mulai-kerjakan)
+22. [Petugas — cek awal bukti](#petugas--cek-awal-bukti)
+23. [Petugas — kirim bukti dan keputusan otomatis](#petugas--kirim-bukti-dan-keputusan-otomatis)
+24. [Petugas — laporkan kendala](#petugas--laporkan-kendala)
+25. [Belum tersedia](#belum-tersedia)
 
 ## Tiga jenis fungsi
 
@@ -453,7 +458,7 @@ Dipakai oleh `kirimLaporan`, tidak dipanggil frontend.
 
 ### `adalahPerangkatMobile(headers)`: internal helper
 
-`src/lib/perangkat.ts`. Fungsi murni `adalahPerangkatMobile(headers: Headers): boolean`: `true` bila header `sec-ch-ua-mobile` bernilai `?1`, atau `user-agent` cocok `/Android|iPhone|iPad|iPod|Mobile/i`; selain itu (termasuk header kosong) `false`. Dipakai action kirim bukti (header dari `next/headers`); frontend tidak memanggilnya.
+`src/lib/perangkat.ts`. Fungsi murni `adalahPerangkatMobile(headers: Headers): boolean`: `true` bila header `sec-ch-ua-mobile` bernilai `?1`, atau `user-agent` cocok `/Android|iPhone|iPad|iPod|Mobile/i`; selain itu (termasuk header kosong) `false`. Dipakai action kirim bukti (header dari `next/headers`); frontend tidak memanggilnya. Catatan: iPad dengan "Request Desktop Website" (mode desktop, User-Agent `Macintosh`, tanpa `sec-ch-ua-mobile`) tidak terdeteksi sebagai HP, jadi kirim bukti dari iPad mode desktop ditolak.
 
 ### `unduhFotoLaporan(path)`: internal (cron)
 
@@ -537,7 +542,7 @@ Timeout 20 detik (dihitung `error`). Kegagalan dicatat satu kali dengan `console
 
 ### `bandingkanBukti(sebelum, sesudah, deps?)`: internal (AI pembanding bukti)
 
-**Lokasi:** `src/server/ai/bandingkan-bukti.ts`. **Internal / server-only**: dipanggil proses cek bukti (cron); frontend tidak memanggilnya.
+**Lokasi:** `src/server/ai/bandingkan-bukti.ts`. **Internal / server-only**: dipanggil `prosesKirimBukti` (kirim bukti) dan cron `prosesBuktiMenungguAi`; frontend tidak memanggilnya.
 
 **Input:** `sebelum: FotoValid` (foto warga), `sesudah: FotoValid` (foto bukti petugas). `deps` hanya untuk test (`generate`, `model`, `apiKey`). Satu panggilan Gemini dengan dua foto berlabel teks "FOTO SEBELUM" dan "FOTO SESUDAH". Prompt bahasa Indonesia: `perbaikanTerlihat` hanya bila kerusakan spesifik di foto sebelum tampak diperbaiki di lokasi yang sama pada foto sesudah; beda sudut atau pencahayaan saja bukan editan.
 
@@ -1052,7 +1057,7 @@ Action memanggil `requireRole("operator")`; input objek biasa; hasil `HasilAksi`
 
 `kembalikan({ aduanId, alasan, saranOpdId? })`: `alasan` 5-500 karakter (di-trim); `saranOpdId` uuid opsional. `didisposisikan` menjadi `menunggu_verifikasi`, `opd_id` dan `target_selesai` dikosongkan; catatan riwayat = `alasan` (+ ` Saran OPD: {nama OPD}`).
 
-`gantiPetugasAksi({ aduanId, petugasId })`: hanya saat `dikerjakan`, `foto_ulang`, atau `dibuka_kembali`; validasi petugas sama seperti di atas. Hanya `petugas_id` berubah (status tetap, tanpa baris riwayat). Aduan dikunci `for update` selama pengecekan.
+`gantiPetugasAksi({ aduanId, petugasId })`: hanya saat `dikerjakan`, `foto_ulang`, atau `dibuka_kembali`; validasi petugas sama seperti di atas. `petugas_id` berubah (status tetap, tanpa baris riwayat); bila petugasnya benar-benar berbeda, `mulai_dikerjakan_pada` dikosongkan (petugas baru tampil sebagai "baru diterima"), bila sama tidak ada yang berubah. Aduan dikunci `for update` selama pengecekan.
 
 Pesan `{ ok: false }`: `Aduan tidak valid.` | `Petugas tidak valid.` | `Alasan pengembalian 5–500 karakter.` | `OPD saran tidak valid.` | `Petugas tidak valid untuk OPD ini.` | `OPD saran tidak ditemukan.` | `Petugas hanya dapat diganti saat aduan sedang dikerjakan.` | `OPD Anda sedang nonaktif.` | `Aksi ini tidak dapat dilakukan pada status aduan saat ini.` | `Aduan tidak ditemukan atau bukan wewenang Anda.`
 
@@ -1217,21 +1222,23 @@ await aturAktifOpdAksi({ opdId: h.opdId, aktif: false });
 
 Lokasi: DAL di `src/server/dal/petugas.ts` (dibaca dari server component; tanpa server action). Hanya role `petugas`; role lain mendapat `AksesDitolakError` (helper `pastikanPetugas(sesi)`). Cakupan: `aduan.petugas_id = sesi.id`. Tanggal Asia/Jakarta (`hariIniJakarta`, `selisihHari`).
 
-### `listTugasPetugas(sesi, { tab, posisi? })`
+### `listTugasPetugas(sesi, { tab, posisi?, status? })`
 
-`tab`: `"aktif"` (`dikerjakan`, `foto_ulang`, `dibuka_kembali`) | `"menunggu_cek"` (`menunggu_cek_bukti`, `perlu_tinjau_bukti`) | `"selesai"` (`selesai`, `selesai_terverifikasi`). `posisi` `{ lat, lng }` opsional. Maks 500. Urut di SQL sebelum batas: skor prioritas menurun, lalu baris dengan `sisaHari` terisi dulu (target terdekat dulu), `sisaHari` null (beku/selesai/tanpa target) terakhir, lalu `dibuat_pada` menaik.
+`tab`: `"aktif"` (`dikerjakan`, `foto_ulang`, `dibuka_kembali`) | `"menunggu_cek"` (`menunggu_cek_bukti`, `perlu_tinjau_bukti`) | `"selesai"` (`selesai`, `selesai_terverifikasi`). `posisi` `{ lat, lng }` opsional. `status` opsional (`StatusAduan[]`): menggantikan status bawaan tab; array kosong dianggap tidak diisi. Maks 500. Urut di SQL sebelum batas: skor prioritas menurun, lalu baris dengan `sisaHari` terisi dulu (target terdekat dulu), `sisaHari` null (beku/selesai/tanpa target) terakhir, lalu `dibuat_pada` menaik, lalu `id` (urutan stabil).
 
 ```json
 { "id": "…", "kode": "ADH-000120", "status": "foto_ulang", "kategoriNama": "Drainase",
   "alamat": "Jl. Pandanaran", "skorPrioritas": 60, "opdId": "…", "petugasId": "…",
   "dibuatPada": "2026-11-20T03:00:00.000Z", "targetSelesai": "2026-11-27", "sisaHari": -2,
-  "baruDiterima": false, "label": "foto_ulang", "jarakM": 112.4 }
+  "baruDiterima": false, "label": "foto_ulang", "jarakM": 112.4,
+  "titik": { "lat": -7.0123, "lng": 110.4123 } }
 ```
 
 - `sisaHari` = target dikurangi hari ini; negatif = lewat. `null` bila status `menunggu_cek_bukti`/`perlu_tinjau_bukti` (dibekukan), `selesai`/`selesai_terverifikasi` (tidak ada tenggat setelah selesai), atau tanpa target.
 - `baruDiterima` = status `dikerjakan` dan `mulai_dikerjakan_pada` kosong.
 - `label` (prioritas): `foto_ulang` (status) > `dibuka_kembali` (status) > `laporan_ulang` (`aduan_asal_id` terisi) > `baru_diterima`; selain itu `null`.
 - `jarakM` meter (geography) dari `posisi`; `null` tanpa `posisi`.
+- `titik` `{ lat, lng }`: koordinat titik aduan, untuk peta tugas.
 
 ### `listPerluTindakLanjut(sesi)`
 
@@ -1445,6 +1452,7 @@ await putuskanBukti(buktiId, { tidakTersedia: true }); // { diputuskan: false, k
 | `kuota` / `tanpa_kunci` | `tertunda` +1 dan loop **berhenti**; `percobaan_ai` tidak naik |
 | `format` / `error`, foto bukti hilang atau tak terbaca, error tak terduga (Storage/DB) | `percobaan_ai` +1, `gagal` +1, lanjut ke item berikut; percobaan ke-3 → `putuskanBukti({ gagalAi: true })` (dihitung `diproses` + `perluTinjau`) |
 | Foto sebelum tidak ada (tanpa laporan utama atau tak terbaca) | `putuskanBukti({ tanpaFotoSebelum: true })` tanpa memanggil AI |
+| `percobaan_ai` sudah ≥ 3 saat dibaca | Diputuskan dulu, sebelum loop AI: langsung `putuskanBukti({ gagalAi: true })` tanpa unduh foto atau panggil AI; terisolasi per item (gagal → `gagal` +1) dan tidak terhalang berhenti `kuota`/`tanpa_kunci` maupun batas `limit` |
 | Run lain berjalan | semua `0` |
 
 Mengembalikan `{ diproses, selesai, perluTinjau, tertunda, gagal }`. Bukti yang sudah diputuskan pihak lain tidak dihitung.

@@ -203,7 +203,7 @@ export async function gantiPetugas(sesi: SesiPengguna, aduanId: string, petugasI
   const opdId = pastikanOperator(sesi);
   return db.transaction(async (tx): Promise<HasilTugas> => {
     const [a] = await tx
-      .select({ status: aduan.status, opdId: aduan.opdId })
+      .select({ status: aduan.status, opdId: aduan.opdId, petugasId: aduan.petugasId })
       .from(aduan)
       .where(eq(aduan.id, aduanId))
       .for("update");
@@ -215,7 +215,16 @@ export async function gantiPetugas(sesi: SesiPengguna, aduanId: string, petugasI
       if (e instanceof PetugasTidakValidError) return { ok: false, pesan: PESAN_PETUGAS };
       throw e;
     }
-    await tx.update(aduan).set({ petugasId: petugasIdBaru, diperbaruiPada: new Date() }).where(eq(aduan.id, aduanId));
+    // Petugas baru belum mulai mengerjakan: kosongkan penanda mulai (label "baru diterima").
+    const berubah = a.petugasId !== petugasIdBaru;
+    await tx
+      .update(aduan)
+      .set({
+        petugasId: petugasIdBaru,
+        ...(berubah ? { mulaiDikerjakanPada: null } : {}),
+        diperbaruiPada: new Date(),
+      })
+      .where(eq(aduan.id, aduanId));
     return { ok: true };
   });
 }

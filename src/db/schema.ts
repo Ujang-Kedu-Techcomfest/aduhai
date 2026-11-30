@@ -255,6 +255,10 @@ export const bukti = pgTable(
   (t) => [
     index("bukti_lokasi_gist").using("gist", t.lokasi),
     index("bukti_aduan_id_idx").on(t.aduanId),
+    index("bukti_petugas_diambil_idx").on(t.petugasId, t.diambilPada),
+    index("bukti_antrean_ai_idx")
+      .on(t.percobaanAi, t.diambilPada)
+      .where(sql`${t.keputusan} is null`),
   ],
 ).enableRLS();
 

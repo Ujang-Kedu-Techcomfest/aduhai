@@ -36,13 +36,26 @@ const nama = (e: unknown) => (e instanceof Error ? e.name : typeof e);
  * kunci advisory terpisah, isolasi per item, berhenti hanya pada `kuota`/`tanpa_kunci` (tidak menaikkan
  * `percobaan_ai`). `format`/`error`, foto bukti hilang, dan error tak terduga menaikkan `percobaan_ai`; ke-3
  * memutuskan bukti `perlu_tinjau` (alasan "Analisis AI gagal 3 kali; perlu ditinjau admin."). Foto sebelum
- * hilang/tidak ada → `tanpaFotoSebelum`. Bukti lebih muda dari 2 menit dilewati (lihat `listBuktiMenungguAi`).
+ * hilang/tidak ada → `tanpaFotoSebelum`. Bukti ber-`percobaan_ai` ≥ 3 langsung `putuskanBukti({ gagalAi: true })` lebih dulu
+ * (tanpa unduh/AI, tidak terhalang berhenti kuota). Bukti lebih muda dari 2 menit dilewati (lihat `listBuktiMenungguAi`).
  * Panggilan AI di luar transaksi DB.
  */
 export async function prosesBuktiMenungguAi(limit: number, deps: DepsProsesBukti): Promise<HasilProsesBukti> {
   const hasil = await denganKunciCronBukti(async () => {
     const r = kosong();
+    // Percobaan habis: putuskan dulu tanpa unduh/AI, di luar loop AI (tidak terhalang berhenti kuota dan
+    // tidak tersingkir limit karena urut terakhir).
+    for (const b of await listBuktiMenungguAi(limit, { habis: true, batasPercobaan: BATAS_PERCOBAAN_AI_BUKTI })) {
+      try {
+        const p = await putuskanBukti(b.id, { gagalAi: true });
+        if (p.diputuskan) hitung(r, p);
+      } catch (e) {
+        console.error(`[proses-bukti] bukti ${b.id} gagal diputuskan: ${nama(e)}`);
+        r.gagal += 1;
+      }
+    }
     for (const b of await listBuktiMenungguAi(limit)) {
+      if (b.percobaanAi >= BATAS_PERCOBAAN_AI_BUKTI) continue; // sudah ditangani di atas
       try {
         const sesudah = await deps.unduhFotoBukti(b.fotoPath);
         const pathSebelum = await pathFotoSebelumBukti(b.id);

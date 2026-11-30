@@ -250,10 +250,17 @@ describe("operator: tugas masuk, penugasan, kembalikan", () => {
     const asli = { opd: petDishub.opdId };
     await testDb.update(profil).set({ opdId: opdDpuId }).where(eq(profil.id, petDishub.id));
     try {
+      const mulai = new Date("2026-11-20T03:00:00Z");
+      await testDb.update(aduan).set({ mulaiDikerjakanPada: mulai }).where(eq(aduan.id, id[K.ganti]));
+      // Petugas sama: mulai_dikerjakan_pada tidak berubah.
+      expect(await gantiPetugas(opDpu, id[K.ganti], petDpu.id)).toEqual({ ok: true });
+      expect((await dapat(K.ganti)).mulaiDikerjakanPada?.getTime()).toBe(mulai.getTime());
+      // Petugas berbeda: penanda mulai dikosongkan.
       expect(await gantiPetugas(opDpu, id[K.ganti], petDishub.id)).toEqual({ ok: true });
       const a = await dapat(K.ganti);
       expect(a.petugasId).toBe(petDishub.id);
       expect(a.status).toBe("dikerjakan");
+      expect(a.mulaiDikerjakanPada).toBeNull();
     } finally {
       await testDb.update(profil).set({ opdId: asli.opd }).where(eq(profil.id, petDishub.id));
     }

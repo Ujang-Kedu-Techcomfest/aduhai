@@ -32,6 +32,8 @@ export async function GET(request: Request): Promise<Response> {
       analisis: analisisFotoLaporan,
       unduhFoto: unduhFotoLaporan,
     });
+    // Segera setelah tahap ini, supaya kegagalan/penghentian tahap berikutnya tidak melewatkannya.
+    if (laporan.jadiAduan > 0) revalidateTag("aduan-publik", "max");
   } catch (e) {
     console.error(`[cron proses-ai] tahap laporan gagal: ${e instanceof Error ? e.name : typeof e}`);
   }
@@ -41,10 +43,10 @@ export async function GET(request: Request): Promise<Response> {
       unduhFotoBukti: (path) => unduhFoto("bukti", path),
       unduhFotoSebelum: unduhFotoLaporan,
     });
+    if (bukti.diproses > 0) revalidateTag("aduan-publik", "max");
   } catch (e) {
     console.error(`[cron proses-ai] tahap bukti gagal: ${e instanceof Error ? e.name : typeof e}`);
   }
-  if ((laporan?.jadiAduan ?? 0) > 0 || (bukti?.diproses ?? 0) > 0) revalidateTag("aduan-publik", "max");
   // 500 bila ada tahap yang melempar (null di JSON) agar pemantau cron melihat kegagalan.
   return Response.json({ laporan, bukti }, { status: laporan && bukti ? 200 : 500 });
 }

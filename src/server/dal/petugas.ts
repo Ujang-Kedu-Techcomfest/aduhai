@@ -19,6 +19,8 @@ export type TugasPetugas = AduanRingkas & {
   baruDiterima: boolean;
   label: LabelTugas | null;
   jarakM: number | null;
+  /** Koordinat titik aduan (`lat` = y, `lng` = x), untuk peta tugas. */
+  titik: { lat: number; lng: number };
 };
 
 export type PerluPerhatian = {
@@ -71,6 +73,7 @@ export async function listTugasPetugas(
   const jarak = opsi.posisi
     ? sql<number>`ST_Distance("aduan"."lokasi"::geography, ST_SetSRID(ST_MakePoint(${opsi.posisi.lng}, ${opsi.posisi.lat}), 4326)::geography)`
     : sql<null>`null`;
+  const statusFilter = opsi.status && opsi.status.length > 0 ? opsi.status : KELOMPOK[opsi.tab];
   const baris = await db
     .select({
       id: aduan.id,
@@ -86,20 +89,22 @@ export async function listTugasPetugas(
       mulai: aduan.mulaiDikerjakanPada,
       asal: aduan.aduanAsalId,
       jarakM: jarak,
+      lokasi: aduan.lokasi,
     })
     .from(aduan)
     .innerJoin(kategori, eq(kategori.id, aduan.kategoriId))
-    .where(and(inArray(aduan.status, opsi.status ?? KELOMPOK[opsi.tab]), cakupan(sesi)))
+    .where(and(inArray(aduan.status, statusFilter), cakupan(sesi)))
     .orderBy(
       desc(aduan.skorPrioritas),
       // Baris dibekukan (menunggu cek), selesai, atau tanpa target: sisaHari null, urut terakhir.
       sql`case when ${aduan.status} in ('menunggu_cek_bukti', 'perlu_tinjau_bukti', 'selesai', 'selesai_terverifikasi') or ${aduan.targetSelesai} is null then 1 else 0 end`,
       asc(aduan.targetSelesai),
       asc(aduan.dibuatPada),
+      asc(aduan.id),
     )
     .limit(LIMIT);
 
-  const hasil: TugasPetugas[] = baris.map(({ mulai, asal, jarakM, ...b }): TugasPetugas => {
+  const hasil: TugasPetugas[] = baris.map(({ mulai, asal, jarakM, lokasi, ...b }): TugasPetugas => {
     const baruDiterima = b.status === "dikerjakan" && mulai === null;
     const label: LabelTugas | null =
       b.status === "foto_ulang"
@@ -117,6 +122,7 @@ export async function listTugasPetugas(
       baruDiterima,
       label,
       jarakM: jarakM === null ? null : Number(jarakM),
+      titik: { lat: lokasi.y, lng: lokasi.x },
     };
   });
   return hasil;

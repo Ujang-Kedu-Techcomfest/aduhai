@@ -179,6 +179,16 @@ describe("petugas: beranda dan daftar tugas", () => {
     expect(jauh.jarakM!).toBeGreaterThan(baru.jarakM!);
   });
 
+  it("titik lat/lng aduan; status kosong dianggap tidak diisi", async () => {
+    const aktif = await listTugasPetugas(petDpu, { tab: "aktif" });
+    const baru = aktif.find((x) => x.kode === K.baru)!;
+    expect(baru.titik.lng).toBeCloseTo(110.6, 5);
+    expect(baru.titik.lat).toBeCloseTo(-7.601, 5);
+    const kosong = await listTugasPetugas(petDpu, { tab: "aktif", status: [] });
+    expect(kosong.map((x) => x.id)).toEqual(aktif.map((x) => x.id));
+    expect(kosong.length).toBeGreaterThan(0);
+  });
+
   it("listPerluTindakLanjut: foto_ulang dengan catatan terakhir", async () => {
     const d = await listPerluTindakLanjut(petDpu);
     const x = d.find((t) => t.kode === K.foto)!;

@@ -235,7 +235,10 @@ export const UMUR_MIN_BUKTI_CRON_MENIT = 2;
  */
 export async function listBuktiMenungguAi(
   limit: number,
+  opsi: { habis?: boolean; batasPercobaan?: number } = {},
 ): Promise<Array<{ id: string; aduanId: string; fotoPath: string; percobaanAi: number }>> {
+  // `habis`: hanya yang percobaan_ai >= batas (tinggal diputuskan); selain itu semua (perilaku bawaan).
+  const kondisiPercobaan = opsi.habis ? [gte(bukti.percobaanAi, opsi.batasPercobaan ?? 3)] : [];
   return db
     .select({ id: bukti.id, aduanId: bukti.aduanId, fotoPath: bukti.fotoPath, percobaanAi: bukti.percobaanAi })
     .from(bukti)
@@ -245,6 +248,7 @@ export async function listBuktiMenungguAi(
         isNull(bukti.keputusan),
         eq(aduan.status, "menunggu_cek_bukti"),
         sql`${bukti.diambilPada} < now() - make_interval(mins => ${UMUR_MIN_BUKTI_CRON_MENIT})`,
+        ...kondisiPercobaan,
       ),
     )
     .orderBy(asc(bukti.percobaanAi), asc(bukti.diambilPada))

@@ -1,0 +1,2 @@
+CREATE INDEX "bukti_petugas_diambil_idx" ON "bukti" USING btree ("petugas_id","diambil_pada");--> statement-breakpoint
+CREATE INDEX "bukti_antrean_ai_idx" ON "bukti" USING btree ("percobaan_ai","diambil_pada") WHERE "bukti"."keputusan" is null;
