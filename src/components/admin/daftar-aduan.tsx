@@ -88,13 +88,24 @@ const kelasSel = "px-4 py-3";
 const kelasBaris =
   "group border-b border-border transition-colors duration-[var(--duration-cepat)] last:border-b-0 hover:bg-selection-bg/60 animate-[aduhai-muncul_320ms_var(--ease-out)_both]";
 
-export function DaftarAduan({ aduan, laporan, opd }: { aduan: AduanAdmin[]; laporan: LaporanAdmin[]; opd: OpdRingkas[] }) {
+export function DaftarAduan({
+  aduan,
+  laporan,
+  opd,
+  opdAwal = "",
+}: {
+  aduan: AduanAdmin[];
+  laporan: LaporanAdmin[];
+  opd: OpdRingkas[];
+  /** Filter OPD awal (mis. dari tombol Detail di Kinerja OPD). */
+  opdAwal?: string;
+}) {
   const [sekarang] = React.useState(() => Date.now());
   const [tampilan, setTampilan] = React.useState<Tampilan>("aduan");
   const [mode, setMode] = React.useState<Mode>("tabel");
   const [cari, setCari] = React.useState("");
   const [status, setStatus] = React.useState("");
-  const [opdId, setOpdId] = React.useState("");
+  const [opdId, setOpdId] = React.useState(opdAwal);
   const [kategori, setKategori] = React.useState("");
   const [kecamatan, setKecamatan] = React.useState("");
   const [prioritas, setPrioritas] = React.useState("");

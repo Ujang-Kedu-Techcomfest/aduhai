@@ -243,7 +243,11 @@ function IsiSidebar({
                           className={cn(
                             "inline-flex items-center justify-center rounded-full font-semibold tabular-nums",
                             ringkas
-                              ? "absolute right-1 top-0.5 h-[18px] min-w-[18px] px-1 text-[10.5px] ring-2 ring-card"
+                              ? cn(
+                                  // Menempel di pojok kanan-atas ikon, tetap di dalam pill menu.
+                                  "absolute left-1/2 top-0.5 ml-1 h-4 min-w-4 px-1 text-[10px] leading-none ring-2",
+                                  aktif && !gelap ? "ring-brand" : gelap ? "ring-transparent" : "ring-card",
+                                )
                               : "relative h-[22px] min-w-[22px] px-1.5 text-[12px]",
                             aktif
                               ? gelap

@@ -6,10 +6,8 @@ import { requireRole } from "@/server/auth";
 import { getDetailAduan, listLaporanMasuk } from "@/server/dal/admin-aduan";
 import { listAduanAdmin } from "@/server/dal/admin-daftar";
 import { listOpd } from "@/server/dal/opd";
-import { AdminShell } from "@/components/admin/admin-shell";
 import { LaporanMasuk } from "@/components/admin/laporan-masuk";
 import { Skeleton } from "@/components/ui";
-import { ambilBadgeAdmin } from "../badge-admin";
 
 export const metadata: Metadata = { title: "Laporan Masuk | ADUHAI" };
 
@@ -20,10 +18,9 @@ async function Isi({ searchParams }: { searchParams: Promise<{ id?: string }> })
   const sesi = await requireRole("admin");
   const { id } = await searchParams;
 
-  const [antrean, opd, badge, semua] = await Promise.all([
+  const [antrean, opd, semua] = await Promise.all([
     listLaporanMasuk(sesi, { limit: 200 }),
     listOpd(sesi).catch(() => []),
-    ambilBadgeAdmin(sesi),
     listAduanAdmin(sesi).catch(() => []),
   ]);
   // Thumbnail antrean: foto laporan utama tiap aduan (null bila belum ada file).
@@ -33,14 +30,12 @@ async function Isi({ searchParams }: { searchParams: Promise<{ id?: string }> })
   const detail = idSah ? await getDetailAduan(sesi, idSah) : null;
 
   return (
-    <AdminShell nama={sesi.nama} badge={badge.badge} jumlahNotifikasi={badge.jumlahNotifikasi}>
       <LaporanMasuk
         antrean={antrean}
         fotoAduan={fotoAduan}
         detail={detail}
         opdAktif={opd.filter((o) => o.aktif).map((o) => ({ id: o.id, nama: o.nama, singkatan: o.singkatan }))}
       />
-    </AdminShell>
   );
 }
 

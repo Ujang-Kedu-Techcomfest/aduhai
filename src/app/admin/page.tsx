@@ -5,7 +5,6 @@ import { STATUS_NONAKTIF, listAduan } from "@/server/dal/aduan";
 import { listLaporanMasuk } from "@/server/dal/admin-aduan";
 import { listPerpanjangan } from "@/server/dal/perpanjangan";
 import { listVerifikasiBukti } from "@/server/dal/verifikasi-bukti";
-import { AdminShell } from "@/components/admin/admin-shell";
 import {
   DashboardAdmin,
   type StatistikDashboardAdmin,
@@ -114,24 +113,11 @@ async function IsiDashboard() {
   };
 
   return (
-    <AdminShell
-      nama={sesi.nama}
-      badge={{
-        laporanMasuk: statistik.menungguVerifikasi,
-        verifikasiBukti: statistik.buktiPerluDitinjau,
-      }}
-      jumlahNotifikasi={
-        statistik.menungguVerifikasi +
-        statistik.buktiPerluDitinjau +
-        statistik.perpanjanganMenunggu
-      }
-    >
-      <DashboardAdmin
+          <DashboardAdmin
         namaAdmin={sesi.nama}
         statistik={statistik}
         daftarAduan={semuaAduan}
       />
-    </AdminShell>
   );
 }
 

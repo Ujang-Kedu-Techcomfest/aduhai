@@ -4,34 +4,31 @@ import { connection } from "next/server";
 import { requireRole } from "@/server/auth";
 import { listAduanAdmin, listLaporanAdmin } from "@/server/dal/admin-daftar";
 import { listOpd } from "@/server/dal/opd";
-import { AdminShell } from "@/components/admin/admin-shell";
 import { DaftarAduan } from "@/components/admin/daftar-aduan";
 import { Skeleton } from "@/components/ui";
-import { ambilBadgeAdmin } from "../badge-admin";
 
 export const metadata: Metadata = { title: "Daftar Aduan | ADUHAI" };
 
-async function Isi() {
+async function Isi({ searchParams }: { searchParams: Promise<{ opd?: string }> }) {
   await connection();
   const sesi = await requireRole("admin");
-  const [aduan, laporan, opd, badge] = await Promise.all([
+  const { opd: opdAwal } = await searchParams;
+  const [aduan, laporan, opd] = await Promise.all([
     listAduanAdmin(sesi),
     listLaporanAdmin(sesi),
     listOpd(sesi).catch(() => []),
-    ambilBadgeAdmin(sesi),
   ]);
   return (
-    <AdminShell nama={sesi.nama} badge={badge.badge} jumlahNotifikasi={badge.jumlahNotifikasi}>
-      <DaftarAduan
-        aduan={aduan}
-        laporan={laporan}
-        opd={opd.map((o) => ({ id: o.id, nama: o.nama, singkatan: o.singkatan }))}
-      />
-    </AdminShell>
+    <DaftarAduan
+      aduan={aduan}
+      laporan={laporan}
+      opd={opd.map((o) => ({ id: o.id, nama: o.nama, singkatan: o.singkatan }))}
+      opdAwal={opd.some((o) => o.id === opdAwal) ? opdAwal : ""}
+    />
   );
 }
 
-export default function HalamanDaftarAduan() {
+export default function HalamanDaftarAduan(props: { searchParams: Promise<{ opd?: string }> }) {
   return (
     <Suspense
       fallback={
@@ -41,7 +38,7 @@ export default function HalamanDaftarAduan() {
         </div>
       }
     >
-      <Isi />
+      <Isi searchParams={props.searchParams} />
     </Suspense>
   );
 }
