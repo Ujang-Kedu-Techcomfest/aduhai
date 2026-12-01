@@ -30,6 +30,8 @@ export type TugasAktif = AduanRingkas & {
   targetSelesai: string | null;
   /** Hari sampai target (Asia/Jakarta); negatif = sudah lewat; `null` tanpa target. */
   sisaHari: number | null;
+  /** Koordinat titik aduan (`lat` = y, `lng` = x), untuk peta tugas. */
+  titik: { lat: number; lng: number };
 };
 
 /** Daftar tugas hanya untuk admin (semua OPD) dan operator (OPD sesi, fail-closed). */
@@ -78,22 +80,30 @@ export async function listTugasMasuk(sesi: SesiPengguna): Promise<TugasMasuk[]> 
 /** Aduan OPD sesi yang sudah diterima (dikerjakan sampai selesai), dengan `sisaHari`. */
 export async function listTugasAktif(
   sesi: SesiPengguna,
-  filter: { status?: KelompokTugasAktif } = {},
+  filter: { status?: KelompokTugasAktif; urut?: "target" | "prioritas"; limit?: number; hariIni?: string } = {},
 ): Promise<TugasAktif[]> {
   if (!bolehBaca(sesi)) return [];
   const status = filter.status
     ? KELOMPOK[filter.status]
     : [...KELOMPOK.dikerjakan, ...KELOMPOK.menunggu_cek, ...KELOMPOK.selesai];
   const baris = await db
-    .select({ ...kolom, petugasNama: profil.nama })
+    .select({ ...kolom, petugasNama: profil.nama, lokasi: aduan.lokasi })
     .from(aduan)
     .innerJoin(kategori, eq(kategori.id, aduan.kategoriId))
     .leftJoin(profil, eq(profil.id, aduan.petugasId))
     .where(and(inArray(aduan.status, status), cakupan(sesi)))
-    .orderBy(asc(aduan.targetSelesai), desc(aduan.skorPrioritas))
-    .limit(LIMIT);
+    .orderBy(
+      ...(filter.urut === "prioritas"
+        ? [desc(aduan.skorPrioritas), sql`${aduan.targetSelesai} asc nulls last`, asc(aduan.dibuatPada), asc(aduan.id)]
+        : [asc(aduan.targetSelesai), desc(aduan.skorPrioritas)]),
+    )
+    .limit(Math.min(LIMIT, filter.limit ?? LIMIT));
   // Aturan sama dengan petugas: dibekukan di menunggu cek/tinjau dan tidak berlaku setelah selesai.
-  return baris.map((b) => ({ ...b, sisaHari: hitungSisaHari(b.status, b.targetSelesai) }));
+  return baris.map(({ lokasi, ...b }) => ({
+    ...b,
+    sisaHari: hitungSisaHari(b.status, b.targetSelesai, filter.hariIni),
+    titik: { lat: lokasi.y, lng: lokasi.x },
+  }));
 }
 
 export type PetugasUntukPenugasan = {

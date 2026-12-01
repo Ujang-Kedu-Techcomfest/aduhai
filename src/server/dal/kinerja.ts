@@ -94,6 +94,30 @@ function tanggapanPeriodeSql(r: Rentang): SQL {
   )`;
 }
 
+/**
+ * BUKTI MENANG: satu baris per aduan (bukan `ditolak`) dengan bukti `lolos` TERAKHIR `(diambil_pada, id)`; pemiliknya
+ * (`petugas_id`) dianggap menyelesaikan aduan. Kolom: `aduan_id`, `petugas_id`, `diambil_pada`, `id`.
+ * `kondisi` (opsional, alias `a` = aduan, `b` = bukti) mempersempit kandidat SEBELUM `distinct on`, mis. satu OPD.
+ */
+export function buktiMenangSql(kondisi?: SQL): SQL {
+  return sql`(
+    select distinct on (b.aduan_id) b.aduan_id, b.petugas_id, b.diambil_pada, b.id
+    from bukti b join aduan a on a.id = b.aduan_id
+    where a.status <> 'ditolak' and b.keputusan = 'lolos' ${kondisi ? sql`and ${kondisi}` : sql``}
+    order by b.aduan_id, b.diambil_pada desc, b.id desc
+  )`;
+}
+
+/**
+ * WAKTU PENGERJAAN dalam detik: dari `mulai_dikerjakan_pada` (bila kosong, waktu diterima operator) sampai
+ * `diambil_pada` bukti menang. `null` bila awal tidak diketahui atau setelah bukti diambil (menunggu AI/admin
+ * bukan waktu kerja). Rumus tunggal untuk kinerja per petugas dan riwayat pekerjaan.
+ */
+export function pengerjaanDetikSql(mulai: SQL, diterima: SQL, diambil: SQL): SQL {
+  return sql`(case when coalesce(${mulai}, ${diterima}) <= ${diambil}
+    then extract(epoch from (${diambil} - coalesce(${mulai}, ${diterima}))) end)`;
+}
+
 // ---------------------------------------------------------------------------------------------------------
 // Perhitungan tunggal
 // ---------------------------------------------------------------------------------------------------------
@@ -490,22 +514,14 @@ async function bacaPerPetugas(opdId: string, r: Rentang, petugasId?: string): Pr
     id: string; nama: string; selesai: number; n_kerja: number; detik_kerja: number; lolos: number; diputuskan: number;
     berbintang: number; total: number; ulang: number;
   }>(sql`
-    with pemilik as (
-      select distinct on (b.aduan_id) b.aduan_id, b.petugas_id, b.diambil_pada
-      from bukti b join aduan a on a.id = b.aduan_id
-      where a.opd_id = ${opdId} and a.status <> 'ditolak' and b.keputusan = 'lolos'
-      order by b.aduan_id, b.diambil_pada desc, b.id desc
-    ), s as (
+    with pemilik as (select * from ${buktiMenangSql(sql`a.opd_id = ${opdId}`)} x), s as (
       select x.petugas_id, count(*)::int as n, count(x.detik)::int as n_kerja, sum(x.detik)::float8 as detik
       from (
         select pm.petugas_id,
-               extract(epoch from (pm.diambil_pada - m.mulai)) as detik
+               ${pengerjaanDetikSql(sql`sp.mulai_dikerjakan_pada`, sql`rp.diterima_pada`, sql`pm.diambil_pada`)} as detik
         from ${selesaiPeriodeSql(r)} sp
         join pemilik pm on pm.aduan_id = sp.aduan_id
         left join ${responsSql()} rp on rp.aduan_id = sp.aduan_id
-        left join lateral (
-          select w.mulai from (select coalesce(sp.mulai_dikerjakan_pada, rp.diterima_pada) as mulai) w where w.mulai <= pm.diambil_pada
-        ) m on true
       ) x group by x.petugas_id
     ), bp as (
       select x.petugas_id, ${lolosPertamaSql(sql`x.keputusan`)}
@@ -554,6 +570,19 @@ export async function kinerjaPetugasBulanIni(
   if (!sesi.opdId) return { selesai: 0, persenLolosPertama: null };
   const [k] = await bacaPerPetugas(sesi.opdId, rentangPeriode(1, sekarang), sesi.id);
   return { selesai: k?.selesai ?? 0, persenLolosPertama: k?.lolosPertama ?? null };
+}
+
+export type KinerjaRingkasOpd = { selesai: number; lolosPertama: number | null; kepuasan: number | null; laporanUlang: number };
+
+/**
+ * Bulan berjalan (Jakarta) satu OPD untuk beranda operator, dari perhitungan bersama yang sama dengan papan kinerja
+ * (`bacaKinerjaMentah` + `angka`). Internal DAL (pemanggil menegakkan role). OPD tanpa data: 0 dan `null`.
+ */
+export async function kinerjaOpdBulanIni(opdId: string, sekarang: Date = new Date()): Promise<KinerjaRingkasOpd> {
+  const m = (await bacaKinerjaMentah(1, sekarang)).find((x) => x.id === opdId);
+  if (!m) return { selesai: 0, lolosPertama: null, kepuasan: null, laporanUlang: 0 };
+  const a = angka(m);
+  return { selesai: m.selesai, lolosPertama: a.lolosPertama, kepuasan: a.kepuasan, laporanUlang: a.laporanUlang };
 }
 
 /** OPD yang boleh dilihat: admin wajib menyebut `opdId`; operator/petugas hanya OPD sendiri (fail-closed). */

@@ -55,9 +55,9 @@ const STATUS_BEKU: StatusAduan[] = ["menunggu_cek_bukti", "perlu_tinjau_bukti"];
 const STATUS_MULAI: StatusAduan[] = ["dikerjakan", "foto_ulang", "dibuka_kembali"];
 
 /** Hari sampai target; `null` saat dibekukan (menunggu cek), sudah selesai, atau tanpa target. */
-export function hitungSisaHari(status: StatusAduan, targetSelesai: string | null): number | null {
+export function hitungSisaHari(status: StatusAduan, targetSelesai: string | null, hariIni: string = hariIniJakarta()): number | null {
   if (STATUS_TANPA_SISA.includes(status) || !targetSelesai) return null;
-  return selisihHari(targetSelesai, hariIniJakarta());
+  return selisihHari(targetSelesai, hariIni);
 }
 
 /** Hanya role `petugas`; selain itu `AksesDitolakError`. */

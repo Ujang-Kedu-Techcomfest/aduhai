@@ -32,6 +32,7 @@ Frontend dan backend ADUHAI ada di satu project Next.js, jadi tidak ada REST API
 26. [Petugas — cek awal bukti](#petugas--cek-awal-bukti)
 27. [Petugas — kirim bukti dan keputusan otomatis](#petugas--kirim-bukti-dan-keputusan-otomatis)
 28. [Petugas — laporkan kendala](#petugas--laporkan-kendala)
+28a. [Operator dan petugas: beranda dan riwayat pekerjaan](#operator-dan-petugas-beranda-dan-riwayat-pekerjaan)
 29. [Catatan untuk frontend: sub-rencana 05 (verifikasi dan penilaian)](#catatan-untuk-frontend-sub-rencana-05-verifikasi-dan-penilaian)
 30. [Belum tersedia](#belum-tersedia)
 
@@ -1151,13 +1152,16 @@ Lokasi: DAL di `src/server/dal/opd-tugas.ts`, server action di `src/app/opd/acti
 
 `catatanDisposisi` = catatan riwayat terakhir dengan `ke = didisposisikan` (`null` bila kosong).
 
-`listTugasAktif(sesi, { status? })`: `status` = `"dikerjakan"` (`dikerjakan`, `foto_ulang`, `dibuka_kembali`) | `"menunggu_cek"` (`menunggu_cek_bukti`, `perlu_tinjau_bukti`) | `"selesai"` (`selesai`, `selesai_terverifikasi`); tanpa filter = ketiganya. Urut target selesai terdekat.
+`listTugasAktif(sesi, { status?, urut?, limit?, hariIni? })`: `urut` = `"target"` (bawaan) | `"prioritas"` (skor menurun, lalu target terdekat, target kosong terakhir); `limit` maks 200; `hariIni` (`YYYY-MM-DD`) hanya untuk test/beranda. `status` = `"dikerjakan"` (`dikerjakan`, `foto_ulang`, `dibuka_kembali`) | `"menunggu_cek"` (`menunggu_cek_bukti`, `perlu_tinjau_bukti`) | `"selesai"` (`selesai`, `selesai_terverifikasi`); tanpa filter = ketiganya. Urut target selesai terdekat.
 
 ```json
 { "id": "…", "kode": "ADH-000120", "status": "foto_ulang", "kategoriNama": "Drainase",
   "alamat": null, "skorPrioritas": 55, "opdId": "…", "petugasId": "…", "dibuatPada": "…",
-  "petugasNama": "Slamet Riyadi", "targetSelesai": "2026-11-26", "sisaHari": -3 }
+  "petugasNama": "Slamet Riyadi", "targetSelesai": "2026-11-26", "sisaHari": -3,
+  "titik": { "lat": -7.0123, "lng": 110.4123 } }
 ```
+
+`titik` `{ lat, lng }` = koordinat aduan untuk peta tugas (field baru; field lain tidak berubah).
 
 `sisaHari` = `targetSelesai` dikurangi hari ini (Asia/Jakarta); negatif = lewat target; `null` bila tanpa target atau status dibekukan/selesai (`menunggu_cek_bukti`, `perlu_tinjau_bukti`, `selesai`, `selesai_terverifikasi`; aturan sama dengan `hitungSisaHari` petugas, konstanta `STATUS_TANPA_SISA` di `@/domain/status`).
 
@@ -1879,6 +1883,46 @@ Admin wajib `opdId`; operator/petugas selalu OPD sendiri. OPD lain, tanpa OPD, a
 - `kinerja`: sampai 5 OPD berperingkat teratas dari perhitungan yang sama dengan `getKinerjaSemuaOpd` (`bacaPeringkatOpd`), periode bulan terdekat yang mencakup jendela (<= 31 hari: 1 bulan, <= 93: 3, <= 186: 6, selebihnya dan semua waktu: 12). Tiap item `{ peringkat, opd { id, nama, singkatan }, selesai, ditangani, lolosPertama, responsHari, kepuasan, lewatBatas }`; OPD "Belum cukup data" tidak muncul, daftar bisa kosong.
 - Performa: 4 query (KPI, perlu tindakan, tren, ganda) + kinerja bersama, paralel. Catatan `explain analyze` lokal (tabel kecil): KPI memakai `aduan_dibuat_pada_idx` dan `riwayat_status_ke_dibuat_pada_idx`; `lewatBatas` memindai `aduan` (belum ada indeks `target_selesai`, sama dengan kinerja), perlu indeks parsial bila tabel besar.
 
+## Operator dan petugas: beranda dan riwayat pekerjaan
+
+Lokasi: `src/server/dal/beranda-opd.ts` dan `src/server/dal/riwayat-pekerjaan.ts` (dibaca dari server component, tanpa aksi). Tanggal Asia/Jakarta.
+
+### `getBerandaOperator(sesi, { sekarang? })`
+
+Hanya operator ber-OPD; role lain atau operator tanpa OPD `AksesDitolakError`. Hanya OPD sesi. Bacaan paralel: satu query hitungan teragregasi, `listTugasAktif` (5 teratas), satu query perlu perhatian, kinerja bulan ini.
+
+```json
+{ "tugasMasuk": 2, "dikerjakan": 6, "mendekatiBatas": 2, "menungguHasilCek": 2, "perluTindakLanjut": 1, "lewatBatas": 2,
+  "kerjakanDulu": [ /* TugasAktif (lihat listTugasAktif, termasuk titik) */ ],
+  "perluPerhatian": [ { "aduanId": "…", "kode": "ADH-000120", "kategoriNama": "Drainase", "jenis": "mendekati_batas", "keterangan": "Sisa 1 hari, belum ada foto bukti" } ],
+  "kinerjaBulanIni": { "selesai": 2, "lolosPertama": 50, "kepuasan": 4, "laporanUlang": 1 } }
+```
+
+- `tugasMasuk` = `didisposisikan` (= panjang `listTugasMasuk`). `dikerjakan` = `dikerjakan`+`foto_ulang`+`dibuka_kembali` (= `listTugasAktif({status:"dikerjakan"})`). `menungguHasilCek` = `menunggu_cek_bukti`+`perlu_tinjau_bukti`. `perluTindakLanjut` = `foto_ulang`.
+- `mendekatiBatas` = bagian `dikerjakan` dengan sisa 0..2 hari (`MENDEKATI_BATAS_HARI`). `lewatBatas` = `target_selesai` < hari ini dan status bukan beku/selesai/`ditolak` (aturan sama dengan kinerja OPD; ikut menghitung `didisposisikan` yang lewat target).
+- `kerjakanDulu`: 5 tugas `dikerjakan` urut skor menurun, lalu target terdekat (target kosong terakhir).
+- `perluPerhatian` (maks 50): `mendekati_batas` (sisa terkecil dulu; `keterangan` "Sisa N hari" + ", belum ada foto bukti" bila belum ada bukti) lalu `foto_ulang` (`keterangan` = catatan admin atau "Foto bukti perlu diulang"). Aduan `foto_ulang` yang juga mendekati batas muncul dua kali (seperti beranda petugas).
+- `kinerjaBulanIni`: bulan Jakarta berjalan dari perhitungan bersama dengan papan kinerja (`kinerjaOpdBulanIni`); `lolosPertama` % bulat, `kepuasan` satu desimal, `null` tanpa data; OPD tanpa data `{ 0, null, null, 0 }`.
+
+### `listRiwayatPekerjaan(sesi, { cari?, hasil?, dari?, sampai?, halaman, ukuran })`
+
+Operator: aduan OPD sendiri. Petugas: aduan yang bukti lolos TERAKHIR-nya miliknya (lintas OPD bila aduan dipindah). Role lain atau operator tanpa OPD `AksesDitolakError`. Mengembalikan `{ item, total }`, `total` = jumlah baris dengan filter yang sama (tidak bergantung halaman).
+
+```json
+{ "item": [ { "aduanId": "…", "kode": "ADH-000120", "kategoriNama": "Drainase", "alamat": "Jl. Mawar",
+  "selesaiPada": "2026-11-30T03:00:00.000Z", "pengerjaanHari": 1.5, "hasil": "lolos_setelah_foto_ulang",
+  "tanggapan": { "beres": 1, "belumBeres": 0, "rataBintang": 5 }, "petugasNama": "Slamet", "laporanUlangHari": null } ], "total": 12 }
+```
+
+- Baris: status saat ini `selesai`/`selesai_terverifikasi` dan punya riwayat `selesai`; `ditolak` dan `dibuka_kembali` tidak muncul. Urut `selesaiPada` (riwayat `selesai` terakhir, `selesaiPadaSql`) menurun, lalu id.
+- `pengerjaanHari`: dari `mulai_dikerjakan_pada` (bila kosong, waktu diterima operator) sampai bukti lolos terakhir diambil, satu desimal; `null` bila awal tidak diketahui. Rumus sama dengan `pengerjaanJam/Hari` di kinerja per petugas (`buktiMenangSql`, `pengerjaanDetikSql` di `kinerja.ts`).
+- `hasil` (prioritas): `laporan_ulang` (ada anak bukan `ditolak`) > `lolos_setelah_foto_ulang` (ada bukti `gagal` sebelum bukti lolos terakhir, atau riwayat `ke=foto_ulang`) > `lolos`. Tanpa bukti lolos (data lama): `null`.
+- `laporanUlangHari`: hari utuh dari `selesaiPada` ke anak bukan `ditolak` pertama, `null` bila tidak ada.
+- `petugasNama`: pemilik bukti lolos terakhir untuk operator; `null` untuk petugas. Tanpa identitas pelapor.
+- Filter di SQL: `hasil`; `cari` (kode atau alamat, `ILIKE` dengan `%`, `_`, `\` di-escape, maks 100 karakter; kosong diabaikan); `dari`/`sampai` `YYYY-MM-DD` tanggal Jakarta INKLUSIF pada `selesaiPada`. Tanggal tidak berformat/tidak ada di kalender, `dari > sampai`, atau `hasil` di luar enum melempar `RiwayatFilterTidakSahError`. `halaman` 1..1000, `ukuran` 10/25/50/100 (selain itu 10).
+- `bacaRiwayatPekerjaan(sesi, filter, { limit, offset })` = inti yang sama (limit maks `LIMIT_CSV_RIWAYAT` = 10.000) untuk ekspor CSV Task 8.
+- Performa: dua query paralel (halaman, total) dari CTE yang sama; tanggapan hanya dihitung untuk baris halaman. Belum ada `explain analyze` pada data besar.
+
 ## Catatan untuk frontend: sub-rencana 05 (verifikasi dan penilaian)
 
 - **Tidak ada buka kembali, keberatan warga, maupun banding OPD** (spec §16.1). Status `dibuka_kembali` serta jenis sengketa `keberatan_warga`/`banding_opd` hanya tersisa di enum; jangan membuat tombol atau layar untuk itu. Baris lama `dibuka_kembali` masih bisa diselesaikan petugas lewat kirim bukti.
@@ -1893,5 +1937,5 @@ Fungsi berikut belum dibuat. Kontraknya ditulis di sini saat sub-rencananya dike
 
 | Fitur | Sub-rencana |
 |---|---|
-| Beranda operator, riwayat pekerjaan, unduh CSV | 06 |
+| Unduh CSV riwayat pekerjaan | 06 (Task 8) |
 | Notifikasi realtime, pengaturan admin | 07 |

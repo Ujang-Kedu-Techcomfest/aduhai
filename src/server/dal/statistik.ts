@@ -39,6 +39,17 @@ export function rataSatuDesimal(nilai: number | null): number | null {
 // ---------------------------------------------------------------------------------------------------------
 
 /**
+ * Waktu penerimaan PERTAMA operator atas aduan (skalar, `null` bila belum pernah): riwayat `dari='didisposisikan'`,
+ * `ke='dikerjakan'` dengan `(dibuat_pada, id)` terkecil. Satu-satunya definisi "diterima"; dipakai `responsSql`
+ * dan hitungan waktu pengerjaan.
+ */
+export function penerimaanPertamaSql(aduanIdSql: SQL): SQL {
+  return sql`(select rs.dibuat_pada from riwayat_status rs
+    where rs.aduan_id = ${aduanIdSql} and rs.ke = 'dikerjakan' and rs.dari = 'didisposisikan'
+    order by rs.dibuat_pada asc, rs.id asc limit 1)`;
+}
+
+/**
  * RESPONS: satu baris per aduan (bukan `ditolak`) yang pernah diterima operator.
  * Kolom: `aduan_id`, `opd_id` (OPD aduan saat ini), `diterima_pada` (riwayat penerimaan pertama), `detik`
  * (selisih detik penerimaan dengan riwayat `ke='didisposisikan'` TERAKHIR sebelum/pada penerimaan itu).
@@ -56,11 +67,7 @@ export function responsSql(): SQL {
     select a.id as aduan_id, a.opd_id, t.dibuat_pada as diterima_pada,
            extract(epoch from (t.dibuat_pada - d.dibuat_pada))::float8 as detik
     from aduan a
-    join lateral (
-      select rs.dibuat_pada from riwayat_status rs
-      where rs.aduan_id = a.id and rs.ke = 'dikerjakan' and rs.dari = 'didisposisikan'
-      order by rs.dibuat_pada asc, rs.id asc limit 1
-    ) t on true
+    join lateral (select ${penerimaanPertamaSql(sql`a.id`)} as dibuat_pada) t on t.dibuat_pada is not null
     join lateral (
       select rs.dibuat_pada from riwayat_status rs
       where rs.aduan_id = a.id and rs.ke = 'didisposisikan' and rs.dibuat_pada <= t.dibuat_pada
