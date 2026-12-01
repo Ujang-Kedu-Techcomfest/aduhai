@@ -1,110 +1,69 @@
-import * as React from "react";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
-import { KartuAduan, type KartuAduanProps } from "./kartu-aduan";
+import type { AduanPublik } from "@/server/dal/publik";
+import { EmptyState } from "@/components/ui";
+import { Muncul } from "@/components/gerak";
+import { KartuAduan } from "./kartu-aduan";
 
 export interface DaftarAduanTerbaruProps {
-  daftarAduan?: KartuAduanProps[];
+  aduan: AduanPublik[];
   mode?: "warga" | "publik";
 }
 
-/** Data contoh bawaan persis sesuai spesifikasi desain YAML */
-const CONTOH_ADUAN_TERBARU: KartuAduanProps[] = [
-  {
-    id: "1",
-    kode: "ADH-000001",
-    kategori: "Pohon Tumbang",
-    status: "menunggu_verifikasi",
-    tanggal: "17 Okt 2026, 12.55",
-    deskripsi:
-      "Pohon tumbang di daerah Jl. Kali Pancur Raya No. 19 akibat hujan deras menghalangi jalan.",
-    lokasi: "Jl. Kali Pancur Raya No. 19",
-  },
-  {
-    id: "2",
-    kode: "ADH-000002",
-    kategori: "Jalan Berlubang",
-    status: "didisposisikan",
-    tanggal: "17 Okt 2026, 12.55",
-    deskripsi:
-      "Jalan berlubang parah dan tidak rata daerah kedungmundu, depan UNIMUS sangat membahayakan pengendara.",
-    lokasi: "Jl. Kedungmundu Raya, Tembalang",
-  },
-  {
-    id: "3",
-    kode: "ADH-000003",
-    kategori: "Jalan Berlubang",
-    status: "dikerjakan",
-    tanggal: "17 Okt 2026, 12.55",
-    deskripsi:
-      "Jalan berlubang parah dan tidak rata daerah kedungmundu, depan UNIMUS sedang ditangani petugas.",
-    lokasi: "Jl. Kedungmundu Raya, Tembalang",
-  },
-  {
-    id: "4",
-    kode: "ADH-000004",
-    kategori: "Trotoar Rusak",
-    status: "menunggu_cek_bukti",
-    tanggal: "17 Okt 2026, 12.55",
-    deskripsi:
-      "Trotoar rusak parah dan membahayakan pejalan kaki di depan area pertokoan jalan utama.",
-    lokasi: "Jl. Pandanaran, Semarang Selatan",
-  },
-  {
-    id: "5",
-    kode: "ADH-000005",
-    kategori: "Kerusakan Jalan",
-    status: "selesai",
-    tanggal: "17 Okt 2026, 12.55",
-    deskripsi:
-      "Jalan berlubang parah dan tidak rata daerah kedungmundu telah selesai diperbaiki dan siap dinilai.",
-    lokasi: "Jl. Kedungmundu Raya, Tembalang",
-  },
-];
-
-/**
- * Komponen Seksi "Pengaduan Terbaru":
- * - Background warm cream/peach (#F0E4D7) sesuai desain referensi
- * - Potongan bawah rata (tanpa wave divider) agar ada penegasan beda dengan seksi Cara Kerja
- */
-export function DaftarAduanTerbaru({
-  daftarAduan = CONTOH_ADUAN_TERBARU,
-  mode = "warga",
-}: DaftarAduanTerbaruProps) {
-  const list = daftarAduan.length > 0 ? daftarAduan : CONTOH_ADUAN_TERBARU;
+/** Seksi "Pengaduan Terbaru": grid kartu aduan publik terbaru (data asli). */
+export function DaftarAduanTerbaru({ aduan, mode = "publik" }: DaftarAduanTerbaruProps) {
+  const hrefSemua = mode === "publik" ? "/peta" : "/warga/laporanku";
 
   return (
-    <section className="pt-6 pb-10 bg-[radial-gradient(ellipse_at_center,_#FFFFFF_0%,_#BDD7FF_100%)]">
-
-      <div className="mx-auto w-full max-w-7xl px-4 sm:px-6">
-        {/* Header Seksi */}
-        <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
-          <div className="max-w-xl">
-            <h2 className="text-xl sm:text-2xl lg:text-[26px] font-bold tracking-tight text-[#1E293B] leading-tight">
+    <section className="relative bg-[#EEF4FC] pb-16 pt-4 sm:pb-20">
+      <div className="wadah">
+        <Muncul className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <p className="text-[13px] font-semibold uppercase tracking-[0.08em] text-oranye-strong">
+              Laporan warga
+            </p>
+            <h2 className="mt-1.5 text-[26px] font-bold tracking-tight text-fg sm:text-[32px]">
               Pengaduan Terbaru
             </h2>
-            <p className="mt-0.5 text-xs sm:text-sm font-normal text-[#1E293B]/75">
-              Laporan terkini dari masyarakat sekitar mengenai kondisi fasilitas umum dan progres perbaikannya.
+            <p className="mt-1.5 max-w-xl text-[15px] text-fg-muted-strong">
+              Laporan terkini dari masyarakat sekitar dan progres perbaikannya.
             </p>
           </div>
-
           <Link
-            href={mode === "publik" ? "/peta" : "/warga/laporanku"}
-            className="inline-flex items-center gap-1.5 shrink-0 self-start rounded-md bg-white/10 backdrop-blur-md px-3 py-1.5 text-sm font-medium text-[#0F2C59] whitespace-nowrap transition-colors hover:bg-white/20 sm:mt-1"
+            href={hrefSemua}
+            className="group inline-flex h-10 shrink-0 items-center gap-1.5 self-start rounded-control border border-border-control bg-card px-4 text-[14px] font-semibold text-brand transition-colors hover:bg-subtle sm:self-auto"
           >
-            <span>Lihat Semua Laporan</span>
-            <ArrowRight className="h-3.5 w-3.5 text-[#1E293B]" aria-hidden="true" />
+            Lihat semua laporan
+            <ArrowRight
+              className="h-4 w-4 transition-transform duration-[var(--duration-sedang)] group-hover:translate-x-0.5"
+              strokeWidth={2}
+              aria-hidden="true"
+            />
           </Link>
-        </div>
+        </Muncul>
 
-        {/* List Kartu Aduan */}
-        <div className="mt-4">
-          <div className="flex gap-5 overflow-x-auto pb-4 pt-1 scrollbar-thin scrollbar-thumb-slate-400/40 scrollbar-track-transparent">
-            {list.map((aduan, idx) => (
-              <KartuAduan key={aduan.id ?? idx} {...aduan} />
+        {aduan.length === 0 ? (
+          <EmptyState
+            className="mt-8"
+            judul="Belum ada laporan"
+            deskripsi="Laporan warga yang sudah diverifikasi akan tampil di sini."
+          />
+        ) : (
+          <ul className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {aduan.map((a, i) => (
+              <Muncul as="li" key={a.kode} tunda={Math.min(i, 5) * 0.06}>
+                <KartuAduan
+                  kode={a.kode}
+                  kategori={a.kategoriNama}
+                  status={a.status}
+                  dibuatPada={a.dibuatPada}
+                  alamat={a.alamat}
+                  href={`/peta?q=${encodeURIComponent(a.kode)}`}
+                />
+              </Muncul>
             ))}
-          </div>
-        </div>
+          </ul>
+        )}
       </div>
     </section>
   );

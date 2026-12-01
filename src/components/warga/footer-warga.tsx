@@ -10,7 +10,7 @@ import { MapPin, Phone } from "lucide-react";
 export function FooterWarga() {
   return (
     <footer className="border-t border-[#0F2C59] bg-[#0F2C59] text-[#F8FAFC]">
-      <div className="mx-auto w-full max-w-6xl px-4 py-10 sm:px-6">
+      <div className="wadah py-12">
         <div className="grid grid-cols-1 gap-8 md:grid-cols-3">
           {/* Kolom 1: Profil ADUHAI & Alamat */}
           <div className="space-y-3">

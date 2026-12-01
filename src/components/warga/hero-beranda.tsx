@@ -3,202 +3,187 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Camera, FileText, Search } from "lucide-react";
+import {
+  ArrowRight,
+  Camera,
+  CheckCircle2,
+  Clock,
+  Map,
+  RotateCcw,
+  Search,
+  ShieldCheck,
+} from "lucide-react";
+import { HitungNaik, Muncul } from "@/components/gerak";
 
 export interface HeroBerandaProps {
   mode?: "warga" | "publik";
+  /** Angka ringkasan. Backend statistik publik (sub-rencana 06) belum ada, jadi bawaan = data contoh Figma. */
   statistik?: {
-    terbuktiSelesai?: number | string;
-    lolosCekPertama?: string;
-    rataRataRespons?: string;
-    laporanUlang?: number | string;
+    terbuktiSelesai: number;
+    lolosCekPertama: number;
+    rataRataResponsHari: number;
+    laporanUlang: number;
   };
 }
 
-/**
- * Komponen Hero Beranda (Warga & Publik):
- * - Background Navy (#0F2C59) dengan ombak lengkung berlapis sesuai Figma
- * - Search bar: Lebar penuh sejajar hero card (max-w-6xl), tinggi 48px
- * - Bagian bawah menyatu mulus ke seksi Pengaduan Terbaru
- */
-export function HeroBeranda({
-  mode = "warga",
-  statistik = {
-    terbuktiSelesai: "318",
-    lolosCekPertama: "82%",
-    rataRataRespons: "2,5 hari",
-    laporanUlang: "13",
-  },
-}: HeroBerandaProps) {
-  const router = useRouter();
-  const [kodeCari, setKodeCari] = React.useState("");
+const STATISTIK_CONTOH = {
+  terbuktiSelesai: 318,
+  lolosCekPertama: 82,
+  rataRataResponsHari: 2.5,
+  laporanUlang: 13,
+};
 
-  const handleCari = (e: React.FormEvent) => {
+const TEKS = {
+  publik: {
+    judul: "Pantau Perbaikan Infrastruktur Kota Semarang",
+    deskripsi:
+      "Lihat peta aduan, progres pengerjaan dinas, dan bukti perbaikannya. Masuk untuk mengirim laporan baru atau mendukung aduan warga.",
+    utama: { href: "/masuk", label: "Masuk untuk Melapor" },
+    kedua: { href: "/peta", label: "Lihat Peta Aduan" },
+    cari: "/peta",
+  },
+  warga: {
+    judul: "Lapor Kerusakan dan Pastikan Perbaikannya Tuntas",
+    deskripsi:
+      "Cukup foto kerusakan dengan kamera dan GPS. AI membantu menilai keparahannya, dan Anda yang menilai hasil perbaikannya.",
+    utama: { href: "/warga/lapor", label: "Lapor Kerusakan" },
+    kedua: { href: "/warga/laporanku", label: "Lihat Laporanku" },
+    cari: "/warga/laporanku",
+  },
+} as const;
+
+export function HeroBeranda({ mode = "warga", statistik = STATISTIK_CONTOH }: HeroBerandaProps) {
+  const router = useRouter();
+  const [kode, setKode] = React.useState("");
+  const teks = TEKS[mode];
+
+  function cari(e: React.FormEvent) {
     e.preventDefault();
-    if (kodeCari.trim()) {
-      const target = mode === "publik" ? "/peta" : "/warga/laporanku";
-      router.push(`${target}?q=${encodeURIComponent(kodeCari.trim())}`);
-    }
-  };
+    const q = kode.trim();
+    if (q) router.push(`${teks.cari}?q=${encodeURIComponent(q)}`);
+  }
+
+  const kartuStatistik = [
+    { ikon: CheckCircle2, nilai: statistik.terbuktiSelesai, akhiran: "", label: "Terbukti selesai" },
+    { ikon: ShieldCheck, nilai: statistik.lolosCekPertama, akhiran: "%", label: "Lolos cek pertama" },
+    { ikon: Clock, nilai: statistik.rataRataResponsHari, akhiran: " hari", label: "Rata-rata respons" },
+    { ikon: RotateCcw, nilai: statistik.laporanUlang, akhiran: "", label: "Laporan ulang" },
+  ];
 
   return (
-    <section className="relative bg-[#0F2C59] pt-6 pb-10 overflow-hidden">
-      {/* Background Ombak Lengkung Elegan Sesuai Layer Figma (#1E3F74, #4277C4, #7EA7E6) */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 overflow-hidden select-none"
-      >
+    <section className="relative isolate -mb-px overflow-hidden bg-brand text-fg-inverse">
+      {/* Dekorasi: cahaya lembut, pola titik, dan lengkung bawah menyambung ke seksi berikutnya */}
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10">
+        <div className="absolute -left-40 -top-40 h-[480px] w-[480px] rounded-full bg-[#2F57C2]/40 blur-3xl" />
+        <div className="absolute -right-32 top-24 h-[420px] w-[420px] rounded-full bg-[#4277C4]/35 blur-3xl" />
+        <div className="absolute inset-0 bg-[radial-gradient(rgb(255_255_255/0.09)_1px,transparent_1px)] [background-size:22px_22px] [mask-image:linear-gradient(to_bottom,black,transparent_85%)]" />
         <svg
-          className="absolute inset-0 h-full w-full"
-          viewBox="0 0 1440 520"
-          fill="none"
-          xmlns="http://www.w3.org/2000/svg"
+          className="absolute inset-x-0 -bottom-px h-16 w-full text-[#EEF4FC] sm:h-24"
+          viewBox="0 0 1440 96"
           preserveAspectRatio="none"
+          fill="currentColor"
         >
-          <rect width="1440" height="520" fill="#0F2C59" />
-
-          {/* Ombak Layer 1: Biru Tua (#1E3F74) */}
-          <path
-            d="M-50,150 C240,240 480,90 840,160 C1180,220 1340,110 1500,130 L1500,520 L-50,520 Z"
-            fill="#1E3F74"
-            fillOpacity="0.85"
-          />
-
-          {/* Ombak Layer 2: Biru Sedang (#4277C4) */}
-          <path
-            d="M-50,220 C220,310 520,180 920,250 C1220,310 1380,210 1500,220 L1500,520 L-50,520 Z"
-            fill="#4277C4"
-            fillOpacity="0.7"
-          />
-
-          {/* Ombak Layer 3: Biru Terang (#7EA7E6) */}
-          <path
-            d="M-50,300 C260,380 600,270 980,340 C1240,380 1380,300 1500,310 L1500,520 L-50,520 Z"
-            fill="#7EA7E6"
-            fillOpacity="0.55"
-          />
+          <path d="M0 64C240 96 480 24 760 40C1040 56 1240 88 1440 56V96H0Z" />
         </svg>
-
-        {/* Gradasi lembut menyambung ke Pengaduan Terbaru */}
-        <div className="absolute inset-x-0 bottom-0 h-10 bg-gradient-to-b from-transparent to-[#C8DEF8]/40" />
       </div>
 
-      <div className="relative z-10 mx-auto w-full max-w-7xl px-4 sm:px-6 space-y-4">
-        {/* Search Bar: Lebar penuh, tinggi 48px */}
-        <form
-          onSubmit={handleCari}
-          className="flex h-[48px] w-full items-center rounded-xl border border-white/25 bg-[#F8FAFC] p-1 shadow-lg transition-all focus-within:ring-2 focus-within:ring-white/50"
-        >
-          <div className="flex h-full flex-1 items-center gap-3 px-3 sm:px-4">
-            <Search className="h-4 w-4 text-slate-400 shrink-0" aria-hidden="true" />
-            <input
-              type="text"
-              value={kodeCari}
-              onChange={(e) => setKodeCari(e.target.value)}
-              placeholder="Cari dengan kode laporan (contoh: ADH-000123)"
-              className="w-full bg-transparent text-[13.5px] font-normal text-[#1E293B] placeholder:text-slate-400 focus:outline-none"
-            />
-          </div>
-          <button
-            type="submit"
-            className="flex h-full items-center justify-center rounded-lg bg-[#0F2C59] px-6 sm:px-8 text-[13.5px] font-semibold text-[#F8FAFC] transition-colors hover:bg-[#14386f] focus:outline-none"
-          >
-            Cari
-          </button>
-        </form>
+      <div className="wadah grid items-center gap-10 pb-24 pt-12 sm:pb-32 lg:grid-cols-12 lg:gap-14 lg:pt-16">
+        {/* Kiri: judul, cari, aksi */}
+        <div className="lg:col-span-7">
+          <Muncul>
+            <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-[12px] font-medium text-white/85">
+              <span className="relative flex h-2 w-2">
+                <span className="absolute inline-flex h-full w-full rounded-full bg-[#4ADE80] animate-denyut" />
+                <span className="relative inline-flex h-2 w-2 rounded-full bg-[#4ADE80]" />
+              </span>
+              Transparansi publik · Kota Semarang
+            </span>
+          </Muncul>
 
-        {/* Hero Card Utama */}
-        <div className="rounded-xl bg-[#F8FAFC] p-5 sm:p-7 shadow-xl border border-white/50">
-          <div className="grid grid-cols-1 items-center gap-6 lg:grid-cols-12">
-            {/* Sisi Kiri: Headline, Deskripsi, Tombol Aksi */}
-            <div className="space-y-4 lg:col-span-7">
-              <div className="space-y-2">
-                <h1 className="text-xl sm:text-2xl lg:text-[28px] font-bold tracking-tight text-[#1E293B] leading-tight">
-                  {mode === "publik"
-                    ? "Pantau Perbaikan Infrastruktur Kota Semarang"
-                    : "Lapor Kerusakan dan Pastikan Perbaikannya Tuntas"}
-                </h1>
-                <p className="text-xs sm:text-sm lg:text-[14.5px] leading-relaxed text-[#1E293B]/80 font-normal">
-                  {mode === "publik"
-                    ? "Sebagai pengunjung publik, Anda dapat memantau peta aduan, progres pengerjaan dinas, dan riwayat verifikasi. Untuk mengirim laporan baru atau mendukung aduan warga, silakan masuk terlebih dahulu."
-                    : "Laporkan kerusakan fasilitas umum dengan mudah, hanya dengan foto kamera dan GPS. AI menilai tingkat keparahan, dan Anda yang menilai hasil perbaikannya."}
-                </p>
-              </div>
+          <Muncul tunda={0.05}>
+            <h1 className="mt-5 max-w-2xl text-balance text-[32px] font-bold leading-[1.12] tracking-tight sm:text-[42px] xl:text-[52px]">
+              {teks.judul}
+            </h1>
+          </Muncul>
 
-              {/* Tombol Aksi */}
-              <div className="flex flex-wrap items-center gap-3 pt-1">
-                <Link
-                  href={mode === "publik" ? "/masuk" : "/warga/lapor"}
-                  className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-[#0F2C59] px-4 sm:px-5 text-[13.5px] font-medium text-[#F8FAFC] shadow-xs transition-colors hover:bg-[#14386f]"
-                >
-                  <Camera className="h-4 w-4" aria-hidden="true" />
-                  <span>
-                    {mode === "publik"
-                      ? "Masuk untuk Membuat Laporan"
-                      : "Lapor Kerusakan Sekarang"}
-                  </span>
-                </Link>
+          <Muncul tunda={0.1}>
+            <p className="mt-4 max-w-xl text-pretty text-[15px] leading-relaxed text-white/75 sm:text-[17px]">
+              {teks.deskripsi}
+            </p>
+          </Muncul>
 
-                <Link
-                  href={mode === "publik" ? "/peta" : "/warga/laporanku"}
-                  className="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-[#0F2C59] bg-transparent px-4 sm:px-5 text-[13.5px] font-medium text-[#0F2C59] transition-colors hover:bg-slate-100/70"
-                >
-                  <FileText className="h-4 w-4" aria-hidden="true" />
-                  <span>
-                    {mode === "publik" ? "Lihat Peta Aduan" : "Lihat Laporanku"}
-                  </span>
-                </Link>
-              </div>
+          <Muncul tunda={0.15}>
+            <form
+              onSubmit={cari}
+              role="search"
+              className="mt-7 flex max-w-xl items-center gap-2 rounded-card bg-card p-1.5 shadow-[0_12px_32px_-8px_rgb(0_0_0/0.35)] transition-shadow focus-within:ring-4 focus-within:ring-white/25"
+            >
+              <label htmlFor="cari-kode" className="sr-only">
+                Cari dengan kode laporan
+              </label>
+              <Search className="ml-3 h-5 w-5 shrink-0 text-fg-muted" strokeWidth={2} aria-hidden="true" />
+              <input
+                id="cari-kode"
+                value={kode}
+                onChange={(e) => setKode(e.target.value)}
+                placeholder="Cari kode laporan, mis. ADH-000123"
+                autoComplete="off"
+                className="h-11 min-w-0 flex-1 bg-transparent text-[16px] text-fg placeholder:text-fg-muted focus:outline-none sm:text-[15px]"
+              />
+              <button
+                type="submit"
+                className="h-11 shrink-0 cursor-pointer rounded-control bg-brand px-5 text-[14px] font-semibold text-fg-inverse transition-[background-color,transform] duration-[var(--duration-cepat)] hover:bg-brand-hover active:scale-[0.97]"
+              >
+                Cari
+              </button>
+            </form>
+          </Muncul>
+
+          <Muncul tunda={0.2}>
+            <div className="mt-5 flex flex-wrap gap-3">
+              <Link
+                href={teks.utama.href}
+                className="group inline-flex h-11 items-center gap-2 rounded-control bg-oranye px-5 text-[14px] font-semibold text-white shadow-[0_8px_20px_-6px_rgb(217_72_15/0.6)] transition-[background-color,transform] duration-[var(--duration-cepat)] hover:bg-oranye-strong active:scale-[0.97]"
+              >
+                <Camera className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+                {teks.utama.label}
+                <ArrowRight
+                  className="h-4 w-4 transition-transform duration-[var(--duration-sedang)] group-hover:translate-x-0.5"
+                  strokeWidth={2}
+                  aria-hidden="true"
+                />
+              </Link>
+              <Link
+                href={teks.kedua.href}
+                className="inline-flex h-11 items-center gap-2 rounded-control border border-white/30 px-5 text-[14px] font-semibold text-white transition-colors duration-[var(--duration-cepat)] hover:bg-white/10"
+              >
+                <Map className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+                {teks.kedua.label}
+              </Link>
             </div>
-
-            {/* Sisi Kanan: Ringkasan Data Publik */}
-            <div className="lg:col-span-5">
-              <div className="rounded-lg bg-[#0F2C59] p-4 sm:p-5 text-white shadow-md">
-                <h2 className="text-sm sm:text-base font-semibold tracking-wide text-[#F8FAFC]">
-                  Ringkasan Data Publik
-                </h2>
-
-                <div className="mt-3 grid grid-cols-2 gap-2.5">
-                  <div className="rounded-lg border border-white/15 bg-white/5 p-2.5 text-center transition-colors hover:bg-white/10">
-                    <div className="text-xl sm:text-2xl font-bold tracking-tight text-white">
-                      {statistik.terbuktiSelesai}
-                    </div>
-                    <div className="mt-0.5 text-[11px] font-medium text-slate-300">
-                      Terbukti Selesai
-                    </div>
-                  </div>
-
-                  <div className="rounded-lg border border-white/15 bg-white/5 p-2.5 text-center transition-colors hover:bg-white/10">
-                    <div className="text-xl sm:text-2xl font-bold tracking-tight text-white">
-                      {statistik.lolosCekPertama}
-                    </div>
-                    <div className="mt-0.5 text-[11px] font-medium text-slate-300">
-                      Lolos Cek Pertama
-                    </div>
-                  </div>
-
-                  <div className="rounded-lg border border-white/15 bg-white/5 p-2.5 text-center transition-colors hover:bg-white/10">
-                    <div className="text-xl sm:text-2xl font-bold tracking-tight text-white">
-                      {statistik.rataRataRespons}
-                    </div>
-                    <div className="mt-0.5 text-[11px] font-medium text-slate-300">
-                      Rata-rata Respons
-                    </div>
-                  </div>
-
-                  <div className="rounded-lg border border-white/15 bg-white/5 p-2.5 text-center transition-colors hover:bg-white/10">
-                    <div className="text-xl sm:text-2xl font-bold tracking-tight text-white">
-                      {statistik.laporanUlang}
-                    </div>
-                    <div className="mt-0.5 text-[11px] font-medium text-slate-300">
-                      Laporan Ulang
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
+          </Muncul>
         </div>
+
+        {/* Kanan: ringkasan data publik */}
+        <Muncul tunda={0.15} className="lg:col-span-5">
+          <div className="rounded-large border border-white/15 bg-white/[0.07] p-5 shadow-[0_24px_48px_-16px_rgb(0_0_0/0.45)] backdrop-blur-md sm:p-6">
+            <h2 className="text-[16px] font-semibold">Ringkasan Data Publik</h2>
+            <dl className="mt-5 grid grid-cols-2 gap-3">
+              {kartuStatistik.map(({ ikon: Ikon, nilai, akhiran, label }) => (
+                <div
+                  key={label}
+                  className="flex flex-col rounded-card border border-white/10 bg-white/[0.06] p-4 transition-colors duration-[var(--duration-sedang)] hover:bg-white/[0.1]"
+                >
+                  <Ikon className="h-5 w-5 text-[#93C5FD]" strokeWidth={2} aria-hidden="true" />
+                  <dt className="order-last mt-1.5 text-[12.5px] text-white/70">{label}</dt>
+                  <dd className="mt-3 text-[26px] font-bold leading-none tracking-tight tabular-nums sm:text-[30px]">
+                    <HitungNaik nilai={nilai} akhiran={akhiran} />
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        </Muncul>
       </div>
     </section>
   );

@@ -1,115 +1,121 @@
-import * as React from "react";
 import Link from "next/link";
-import { Map, MapPin } from "lucide-react";
-import { SiluetKota } from "./siluet-kota";
+import { ArrowRight, Map } from "lucide-react";
+import { Muncul } from "@/components/gerak";
 
-/**
- * Komponen Seksi "Transparansi Wilayah":
- * - Background abu-abu muda (#F1F5F9) — berbeda tegas dengan seksi Cara Kerja (putih) dan Footer (navy)
- * - Siluet kota Semarang tertanam di dasar seksi ini sebagai penutup visual sebelum footer
- */
-export function TransparansiWilayah() {
+/** Pin contoh di peta ilustrasi (warna = status, sesuai token status). */
+const PIN = [
+  { x: 48, y: 38, warna: "bg-status-bahaya-fg", label: "Jl. Pandanaran", ket: "7 pelapor" },
+  { x: 27, y: 66, warna: "bg-status-dikerjakan-fg", label: "Simpang Lima", ket: "Dalam pengerjaan" },
+  { x: 76, y: 24, warna: "bg-status-sukses-fg", label: "Tembalang", ket: "Selesai" },
+  { x: 66, y: 72, warna: "bg-accent-gold-strong", label: "Klipang Raya", ket: "11 pelapor" },
+];
+
+const LEGENDA = [
+  { warna: "bg-status-bahaya-fg", label: "Prioritas tinggi" },
+  { warna: "bg-status-dikerjakan-fg", label: "Dalam pengerjaan" },
+  { warna: "bg-status-sukses-fg", label: "Selesai" },
+];
+
+/** Seksi "Transparansi Wilayah": ajakan memantau kondisi sekitar + peta ilustrasi. */
+export function TransparansiWilayah({ mode = "publik" }: { mode?: "warga" | "publik" }) {
   return (
-    <section className="relative pt-2 pb-20 bg-white overflow-hidden">
-      {/* Siluet Landmark Kota Semarang di dasar seksi */}
-      <SiluetKota />
-
-      <div className="mx-auto w-full max-w-7xl px-4 sm:px-6 relative z-10">
-        <div className="rounded-xl border border-slate-200/90 bg-white p-5 sm:p-6 lg:p-7 shadow-xs">
-          <div className="grid grid-cols-1 items-center gap-6 lg:grid-cols-12">
-            {/* Sisi Kiri: Deskripsi & Tombol Peta */}
-            <div className="space-y-3 lg:col-span-6">
-              <div>
-                <span className="text-xl sm:text-2xl font-bold text-[#1E293B] block leading-tight">
-                  Transparansi Wilayah
-                </span>
-              </div>
-
-              <p className="text-xs sm:text-[13.5px] leading-relaxed text-[#1E293B]/75 font-normal">
-                Cari tahu kondisi infrastruktur di wilayah sekitarmu melalui laporan
-                yang masuk dan proses perbaikan yang sedang berjalan. Semua informasi
-                bisa kamu akses melalui menu Laporanku.
+    <section className="bg-page pb-16 sm:pb-20">
+      <div className="wadah">
+        <Muncul>
+          <div className="grid items-center gap-8 overflow-hidden rounded-large border border-border bg-card p-6 shadow-card sm:p-8 lg:grid-cols-2 lg:gap-12 lg:p-10">
+            <div>
+              <p className="text-[13px] font-semibold uppercase tracking-[0.08em] text-oranye-strong">
+                Transparansi wilayah
               </p>
+              <h2 className="mt-1.5 text-[26px] font-bold tracking-tight text-fg sm:text-[32px]">
+                Pantau Kondisi Infrastruktur di Sekitarmu
+              </h2>
+              <p className="mt-3 text-[15px] leading-relaxed text-fg-muted-strong">
+                Cari tahu kondisi infrastruktur di wilayahmu melalui laporan yang masuk dan proses perbaikan
+                yang sedang berjalan.{" "}
+                {mode === "warga" ? (
+                  <>
+                    Laporan milikmu bisa dipantau lewat menu{" "}
+                    <Link
+                      href="/warga/laporanku"
+                      className="font-semibold text-oranye-strong underline-offset-4 hover:underline"
+                    >
+                      Laporanku
+                    </Link>
+                    .
+                  </>
+                ) : (
+                  "Semua aduan tampil di peta beserta statusnya."
+                )}
+              </p>
+              <Link
+                href="/peta"
+                className="group mt-6 inline-flex h-11 items-center gap-2 rounded-control bg-brand px-5 text-[14px] font-semibold text-fg-inverse transition-[background-color,transform] duration-[var(--duration-cepat)] hover:bg-brand-hover active:scale-[0.97]"
+              >
+                <Map className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+                Lihat Peta Infrastruktur
+                <ArrowRight
+                  className="h-4 w-4 transition-transform duration-[var(--duration-sedang)] group-hover:translate-x-0.5"
+                  strokeWidth={2}
+                  aria-hidden="true"
+                />
+              </Link>
+            </div>
 
-              <div className="pt-2">
-                <Link
-                  href="/peta"
-                  className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-[#0F2C59] px-4 text-[13.5px] font-medium text-[#F8FAFC] shadow-xs transition-colors hover:bg-[#14386f]"
+            {/* Peta ilustrasi (bukan peta sungguhan; peta interaktif ada di halaman Peta & Aduan) */}
+            <figure className="relative">
+              <div className="relative aspect-[16/10] w-full overflow-hidden rounded-card border border-border bg-[#EAF0F7]">
+                <svg
+                  aria-hidden="true"
+                  className="absolute inset-0 h-full w-full"
+                  viewBox="0 0 500 312"
+                  preserveAspectRatio="xMidYMid slice"
                 >
-                  <Map className="h-4 w-4" aria-hidden="true" />
-                  <span>Lihat Peta Infrastruktur</span>
-                </Link>
-              </div>
-            </div>
+                  <rect width="500" height="312" fill="#EAF0F7" />
+                  <path d="M0 0H500V40C380 60 300 20 180 34C100 44 40 30 0 38Z" fill="#BFDBFE" />
+                  <path d="M-10 120Q120 175 250 135T520 150" stroke="#93C5FD" strokeWidth="9" fill="none" />
+                  <g stroke="#FFFFFF" strokeLinecap="round">
+                    <path d="M60 -10L230 330" strokeWidth="10" />
+                    <path d="M-10 200L520 92" strokeWidth="10" />
+                    <path d="M330 -10L360 330" strokeWidth="6" />
+                    <path d="M-10 270L520 250" strokeWidth="6" />
+                  </g>
+                  <path d="M150 52Q300 72 420 290" stroke="#FDBA74" strokeWidth="5" fill="none" />
+                  <g fill="#DCE6F2">
+                    <rect x="380" y="150" width="70" height="46" rx="6" />
+                    <rect x="40" y="226" width="80" height="40" rx="6" />
+                    <rect x="250" y="190" width="56" height="38" rx="6" />
+                  </g>
+                </svg>
 
-            {/* Sisi Kanan: Visual Mockup Peta */}
-            <div className="lg:col-span-6">
-              <div className="relative h-48 sm:h-52 w-full overflow-hidden rounded-lg border border-slate-200 bg-[#E2E8F0] shadow-inner">
-                {/* SVG Visual Peta Semarang */}
-                <div className="absolute inset-0 bg-[#e5ebf3]">
-                  <svg
-                    className="h-full w-full"
-                    viewBox="0 0 500 300"
-                    fill="none"
-                    xmlns="http://www.w3.org/2000/svg"
+                {PIN.map((p) => (
+                  <div
+                    key={p.label}
+                    className="absolute -translate-x-1/2 -translate-y-1/2"
+                    style={{ left: `${p.x}%`, top: `${p.y}%` }}
                   >
-                    <path
-                      d="M-20,110 Q120,170 250,130 T520,150"
-                      stroke="#93c5fd"
-                      strokeWidth="10"
-                      fill="none"
-                    />
-                    <path
-                      d="M60,-20 L220,320"
-                      stroke="#cbd5e1"
-                      strokeWidth="7"
-                    />
-                    <path
-                      d="M-20,190 L520,90"
-                      stroke="#cbd5e1"
-                      strokeWidth="7"
-                    />
-                    <path
-                      d="M150,50 Q300,70 420,280"
-                      stroke="#fdba74"
-                      strokeWidth="5"
-                    />
-                  </svg>
-                </div>
-
-                {/* Pin 1: Undip Tembalang */}
-                <div className="absolute top-[40%] left-[48%] flex items-center gap-1 -translate-x-1/2 -translate-y-1/2">
-                  <div className="flex h-6 w-6 items-center justify-center rounded-full bg-red-600 text-white shadow ring-2 ring-red-100">
-                    <MapPin className="h-3 w-3 fill-white" />
+                    <span className="relative flex h-4 w-4">
+                      <span className={`absolute inline-flex h-full w-full rounded-full ${p.warna} animate-denyut`} />
+                      <span className={`relative inline-flex h-4 w-4 rounded-full border-2 border-white ${p.warna} shadow`} />
+                    </span>
+                    <span className="pointer-events-none absolute left-1/2 top-6 hidden -translate-x-1/2 whitespace-nowrap rounded-control bg-card px-2.5 py-1.5 text-[11px] shadow-card ring-1 ring-black/5 sm:block">
+                      <span className="block font-semibold text-fg">{p.label}</span>
+                      <span className="text-fg-muted">{p.ket}</span>
+                    </span>
                   </div>
-                  <span className="rounded bg-white/95 px-1.5 py-0.5 text-[10px] font-bold text-slate-800 shadow-xs">
-                    Undip Tembalang
-                  </span>
-                </div>
-
-                {/* Pin 2: Simpang Lima */}
-                <div className="absolute top-[70%] left-[28%] flex items-center gap-1 -translate-x-1/2 -translate-y-1/2">
-                  <div className="flex h-5 w-5 items-center justify-center rounded-full bg-blue-600 text-white shadow ring-2 ring-blue-100">
-                    <MapPin className="h-2.5 w-2.5 fill-white" />
-                  </div>
-                  <span className="rounded bg-white/90 px-1 py-0.5 text-[9px] font-semibold text-slate-700 shadow-xs">
-                    Simpang Lima
-                  </span>
-                </div>
-
-                {/* Pin 3: RSUP Kariadi */}
-                <div className="absolute top-[26%] left-[78%] flex items-center gap-1 -translate-x-1/2 -translate-y-1/2">
-                  <div className="flex h-5 w-5 items-center justify-center rounded-full bg-emerald-600 text-white shadow ring-2 ring-emerald-100">
-                    <MapPin className="h-2.5 w-2.5 fill-white" />
-                  </div>
-                  <span className="rounded bg-white/90 px-1 py-0.5 text-[9px] font-semibold text-slate-700 shadow-xs">
-                    RSUP Kariadi
-                  </span>
-                </div>
+                ))}
               </div>
-            </div>
+              <figcaption className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5 text-[12px] text-fg-muted-strong">
+                {LEGENDA.map((l) => (
+                  <span key={l.label} className="inline-flex items-center gap-1.5">
+                    <span className={`h-2.5 w-2.5 rounded-full ${l.warna}`} aria-hidden="true" />
+                    {l.label}
+                  </span>
+                ))}
+              </figcaption>
+            </figure>
           </div>
-        </div>
+        </Muncul>
       </div>
     </section>
   );

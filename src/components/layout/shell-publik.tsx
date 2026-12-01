@@ -16,7 +16,7 @@ function isAktif(pathname: string, href: string, berandaHref: string): boolean {
 function FooterAduhai() {
   return (
     <footer className="bg-brand text-fg-inverse">
-      <div className="mx-auto grid max-w-7xl gap-8 px-4 py-10 text-[13px] sm:grid-cols-2 sm:px-6 lg:grid-cols-12">
+      <div className="wadah grid gap-8 py-12 text-[13px] sm:grid-cols-2 lg:grid-cols-12">
         <div className="space-y-2 lg:col-span-5">
           <p className="text-[18px] font-bold tracking-tight">ADUHAI</p>
           <p className="text-[12px] font-medium text-white/75">
@@ -90,7 +90,7 @@ function NavbarPublikWarga({
 
   return (
     <header className="sticky top-0 z-30 border-b border-border bg-card">
-      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6">
+      <div className="wadah flex h-16 items-center justify-between gap-4">
         <div className="flex items-center gap-6">
           <Link
             href={berandaHref}

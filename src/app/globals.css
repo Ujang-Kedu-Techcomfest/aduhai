@@ -101,6 +101,11 @@
   --color-opd-bpbd-from: #fb7185;
   --color-opd-bpbd-to: #be123c;
 
+  /* Aksen oranye Warga & Publik (polish 28 Nov) */
+  --color-oranye: #d9480f;
+  --color-oranye-strong: #b23c0a;
+  --color-oranye-soft: #fff1e8;
+
   /* Radius (DESIGN.md §2.3) */
   --radius-control: 8px;
   --radius-card: 12px;
@@ -116,6 +121,34 @@
   --duration-cepat: 150ms;
   --duration-sedang: 220ms;
   --duration-lambat: 300ms;
+}
+
+/* Wadah konten halaman: selebar 1440px, padding mengikuti layar (RESPONSIF.md). */
+@layer components {
+  .wadah {
+    margin-inline: auto;
+    width: 100%;
+    max-width: 1440px;
+    padding-inline: 1.25rem;
+  }
+  @media (min-width: 40rem) {
+    .wadah { padding-inline: 2rem; }
+  }
+  @media (min-width: 64rem) {
+    .wadah { padding-inline: 3rem; }
+  }
+  @media (min-width: 80rem) {
+    .wadah { padding-inline: 4rem; }
+  }
+}
+
+@keyframes aduhai-denyut {
+  0% { transform: scale(1); opacity: 0.55; }
+  100% { transform: scale(2.6); opacity: 0; }
+}
+
+.animate-denyut {
+  animation: aduhai-denyut 1.8s var(--ease-out) infinite;
 }
 
 @keyframes aduhai-shake {
