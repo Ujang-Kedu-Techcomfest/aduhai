@@ -1,10 +1,10 @@
 import { describe, it, expect, vi } from "vitest";
-import { ambilStatistikPengunjung, batasWaktuPengunjung } from "./pengunjung";
+import { ambilStatistikPengunjung, batasWaktuPengunjung, detikSampaiTengahMalamJakarta } from "./pengunjung";
 
 const TOKEN = "vcp_RAHASIA_TOKEN_123";
 const env = { token: TOKEN, projectId: "prj_abc", teamId: "team_xyz" };
-// 2026-12-01 03:30 UTC = 10:30 WIB
-const now = new Date("2026-12-01T03:30:00Z");
+// 2026-12-15 03:30 UTC = 10:30 WIB (pertengahan bulan: since hari, bulan, tahun semuanya berbeda)
+const now = new Date("2026-12-15T03:30:00Z");
 
 function respons(pageviews: number, status = 200) {
   return new Response(JSON.stringify({ data: { pageviews, visitors: 1 }, query: { since: "x", until: "y" }, version: 1 }), { status });
@@ -13,7 +13,7 @@ function respons(pageviews: number, status = 200) {
 describe("batasWaktuPengunjung (Asia/Jakarta)", () => {
   it("awal hari, bulan, tahun Jakarta sebagai milidetik UTC", () => {
     const b = batasWaktuPengunjung(now);
-    expect(new Date(b.hariIni).toISOString()).toBe("2026-11-30T17:00:00.000Z");
+    expect(new Date(b.hariIni).toISOString()).toBe("2026-12-14T17:00:00.000Z");
     expect(new Date(b.bulanIni).toISOString()).toBe("2026-11-30T17:00:00.000Z");
     expect(new Date(b.tahunIni).toISOString()).toBe("2025-12-31T17:00:00.000Z");
     expect(b.sampai).toBe(now.getTime());
@@ -25,7 +25,25 @@ describe("batasWaktuPengunjung (Asia/Jakarta)", () => {
   });
 });
 
+describe("detikSampaiTengahMalamJakarta", () => {
+  it("10:30 WIB -> 13,5 jam; tepat tengah malam -> 24 jam", () => {
+    expect(detikSampaiTengahMalamJakarta(now)).toBe(13.5 * 3600);
+    expect(detikSampaiTengahMalamJakarta(new Date("2026-12-14T17:00:00Z"))).toBe(86400);
+  });
+});
+
 describe("ambilStatistikPengunjung", () => {
+  it("permintaan yang masih berjalan dibatalkan setelah satu gagal", async () => {
+    const sinyal: AbortSignal[] = [];
+    let n = 0;
+    const f = vi.fn((_u: RequestInfo | URL, init?: RequestInit) => {
+      sinyal.push(init!.signal!);
+      if (++n === 1) return Promise.resolve(respons(0, 500));
+      return new Promise<Response>(() => {}); // menggantung
+    });
+    expect(await ambilStatistikPengunjung({ env, fetch: f as unknown as typeof fetch, warn: vi.fn(), now })).toBeNull();
+    expect(sinyal.every((s) => s.aborted)).toBe(true);
+  });
   it("env kosong -> null, satu warn, tanpa fetch", async () => {
     const f = vi.fn();
     const warn = vi.fn();
@@ -47,12 +65,14 @@ describe("ambilStatistikPengunjung", () => {
       headers.push(new Headers(init?.headers).get("authorization"));
       if (!u.searchParams.has("since")) return respons(4000);
       const since = Number(u.searchParams.get("since"));
-      if (since === Date.parse("2026-11-30T17:00:00Z")) return respons(10); // hari = bulan: bedakan lewat urutan di bawah
+      if (since === Date.parse("2026-12-14T17:00:00Z")) return respons(10);
+      if (since === Date.parse("2026-11-30T17:00:00Z")) return respons(100);
       return respons(1000);
     });
     const hasil = await ambilStatistikPengunjung({ env, fetch: f as unknown as typeof fetch, warn: vi.fn(), now });
     expect(f).toHaveBeenCalledTimes(4);
     expect(hasil).not.toBeNull();
+    expect(hasil).toEqual({ hariIni: 10, bulanIni: 100, tahunIni: 1000, total: 4000 });
     expect(hasil!.total).toBe(4000);
     expect(hasil!.tahunIni).toBe(1000);
     for (const u of urls) {
@@ -79,7 +99,9 @@ describe("ambilStatistikPengunjung", () => {
     });
     await ambilStatistikPengunjung({ env, fetch: f as unknown as typeof fetch, warn: vi.fn(), now });
     expect(Object.keys(since).sort()).toEqual(
-      [String(Date.parse("2025-12-31T17:00:00Z")), String(Date.parse("2026-11-30T17:00:00Z"))].sort(),
+      [Date.parse("2025-12-31T17:00:00Z"), Date.parse("2026-11-30T17:00:00Z"), Date.parse("2026-12-14T17:00:00Z")]
+        .map(String)
+        .sort(),
     );
     expect(Object.values(since).every((v) => v === now.getTime())).toBe(true);
   });

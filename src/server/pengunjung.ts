@@ -47,6 +47,8 @@ export function batasWaktuPengunjung(sekarang: Date) {
 class GagalAnalitik extends Error {}
 
 /** Inti tanpa cache. Selalu menyelesaikan; mengembalikan `null` untuk setiap kegagalan. */
+let sudahWarnEnv = false;
+
 export async function ambilStatistikPengunjung(deps: DepsPengunjung = {}): Promise<StatistikPengunjung | null> {
   const warn = deps.warn ?? ((m: string) => console.warn(m));
   const env = deps.env ?? {
@@ -55,7 +57,11 @@ export async function ambilStatistikPengunjung(deps: DepsPengunjung = {}): Promi
     teamId: serverEnv.VERCEL_TEAM_ID,
   };
   if (!env.token || !env.projectId) {
-    warn("[pengunjung] VERCEL_ANALYTICS_TOKEN/VERCEL_PROJECT_ID belum diisi; statistik pengunjung dimatikan");
+    // Env kosong tidak berubah selama proses hidup: cukup satu peringatan per proses (bukan per refresh cache).
+    if (deps.warn || !sudahWarnEnv) {
+      sudahWarnEnv = true;
+      warn("[pengunjung] VERCEL_ANALYTICS_TOKEN/VERCEL_PROJECT_ID belum diisi; statistik pengunjung dimatikan");
+    }
     return null;
   }
   const { token, projectId, teamId } = env;
@@ -73,7 +79,7 @@ export async function ambilStatistikPengunjung(deps: DepsPengunjung = {}): Promi
       u.searchParams.set("since", String(since));
       u.searchParams.set("until", String(b.sampai));
     }
-    const res = await f(u, { headers: { authorization: `Bearer ${token}` }, signal: ac.signal, cache: "no-store" });
+    const res = await f(u, { headers: { authorization: `Bearer ${token}` }, signal: ac.signal });
     if (!res.ok) throw new GagalAnalitik(`status ${res.status}`);
     let json: unknown;
     try {
@@ -101,20 +107,36 @@ export async function ambilStatistikPengunjung(deps: DepsPengunjung = {}): Promi
     return null;
   } finally {
     clearTimeout(timer);
+    ac.abort(); // hentikan permintaan yang masih berjalan setelah satu gagal
   }
 }
 
+/** Detik sampai tengah malam Jakarta berikutnya (angka `hariIni`/`bulanIni`/`tahunIni` berganti di sana). */
+export function detikSampaiTengahMalamJakarta(sekarang: Date): number {
+  const b = batasWaktuPengunjung(sekarang);
+  return Math.ceil((b.hariIni + 86_400_000 - sekarang.getTime()) / 1000);
+}
+
 /**
- * Versi ber-cache (tanpa argumen, jadi kunci cache tetap satu). Sukses: `cacheLife("hours")` (1 jam).
- * `null` (env kosong/gagal) hanya hidup sebentar (`seconds`) supaya pulih cepat; galat tidak pernah di-cache
- * karena `ambilStatistikPengunjung` tidak melempar.
+ * Versi ber-cache (tanpa argumen, jadi kunci cache tetap satu; membaca jam di luar cache akan membuat build gagal
+ * di halaman statis, jadi "hari ini" tidak bisa jadi bagian kunci). Sebagai gantinya umur cache dipotong
+ * sampai tengah malam Jakarta berikutnya. Profil dibuat prerenderable (expire >= 5 menit, revalidate > 0,
+ * stale >= 30 detik; di bawah itu menjadi lubang dinamis dan hasil build bergantung env):
+ * - sukses: revalidate = min(1 jam, sisa detik hari ini, minimal 60), expire 1 hari. Setelah tengah malam
+ *   permintaan pertama bisa masih melihat angka kemarin sekali (stale-while-revalidate) lalu segar.
+ * - `null` (env kosong/gagal): { stale 60, revalidate 60, expire 300 } agar pulih cepat.
+ * Galat tidak pernah di-cache karena `ambilStatistikPengunjung` tidak melempar.
  */
 async function getStatistikPengunjungCache(): Promise<StatistikPengunjung | null> {
   "use cache";
   cacheTag("pengunjung");
   const hasil = await ambilStatistikPengunjung();
-  if (hasil) cacheLife("hours");
-  else cacheLife("seconds");
+  if (hasil) {
+    const sisa = detikSampaiTengahMalamJakarta(new Date());
+    cacheLife({ stale: 300, revalidate: Math.min(3600, Math.max(60, sisa)), expire: 86400 });
+  } else {
+    cacheLife({ stale: 60, revalidate: 60, expire: 300 });
+  }
   return hasil;
 }
 
