@@ -206,6 +206,8 @@ export const aduan = pgTable(
     index("aduan_opd_id_idx").on(t.opdId),
     index("aduan_petugas_id_idx").on(t.petugasId),
     index("aduan_aduan_asal_id_idx").on(t.aduanAsalId),
+    // Jendela waktu statistik/titik rawan (12 bulan) dan periode bulanan kinerja OPD.
+    index("aduan_dibuat_pada_idx").on(t.dibuatPada),
     check("aduan_keparahan_1_5", sql`${t.keparahan} between 1 and 5`),
     check("aduan_skor_0_100", sql`${t.skorPrioritas} between 0 and 100`),
     check("aduan_jenis_ulang_asal", sql`(${t.jenisUlang} is null) = (${t.aduanAsalId} is null)`),
@@ -394,7 +396,11 @@ export const riwayatStatus = pgTable(
     catatan: text("catatan"),
     dibuatPada: waktu("dibuat_pada"),
   },
-  (t) => [index("riwayat_status_aduan_id_idx").on(t.aduanId)],
+  (t) => [
+    index("riwayat_status_aduan_id_idx").on(t.aduanId),
+    // Statistik publik dan kinerja OPD: peristiwa tertentu (`selesai`, `dikerjakan`) dalam periode.
+    index("riwayat_status_ke_dibuat_pada_idx").on(t.ke, t.dibuatPada),
+  ],
 ).enableRLS();
 
 export const notifikasi = pgTable(

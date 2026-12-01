@@ -830,7 +830,7 @@ Dipakai dengan `useActionState`. Pemanggilan tanpa `useActionState` cukup mengir
 | `{ ok: false, pesan: "Lokasi Anda terlalu jauh dari aduan ini." }` | Titik di luar radius duplikat dari aduan |
 | `{ ok: false, pesan: "Anda sudah melaporkan aduan ini." }` | Warga sudah punya laporan pada aduan itu |
 
-Error tak terduga (misalnya database mati) dilempar sebagai exception setelah foto dihapus. Setelah sukses yang membuat atau mengubah aduan, action memanggil `revalidateTag("aduan-publik", "max")`.
+Error tak terduga (misalnya database mati) dilempar sebagai exception setelah foto dihapus. Setelah setiap laporan sukses (aduan baru, dukungan, atau masih menunggu AI; semuanya mengubah total laporan statistik), action memanggil `revalidateTag("aduan-publik", "max")`.
 
 - **Contoh:**
 
@@ -875,7 +875,7 @@ Catatan: input file tidak bisa diisi ulang setelah action selesai; simpan `File`
 |---|---|
 | `503` | `CRON_SECRET` tidak diset atau kosong |
 | `401` | Header tidak ada atau salah |
-| `200` | JSON `{ tanggapan, laporan, bukti }` (bentuk di atas). Memicu `revalidateTag("aduan-publik", "max")` per tahap bila `tanggapan.ditutup > 0`, `laporan.jadiAduan > 0`, atau `bukti.diproses > 0` |
+| `200` | JSON `{ tanggapan, laporan, bukti }` (bentuk di atas). Memicu `revalidateTag("aduan-publik", "max")` per tahap bila `tanggapan.ditutup > 0`, `laporan.jadiAduan > 0` atau `laporan.ditolak > 0`, atau `bukti.diproses > 0` |
 | `500` | Salah satu tahap melempar error; tahap itu `null` di JSON (`tanggapan`, `laporan`, atau `bukti`), tahap lain tetap dijalankan dan hasilnya dikembalikan |
 
 Cara memicu: lihat [panduan-setup.md](panduan-setup.md#memicu-cron-proses-ai).
@@ -1725,6 +1725,34 @@ const h = await tindaklanjutiKendalaAksi({ kendalaId });
 // { ok: true } | { ok: false, pesan: "Kendala ini sudah ditindaklanjuti." }
 ```
 
+## Statistik publik, titik rawan, dan peringkat wilayah
+
+Status: **Tersedia** (`@/server/dal/statistik`, **server-only**, tanpa sesi: publik, tanpa login). Hitung langsung dengan satu query teragregasi per fungsi, lalu di-cache Next (`"use cache"`, tag `aduan-publik`, `cacheLife("minutes")`). Setiap fungsi punya varian `...TanpaCache` untuk test. Keluaran tidak pernah memuat id/nama/kontak pelapor, petugas, atau admin. Database kosong tidak menimbulkan pembagian nol: hitungan 0, persen dan rata-rata `null`, daftar `[]`.
+
+### `getStatistikPublik()`
+`{ totalLaporan, totalAduan, selesai, terverifikasi, persenTerverifikasi, laporanDigabung, responsJam, titikRawan }`
+- `totalAduan`: aduan bukan `ditolak`. `selesai`: `selesai` + `selesai_terverifikasi`. `terverifikasi`: `selesai_terverifikasi`.
+- `persenTerverifikasi` (bilangan bulat atau `null`): aduan `selesai_terverifikasi` yang pernah selesai / aduan bukan `ditolak` yang pernah selesai ("pernah selesai" = punya riwayat `ke='selesai'`). `null` bila belum ada yang pernah selesai.
+- `totalLaporan`: laporan bukan `ditolak` dan tidak menempel pada aduan `ditolak` (termasuk yang masih `menunggu_ai`). `laporanDigabung`: laporan `digabung` (dukungan "Saya juga mengalami" atau hasil gabung admin) pada aduan bukan `ditolak`.
+- `responsJam` (satu desimal atau `null`): rata-rata waktu dari disposisi sampai diterima operator, definisi di bawah. Seluruh waktu, bukan periode.
+- `titikRawan`: jumlah klaster `listTitikRawan` (sumber SQL yang sama).
+
+### `listTitikRawan({ limit? })`
+`{ kategoriNama, kecamatanNama, pusat: { lat, lng }, jumlahAduan, jumlahUlang, aduanTerakhirPada }[]`. Aduan bukan `ditolak`, 12 bulan terakhir, dikelompokkan per kategori dengan `ST_ClusterDBSCAN` pada EPSG:32749 (meter), eps 50 m, minimal 3 aduan; titik noise tidak tampil. `pusat` = centroid anggota (kembali ke 4326). `kecamatanNama` = kecamatan non-null terbanyak (`null` bila tidak ada). `jumlahUlang` = anggota laporan ulang (`aduan_asal_id`). Urut: `jumlahAduan` terbanyak, lalu terbaru. `limit` bawaan 50, rentang 1..10.000. Catatan: EPSG:32749 adalah UTM zona 49S (meridian 111 BT); jarak makin menyimpang di timur Indonesia (sekitar 1% pada 9 derajat dari meridian), cukup untuk radius 50 m.
+
+### `listPeringkatWilayah({ limit? })`
+`{ kecamatanNama, kategoriNama, jumlah, aktif }[]`: per kecamatan, aduan bukan `ditolak` 12 bulan terakhir (`jumlah`), kategori terbanyak (`kategoriNama`), dan yang belum `selesai`/`selesai_terverifikasi` (`aktif`). Terbanyak dulu. Aduan tanpa kecamatan tidak ikut.
+
+### Potongan SQL bersama (dipakai kinerja OPD, dashboard, riwayat)
+Diekspor dari `statistik.ts`; tiap fungsi mengembalikan subquery bertanda kurung untuk dipakai sebagai tabel turunan (``sql`select ... from ${responsSql()} r` ``).
+- `responsSql()`: kolom `aduan_id, opd_id, diterima_pada, detik`. Satu baris per aduan bukan `ditolak`. Penerimaan = riwayat `dari='didisposisikan'`, `ke='dikerjakan'`; hanya yang pertama (`dibuat_pada, id`) dihitung. `detik` = selisihnya dengan riwayat `ke='didisposisikan'` terakhir sebelum/pada penerimaan itu. Aduan yang dikembalikan lalu didisposisikan ulang hanya menghitung pasangan yang mengarah ke penerimaan pertama; baris historis `menunggu_cek_bukti -> dikerjakan` bukan penerimaan. `opd_id` adalah OPD aduan saat ini. Per OPD dan bulan Jakarta: `group by r.opd_id, date_trunc('month', r.diterima_pada at time zone 'Asia/Jakarta')`.
+- `buktiPertamaSql()`: kolom `aduan_id, opd_id, petugas_id, diambil_pada, keputusan`. Satu baris per aduan bukan `ditolak` yang punya bukti: bukti dengan `(diambil_pada, id)` terkecil. Lolos pertama: `keputusan = 'lolos'`; penyebut: `keputusan is not null`. Bukti yang disahkan admin tersimpan `lolos`, jadi dihitung lolos.
+- `klasterRawanSql()`: klaster titik rawan (sumber `titikRawan` dan `listTitikRawan`).
+- Helper murni: `persenBulat(pembilang, penyebut)` dan `rataSatuDesimal(x)` (tanpa data `null`).
+
+### Revalidasi `aduan-publik`
+Setiap action/cron yang mengubah data tampil memanggil `revalidateTag("aduan-publik", "max")`: aksi admin (disposisi, tolak, koreksi, gabung, keputusan verifikasi bukti), aksi operator (terima, kembalikan, ganti petugas), kirim bukti petugas, `kirimLaporan` (setiap laporan sukses, termasuk yang menunggu AI dan dukungan), penilaian warga (setiap penilaian sukses: bintang, jumlah laporan, dan status tampil), serta cron (`tanggapan.ditutup`, `laporan.jadiAduan` atau `laporan.ditolak`, `bukti.diproses`). Tanpa revalidasi karena tidak tampil publik: mulai kerjakan, cek awal bukti, kendala, perpanjangan, kelola OPD/petugas.
+
 ## Catatan untuk frontend: sub-rencana 05 (verifikasi dan penilaian)
 
 - **Tidak ada buka kembali, keberatan warga, maupun banding OPD** (spec §16.1). Status `dibuka_kembali` serta jenis sengketa `keberatan_warga`/`banding_opd` hanya tersisa di enum; jangan membuat tombol atau layar untuk itu. Baris lama `dibuka_kembali` masih bisa diselesaikan petugas lewat kirim bukti.
@@ -1739,5 +1767,5 @@ Fungsi berikut belum dibuat. Kontraknya ditulis di sini saat sub-rencananya dike
 
 | Fitur | Sub-rencana |
 |---|---|
-| Peta publik, detail publik, statistik, titik rawan, papan transparansi, kinerja OPD | 06 |
+| Peta publik, detail publik, papan transparansi, kinerja OPD (statistik dan titik rawan sudah tersedia, lihat di atas) | 06 |
 | Notifikasi realtime, pengaturan admin | 07 |

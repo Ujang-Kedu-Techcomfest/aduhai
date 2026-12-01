@@ -323,7 +323,7 @@ describe("beres", () => {
     expect(await prosesTanggapan(dua, beres(a, { bintang: 4 }), d)).toEqual({ ok: true, status: "selesai", laporanUlang: null });
     expect((await ambil(a)).status).toBe("selesai");
     expect(await riwayatDari(a)).toHaveLength(1);
-    expect(d.dataPublikBerubah).not.toHaveBeenCalled();
+    expect(d.dataPublikBerubah).toHaveBeenCalledTimes(1);
   });
 
   it("warga dengan baris pendukung dan utama dianggap utama", async () => {
@@ -338,7 +338,7 @@ describe("beres", () => {
     const d = deps();
     expect(await prosesTanggapan(utama, beres(a), d)).toEqual({ ok: true, status: "selesai_terverifikasi", laporanUlang: null });
     expect(await riwayatDari(a)).toHaveLength(1);
-    expect(d.dataPublikBerubah).not.toHaveBeenCalled();
+    expect(d.dataPublikBerubah).toHaveBeenCalledTimes(1);
   });
 
   it("utama beres setelah ada belum beres: status tetap selesai", async () => {
@@ -406,7 +406,7 @@ describe("belum beres", () => {
     expect((await tanggapanDari(a)).find((t) => t.wargaId === tiga.id)!.laporanId).toBe(l.id);
     expect((await ambil(anak.id)).skorPrioritas).toBeGreaterThan(anak.skorPrioritas);
     expect(await riwayatDari(anak.id)).toHaveLength(1);
-    expect(d.dataPublikBerubah).not.toHaveBeenCalled();
+    expect(d.dataPublikBerubah).toHaveBeenCalledTimes(1);
   });
 
   it.each(["didisposisikan", "dikerjakan", "menunggu_cek_bukti", "perlu_tinjau_bukti", "foto_ulang", "dibuka_kembali"] as const)(
@@ -763,7 +763,7 @@ describe("kirimTanggapanAksi", () => {
     expect((await tanggapanDari(a))[0].bintang).toBeNull();
   });
 
-  it("revalidasi hanya saat status berubah atau aduan baru dibuat; form belum_beres dengan field kosong diterima", async () => {
+  it("revalidasi pada setiap penilaian sukses (bintang, jumlah laporan, status tampil publik); form belum_beres dengan field kosong diterima", async () => {
     const a = await buatLengkap();
     m.sesi = dua;
     const r = await kirimTanggapanAksi(fd({ aduanId: a, nilai: "belum_beres", alasan: ALASAN, bintang: "", komentar: "", foto: fotoFile() }));
@@ -773,8 +773,9 @@ describe("kirimTanggapanAksi", () => {
     expect(m.revalidateTag).toHaveBeenCalledTimes(1);
     m.sesi = tiga;
     expect(await kirimTanggapanAksi(fd({ aduanId: a, nilai: "belum_beres", alasan: ALASAN }))).toMatchObject({ ok: true, laporanUlang: { baru: false } });
+    expect(m.revalidateTag).toHaveBeenCalledTimes(2);
     m.sesi = utama;
     expect(await kirimTanggapanAksi(fd({ aduanId: a, nilai: "beres" }))).toMatchObject({ ok: true, status: "selesai" });
-    expect(m.revalidateTag).toHaveBeenCalledTimes(1);
+    expect(m.revalidateTag).toHaveBeenCalledTimes(3);
   });
 });

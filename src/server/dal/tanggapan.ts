@@ -351,6 +351,7 @@ async function laporUlangTx(
 }
 
 export type HasilCatatTanggapan =
+  /** `dataPublikBerubah` selalu `true` pada sukses: bintang, jumlah laporan/pendukung, dan status ikut tampil di data publik. */
   | { ok: true; status: StatusAduan; laporanUlang: LaporanUlang | null; dataPublikBerubah: boolean }
   | { ok: false; pesan: string };
 
@@ -394,7 +395,7 @@ export async function catatTanggapan(sesi: SesiPengguna, input: InputTanggapan):
           fotoPath,
           laporanId: u.laporanId,
         });
-        return { ok: true, status: hak.status, laporanUlang: u.laporanUlang, dataPublikBerubah: u.laporanUlang.baru };
+        return { ok: true, status: hak.status, laporanUlang: u.laporanUlang, dataPublikBerubah: true };
       }
 
       await tx.insert(tanggapan).values({
@@ -414,7 +415,7 @@ export async function catatTanggapan(sesi: SesiPengguna, input: InputTanggapan):
         tutup = !b;
       }
       if (tutup) await ubahStatusAduanTx(tx, "sistem", asal.id, "selesai_terverifikasi", CATATAN_BERES_PELAPOR);
-      return { ok: true, status: tutup ? "selesai_terverifikasi" : hak.status, laporanUlang: null, dataPublikBerubah: tutup };
+      return { ok: true, status: tutup ? "selesai_terverifikasi" : hak.status, laporanUlang: null, dataPublikBerubah: true };
     });
   } catch (e) {
     // Jaring pengaman: di bawah kunci aduan, penilaian ganda normalnya sudah tertangkap `cekHakMenilai`.

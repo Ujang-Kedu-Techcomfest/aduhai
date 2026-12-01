@@ -76,6 +76,7 @@ export async function kirimLaporan(
     },
     { analisis: analisisFotoLaporan, simpanFoto: simpanFotoLaporan, hapusFoto: hapusFotoLaporan },
   );
-  if (hasil.ok && hasil.aduanKode) revalidateTag("aduan-publik", "max");
+  // Setiap laporan sukses mengubah total laporan statistik publik (juga yang masih menunggu AI), selain dukungan/aduan baru.
+  if (hasil.ok) revalidateTag("aduan-publik", "max");
   return hasil;
 }

@@ -1,0 +1,2 @@
+CREATE INDEX "aduan_dibuat_pada_idx" ON "aduan" USING btree ("dibuat_pada");--> statement-breakpoint
+CREATE INDEX "riwayat_status_ke_dibuat_pada_idx" ON "riwayat_status" USING btree ("ke","dibuat_pada");
