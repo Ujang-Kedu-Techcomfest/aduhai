@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
 import {
   Bell,
   ExternalLink,
@@ -11,16 +11,13 @@ import {
   Menu,
   PanelLeftClose,
   PanelLeftOpen,
+  ShieldCheck,
   X,
 } from "lucide-react";
 import { LencanaOpd, useToast } from "@/components/ui";
 import { cn } from "@/lib/cn";
 import { MenuProfil } from "./menu-profil";
-import {
-  BOTTOM_NAV_PETUGAS,
-  type GrupNavigasi,
-  type ItemNavigasi,
-} from "./navigasi-role";
+import { BOTTOM_NAV_PETUGAS, type GrupNavigasi, type ItemNavigasi } from "./navigasi-role";
 
 export type TemaSidebar = "terang" | "gelap";
 
@@ -39,11 +36,41 @@ export interface ShellPanelProps {
   children: React.ReactNode;
 }
 
+/** Ukuran sesuai DESIGN.md §2.3: sidebar 248 / 72 px, topbar 64 px. */
+const LEBAR_SIDEBAR = 248;
+const LEBAR_RINGKAS = 72;
+const GERAK = { duration: 0.28, ease: [0.22, 1, 0.36, 1] as const };
+
 function isItemAktif(pathname: string, href: string, berandaHref: string): boolean {
-  if (href === berandaHref) {
-    return pathname === berandaHref;
-  }
+  if (href === berandaHref) return pathname === berandaHref;
   return pathname === href || pathname.startsWith(`${href}/`);
+}
+
+/** Logo: lencana OPD (operator/petugas) atau perisai ADUHAI (admin). */
+function Logo({ singkatanOpd, gelap }: { singkatanOpd?: string | null; gelap: boolean }) {
+  if (singkatanOpd) return <LencanaOpd singkatan={singkatanOpd} ukuran="lg" onDark={gelap} />;
+  return (
+    <span
+      className={cn(
+        "flex h-10 w-10 shrink-0 items-center justify-center rounded-control",
+        gelap ? "bg-white text-brand" : "bg-brand text-fg-inverse",
+      )}
+    >
+      <ShieldCheck className="h-[22px] w-[22px]" strokeWidth={2} aria-hidden="true" />
+    </span>
+  );
+}
+
+/** Tooltip nama menu di mode Ringkas (DESIGN.md §3). Tampil saat hover & fokus keyboard. */
+function Tooltip({ teks }: { teks: string }) {
+  return (
+    <span
+      role="tooltip"
+      className="pointer-events-none absolute left-full top-1/2 z-50 ml-3 -translate-y-1/2 translate-x-[-4px] whitespace-nowrap rounded-control bg-fg px-2.5 py-1.5 text-[12.5px] font-medium text-fg-inverse opacity-0 shadow-card transition-[opacity,translate] duration-[var(--duration-cepat)] group-hover:translate-x-0 group-hover:opacity-100 group-focus-visible:translate-x-0 group-focus-visible:opacity-100"
+    >
+      {teks}
+    </span>
+  );
 }
 
 function IsiSidebar({
@@ -53,6 +80,7 @@ function IsiSidebar({
   pathname,
   ringkas,
   singkatanOpd,
+  idIndikator,
   onToggleRingkas,
   onPilihItem,
   onKlikBantuan,
@@ -63,6 +91,8 @@ function IsiSidebar({
   pathname: string;
   ringkas: boolean;
   singkatanOpd?: string | null;
+  /** layoutId penanda aktif; dibedakan antara sidebar desktop dan drawer. */
+  idIndikator: string;
   onToggleRingkas?: () => void;
   onPilihItem?: () => void;
   onKlikBantuan?: () => void;
@@ -72,137 +102,99 @@ function IsiSidebar({
   return (
     <div
       className={cn(
-        "flex h-full flex-col gap-[3px] py-5",
-        ringkas ? "px-2.5" : "px-3.5",
+        "flex h-full flex-col",
         gelap
           ? "bg-gradient-to-b from-sidebar-dark-from to-sidebar-dark-to text-sidebar-dark-text"
-          : "border-r border-border bg-card text-fg lg:border-r-0",
+          : "bg-card text-fg",
       )}
     >
-      {/* Header brand */}
-      {ringkas ? (
-        <div className="flex h-[74px] shrink-0 flex-col items-center gap-2.5 pb-2.5">
-          <Link
-            href={berandaHref}
-            onClick={onPilihItem}
-            aria-label="Beranda ADUHAI"
-            className="inline-flex items-center justify-center"
-          >
-            {singkatanOpd ? (
-              <LencanaOpd singkatan={singkatanOpd} ukuran="sm" onDark={gelap} />
-            ) : (
-              <span
-                aria-hidden="true"
-                className={cn(
-                  "block h-7 w-7 shrink-0 rounded-[7px]",
-                  gelap ? "bg-white/15" : "bg-brand",
-                )}
-              />
-            )}
-          </Link>
-          {onToggleRingkas && (
-            <button
-              type="button"
-              onClick={onToggleRingkas}
-              aria-label="Lebarkan sidebar"
-              title="Lebarkan sidebar"
-              className={cn(
-                "hidden cursor-pointer items-center justify-center rounded-[7px] p-1 transition-colors lg:inline-flex",
-                gelap
-                  ? "text-sidebar-dark-icon hover:bg-white/10 hover:text-fg-inverse"
-                  : "text-fg-muted hover:bg-subtle hover:text-fg",
-              )}
-            >
-              <PanelLeftOpen className="h-[17px] w-[17px]" strokeWidth={2} aria-hidden="true" />
-            </button>
-          )}
-        </div>
-      ) : (
-        <div className="flex shrink-0 items-center gap-2 pb-4">
-          <Link
-            href={berandaHref}
-            onClick={onPilihItem}
-            className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden"
-            aria-label="Beranda ADUHAI"
-          >
-            {singkatanOpd ? (
-              <LencanaOpd singkatan={singkatanOpd} ukuran="sm" onDark={gelap} />
-            ) : (
-              <span
-                aria-hidden="true"
-                className={cn(
-                  "block h-7 w-7 shrink-0 rounded-[7px]",
-                  gelap ? "bg-white/15" : "bg-brand",
-                )}
-              />
-            )}
-            <div className="min-w-0 flex-1 leading-[normal]">
-              <p
-                className={cn(
-                  "truncate text-[15.5px] font-bold leading-[19px]",
-                  gelap ? "text-fg-inverse" : "text-brand",
-                )}
+      {/* Brand: setinggi topbar (64px) agar garis bawahnya segaris */}
+      <div
+        className={cn(
+          "flex h-16 shrink-0 items-center gap-3 border-b",
+          gelap ? "border-white/10" : "border-border",
+          ringkas ? "justify-center px-3" : "px-4",
+        )}
+      >
+        <Link
+          href={berandaHref}
+          onClick={onPilihItem}
+          aria-label="Beranda ADUHAI"
+          className="flex min-w-0 flex-1 items-center gap-3 rounded-control"
+        >
+          <Logo singkatanOpd={singkatanOpd} gelap={gelap} />
+          <AnimatePresence initial={false}>
+            {!ringkas && (
+              <motion.span
+                initial={{ opacity: 0, x: -6 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={{ opacity: 0, x: -6 }}
+                transition={{ duration: 0.18 }}
+                className="min-w-0 leading-tight"
               >
-                ADUHAI
-              </p>
-              <p
-                className={cn(
-                  "truncate text-[10px] font-normal leading-[12.5px]",
-                  gelap ? "text-sidebar-dark-icon" : "text-fg-muted",
-                )}
-              >
-                {singkatanOpd ? `Portal ${singkatanOpd}` : "Kota Semarang"}
-              </p>
-            </div>
-          </Link>
+                <span className={cn("block truncate text-[17px] font-bold tracking-tight", gelap ? "text-fg-inverse" : "text-brand")}>
+                  ADUHAI
+                </span>
+                <span className={cn("block truncate text-[12px]", gelap ? "text-sidebar-dark-icon" : "text-fg-muted")}>
+                  {singkatanOpd ? `Portal ${singkatanOpd}` : "Kota Semarang"}
+                </span>
+              </motion.span>
+            )}
+          </AnimatePresence>
+        </Link>
+        {onToggleRingkas && !ringkas && (
+          <button
+            type="button"
+            onClick={onToggleRingkas}
+            aria-label="Ciutkan sidebar"
+            className={cn(
+              "hidden h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-control transition-colors lg:inline-flex",
+              gelap ? "text-sidebar-dark-icon hover:bg-white/10 hover:text-fg-inverse" : "text-fg-muted hover:bg-subtle hover:text-fg",
+            )}
+          >
+            <PanelLeftClose className="h-[18px] w-[18px]" strokeWidth={2} aria-hidden="true" />
+          </button>
+        )}
+      </div>
 
-          {onToggleRingkas && (
-            <button
-              type="button"
-              onClick={onToggleRingkas}
-              aria-label="Ciutkan sidebar"
-              title="Ciutkan sidebar"
-              className={cn(
-                "hidden shrink-0 cursor-pointer items-center justify-center rounded-[7px] p-1 transition-colors lg:inline-flex",
-                gelap
-                  ? "text-sidebar-dark-icon hover:bg-white/10 hover:text-fg-inverse"
-                  : "text-fg-muted hover:bg-subtle hover:text-fg",
-              )}
-            >
-              <PanelLeftClose className="h-[17px] w-[17px]" strokeWidth={2} aria-hidden="true" />
-            </button>
-          )}
-        </div>
-      )}
+      <nav
+        aria-label="Menu utama"
+        className={cn("flex-1 px-3 py-3", ringkas ? "overflow-visible" : "overflow-y-auto overflow-x-hidden")}
+      >
+        {onToggleRingkas && ringkas && (
+          <button
+            type="button"
+            onClick={onToggleRingkas}
+            aria-label="Lebarkan sidebar"
+            className={cn(
+              "group relative mb-2 hidden h-10 w-full cursor-pointer items-center justify-center rounded-control transition-colors lg:flex",
+              gelap ? "text-sidebar-dark-icon hover:bg-white/10 hover:text-fg-inverse" : "text-fg-muted hover:bg-subtle hover:text-fg",
+            )}
+          >
+            <PanelLeftOpen className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
+            <Tooltip teks="Lebarkan sidebar" />
+          </button>
+        )}
 
-      {/* Daftar grup menu */}
-      <nav aria-label="Menu utama" className="flex flex-1 flex-col gap-[3px] overflow-y-auto">
-        {grupMenu.map((grup) => (
-          <div key={grup.judul} className="flex flex-col gap-[3px]">
+        {grupMenu.map((grup, gi) => (
+          <div key={grup.judul} className={cn(gi > 0 && "mt-4")}>
             {ringkas ? (
-              <div className="flex items-center justify-center py-1.5">
-                <span
-                  aria-hidden="true"
-                  className={cn(
-                    "h-px w-7",
-                    gelap ? "bg-white/15" : "bg-border",
-                  )}
-                />
-              </div>
+              gi > 0 && <span aria-hidden="true" className={cn("mx-auto mb-3 block h-px w-8", gelap ? "bg-white/15" : "bg-border")} />
             ) : (
               <p
                 className={cn(
-                  "pt-3 pb-1 pl-2.5 text-[10px] font-semibold uppercase leading-[12px] tracking-[0.55px]",
-                  gelap ? "text-sidebar-dark-icon/80" : "text-fg-muted",
+                  "px-3 pb-2 pt-1 text-[11px] font-semibold uppercase tracking-[0.06em]",
+                  gelap ? "text-sidebar-dark-icon" : "text-fg-muted",
                 )}
               >
                 {grup.judul}
               </p>
             )}
-            <ul className="flex flex-col gap-[3px]">
+            <ul className="flex flex-col gap-1">
               {grup.items.map((item) => {
                 const aktif = isItemAktif(pathname, item.href, berandaHref);
                 const Ikon = item.ikon;
+                const adaBadge = typeof item.badge === "number" && item.badge > 0;
                 return (
                   <li key={item.id}>
                     <Link
@@ -210,69 +202,63 @@ function IsiSidebar({
                       onClick={onPilihItem}
                       aria-label={ringkas ? item.label : undefined}
                       aria-current={aktif ? "page" : undefined}
-                      title={ringkas ? item.label : undefined}
                       className={cn(
-                        "relative flex min-h-11 items-center gap-2.5 rounded-[7px] px-2.5 py-2 text-[13px] leading-[16px] transition-colors duration-[var(--duration-cepat)] lg:min-h-0",
-                        ringkas && "justify-center px-2",
+                        "group relative flex h-11 items-center gap-3 rounded-control text-[14px] transition-colors duration-[var(--duration-cepat)] lg:h-10",
+                        ringkas ? "justify-center" : "px-3",
                         aktif
                           ? gelap
-                            ? "bg-card font-semibold text-brand"
-                            : "bg-brand font-semibold text-fg-inverse"
+                            ? "font-semibold text-brand"
+                            : "font-semibold text-fg-inverse"
                           : gelap
-                            ? "font-medium text-sidebar-dark-text hover:bg-white/10"
-                            : "font-medium text-fg hover:bg-subtle",
+                            ? "font-medium text-sidebar-dark-text hover:bg-white/10 hover:text-fg-inverse"
+                            : "font-medium text-fg-muted-strong hover:bg-subtle hover:text-fg",
                       )}
                     >
+                      {/* Penanda aktif meluncur antar-menu saat berpindah halaman */}
+                      {aktif && (
+                        <motion.span
+                          layoutId={idIndikator}
+                          transition={GERAK}
+                          aria-hidden="true"
+                          className={cn("absolute inset-0 rounded-control", gelap ? "bg-card" : "bg-brand")}
+                        />
+                      )}
                       <Ikon
                         className={cn(
-                          "h-[17px] w-[17px] shrink-0",
+                          "relative h-5 w-5 shrink-0 transition-[color,transform] duration-[var(--duration-cepat)]",
+                          !aktif && "group-hover:scale-110",
                           aktif
                             ? gelap
                               ? "text-brand"
                               : "text-fg-inverse"
                             : gelap
-                              ? "text-sidebar-dark-icon"
-                              : "text-fg-muted",
+                              ? "text-sidebar-dark-icon group-hover:text-fg-inverse"
+                              : "text-fg-muted group-hover:text-brand",
                         )}
                         strokeWidth={2}
                         aria-hidden="true"
                       />
-                      {!ringkas && (
-                        <>
-                          <span className="flex-1 truncate">{item.label}</span>
-                          {typeof item.badge === "number" && item.badge > 0 && (
-                            <span
-                              className={cn(
-                                "inline-flex h-[20px] min-w-[21px] items-center justify-center rounded-full border px-1.5 text-[11px] font-semibold leading-none tabular-nums",
-                                aktif
-                                  ? gelap
-                                    ? "border-transparent bg-brand text-fg-inverse"
-                                    : "border-transparent bg-card text-brand"
-                                  : gelap
-                                    ? "border-badge-champagne-bg bg-badge-champagne-bg text-badge-champagne-fg"
-                                    : "border-attention-border bg-attention-bg text-attention-fg",
-                              )}
-                            >
-                              {item.badge}
-                            </span>
+                      {!ringkas && <span className="relative flex-1 truncate">{item.label}</span>}
+                      {adaBadge && (
+                        <span
+                          className={cn(
+                            "inline-flex items-center justify-center rounded-full font-semibold tabular-nums",
+                            ringkas
+                              ? "absolute right-1 top-0.5 h-[18px] min-w-[18px] px-1 text-[10.5px] ring-2 ring-card"
+                              : "relative h-[22px] min-w-[22px] px-1.5 text-[12px]",
+                            aktif
+                              ? gelap
+                                ? "bg-brand text-fg-inverse"
+                                : "bg-card text-brand"
+                              : gelap
+                                ? "bg-badge-champagne-bg text-badge-champagne-fg"
+                                : "bg-attention-bg text-attention-fg ring-1 ring-inset ring-attention-border",
                           )}
-                        </>
+                        >
+                          {item.badge}
+                        </span>
                       )}
-                      {ringkas &&
-                        typeof item.badge === "number" &&
-                        item.badge > 0 && (
-                          <span
-                            aria-hidden="true"
-                            className={cn(
-                              "absolute left-[22px] -top-0.5 inline-flex items-center justify-center rounded-full border px-1 py-px text-[10px] font-semibold leading-none tabular-nums",
-                              gelap
-                                ? "border-badge-champagne-bg bg-badge-champagne-bg text-badge-champagne-fg"
-                                : "border-attention-border bg-attention-bg text-attention-fg",
-                            )}
-                          >
-                            {item.badge}
-                          </span>
-                        )}
+                      {ringkas && <Tooltip teks={adaBadge ? `${item.label} (${item.badge})` : item.label} />}
                     </Link>
                   </li>
                 );
@@ -282,23 +268,20 @@ function IsiSidebar({
         ))}
       </nav>
 
-      {/* Footer Bantuan & Panduan */}
-      <div className="mt-auto">
+      <div className={cn("shrink-0 border-t p-3", gelap ? "border-white/10" : "border-border")}>
         <button
           type="button"
           onClick={onKlikBantuan}
           aria-label={ringkas ? "Bantuan & Panduan" : undefined}
-          title={ringkas ? "Bantuan & Panduan" : undefined}
           className={cn(
-            "flex min-h-11 w-full cursor-pointer items-center gap-2.5 rounded-[7px] px-2.5 py-2 text-[13px] font-medium leading-[16px] transition-colors lg:min-h-0",
-            ringkas && "justify-center px-2",
-            gelap
-              ? "text-sidebar-dark-icon hover:bg-white/10 hover:text-fg-inverse"
-              : "text-fg-muted hover:bg-subtle hover:text-fg",
+            "group relative flex h-11 w-full cursor-pointer items-center gap-3 rounded-control text-[14px] font-medium transition-colors lg:h-10",
+            ringkas ? "justify-center" : "px-3",
+            gelap ? "text-sidebar-dark-icon hover:bg-white/10 hover:text-fg-inverse" : "text-fg-muted-strong hover:bg-subtle hover:text-fg",
           )}
         >
-          <HelpCircle className="h-[17px] w-[17px] shrink-0" strokeWidth={2} aria-hidden="true" />
+          <HelpCircle className="h-5 w-5 shrink-0 transition-transform duration-[var(--duration-cepat)] group-hover:rotate-12" strokeWidth={2} aria-hidden="true" />
           {!ringkas && <span className="truncate">Bantuan &amp; Panduan</span>}
+          {ringkas && <Tooltip teks="Bantuan & Panduan" />}
         </button>
       </div>
     </div>
@@ -306,10 +289,10 @@ function IsiSidebar({
 }
 
 /**
- * Shell utama untuk Admin Kota, Operator OPD, dan Petugas Lapangan (RESPONSIF.md):
- * - >= lg (1024px): sidebar Lebar (248px) / Ringkas (72px)
- * - < lg: drawer slide dari kiri dengan Esc, backdrop, dan manajemen fokus
- * - Petugas HP (< md): bottom nav fixed dengan env(safe-area-inset-bottom)
+ * Shell utama Admin Kota, Operator OPD, dan Petugas Lapangan (RESPONSIF.md):
+ * - >= lg: sidebar Lebar 248px / Ringkas 72px (dianimasikan), topbar 64px sticky
+ * - < lg: drawer dari kiri (Esc, latar, fokus)
+ * - Petugas HP (< md): bottom nav fixed dengan safe-area
  */
 export function ShellPanel({
   tema,
@@ -326,7 +309,6 @@ export function ShellPanel({
   children,
 }: ShellPanelProps) {
   const pathname = usePathname();
-  const kurangiGerak = useReducedMotion();
   const { tampilkanToast } = useToast();
   const [ringkas, setRingkas] = React.useState(false);
   const [drawerTerbuka, setDrawerTerbuka] = React.useState(false);
@@ -346,11 +328,7 @@ export function ShellPanel({
     const prevFocus = document.activeElement as HTMLElement | null;
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-
-    const timer = window.setTimeout(() => {
-      drawerRef.current?.focus();
-    }, 10);
-
+    const timer = window.setTimeout(() => drawerRef.current?.focus(), 10);
     function handleKeyDown(e: KeyboardEvent) {
       if (e.key === "Escape") setDrawerTerbuka(false);
     }
@@ -363,19 +341,19 @@ export function ShellPanel({
     };
   }, [drawerTerbuka]);
 
+  const kontrolTopbar =
+    "inline-flex h-10 cursor-pointer items-center justify-center rounded-control border border-border bg-card text-fg transition-[background-color,border-color,transform] duration-[var(--duration-cepat)] hover:border-border-control hover:bg-subtle active:scale-[0.96]";
+
   return (
     <div className="flex min-h-screen bg-page">
-      {/* Sidebar Desktop >= lg */}
-      <aside
-        className={cn(
-          "hidden shrink-0 transition-[width] duration-[var(--duration-sedang)] ease-[var(--ease-in-out)] lg:block",
-          tema === "gelap"
-            ? "bg-sidebar-dark-to"
-            : "border-r border-border bg-card",
-          ringkas ? "lg:w-[62px]" : "lg:w-[212px]",
-        )}
+      {/* Sidebar desktop >= lg */}
+      <motion.aside
+        initial={false}
+        animate={{ width: ringkas ? LEBAR_RINGKAS : LEBAR_SIDEBAR }}
+        transition={GERAK}
+        className={cn("relative z-40 hidden shrink-0 border-r lg:block", tema === "gelap" ? "border-transparent bg-sidebar-dark-to" : "border-border bg-card")}
       >
-        <div className="lg:sticky lg:top-0 lg:h-dvh">
+        <div className="sticky top-0 h-dvh">
           <IsiSidebar
             tema={tema}
             grupMenu={grupMenu}
@@ -383,47 +361,41 @@ export function ShellPanel({
             pathname={pathname}
             ringkas={ringkas}
             singkatanOpd={singkatanOpd}
+            idIndikator="indikator-menu-desktop"
             onToggleRingkas={() => setRingkas((v) => !v)}
             onKlikBantuan={bukaPanduan}
           />
         </div>
-      </aside>
+      </motion.aside>
 
-      {/* Drawer Mobile & Tablet (< lg) */}
+      {/* Drawer HP & tablet (< lg) */}
       <AnimatePresence>
         {drawerTerbuka && (
-          <div
-            className="fixed inset-0 z-50 flex lg:hidden"
-            role="dialog"
-            aria-modal="true"
-            aria-label="Menu navigasi"
-          >
+          <div className="fixed inset-0 z-50 flex lg:hidden" role="dialog" aria-modal="true" aria-label="Menu navigasi">
             <motion.div
               aria-hidden="true"
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              transition={{ duration: kurangiGerak ? 0 : 0.2 }}
+              transition={{ duration: 0.2 }}
               onClick={() => setDrawerTerbuka(false)}
-              className="fixed inset-0 bg-black/45"
+              className="fixed inset-0 bg-fg/45 backdrop-blur-[2px]"
             />
             <motion.div
               ref={drawerRef}
               tabIndex={-1}
-              initial={kurangiGerak ? { x: 0 } : { x: -264 }}
+              initial={{ x: -LEBAR_SIDEBAR - 16 }}
               animate={{ x: 0 }}
-              exit={kurangiGerak ? { opacity: 0 } : { x: -264 }}
-              transition={{
-                duration: kurangiGerak ? 0 : 0.26,
-                ease: [0.22, 1, 0.36, 1],
-              }}
-              className="relative z-10 h-full w-[264px] outline-none"
+              exit={{ x: -LEBAR_SIDEBAR - 16 }}
+              transition={GERAK}
+              style={{ width: LEBAR_SIDEBAR + 16 }}
+              className="relative z-10 h-full shadow-[8px_0_32px_-12px_rgb(0_0_0/0.35)] outline-none"
             >
               <button
                 type="button"
                 onClick={() => setDrawerTerbuka(false)}
                 aria-label="Tutup menu"
-                className="absolute right-3 top-3 z-20 inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-control bg-card/95 text-fg shadow-sm"
+                className="absolute right-3 top-3 z-20 inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-control text-fg-muted transition-colors hover:bg-subtle hover:text-fg"
               >
                 <X className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
               </button>
@@ -434,6 +406,7 @@ export function ShellPanel({
                 pathname={pathname}
                 ringkas={false}
                 singkatanOpd={singkatanOpd}
+                idIndikator="indikator-menu-drawer"
                 onPilihItem={() => setDrawerTerbuka(false)}
                 onKlikBantuan={bukaPanduan}
               />
@@ -442,108 +415,86 @@ export function ShellPanel({
         )}
       </AnimatePresence>
 
-      {/* Kolom Utama */}
+      {/* Kolom utama */}
       <div className="flex min-w-0 flex-1 flex-col">
-        {/* Topbar Sticky 54px di desktop */}
-        <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between gap-2.5 border-b border-border bg-card px-4 py-2 md:h-[54px] md:px-6 lg:px-7">
-          <div className="flex items-center gap-2.5">
+        <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between gap-3 border-b border-border bg-card/95 px-4 backdrop-blur-sm md:px-6 lg:px-8">
+          <div className="flex items-center gap-2">
             {!tampilkanBottomNavHp && (
               <button
                 type="button"
                 onClick={() => setDrawerTerbuka(true)}
                 aria-label="Buka menu navigasi"
-                className="inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-[8px] text-fg hover:bg-subtle lg:hidden"
+                className="inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-control text-fg transition-colors hover:bg-subtle lg:hidden"
               >
                 <Menu className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
               </button>
             )}
             {tampilkanBottomNavHp && (
-              <Link
-                href={berandaHref}
-                className="flex items-center gap-2 lg:hidden"
-              >
-                {singkatanOpd ? (
-                  <LencanaOpd singkatan={singkatanOpd} ukuran="sm" />
-                ) : (
-                  <span aria-hidden="true" className="block h-7 w-7 rounded-[7px] bg-brand" />
-                )}
-                <span className="text-[15px] font-bold leading-[normal] text-brand">
-                  ADUHAI
-                </span>
+              <Link href={berandaHref} className="flex items-center gap-2.5 lg:hidden">
+                <Logo singkatanOpd={singkatanOpd} gelap={false} />
+                <span className="text-[16px] font-bold text-brand">ADUHAI</span>
               </Link>
             )}
           </div>
 
-          <div className="flex items-center gap-2.5">
-            <Link
-              href={hrefNotifikasi}
-              aria-label={
-                jumlahNotifikasi > 0
-                  ? `Notifikasi (${jumlahNotifikasi} belum dibaca)`
-                  : "Notifikasi"
-              }
-              className="relative inline-flex h-11 w-11 items-center justify-center rounded-[7px] border border-border bg-card text-fg transition-colors hover:bg-subtle md:h-[36px] md:w-[36px]"
-            >
-              <Bell className="h-[17px] w-[17px] text-fg" strokeWidth={2} aria-hidden="true" />
-              {jumlahNotifikasi > 0 && (
-                <span
-                  aria-hidden="true"
-                  className="absolute right-[8px] top-[7px] h-[7px] w-[7px] rounded-full bg-[#CA8A04]"
-                />
-              )}
-            </Link>
-
+          <div className="flex items-center gap-2 sm:gap-3">
             {tampilkanPapanPublik && (
               <Link
                 href="/"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="hidden h-[34px] items-center justify-center gap-1.5 rounded-[7px] border border-border bg-card px-3.5 text-[12.5px] font-medium leading-[normal] text-fg transition-colors hover:bg-subtle sm:inline-flex"
+                className={cn(kontrolTopbar, "group hidden gap-2 px-4 text-[13.5px] font-medium sm:inline-flex")}
               >
-                <ExternalLink className="h-3.5 w-3.5 shrink-0 text-fg" strokeWidth={2} aria-hidden="true" />
-                <span>Lihat Papan Publik</span>
+                <ExternalLink
+                  className="h-4 w-4 shrink-0 text-fg-muted transition-[color,transform] duration-[var(--duration-cepat)] group-hover:-translate-y-px group-hover:translate-x-px group-hover:text-brand"
+                  strokeWidth={2}
+                  aria-hidden="true"
+                />
+                Lihat Papan Publik
               </Link>
             )}
 
-            <MenuProfil
-              nama={namaPengguna}
-              subjudul={subjudulPengguna}
-              hrefProfil={hrefProfil}
-              singkatanOpd={singkatanOpd}
-            />
+            <Link
+              href={hrefNotifikasi}
+              aria-label={jumlahNotifikasi > 0 ? `Notifikasi (${jumlahNotifikasi} belum dibaca)` : "Notifikasi"}
+              className={cn(kontrolTopbar, "group relative w-11 sm:w-10")}
+            >
+              <Bell className="h-5 w-5 origin-top group-hover:animate-[aduhai-lonceng_520ms_var(--ease-out)]" strokeWidth={2} aria-hidden="true" />
+              {jumlahNotifikasi > 0 && (
+                <span aria-hidden="true" className="absolute right-2 top-2 flex h-2 w-2">
+                  <span className="absolute inline-flex h-full w-full rounded-full bg-accent-gold animate-denyut" />
+                  <span className="relative inline-flex h-2 w-2 rounded-full bg-accent-gold ring-2 ring-card" />
+                </span>
+              )}
+            </Link>
+
+            <span aria-hidden="true" className="mx-1 hidden h-6 w-px bg-border sm:block" />
+
+            <MenuProfil nama={namaPengguna} subjudul={subjudulPengguna} hrefProfil={hrefProfil} singkatanOpd={singkatanOpd} />
           </div>
         </header>
 
-        {/* Area Konten: HP 16px, md 24px, lg 28px horizontal & 20px atas */}
+        {/* Area kerja: padding 32px (atas 24) sesuai DESIGN.md §2.3 */}
         <main
           className={cn(
-            "min-w-0 flex-1 px-4 py-5 md:px-6 md:py-5 lg:px-7 lg:pt-5 lg:pb-7",
-            tampilkanBottomNavHp && "pb-24 md:pb-6 lg:pb-7",
+            "min-w-0 flex-1 px-4 py-5 md:px-6 md:py-6 lg:px-8 lg:pb-8 lg:pt-6",
+            tampilkanBottomNavHp && "pb-24 md:pb-6 lg:pb-8",
           )}
         >
           {children}
         </main>
       </div>
 
-      {/* Bottom Navigation HP khusus Petugas Lapangan */}
-      {tampilkanBottomNavHp && (
-        <BottomNavPetugas pathname={pathname} items={BOTTOM_NAV_PETUGAS} />
-      )}
+      {tampilkanBottomNavHp && <BottomNavPetugas pathname={pathname} items={BOTTOM_NAV_PETUGAS} />}
     </div>
   );
 }
 
-function BottomNavPetugas({
-  pathname,
-  items,
-}: {
-  pathname: string;
-  items: ItemNavigasi[];
-}) {
+function BottomNavPetugas({ pathname, items }: { pathname: string; items: ItemNavigasi[] }) {
   return (
     <nav
       aria-label="Navigasi bawah petugas"
-      className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card px-2 pt-1.5 pb-[calc(0.375rem+env(safe-area-inset-bottom))] md:hidden"
+      className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card px-2 pb-[calc(0.375rem+env(safe-area-inset-bottom))] pt-1.5 md:hidden"
     >
       <ul className="grid grid-cols-5 gap-1">
         {items.map((item) => {
@@ -555,14 +506,15 @@ function BottomNavPetugas({
                 href={item.href}
                 aria-current={aktif ? "page" : undefined}
                 className={cn(
-                  "flex min-h-11 flex-col items-center justify-center gap-0.5 rounded-control py-1 text-[11px] font-medium transition-colors",
-                  aktif
-                    ? "bg-brand text-fg-inverse"
-                    : "text-fg-muted hover:bg-subtle hover:text-fg",
+                  "relative flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-control py-1 text-[11px] font-medium transition-colors",
+                  aktif ? "text-fg-inverse" : "text-fg-muted hover:bg-subtle hover:text-fg",
                 )}
               >
-                <Ikon className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
-                <span className="max-w-full truncate px-1">{item.label}</span>
+                {aktif && (
+                  <motion.span layoutId="indikator-bottom-nav" transition={GERAK} aria-hidden="true" className="absolute inset-0 rounded-control bg-brand" />
+                )}
+                <Ikon className="relative h-5 w-5" strokeWidth={2} aria-hidden="true" />
+                <span className="relative max-w-full truncate px-1">{item.label}</span>
               </Link>
             </li>
           );

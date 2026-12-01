@@ -152,6 +152,14 @@
   animation: aduhai-muncul 520ms var(--ease-out) both;
 }
 
+/* Lonceng notifikasi bergoyang sekali saat di-hover. */
+@keyframes aduhai-lonceng {
+  0%, 100% { transform: rotate(0); }
+  20% { transform: rotate(14deg); }
+  45% { transform: rotate(-10deg); }
+  70% { transform: rotate(5deg); }
+}
+
 @keyframes aduhai-denyut {
   0% { transform: scale(1); opacity: 0.55; }
   100% { transform: scale(2.6); opacity: 0; }

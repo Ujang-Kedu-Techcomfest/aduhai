@@ -2,14 +2,15 @@
 
 import * as React from "react";
 import Link from "next/link";
+import { AnimatePresence, motion } from "motion/react";
 import { ChevronDown, LogOut, User } from "lucide-react";
 import { keluar } from "@/app/masuk/actions";
 import { AvatarInisial, LencanaOpd } from "@/components/ui";
 import { cn } from "@/lib/cn";
 
 /**
- * Menu profil dropdown di kanan atas topbar (DESIGN.md §3 & 28 Nov):
- * menampilkan identitas pelaku (inisial / lencana OPD), tautan Profil, dan Keluar.
+ * Menu profil di kanan atas topbar (DESIGN.md §3): identitas pelaku (inisial / lencana OPD),
+ * tautan Profil, dan Keluar. Tinggi 40px, sama dengan kontrol topbar lain.
  */
 export function MenuProfil({
   nama,
@@ -28,9 +29,7 @@ export function MenuProfil({
   React.useEffect(() => {
     if (!terbuka) return;
     function tutupJikaLuar(e: MouseEvent) {
-      if (ref.current && !ref.current.contains(e.target as Node)) {
-        setTerbuka(false);
-      }
+      if (ref.current && !ref.current.contains(e.target as Node)) setTerbuka(false);
     }
     function tutupEscape(e: KeyboardEvent) {
       if (e.key === "Escape") setTerbuka(false);
@@ -43,6 +42,9 @@ export function MenuProfil({
     };
   }, [terbuka]);
 
+  const kelasItem =
+    "flex h-10 w-full cursor-pointer items-center gap-3 rounded-control px-3 text-left text-[14px] font-medium transition-colors";
+
   return (
     <div ref={ref} className="relative">
       <button
@@ -51,26 +53,22 @@ export function MenuProfil({
         aria-haspopup="menu"
         onClick={() => setTerbuka((v) => !v)}
         className={cn(
-          "flex min-h-11 cursor-pointer items-center gap-2 rounded-[8px] px-1.5 py-0.5 transition-colors hover:bg-subtle sm:min-w-[176px] sm:justify-end sm:px-0 sm:py-0 md:min-h-[32px]",
-          terbuka && "bg-subtle sm:bg-transparent",
+          "group flex h-11 cursor-pointer items-center gap-2.5 rounded-control py-1 pl-1 pr-2 transition-colors duration-[var(--duration-cepat)] hover:bg-subtle sm:h-10",
+          terbuka && "bg-subtle",
         )}
       >
         {singkatanOpd ? (
-          <LencanaOpd singkatan={singkatanOpd} ukuran="md" className="h-8 w-8 text-[10.5px]" />
+          <LencanaOpd singkatan={singkatanOpd} ukuran="md" className="h-9 w-9 text-[11px]" />
         ) : (
           <AvatarInisial nama={nama} ukuran="topbar" varian="brand" />
         )}
-        <div className="hidden flex-col items-start pt-px text-left leading-[normal] sm:flex">
-          <p className="max-w-[136px] truncate text-[12.5px] font-semibold leading-[15px] text-[#334155]">
-            {nama}
-          </p>
-          <p className="max-w-[136px] truncate text-[11px] font-normal leading-[13.5px] text-fg-muted">
-            {subjudul}
-          </p>
-        </div>
+        <span className="hidden min-w-0 flex-col items-start text-left sm:flex">
+          <span className="max-w-[160px] truncate text-[13.5px] font-semibold leading-tight text-fg">{nama}</span>
+          <span className="max-w-[160px] truncate text-[12px] leading-tight text-fg-muted">{subjudul}</span>
+        </span>
         <ChevronDown
           className={cn(
-            "h-3.5 w-3.5 shrink-0 text-fg-muted transition-transform duration-150",
+            "h-4 w-4 shrink-0 text-fg-muted transition-transform duration-[var(--duration-sedang)] group-hover:text-fg",
             terbuka && "rotate-180",
           )}
           strokeWidth={2}
@@ -78,36 +76,38 @@ export function MenuProfil({
         />
       </button>
 
-      {terbuka && (
-        <div
-          role="menu"
-          className="absolute right-0 z-50 mt-2 w-56 rounded-card border border-border bg-card p-1.5 shadow-card"
-        >
-          <div className="border-b border-border px-3 py-2 sm:hidden">
-            <p className="truncate text-[13px] font-semibold text-fg">{nama}</p>
-            <p className="truncate text-[11px] text-fg-muted">{subjudul}</p>
-          </div>
-          <Link
-            role="menuitem"
-            href={hrefProfil}
-            onClick={() => setTerbuka(false)}
-            className="flex items-center gap-2.5 rounded-[8px] px-3 py-2 text-[13px] font-medium text-fg transition-colors hover:bg-subtle"
+      <AnimatePresence>
+        {terbuka && (
+          <motion.div
+            role="menu"
+            initial={{ opacity: 0, scale: 0.96, y: -4 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.96, y: -4 }}
+            transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+            className="absolute right-0 z-50 mt-2 w-60 origin-top-right rounded-card border border-border bg-card p-1.5 shadow-[0_2px_4px_rgb(0_0_0/0.04),0_16px_32px_-12px_rgb(15_44_89/0.25)]"
           >
-            <User className="h-4 w-4 text-fg-muted" strokeWidth={2} aria-hidden="true" />
-            <span>Profil saya</span>
-          </Link>
-          <form action={keluar}>
-            <button
-              type="submit"
+            <div className="mb-1 border-b border-border px-3 pb-2.5 pt-1.5">
+              <p className="truncate text-[14px] font-semibold text-fg">{nama}</p>
+              <p className="truncate text-[12.5px] text-fg-muted">{subjudul}</p>
+            </div>
+            <Link
               role="menuitem"
-              className="flex w-full cursor-pointer items-center gap-2.5 rounded-[8px] px-3 py-2 text-left text-[13px] font-medium text-status-bahaya-fg transition-colors hover:bg-status-bahaya-bg/60"
+              href={hrefProfil}
+              onClick={() => setTerbuka(false)}
+              className={cn(kelasItem, "group/item text-fg hover:bg-subtle")}
             >
-              <LogOut className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
-              <span>Keluar</span>
-            </button>
-          </form>
-        </div>
-      )}
+              <User className="h-[18px] w-[18px] text-fg-muted transition-colors group-hover/item:text-brand" strokeWidth={2} aria-hidden="true" />
+              Profil saya
+            </Link>
+            <form action={keluar}>
+              <button type="submit" role="menuitem" className={cn(kelasItem, "group/item text-status-bahaya-fg hover:bg-status-bahaya-bg")}>
+                <LogOut className="h-[18px] w-[18px] transition-transform group-hover/item:translate-x-0.5" strokeWidth={2} aria-hidden="true" />
+                Keluar
+              </button>
+            </form>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

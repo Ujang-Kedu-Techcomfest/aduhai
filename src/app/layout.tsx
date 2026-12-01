@@ -11,7 +11,7 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: "ADUHAI — Aduan & Hasil Analisis Infrastruktur",
+  title: "ADUHAI: Aduan & Hasil Analisis Infrastruktur",
   description:
     "Laporkan kerusakan fasilitas umum, pantau perbaikannya, dan pastikan hasilnya benar-benar beres.",
 };
