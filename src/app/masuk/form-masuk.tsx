@@ -156,7 +156,7 @@ export function FormMasuk({ demo }: { demo: boolean }) {
               <div key={getar}>
                 <InputOtp value={otp} onChange={setOtp} invalid={!!galat} idAwal="masuk-otp" labelledBy="label-otp" />
               </div>
-              <p className="mt-3 text-[13.5px] text-fg-muted">
+              <p className="mt-3.5 text-[13.5px] text-fg-muted">
                 Belum menerima kode?{" "}
                 {mundur.sisa > 0 ? (
                   <span className="tabular-nums">Kirim ulang dalam {mundur.teks}</span>
@@ -180,7 +180,7 @@ export function FormMasuk({ demo }: { demo: boolean }) {
               <Button type="submit" className={cn(TOMBOL_UTAMA, "mt-5")} loading={prosesCepat}>
                 Masuk
               </Button>
-              <div className="mt-4 flex items-center justify-between text-[14px]">
+              <div className="mt-3 flex items-center justify-between text-[14px]">
                 {/* TODO(hamim): kirim OTP lewat WhatsApp. */}
                 <button
                   type="button"
@@ -194,7 +194,7 @@ export function FormMasuk({ demo }: { demo: boolean }) {
                   Ganti nomor
                 </button>
               </div>
-              <div className="mt-4">
+              <div className="mt-3">
                 <CatatanKeamanan />
               </div>
             </form>

@@ -404,7 +404,7 @@ export function FormDaftar() {
             <Button type="submit" className={cn(TOMBOL_UTAMA, "mt-5")} loading={proses}>
               Selesaikan pendaftaran
             </Button>
-            <div className="mt-4 flex items-center justify-between text-[14px]">
+            <div className="mt-3 flex items-center justify-between text-[14px]">
               {/* TODO(hamim): kirim OTP lewat WhatsApp. */}
               <button
                 type="button"
@@ -418,7 +418,7 @@ export function FormDaftar() {
                 Ubah data
               </button>
             </div>
-            <div className="mt-4">
+            <div className="mt-3">
               <CatatanKeamanan />
             </div>
           </form>

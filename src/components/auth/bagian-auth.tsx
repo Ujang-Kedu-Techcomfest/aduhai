@@ -140,10 +140,12 @@ export function StepperDaftar({ langkah }: { langkah: 1 | 2 }) {
 /** Kotak catatan keamanan kode OTP. */
 export function CatatanKeamanan() {
   return (
-    <p className="flex gap-2.5 rounded-control bg-subtle px-4 py-3 text-[13px] leading-relaxed text-fg-muted-strong">
-      <Lock className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={2} aria-hidden="true" />
-      Jangan bagikan kode ini ke siapa pun. Kode berlaku 5 menit.
-    </p>
+    <div className="flex items-center gap-3 rounded-control border border-border/70 bg-subtle px-3.5 py-2.5 text-[12.5px] leading-snug text-fg-muted-strong">
+      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-border bg-card text-brand">
+        <Lock className="h-3.5 w-3.5" strokeWidth={2.2} aria-hidden="true" />
+      </span>
+      <p>Jangan bagikan kode ini ke siapa pun. Kode berlaku 5 menit.</p>
+    </div>
   );
 }
 
