@@ -138,7 +138,7 @@ function DropdownFilterRingkas({
         aria-expanded={terbuka}
         onClick={() => setTerbuka((v) => !v)}
         className={cn(
-          "inline-flex h-11 cursor-pointer items-center justify-center gap-1.5 rounded-[7px] border border-border bg-card px-3.5 text-[12.5px] font-medium leading-[normal] text-fg transition-colors hover:bg-subtle md:h-[34px]",
+          "inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-control border border-border bg-card px-4 text-[14px] font-medium leading-[normal] text-fg active:scale-[0.97] transition-colors hover:bg-subtle md:h-[34px]",
           terbuka && "border-selection-border bg-subtle",
         )}
       >
@@ -411,10 +411,10 @@ export function DashboardAdmin({
   ];
 
   return (
-    <div className="flex w-full flex-col gap-5">
+    <div className="flex w-full flex-col gap-6 [&>*]:animate-[aduhai-muncul_480ms_var(--ease-out)_both] [&>*:nth-child(2)]:[animation-delay:60ms] [&>*:nth-child(3)]:[animation-delay:120ms] [&>*:nth-child(4)]:[animation-delay:180ms] [&>*:nth-child(5)]:[animation-delay:240ms]">
       {/* Row 1: Page Header */}
       <div className="flex flex-col justify-between gap-2.5 sm:flex-row sm:items-end">
-        <h1 className="text-[23px] font-bold leading-[28px] text-fg">
+        <h1 className="text-[28px] font-bold leading-tight tracking-tight text-fg">
           Dashboard
         </h1>
         <div className="flex flex-wrap items-center gap-2.5">
@@ -433,16 +433,16 @@ export function DashboardAdmin({
           <button
             type="button"
             onClick={unduhCsv}
-            className="inline-flex h-11 cursor-pointer items-center justify-center gap-1.5 rounded-[7px] border border-border bg-card px-3.5 text-[12.5px] font-medium leading-[normal] text-fg transition-colors hover:bg-subtle active:scale-[0.98] md:h-[34px]"
+            className="inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-control border border-border bg-card px-4 text-[14px] font-medium leading-[normal] text-fg active:scale-[0.97] transition-colors hover:bg-subtle active:scale-[0.98] md:h-[34px]"
           >
-            <Download className="h-3.5 w-3.5 shrink-0 text-fg" strokeWidth={2} aria-hidden="true" />
+            <Download className="h-4 w-4 shrink-0 text-fg" strokeWidth={2} aria-hidden="true" />
             <span>Unduh Laporan</span>
           </button>
         </div>
       </div>
 
       {/* Row 2: Kartu Sambutan Adaptif */}
-      <div className="relative overflow-hidden rounded-[14px] bg-gradient-to-r from-[#14386F] to-[#0A1F40] px-5 py-5 text-white shadow-card sm:px-7 sm:py-[22px]">
+      <div className="relative overflow-hidden rounded-large bg-gradient-to-r from-[#14386F] to-[#0A1F40] px-6 py-6 text-white shadow-card sm:px-8 sm:py-7">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src="/assets/admin/welcome-ellipse.svg"
@@ -454,13 +454,13 @@ export function DashboardAdmin({
         />
         <div className="relative flex flex-col justify-between gap-5 lg:flex-row lg:items-center lg:gap-7">
           <div className="flex min-w-0 flex-1 flex-col gap-1">
-            <h2 className="text-[21px] font-bold leading-[26px] text-white sm:text-[22px]">
+            <h2 className="text-[24px] font-bold leading-tight text-white sm:text-[26px]">
               {statistik.sapaan}, {namaDepan}
             </h2>
-            <p className="text-[11.5px] font-normal leading-[14px] text-white/70">
+            <p className="text-[13.5px] font-normal leading-snug text-white/70">
               {statistik.tanggalHariIni} · Kota Semarang
             </p>
-            <p className="pt-1 text-[13px] font-medium leading-[16px] text-white/[0.92]">
+            <p className="pt-2 text-[15px] font-medium leading-snug text-white/[0.92]">
               {ctaSambutan.ringkasan}
             </p>
           </div>
@@ -487,12 +487,12 @@ export function DashboardAdmin({
                 <Link
                   key={chip.label}
                   href={chip.href}
-                  className="inline-flex h-[30px] items-center gap-1.5 rounded-full border border-white/[0.18] bg-white/[0.12] px-2.5 transition-colors hover:bg-white/[0.18]"
+                  className="inline-flex h-8 items-center gap-1.5 rounded-full border border-white/[0.18] bg-white/[0.12] px-3 transition-[background-color,transform] hover:-translate-y-px hover:bg-white/[0.2]"
                 >
-                  <strong className="text-[12.5px] font-bold leading-none tabular-nums text-white">
+                  <strong className="text-[13.5px] font-bold leading-none tabular-nums text-white">
                     {chip.n}
                   </strong>
-                  <span className="text-[11.5px] font-medium leading-none text-white/85">
+                  <span className="text-[13px] font-medium leading-none text-white/85">
                     {chip.label}
                   </span>
                 </Link>
@@ -501,10 +501,10 @@ export function DashboardAdmin({
 
             <Link
               href={ctaSambutan.href}
-              className="inline-flex h-[35px] items-center gap-1.5 rounded-[9px] bg-white px-4 text-[12.5px] font-semibold leading-none text-[#0F2C59] transition-colors hover:bg-brand-soft active:scale-[0.98]"
+              className="group inline-flex h-10 items-center gap-2 rounded-control bg-white px-5 text-[14px] font-semibold leading-none text-[#0F2C59] transition-[background-color,transform,box-shadow] hover:-translate-y-px hover:bg-brand-soft hover:shadow-[0_8px_20px_-8px_rgb(0_0_0/0.45)] active:scale-[0.98]"
             >
               <span>{ctaSambutan.label}</span>
-              <ArrowRight className="h-3.5 w-3.5 text-[#0F2C59]" strokeWidth={2} aria-hidden="true" />
+              <ArrowRight className="h-4 w-4 text-[#0F2C59] transition-transform group-hover:translate-x-0.5" strokeWidth={2} aria-hidden="true" />
             </Link>
           </div>
         </div>
@@ -513,12 +513,12 @@ export function DashboardAdmin({
       {/* Row 3: 5 KPI Cards */}
       <section
         aria-label="Ringkasan metrik utama"
-        className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-5"
+        className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5"
       >
         {kpi.map((item) => {
           const Ikon = item.ikon;
           return (
-            <Card key={item.judul} className="flex flex-col gap-1.5 p-4">
+            <Card key={item.judul} className="flex flex-col gap-2 p-5 transition-[transform,box-shadow,border-color] duration-[var(--duration-sedang)] ease-[var(--ease-out)] hover:-translate-y-0.5 hover:border-selection-border hover:shadow-[0_2px_4px_rgb(0_0_0/0.04),0_14px_28px_-14px_rgb(15_44_89/0.3)]">
               <div className="flex items-center gap-2">
                 <span
                   className={cn(
@@ -526,16 +526,16 @@ export function DashboardAdmin({
                     item.ikonTile,
                   )}
                 >
-                  <Ikon className="h-[16px] w-[16px]" strokeWidth={2} aria-hidden="true" />
+                  <Ikon className="h-[18px] w-[18px]" strokeWidth={2} aria-hidden="true" />
                 </span>
-                <span className="truncate text-[11.5px] font-medium leading-[normal] text-fg-muted">
+                <span className="truncate text-[13.5px] font-medium leading-[normal] text-fg-muted-strong">
                   {item.judul}
                 </span>
               </div>
-              <p className="text-[27px] font-bold leading-[32px] text-fg">
+              <p className="pt-1 text-[32px] font-bold leading-none tracking-tight text-fg tabular-nums">
                 <AngkaNaik nilai={item.nilai} />
               </p>
-              <p className="text-[11px] font-normal leading-[14px] text-fg-muted">
+              <p className="text-[12.5px] font-normal leading-snug text-fg-muted">
                 {item.sub}
               </p>
             </Card>
@@ -544,10 +544,10 @@ export function DashboardAdmin({
       </section>
 
       {/* Row 4: Peta Sebaran Aduan + Perlu Tindakan Anda */}
-      <div className="flex flex-col gap-3.5 lg:flex-row lg:items-stretch">
-        <Card className="flex min-w-0 flex-1 flex-col gap-3.5 p-4">
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-stretch">
+        <Card className="flex min-w-0 flex-1 flex-col gap-4 p-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="text-[14.5px] font-semibold leading-[18px] text-fg">
+            <h3 className="text-[16px] font-semibold leading-snug text-fg">
               Peta sebaran aduan
             </h3>
             <div className="flex flex-wrap items-center gap-2">
@@ -685,7 +685,7 @@ export function DashboardAdmin({
           </div>
 
           {/* Legenda 5 status */}
-          <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1 text-[11px] leading-[14px] text-fg-muted">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[12.5px] leading-snug text-fg-muted">
             <span className="inline-flex items-center gap-1.5">
               <span className="h-2 w-2 rounded-full bg-[#A16207]" />
               Menunggu verifikasi
@@ -710,21 +710,21 @@ export function DashboardAdmin({
         </Card>
 
         {/* Panel Perlu Tindakan Anda */}
-        <Card className="flex w-full shrink-0 flex-col gap-[3px] p-4 lg:w-[35.5%]">
-          <div className="pb-1.5">
-            <h3 className="text-[14.5px] font-semibold leading-[18px] text-fg">
+        <Card className="flex w-full shrink-0 flex-col p-5 lg:w-[35.5%]">
+          <div className="pb-2">
+            <h3 className="text-[16px] font-semibold leading-snug text-fg">
               Perlu tindakan Anda
             </h3>
           </div>
 
-          <ul className="flex flex-col gap-[3px]">
+          <ul className="flex flex-col">
             {tindakan.map((item) => {
               const Ikon = item.ikon;
               return (
-                <li key={item.judul} className="border-b border-border">
+                <li key={item.judul} className="border-b border-border last:border-b-0">
                   <Link
                     href={item.href}
-                    className="group flex items-center gap-2.5 py-2.5 transition-colors hover:opacity-85"
+                    className="group -mx-2 flex items-center gap-3 rounded-control px-2 py-3 transition-colors duration-[var(--duration-cepat)] hover:bg-subtle"
                   >
                     <span
                       className={cn(
@@ -732,21 +732,21 @@ export function DashboardAdmin({
                         item.tile,
                       )}
                     >
-                      <Ikon className="h-[17px] w-[17px]" strokeWidth={2} aria-hidden="true" />
+                      <Ikon className="h-[18px] w-[18px]" strokeWidth={2} aria-hidden="true" />
                     </span>
                     <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                      <p className="truncate text-[12.5px] font-semibold leading-[15px] text-fg">
+                      <p className="truncate text-[14px] font-semibold leading-snug text-fg group-hover:text-brand">
                         {item.judul}
                       </p>
-                      <p className="truncate text-[11px] font-normal leading-[13.5px] text-fg-muted">
+                      <p className="truncate text-[12.5px] font-normal leading-snug text-fg-muted">
                         {item.sub}
                       </p>
                     </div>
-                    <span className="inline-flex h-[20px] min-w-[21px] items-center justify-center rounded-full border border-attention-border bg-attention-bg px-1.5 text-[11px] font-semibold leading-none tabular-nums text-attention-fg">
+                    <span className="inline-flex h-[22px] min-w-[22px] items-center justify-center rounded-full border border-attention-border bg-attention-bg px-1.5 text-[12px] font-semibold leading-none tabular-nums text-attention-fg">
                       {item.jumlah}
                     </span>
                     <ChevronRight
-                      className="h-3.5 w-3.5 shrink-0 text-fg-muted transition-transform group-hover:translate-x-0.5"
+                      className="h-4 w-4 shrink-0 text-fg-muted transition-[transform,color] group-hover:translate-x-1 group-hover:text-brand"
                       strokeWidth={2}
                       aria-hidden="true"
                     />
@@ -759,7 +759,7 @@ export function DashboardAdmin({
           <div className="mt-auto pt-2">
             <Link
               href="/admin/laporan-masuk"
-              className="inline-flex items-center text-[12.5px] font-semibold leading-[15px] text-fg transition-colors hover:text-brand"
+              className="group inline-flex items-center gap-1 text-[14px] font-semibold leading-snug text-fg transition-colors hover:text-brand"
             >
               <span>Buka Laporan Masuk →</span>
             </Link>
@@ -768,10 +768,10 @@ export function DashboardAdmin({
       </div>
 
       {/* Row 5: Tren Aduan Masuk vs Selesai Terverifikasi + Kinerja OPD */}
-      <div className="flex flex-col gap-3.5 lg:flex-row lg:items-stretch">
-        <Card className="flex min-w-0 flex-1 flex-col gap-3.5 p-4">
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-stretch">
+        <Card className="flex min-w-0 flex-1 flex-col gap-4 p-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="text-[14.5px] font-semibold leading-[18px] text-fg">
+            <h3 className="text-[16px] font-semibold leading-snug text-fg">
               Tren aduan masuk vs selesai terverifikasi
             </h3>
             <DropdownFilterRingkas
@@ -821,7 +821,7 @@ export function DashboardAdmin({
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3.5 text-[11px] leading-[14px] text-[#475569]">
+          <div className="flex flex-wrap items-center gap-4 text-[12.5px] leading-snug text-[#475569]">
             <span className="inline-flex items-center gap-1.5">
               <span className="h-[2.5px] w-3.5 rounded-[2px] bg-[#0F2C59]" />
               Aduan masuk
@@ -833,28 +833,28 @@ export function DashboardAdmin({
           </div>
         </Card>
 
-        <Card className="flex w-full shrink-0 flex-col gap-2.5 p-4 lg:w-[35.5%]">
+        <Card className="flex w-full shrink-0 flex-col gap-4 p-5 lg:w-[35.5%]">
           <div className="flex items-center justify-between gap-2">
-            <h3 className="text-[14.5px] font-semibold leading-[18px] text-fg">
+            <h3 className="text-[16px] font-semibold leading-snug text-fg">
               Kinerja OPD
             </h3>
-            <span className="text-[11px] leading-[14px] text-fg-muted">
+            <span className="text-[12.5px] leading-snug text-fg-muted">
               % lolos verifikasi
             </span>
           </div>
 
-          <ul className="flex flex-col gap-2.5">
+          <ul className="flex flex-col gap-3.5">
             {KINERJA_OPD_CONTOH.map((row) => (
-              <li key={row.nama} className="flex flex-col gap-1">
-                <div className="flex items-center justify-between gap-2 text-[12px] leading-[15px]">
+              <li key={row.nama} className="group flex flex-col gap-1.5">
+                <div className="flex items-center justify-between gap-2 text-[14px] leading-snug">
                   <span className="truncate font-medium text-fg">{row.nama}</span>
                   <span className="font-semibold tabular-nums text-fg">
                     {row.persen}%
                   </span>
                 </div>
-                <div className="h-[7px] w-full overflow-hidden rounded-[4px] bg-[#F1F5F9]">
+                <div className="h-2 w-full overflow-hidden rounded-full bg-[#F1F5F9]">
                   <div
-                    className={cn("h-[7px] rounded-[4px]", warnaBarKinerja(row.persen))}
+                    className={cn("h-2 origin-left rounded-full animate-[aduhai-isi_900ms_var(--ease-out)_both] [animation-delay:300ms] transition-[filter] group-hover:brightness-110", warnaBarKinerja(row.persen))}
                     style={{ width: `${row.persen}%` }}
                   />
                 </div>
@@ -865,7 +865,7 @@ export function DashboardAdmin({
           <div className="mt-auto">
             <Link
               href="/admin/kinerja"
-              className="inline-flex items-center text-[12.5px] font-semibold leading-[15px] text-fg transition-colors hover:text-brand"
+              className="group inline-flex items-center gap-1 text-[14px] font-semibold leading-snug text-fg transition-colors hover:text-brand"
             >
               <span>Lihat kinerja semua OPD →</span>
             </Link>
