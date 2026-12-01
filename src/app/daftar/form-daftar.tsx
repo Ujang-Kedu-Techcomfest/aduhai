@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { Check, CircleCheckBig, Lock, MessageCircle } from "lucide-react";
+import { AlertCircle, Check, CircleCheckBig, Lock, MessageCircle } from "lucide-react";
 import { daftar, periksaDataWargaAksi } from "./actions";
 import {
   normalisasiNik,
@@ -68,8 +68,21 @@ function Field({
       </label>
       <div className={cn(galat && "animate-shake")}>{children}</div>
       {(galat || ket) && (
-        <p id={`${id}-ket`} className={cn(KETERANGAN, galat && "font-medium text-status-bahaya-fg")}>
-          {galat ?? ket}
+        <p
+          id={`${id}-ket`}
+          className={cn(
+            KETERANGAN,
+            galat && "flex items-start gap-1.5 font-medium text-status-bahaya-fg",
+          )}
+        >
+          {galat && (
+            <AlertCircle
+              className="mt-0.5 h-3.5 w-3.5 shrink-0"
+              strokeWidth={2}
+              aria-hidden="true"
+            />
+          )}
+          <span>{galat ?? ket}</span>
         </p>
       )}
     </div>
@@ -325,7 +338,14 @@ export function FormDaftar() {
                   />
                 </KotakCentang>
                 {galatDari("setuju") && (
-                  <p className="mt-1.5 pl-[30px] text-[12.5px] font-medium text-status-bahaya-fg">{galatDari("setuju")}</p>
+                  <p className="mt-1.5 flex items-start gap-1.5 pl-[30px] text-[12.5px] font-medium text-status-bahaya-fg">
+                    <AlertCircle
+                      className="mt-0.5 h-3.5 w-3.5 shrink-0"
+                      strokeWidth={2}
+                      aria-hidden="true"
+                    />
+                    <span>{galatDari("setuju")}</span>
+                  </p>
                 )}
               </div>
             </div>

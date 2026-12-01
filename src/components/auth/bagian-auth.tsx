@@ -1,5 +1,8 @@
-import type * as React from "react";
-import { Check, Lock } from "lucide-react";
+"use client";
+
+import * as React from "react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { AlertCircle, Check, Lock } from "lucide-react";
 import { cn } from "@/lib/cn";
 
 /** Logo "G" untuk tombol masuk/daftar dengan Google (pedoman merek Google). */
@@ -128,16 +131,56 @@ export function CatatanKeamanan() {
   );
 }
 
-/** Pesan galat di atas formulir. */
-export function PesanGalat({ pesan }: { pesan: string }) {
+/** Pesan galat di atas formulir dengan ikon (!) dan hilang otomatis dalam beberapa detik. */
+function IsiPesanGalat({
+  pesan,
+  durasiMs,
+}: {
+  pesan: string;
+  durasiMs: number;
+}) {
+  const kurangiGerak = useReducedMotion();
+  const [terlihat, setTerlihat] = React.useState(true);
+
+  React.useEffect(() => {
+    if (durasiMs <= 0) return;
+    const timer = window.setTimeout(() => {
+      setTerlihat(false);
+    }, durasiMs);
+    return () => window.clearTimeout(timer);
+  }, [durasiMs]);
+
   return (
-    <p
-      role="alert"
-      className="auth-muncul rounded-control border border-status-bahaya-fg/30 bg-status-bahaya-bg px-4 py-3 text-[14px] font-medium text-status-bahaya-fg"
-    >
-      {pesan}
-    </p>
+    <AnimatePresence>
+      {terlihat && (
+        <motion.div
+          role="alert"
+          initial={kurangiGerak ? { opacity: 1 } : { opacity: 0, y: -4 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={kurangiGerak ? { opacity: 0 } : { opacity: 0, y: -4 }}
+          transition={{ duration: kurangiGerak ? 0 : 0.2, ease: [0.22, 1, 0.36, 1] }}
+          className="flex items-start gap-2.5 rounded-control border border-status-bahaya-fg/30 bg-status-bahaya-bg px-4 py-3 text-[14px] font-medium text-status-bahaya-fg"
+        >
+          <AlertCircle
+            className="mt-0.5 h-4 w-4 shrink-0"
+            strokeWidth={2}
+            aria-hidden="true"
+          />
+          <span>{pesan}</span>
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
+}
+
+export function PesanGalat({
+  pesan,
+  durasiMs = 5000,
+}: {
+  pesan: string;
+  durasiMs?: number;
+}) {
+  return <IsiPesanGalat key={pesan} pesan={pesan} durasiMs={durasiMs} />;
 }
 
 /**
