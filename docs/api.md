@@ -1832,7 +1832,34 @@ Diekspor dari `statistik.ts`; tiap fungsi mengembalikan subquery bertanda kurung
 - Helper murni: `persenBulat(pembilang, penyebut)` dan `rataSatuDesimal(x)` (tanpa data `null`).
 
 ### Revalidasi `aduan-publik`
-Setiap action/cron yang mengubah data tampil memanggil `revalidateTag("aduan-publik", "max")`: aksi admin (disposisi, tolak, koreksi, gabung, keputusan verifikasi bukti), aksi operator (terima, kembalikan, ganti petugas), kirim bukti petugas, `kirimLaporan` (setiap laporan sukses, termasuk yang menunggu AI dan dukungan), penilaian warga (setiap penilaian sukses: bintang, jumlah laporan, dan status tampil), serta cron (`tanggapan.ditutup`, `laporan.jadiAduan` atau `laporan.ditolak`, `bukti.diproses`). Tanpa revalidasi karena tidak tampil publik: mulai kerjakan, cek awal bukti, kendala, perpanjangan, kelola OPD/petugas.
+Setiap action/cron yang mengubah data tampil memanggil `revalidateTag("aduan-publik", "max")`: aksi admin (disposisi, tolak, koreksi, gabung, keputusan verifikasi bukti), aksi operator (terima, kembalikan, ganti petugas), kirim bukti petugas, `kirimLaporan` (setiap laporan sukses, termasuk yang menunggu AI dan dukungan), penilaian warga (setiap penilaian sukses: bintang, jumlah laporan, dan status tampil), serta cron (`tanggapan.ditutup`, `laporan.jadiAduan` atau `laporan.ditolak`, `bukti.diproses`). Tanpa revalidasi: mulai kerjakan, cek awal bukti, kendala, dan kelola petugas (tidak tampil publik), serta perpanjangan dan kelola OPD (hanya memengaruhi papan transparansi; segar mengikuti umur cache).
+
+## Kinerja OPD dan papan transparansi
+
+Status: **Tersedia** (`@/server/dal/kinerja`, **server-only**). Admin, publik, dan peringkat OPD memakai satu perhitungan yang sama. `PeriodeBulan = 1 | 3 | 6 | 12`: bulan Jakarta berjalan dan N-1 bulan sebelumnya. Periode lain melempar `PeriodeTidakSahError` sebelum cache/database, jadi halaman wajib menyaring query string lebih dulu dengan `adalahPeriodeBulan(x)`.
+
+Definisi (aduan `ditolak` tidak pernah dihitung; tanpa data `null`, bukan 0):
+- `ditangani`: aduan OPD saat ini yang disposisi **terakhirnya** dalam periode. `selesai`: riwayat `ke='selesai'` terakhir dalam periode. `cukupData`: `selesai` >= 3.
+- `responsHari` (satu desimal): rata-rata `responsSql`, menurut waktu diterima dalam periode.
+- `lolosPertama` (% bulat): bukti pertama yang diambil dalam periode; penyebut hanya yang sudah diputuskan. Target `TARGET_LOLOS_PERTAMA` = 75.
+- `kepuasan` (satu desimal): rata-rata bintang penilaian dalam periode. `jumlahPenilaian` = yang berbintang (dasar rata-rata), `jumlahTanggapan` = semua penilaian termasuk "belum beres" tanpa bintang.
+- `laporanUlang` (= `laporanUlangBelumBeres` + `laporanUlangOtomatis`): aduan anak yang dibuat dalam periode dan aduan **asalnya** milik OPD ini.
+- `lewatBatas`: kondisi saat ini, tidak mengikuti periode.
+- `peringkat`: hanya OPD aktif dengan `cukupData` dan `lolosPertama` tidak `null`. Urut rasio lolos tanpa pembulatan, lalu respons rata-rata tercepat (tanpa data terakhir), lalu nama; tidak ada peringkat kembar. Lainnya `null` ("Belum cukup data" bila `cukupData` false), di bawah, urut nama.
+
+### `getTransparansiPublik(periode)` (publik, tanpa sesi)
+`{ peringkat, opd: { nama, singkatan }, ditangani, responsHari, lolosPertama, kepuasan, jumlahTanggapan, jumlahPenilaian, laporanUlang, laporanUlangBelumBeres, laporanUlangOtomatis, lewatBatas, cukupData }[]`, sudah terurut. Semua OPD aktif, tanpa id dan tanpa data petugas. Cache tag `aduan-publik`, `cacheLife("minutes")`. Varian test: `getTransparansiPublikTanpaCache(periode, sekarang?)`. Perubahan nama/status OPD dan perpanjangan tidak memicu revalidasi; keduanya segar mengikuti umur cache.
+
+### `getKinerjaSemuaOpd(sesi, periode)` (admin)
+Selain admin: `AksesDitolakError`. `{ baris, total, trenRespons, laporanUlang }`.
+- `baris`: sama dengan papan publik ditambah `selesai` dan `opd: { id, nama, singkatan, aktif }`. OPD nonaktif hanya muncul bila punya data dalam periode, tanpa peringkat.
+- `total`: gabungan dari jumlah mentah (bukan rata-rata dari rata-rata). `trenRespons`: `{ bulan: "YYYY-MM", responsHari }[]` 6 bulan Jakarta terakhir untuk semua OPD, lama ke baru.
+- `laporanUlang`: item seperti di bawah ditambah `opd` (asal); terbaru dulu, maksimal 200.
+
+### `getKinerjaOpd(sesi, { periode, opdId? })` (admin, operator, petugas)
+Admin wajib `opdId`; operator/petugas selalu OPD sendiri. OPD lain, tanpa OPD, admin tanpa `opdId`, atau warga: `AksesDitolakError`. OPD tidak ada: `null`. `{ opd, peringkat, ringkasan, trenLolos, laporanUlang, perPetugas }`.
+- `trenLolos`: `{ bulan, lolosPertama }[]` 6 bulan Jakarta terakhir. `laporanUlang`: `{ kode, kategoriNama, alamat, hariSetelahSelesai, jenis }[]`; `hariSetelahSelesai` = hari utuh (24 jam) dari selesai terakhir aduan asal sebelum laporan ulang, `null` bila belum pernah selesai.
+- `perPetugas` (`null` untuk petugas): `{ petugasId, nama, selesai, lolosPertama, pengerjaanJam, pengerjaanHari, kepuasan, laporanUlang }[]`, petugas aktif dan petugas nonaktif yang punya data. Selesai, kepuasan, dan laporan ulang milik petugas pemilik bukti lolos terakhir aduan itu; lolos pertama milik pengambil bukti pertama. Pengerjaan: `mulai_dikerjakan_pada` (bila kosong, diterima operator) sampai selesai.
 
 ## Catatan untuk frontend: sub-rencana 05 (verifikasi dan penilaian)
 
@@ -1848,5 +1875,5 @@ Fungsi berikut belum dibuat. Kontraknya ditulis di sini saat sub-rencananya dike
 
 | Fitur | Sub-rencana |
 |---|---|
-| Papan transparansi, kinerja OPD (statistik, titik rawan, peta, pencarian, dan detail publik sudah tersedia, lihat di atas) | 06 |
+| Dashboard admin, beranda operator, riwayat pekerjaan, unduh CSV | 06 |
 | Notifikasi realtime, pengaturan admin | 07 |
