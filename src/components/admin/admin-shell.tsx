@@ -1,3 +1,5 @@
+"use client";
+
 import { MENU_ADMIN, ShellPanel, type GrupNavigasi } from "@/components/layout";
 
 export function buatMenuAdmin(badge?: {

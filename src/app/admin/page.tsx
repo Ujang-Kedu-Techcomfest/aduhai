@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { connection } from "next/server";
 import { requireRole } from "@/server/auth";
 import { listAduan } from "@/server/dal/aduan";
 import { listLaporanMasuk } from "@/server/dal/admin-aduan";
@@ -22,6 +23,7 @@ function formatTanggalHariIni(): string {
 }
 
 async function IsiDashboard() {
+  await connection();
   const sesi = await requireRole("admin");
 
   const [semuaAduan, duplikat, verifikasiBukti, perpanjangan] = await Promise.all([
