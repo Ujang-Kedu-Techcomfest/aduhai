@@ -24,7 +24,7 @@ export const TOMBOL_GARIS =
   "flex h-12 w-full cursor-pointer items-center justify-center gap-2.5 rounded-control border border-border-control bg-card text-[15px] font-semibold text-brand transition-[background-color,border-color,transform] duration-[var(--duration-cepat)] hover:border-brand hover:bg-brand-soft active:scale-[0.98]";
 
 export const TAUTAN =
-  "cursor-pointer font-semibold text-brand underline decoration-transparent underline-offset-4 transition-[text-decoration-color] duration-[var(--duration-cepat)] hover:decoration-brand";
+  "inline-block cursor-pointer font-semibold text-brand underline decoration-transparent underline-offset-4 transition-[color,text-decoration-color,transform] duration-[var(--duration-cepat)] hover:decoration-brand active:scale-[0.97]";
 
 export const LABEL = "mb-2 block text-[13.5px] font-semibold text-fg";
 export const KETERANGAN = "mt-1.5 text-[12.5px] leading-snug text-fg-muted";

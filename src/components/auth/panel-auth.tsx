@@ -19,7 +19,7 @@ const ANGKA_CONTOH = [
 /** Panel kiri halaman Masuk & Daftar (desktop). */
 export function PanelAuth() {
   return (
-    <aside className="relative isolate hidden overflow-hidden bg-gradient-to-b from-[#1A3D78] to-[#050F24] text-fg-inverse lg:flex lg:flex-col lg:justify-between lg:p-12 xl:p-14">
+    <aside className="relative isolate hidden overflow-hidden bg-gradient-to-b from-[#1A3D78] to-[#050F24] text-fg-inverse lg:sticky lg:top-0 lg:flex lg:h-dvh lg:flex-col lg:justify-between lg:p-12 xl:p-14">
       {/* Cincin dekoratif dari desain Figma */}
       <div
         aria-hidden="true"

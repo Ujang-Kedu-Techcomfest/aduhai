@@ -54,31 +54,64 @@ export function Pemisah({ teks }: { teks: string }) {
 export function StepperDaftar({ langkah }: { langkah: 1 | 2 }) {
   const item = ["Data diri", "Verifikasi HP"];
   return (
-    <ol className="flex items-center gap-3 text-[13px]" aria-label={`Langkah ${langkah} dari 2`}>
+    <ol
+      className="flex w-full items-center gap-3 text-[13px]"
+      aria-label={`Langkah ${langkah} dari 2`}
+    >
       {item.map((label, i) => {
         const no = i + 1;
         const selesai = no < langkah;
         const aktif = no === langkah;
         return (
-          <li key={label} className="flex items-center gap-2" aria-current={aktif ? "step" : undefined}>
+          <li
+            key={label}
+            className={cn(
+              "flex items-center gap-2.5",
+              i > 0 && "flex-1",
+            )}
+            aria-current={aktif ? "step" : undefined}
+          >
             {i > 0 && (
               <span
                 aria-hidden="true"
-                className={cn(
-                  "h-0.5 w-8 rounded-full transition-colors duration-[var(--duration-lambat)]",
-                  langkah > 1 ? "bg-brand" : "bg-border",
-                )}
-              />
+                className="relative h-0.5 flex-1 overflow-hidden rounded-full bg-border"
+              >
+                <span
+                  className={cn(
+                    "block h-full origin-left rounded-full bg-brand transition-transform duration-[var(--duration-lambat)] ease-[var(--ease-out)]",
+                    langkah > 1 ? "scale-x-100" : "scale-x-0",
+                  )}
+                />
+              </span>
             )}
             <span
               className={cn(
-                "flex h-6 w-6 items-center justify-center rounded-full text-[12px] font-bold transition-colors duration-[var(--duration-lambat)]",
-                selesai || aktif ? "bg-brand text-fg-inverse" : "bg-subtle text-fg-muted-strong",
+                "flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[12px] font-bold transition-all duration-[var(--duration-sedang)]",
+                aktif
+                  ? "bg-brand text-fg-inverse ring-4 ring-brand/12"
+                  : selesai
+                    ? "bg-status-sukses-fg text-fg-inverse"
+                    : "border border-border-control/50 bg-subtle text-fg-muted-strong",
               )}
             >
-              {selesai ? <Check className="h-3.5 w-3.5" strokeWidth={3} aria-hidden="true" /> : no}
+              {selesai ? (
+                <Check className="h-3.5 w-3.5" strokeWidth={3} aria-hidden="true" />
+              ) : (
+                no
+              )}
             </span>
-            <span className={cn("font-medium", aktif || selesai ? "text-fg" : "text-fg-muted")}>{label}</span>
+            <span
+              className={cn(
+                "whitespace-nowrap",
+                aktif
+                  ? "font-semibold text-fg"
+                  : selesai
+                    ? "font-medium text-fg"
+                    : "font-medium text-fg-muted-strong",
+              )}
+            >
+              {label}
+            </span>
           </li>
         );
       })}

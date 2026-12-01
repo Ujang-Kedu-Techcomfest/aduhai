@@ -10,7 +10,7 @@ export function KerangkaAuth({ children, catatan }: { children: React.ReactNode;
       <main className="flex flex-col px-5 py-6 sm:px-8 lg:px-12">
         <Link
           href="/"
-          className="group inline-flex h-11 w-fit items-center gap-1.5 rounded-control text-[14px] font-medium text-fg-muted-strong transition-colors duration-[var(--duration-sedang)] ease-[var(--ease-out)] hover:font-semibold hover:text-brand"
+          className="group inline-flex h-11 w-fit items-center gap-1.5 rounded-control px-1 text-[14px] font-medium text-fg-muted-strong transition-all duration-[var(--duration-cepat)] ease-[var(--ease-out)] hover:font-semibold hover:text-brand active:scale-[0.97]"
         >
           <ChevronLeft
             className="h-4 w-4 transition-transform duration-[var(--duration-sedang)] ease-[var(--ease-out)] group-hover:-translate-x-1"
