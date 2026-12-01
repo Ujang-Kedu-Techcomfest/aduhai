@@ -86,7 +86,7 @@ export function StepperDaftar({ langkah }: { langkah: 1 | 2 }) {
             <div className="flex items-center gap-2">
               <span
                 className={cn(
-                  "flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-bold transition-colors duration-[var(--duration-sedang)]",
+                  "flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[12px] font-semibold leading-none tabular-nums transition-colors duration-[var(--duration-sedang)]",
                   selesai
                     ? "bg-status-sukses-bg text-status-sukses-fg"
                     : aktif
