@@ -206,7 +206,7 @@ async function urlAman(bucket: BucketFoto, path: string | null, fn: typeof urlFo
 }
 
 /** Keyakinan AI (0-1) menjadi persen bulat dari `hasil_cek.ai`; null bila `ai` tidak ada atau rusak. Nilai disimpan apa adanya. */
-function skorAiDari(hasilCek: unknown): number | null {
+export function skorAiDari(hasilCek: unknown): number | null {
   const o = hasilCek && typeof hasilCek === "object" && !Array.isArray(hasilCek) ? (hasilCek as { ai?: unknown }) : {};
   const ai = hasilBuktiSchema.safeParse(o.ai);
   return ai.success ? Math.round((ai.data as HasilBukti).keyakinan * 100) : null;

@@ -410,9 +410,17 @@ return hasil.ok ? { ok: true } : hasil;
 
 Status: **Tersedia** (`@/server/dal/publik`).
 
+### Aturan umum data publik
+
+- Tanpa login dan tanpa sesi. Tidak pernah ada `id`, nama, kontak, catatan, komentar, atau path penyimpanan foto; foto hanya berupa path route (di bawah), bukan signed URL.
+- `ditolak` tidak tampil di mana pun (daftar, peta, detail, foto, aduan asal, laporan ulang).
+- `menunggu_verifikasi` tampil penuh (deskripsi dan foto) dengan `belumTerverifikasi: true` dan label **"Belum terverifikasi"** (keputusan pemilik).
+- Setiap fungsi punya varian `...TanpaCache` (untuk test). Fungsi ber-cache memakai tag `aduan-publik` + `cacheLife("minutes")` dan hanya menerima argumen yang sudah dinormalisasi, jadi kunci cache tidak bisa dibanjiri: status dari enum (tanpa `ditolak`), `kategoriId`/`kecamatanId` harus uuid yang benar-benar ada, `halaman` 1..1000, `ukuran` 10/25/50/100. Filter tidak valid mengembalikan hasil kosong (bukan error). Pencarian dengan kata kunci **tidak di-cache**.
+- Cache ikut segar karena setiap aksi yang mengubah status/jumlah pelapor/penilaian/laporan ulang memanggil `revalidateTag("aduan-publik", "max")`.
+
 ### `listAduanPublik(limit)`: aduan terbaru untuk halaman tamu
 
-- **Input:** `limit: number`.
+- **Input:** `limit: number` (dipotong 1..2000).
 - **Hasil:**
 
 ```ts
@@ -420,13 +428,72 @@ type AduanPublik = {
   kode: string;
   kategoriNama: string;
   status: StatusAduan;
+  belumTerverifikasi: boolean;               // status === "menunggu_verifikasi"
   alamat: string | null;
   dibuatPada: Date;
+  titik: { lat: number; lng: number };
+  fotoUrl: string | null;                    // "/api/foto-publik/ADH-000042/sebelum" bila ada foto laporan, selain itu null
+  deskripsi: string | null;                  // deskripsi laporan utama
 };
 ```
 
-- Aduan berstatus `ditolak` tidak ikut. Urutannya dari yang terbaru. Tidak ada identitas pelapor atau petugas, dan tidak ada `id`.
-- Hasilnya di-cache beberapa menit (tag `aduan-publik`), jadi tidak perlu login dan tidak perlu `requireRole`.
+- Terbaru dulu `(dibuat_pada, id)`. `fotoUrl` ada bila salah satu laporan aduan itu punya `foto_path`. Berkas bisa saja tidak ada di storage (mis. data contoh `contoh/...`); route lalu 404, jadi **halaman wajib memakai placeholder**: `src={a.fotoUrl ?? FOTO_PLACEHOLDER}` dan `onError` yang menggantinya dengan `FOTO_PLACEHOLDER` (dari `@/lib/foto-tampilan`).
+
+### `listPetaPublik({ status?, kategoriId?, kecamatanId? })`: titik peta
+
+```ts
+type TitikPeta = {
+  kode: string; titik: { lat: number; lng: number }; status: StatusAduan; belumTerverifikasi: boolean;
+  kategoriNama: string; tingkat: "kritis" | "tinggi" | "sedang" | "rendah"; jumlahPelapor: number;
+  alamat: string | null; laporanUlang: number;
+};
+```
+
+- Satu query, kolom terpilih saja, paling banyak **2000** aduan terbaru (bila lebih, yang lebih lama tidak muncul di peta). Ukuran JSON kira-kira 0,25 KB per titik, jadi sampai sekitar 500 KB.
+- `tingkat` dari `tingkatPrioritas(skorPrioritas)` (`@/domain/prioritas`). `jumlahPelapor` = pelapor berbeda. `laporanUlang` = jumlah aduan ulang bukan `ditolak` yang menaut ke aduan ini.
+
+### `cariAduanPublik({ cari?, status?, kategoriId?, kecamatanId?, halaman, ukuran })` → `{ item: AduanPublik[]; total: number }`
+
+- `cari` cocok kode `ADH-nnnnnn` atau kode laporan `ADU-tttt-nnnn` persis (huruf besar/kecil bebas; kode `ADU-` mengarah ke aduannya), atau **alamat** (`ILIKE '%...%'`, wildcard `%`, `_`, `\` di-escape, minimal 3 karakter, teks dipotong 100 karakter). Kata kunci lebih pendek yang bukan kode = hasil kosong.
+- Urut `(dibuat_pada, id)` terbaru dulu. `halaman` di luar jangkauan = `item: []` dengan `total` tetap. Dua query paralel (halaman dan hitung).
+- Pencarian alamat memindai tabel `aduan` (tanpa indeks trigram) dan selalu dibatasi paginasi; ia sengaja tidak di-cache.
+
+### `getAduanPublik(kode)` → `DetailAduanPublik | null`
+
+```ts
+type DetailAduanPublik = {
+  kode: string; status: StatusAduan; label: string; belumTerverifikasi: boolean;
+  kategoriNama: string; alamat: string | null; titik: { lat: number; lng: number };
+  opd: { nama: string; singkatan: string } | null;
+  keparahan: number; skorPrioritas: number; tingkat: TingkatPrioritas; jumlahPelapor: number;
+  deskripsi: string | null; dibuatPada: Date;
+  timeline: { ke: StatusAduan; dibuatPada: Date }[];     // urut (waktu, id); tanpa catatan dan pelaku
+  fotoSebelumUrl: string | null;                         // "/api/foto-publik/<kode>/sebelum"
+  fotoSesudahUrl: string | null;                         // "/api/foto-publik/<kode>/sesudah", hanya bila ada bukti lolos
+  skorAi: number | null;                                 // keyakinan AI (persen) bukti lolos terakhir
+  ringkasanTanggapan: { beres: number; belumBeres: number; rataBintang: number | null };
+  aduanAsal: { kode: string; status: StatusAduan; label: string } | null;   // null bila tidak ada atau asal ditolak
+  laporanUlang: { kode: string; status: StatusAduan; label: string; dibuatPada: Date }[]; // tanpa ditolak, maks 50
+};
+```
+
+- Kode `ADH-` atau `ADU-` (huruf kecil dan spasi tepi ditoleransi). `ADU-` mengarah ke aduan laporan itu. `null` bila format salah, tidak ada, aduannya `ditolak`, atau laporan belum punya aduan (`menunggu_ai`).
+- Cache: format kode divalidasi (regex) **sebelum** menyentuh cache. Hasil nyata hidup `minutes`; hasil `null` (kode tebakan) di-cache dengan umur `seconds` (kedaluwarsa 1 menit), jadi tebakan kode tidak menumpuk. Tidak ada pemeriksaan DB tambahan di jalur normal.
+- `fotoSebelumUrl` bukan null bila foto laporan utama (atau pendukung tertua) aduan itu ada, atau, untuk aduan ulang tanpa foto, foto aduan asal (rantai maks. 5 tingkat, berhenti di aduan `ditolak`). Berkas bisa tidak ada di storage: pakai placeholder bila gambar gagal dimuat.
+
+### `GET /api/foto-publik/[kode]/[jenis]`: foto publik
+
+- `kode` = `ADH-nnnnnn` persis (huruf besar), `jenis` = `sebelum` | `sesudah`. Path foto dicari di server dari kode; klien tidak pernah memberi path.
+- `sebelum`: foto laporan (lihat aturan `fotoSebelumUrl`); `sesudah`: foto bukti `lolos` terbaru. Foto mentah dari bucket privat diputar sesuai EXIF, dimuat dalam 1024x1024 (tanpa diperbesar), dikonversi ke WebP kualitas 80, dan **seluruh metadata (EXIF/GPS/ICC) dibuang** (`sharp`, `limitInputPixels` 50 MP, `failOn: "error"`).
+- Sukses: `200`, `Content-Type: image/webp`, `Cache-Control: public, max-age=300, s-maxage=300`. Semua kegagalan (kode/jenis salah, tidak ada, `ditolak`, tanpa foto, berkas tidak ada di storage, rusak atau bukan gambar, foto asal `ditolak`) = `404` `{ "pesan": "Foto tidak ditemukan." }` dengan `Cache-Control: no-store`, tanpa membedakan sebabnya. Gangguan storage sementara juga 404 (dicatat di log tanpa isi).
+- Route dinamis (membaca `params` saat request), tidak ikut prarender Cache Components; cache lewat CDN memakai header di atas.
+- Contoh pemakaian di halaman:
+
+```tsx
+const d = await getAduanPublik(kode);
+<img src={d.fotoSebelumUrl ?? FOTO_PLACEHOLDER} alt="Sebelum" loading="lazy"
+     onError={(e) => { e.currentTarget.src = FOTO_PLACEHOLDER; }} />
+```
 
 ---
 
@@ -1767,5 +1834,5 @@ Fungsi berikut belum dibuat. Kontraknya ditulis di sini saat sub-rencananya dike
 
 | Fitur | Sub-rencana |
 |---|---|
-| Peta publik, detail publik, papan transparansi, kinerja OPD (statistik dan titik rawan sudah tersedia, lihat di atas) | 06 |
+| Papan transparansi, kinerja OPD (statistik, titik rawan, peta, pencarian, dan detail publik sudah tersedia, lihat di atas) | 06 |
 | Notifikasi realtime, pengaturan admin | 07 |

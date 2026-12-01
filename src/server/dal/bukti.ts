@@ -116,7 +116,12 @@ export const MAKS_TINGKAT_ADUAN_ASAL = 5;
  * laporan utama yang punya foto; bila tidak ada, foto laporan pendukung tertua. Urutan deterministik:
  * tingkat, utama dulu, `dibuat_pada`, `id`. Siklus `aduan_asal_id` berhenti sendiri. Untuk sistem.
  */
-export async function pathFotoSebelumAduan(aduanId: string): Promise<string | null> {
+export async function pathFotoSebelumAduan(
+  aduanId: string,
+  opsi: { kecualiDitolak?: boolean } = {},
+): Promise<string | null> {
+  // Untuk publik: rantai berhenti di aduan `ditolak` (fotonya tidak boleh tampil), foto aduan itu pun tidak dipakai.
+  const syaratAsal = opsi.kecualiDitolak ? sql`and a.status <> 'ditolak'` : sql``;
   const [r] = await db.execute<{ foto_path: string }>(sql`
     with recursive rantai as (
       select id, aduan_asal_id, 0 as tingkat, array[id] as jalur
@@ -125,7 +130,7 @@ export async function pathFotoSebelumAduan(aduanId: string): Promise<string | nu
       select a.id, a.aduan_asal_id, r.tingkat + 1, r.jalur || a.id
       from aduan a
       join rantai r on a.id = r.aduan_asal_id
-      where r.tingkat < ${MAKS_TINGKAT_ADUAN_ASAL} and not (a.id = any(r.jalur))
+      where r.tingkat < ${MAKS_TINGKAT_ADUAN_ASAL} and not (a.id = any(r.jalur)) ${syaratAsal}
     )
     select l.foto_path
     from rantai r
