@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { Camera, FileText, Search } from "lucide-react";
 
 export interface HeroBerandaProps {
+  mode?: "warga" | "publik";
   statistik?: {
     terbuktiSelesai?: number | string;
     lolosCekPertama?: string;
@@ -15,12 +16,13 @@ export interface HeroBerandaProps {
 }
 
 /**
- * Komponen Hero Beranda Warga:
+ * Komponen Hero Beranda (Warga & Publik):
  * - Background Navy (#0F2C59) dengan ombak lengkung berlapis sesuai Figma
  * - Search bar: Lebar penuh sejajar hero card (max-w-6xl), tinggi 48px
  * - Bagian bawah menyatu mulus ke seksi Pengaduan Terbaru
  */
 export function HeroBeranda({
+  mode = "warga",
   statistik = {
     terbuktiSelesai: "318",
     lolosCekPertama: "82%",
@@ -34,7 +36,8 @@ export function HeroBeranda({
   const handleCari = (e: React.FormEvent) => {
     e.preventDefault();
     if (kodeCari.trim()) {
-      router.push(`/warga/laporanku?q=${encodeURIComponent(kodeCari.trim())}`);
+      const target = mode === "publik" ? "/peta" : "/warga/laporanku";
+      router.push(`${target}?q=${encodeURIComponent(kodeCari.trim())}`);
     }
   };
 
@@ -111,31 +114,39 @@ export function HeroBeranda({
             <div className="space-y-4 lg:col-span-7">
               <div className="space-y-2">
                 <h1 className="text-xl sm:text-2xl lg:text-[28px] font-bold tracking-tight text-[#1E293B] leading-tight">
-                  Lapor Kerusakan dan Pastikan Perbaikannya Tuntas
+                  {mode === "publik"
+                    ? "Pantau Perbaikan Infrastruktur Kota Semarang"
+                    : "Lapor Kerusakan dan Pastikan Perbaikannya Tuntas"}
                 </h1>
                 <p className="text-xs sm:text-sm lg:text-[14.5px] leading-relaxed text-[#1E293B]/80 font-normal">
-                  Laporkan kerusakan fasilitas umum dengan mudah, hanya dengan foto
-                  kamera dan GPS. AI menilai tingkat keparahan, dan Anda yang
-                  menilai hasil perbaikannya.
+                  {mode === "publik"
+                    ? "Sebagai pengunjung publik, Anda dapat memantau peta aduan, progres pengerjaan dinas, dan riwayat verifikasi. Untuk mengirim laporan baru atau mendukung aduan warga, silakan masuk terlebih dahulu."
+                    : "Laporkan kerusakan fasilitas umum dengan mudah, hanya dengan foto kamera dan GPS. AI menilai tingkat keparahan, dan Anda yang menilai hasil perbaikannya."}
                 </p>
               </div>
 
               {/* Tombol Aksi */}
               <div className="flex flex-wrap items-center gap-3 pt-1">
                 <Link
-                  href="/warga/lapor"
+                  href={mode === "publik" ? "/masuk" : "/warga/lapor"}
                   className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-[#0F2C59] px-4 sm:px-5 text-[13.5px] font-medium text-[#F8FAFC] shadow-xs transition-colors hover:bg-[#14386f]"
                 >
                   <Camera className="h-4 w-4" aria-hidden="true" />
-                  <span>Lapor Kerusakan Sekarang</span>
+                  <span>
+                    {mode === "publik"
+                      ? "Masuk untuk Membuat Laporan"
+                      : "Lapor Kerusakan Sekarang"}
+                  </span>
                 </Link>
 
                 <Link
-                  href="/warga/laporanku"
+                  href={mode === "publik" ? "/peta" : "/warga/laporanku"}
                   className="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-[#0F2C59] bg-transparent px-4 sm:px-5 text-[13.5px] font-medium text-[#0F2C59] transition-colors hover:bg-slate-100/70"
                 >
                   <FileText className="h-4 w-4" aria-hidden="true" />
-                  <span>Lihat Laporanku</span>
+                  <span>
+                    {mode === "publik" ? "Lihat Peta Aduan" : "Lihat Laporanku"}
+                  </span>
                 </Link>
               </div>
             </div>

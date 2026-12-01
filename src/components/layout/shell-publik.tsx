@@ -15,28 +15,61 @@ function isAktif(pathname: string, href: string, berandaHref: string): boolean {
 
 function FooterAduhai() {
   return (
-    <footer className="border-t border-border bg-card">
-      <div className="mx-auto flex max-w-6xl flex-col justify-between gap-6 px-4 py-8 text-[13px] text-fg-muted sm:flex-row sm:items-center sm:px-6">
-        <div>
-          <p className="font-semibold text-fg">
-            ADUHAI — Aduan &amp; Hasil Analisis Infrastruktur
+    <footer className="bg-brand text-fg-inverse">
+      <div className="mx-auto grid max-w-6xl gap-8 px-4 py-10 text-[13px] sm:grid-cols-2 sm:px-6 lg:grid-cols-12">
+        <div className="space-y-2 lg:col-span-5">
+          <p className="text-[18px] font-bold tracking-tight">ADUHAI</p>
+          <p className="text-[12px] font-medium text-white/75">
+            Aduan &amp; Hasil Analisis Infrastruktur
           </p>
-          <p className="mt-1">
-            Pemerintah Kota Semarang · Layanan Darurat:{" "}
-            <strong className="font-semibold text-fg">112</strong> · Senin–Jumat
-            08.00–16.00 WIB
+          <p className="max-w-sm leading-relaxed text-white/80">
+            ADUHAI membantu warga melaporkan kerusakan fasilitas umum, memantau
+            proses perbaikan, dan memastikan setiap laporan mendapat tindak
+            lanjut yang terbukti tuntas.
+          </p>
+          <p className="pt-2 text-[12px] text-white/75">
+            Jl. Prof. H. Soedarto, S.H., Tembalang, Semarang, Jawa Tengah 50275
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-4">
-          <Link href="/peta" className="hover:text-brand">
-            Peta &amp; Aduan
-          </Link>
-          <Link href="/statistik" className="hover:text-brand">
-            Statistik
-          </Link>
-          <Link href="/bantuan" className="hover:text-brand">
-            Hubungi Kami
-          </Link>
+
+        <div className="space-y-2.5 lg:col-span-3">
+          <p className="text-[14px] font-semibold">Menu</p>
+          <ul className="space-y-2 text-white/80">
+            <li>
+              <Link href="/" className="hover:text-white hover:underline">
+                Beranda
+              </Link>
+            </li>
+            <li>
+              <Link href="/peta" className="hover:text-white hover:underline">
+                Peta &amp; Aduan
+              </Link>
+            </li>
+            <li>
+              <Link href="/statistik" className="hover:text-white hover:underline">
+                Statistik
+              </Link>
+            </li>
+            <li>
+              <Link href="/bantuan" className="hover:text-white hover:underline">
+                Bantuan
+              </Link>
+            </li>
+          </ul>
+        </div>
+
+        <div className="space-y-2.5 lg:col-span-4">
+          <p className="text-[14px] font-semibold">Hubungi Kami</p>
+          <p className="leading-relaxed text-white/80">
+            Aduan darurat (pohon tumbang, banjir): hubungi{" "}
+            <strong className="font-semibold text-white">112</strong>.
+          </p>
+          <p className="text-white/75">
+            Jam layanan admin: Senin–Jumat, 08.00–16.00 WIB.
+          </p>
+          <p className="pt-1 text-[12px] text-white/80">
+            Telp: +62-8809-2232-2321
+          </p>
         </div>
       </div>
     </footer>
