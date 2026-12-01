@@ -13,6 +13,7 @@ import { GantiLayar } from "@/components/auth/ganti-layar";
 import { InputHp } from "@/components/auth/input-hp";
 import { InputOtp, useHitungMundur } from "@/components/auth/input-otp";
 import { CatatanKeamanan, KotakCentang, Pemisah, PesanGalat, TombolGoogle } from "@/components/auth/bagian-auth";
+import { TeksDokumenLegal } from "@/components/auth/dokumen-legal";
 import { cn } from "@/lib/cn";
 import { INPUT_AUTH, LABEL, KETERANGAN, TAUTAN, TOMBOL_GARIS, TOMBOL_UTAMA } from "@/components/auth/gaya";
 
@@ -127,7 +128,10 @@ export function FormMasuk({ demo }: { demo: boolean }) {
                 Daftar sebagai warga
               </Link>
               <p className="mt-5 text-center text-[12.5px] leading-relaxed text-fg-muted">
-                Dengan masuk, Anda menyetujui Ketentuan Layanan dan Kebijakan Privasi ADUHAI.
+                <TeksDokumenLegal
+                  awalan="Dengan masuk, Anda menyetujui "
+                  akhiran=" ADUHAI."
+                />
               </p>
             </>
           )}

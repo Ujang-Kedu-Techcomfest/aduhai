@@ -18,6 +18,7 @@ import { GantiLayar } from "@/components/auth/ganti-layar";
 import { InputHp } from "@/components/auth/input-hp";
 import { InputOtp, useHitungMundur } from "@/components/auth/input-otp";
 import { CatatanKeamanan, KotakCentang, Pemisah, PesanGalat, StepperDaftar, TombolGoogle } from "@/components/auth/bagian-auth";
+import { TeksDokumenLegal } from "@/components/auth/dokumen-legal";
 import { cn } from "@/lib/cn";
 import { INPUT_AUTH, INPUT_GALAT, KETERANGAN, LABEL, TAUTAN, TOMBOL_UTAMA } from "@/components/auth/gaya";
 
@@ -328,7 +329,10 @@ export function FormDaftar() {
                   onChange={(v) => ubah("setuju", v)}
                   invalid={!!galatDari("setuju")}
                 >
-                  Saya setuju dengan Ketentuan Layanan dan Kebijakan Privasi, dan menyatakan data di atas benar.
+                  <TeksDokumenLegal
+                    awalan="Saya setuju dengan "
+                    akhiran=", dan menyatakan data di atas benar."
+                  />
                 </KotakCentang>
                 {galatDari("setuju") && (
                   <p className="mt-1.5 pl-[30px] text-[12.5px] font-medium text-status-bahaya-fg">{galatDari("setuju")}</p>
