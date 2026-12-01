@@ -76,9 +76,9 @@ export function StepperDaftar({ langkah }: { langkah: 1 | 2 }) {
                 className={cn(
                   "block h-full origin-left rounded-full transition-transform duration-[var(--duration-lambat)] ease-[var(--ease-out)]",
                   selesai
-                    ? "scale-x-100 bg-status-sukses-fg"
+                    ? "scale-x-100 bg-gradient-to-r from-[#15803D] to-[#22C55E]"
                     : aktif
-                      ? "scale-x-100 bg-brand"
+                      ? "scale-x-100 bg-gradient-to-r from-brand to-[#2F57C2]"
                       : "scale-x-0 bg-brand",
                 )}
               />
