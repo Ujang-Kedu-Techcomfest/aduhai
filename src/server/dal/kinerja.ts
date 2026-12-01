@@ -256,6 +256,15 @@ function adaData(m: KinerjaMentah): boolean {
   return m.ditangani + m.selesai + m.jumlahRespons + m.diputuskan + m.jumlahTanggapan + m.ulangBelumBeres + m.ulangOtomatis > 0;
 }
 
+/**
+ * Baris OPD berperingkat (aktif atau punya data periode) dari perhitungan bersama, tanpa tren dan daftar laporan
+ * ulang. Dipakai dashboard admin; urutan dan peringkat identik dengan `getKinerjaSemuaOpd().baris`.
+ */
+export async function bacaPeringkatOpd(periode: PeriodeBulan, sekarang: Date): Promise<BarisKinerjaOpd[]> {
+  const semua = await bacaKinerjaMentah(periode, sekarang);
+  return susunKinerja(semua.filter((m) => m.aktif || adaData(m)));
+}
+
 // ---------------------------------------------------------------------------------------------------------
 // Papan transparansi (publik)
 // ---------------------------------------------------------------------------------------------------------

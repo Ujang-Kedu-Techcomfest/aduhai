@@ -10,6 +10,7 @@ import {
   tolakAduan,
 } from "@/server/dal/admin-aduan";
 import { aturAktifOpd, buatOpd, tambahOperatorOpd, ubahOpd } from "@/server/dal/opd";
+import { type DashboardAdmin, getDashboardAdmin } from "@/server/dal/dashboard-admin";
 import { putuskanVerifikasiBukti } from "@/server/dal/verifikasi-bukti";
 import { putuskanPerpanjangan } from "@/server/dal/perpanjangan";
 import { abaikanKandidatDuplikat, gabungkanAduan } from "@/server/dal/duplikat";
@@ -19,6 +20,7 @@ import {
   skemaGabung,
   skemaKoreksi,
   skemaAturAktifOpd,
+  skemaPeriodeDashboard,
   skemaPutuskanPerpanjangan,
   skemaPutuskanVerifikasiBukti,
   skemaTambahOperator,
@@ -170,4 +172,15 @@ export async function tambahOperator(input: {
   const h = await jalankanAksi(() => tambahOperatorOpd(sesi, opdId, akun));
   if (!h.ok) return h;
   return h.data;
+}
+
+/**
+ * Data dashboard untuk satu periode (`{ hari }` atau `{ dari, sampai }`). Hanya membaca, jadi tanpa
+ * revalidasi. Hasil hanya angka dan string (aman diserialisasi). Periode tidak sah → `{ ok: false, pesan }`.
+ */
+export async function muatDashboardAksi(periode: unknown): Promise<HasilAksi<{ data: DashboardAdmin }>> {
+  const sesi = await requireRole("admin");
+  const p = skemaPeriodeDashboard.safeParse(periode);
+  if (!p.success) return { ok: false, pesan: p.error.issues[0].message };
+  return jalankanAksi(() => getDashboardAdmin(sesi, p.data));
 }

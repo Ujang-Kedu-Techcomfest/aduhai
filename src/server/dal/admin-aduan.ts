@@ -65,7 +65,7 @@ function adaKandidatTerbuka(): SQL<boolean> {
 }
 
 /** Kondisi `kemungkinanDuplikat`: ada tetangga sekategori dalam radius, atau kandidat duplikat terbuka. */
-function kondisiDuplikat(radiusM: number): SQL<boolean> {
+export function kondisiDuplikat(radiusM: number): SQL<boolean> {
   return sql<boolean>`(${adaTetanggaSekategori(radiusM)} or ${adaKandidatTerbuka()})`;
 }
 

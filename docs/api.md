@@ -1862,6 +1862,23 @@ Admin wajib `opdId`; operator/petugas selalu OPD sendiri. OPD lain, tanpa OPD, a
 - `trenLolos`: `{ bulan, lolosPertama }[]` 6 bulan Jakarta terakhir. `laporanUlang`: `{ kode, kategoriNama, alamat, hariSetelahSelesai, jenis }[]`; `hariSetelahSelesai` = hari utuh (24 jam) dari selesai terakhir aduan asal sebelum laporan ulang, `null` bila belum pernah selesai.
 - `perPetugas` (`null` untuk petugas): `{ petugasId, nama, selesai, lolosPertama, pengerjaanJam, pengerjaanHari, kepuasan, laporanUlang }[]`, petugas aktif dan petugas nonaktif yang punya data. Selesai, kepuasan, dan laporan ulang milik petugas pemilik bukti lolos terakhir aduan itu; lolos pertama milik pengambil bukti pertama. Pengerjaan: `mulai_dikerjakan_pada` (bila kosong, diterima operator) sampai bukti lolos terakhir diambil, jadi menunggu pemeriksaan tidak dihitung. Batasan: `gantiPetugas` mengosongkan waktu mulai, jadi bila petugas baru tidak menekan "mulai" waktu petugas sebelumnya ikut terhitung; petugas yang sudah pindah OPD tidak tampil, sehingga jumlah baris bisa lebih kecil dari angka OPD.
 
+## Dashboard admin per periode
+
+### `getDashboardAdmin(sesi, periode, deps?)` dan `muatDashboardAksi(periode)` (admin)
+`periode`: `{ hari: 1 | 7 | 30 | 90 | null }` (null = semua waktu) atau `{ dari, sampai }` (`YYYY-MM-DD` Jakarta, tanggal nyata, `dari <= sampai`, maksimal 366 hari). Bentuk dari komponen (`{ jenis: "preset" | "rentang", ... }`) juga diterima. Hari kalender Jakarta, awal dan akhir ikut: preset N = hari ini dan N-1 hari sebelumnya. Pembanding = jendela sama panjang tepat sebelumnya; semua waktu tidak punya pembanding.
+- DAL: bukan admin `AksesDitolakError`; periode tidak sah `PeriodeDashboardTidakSahError` (pesan Indonesia). Aksi: `requireRole("admin")`, periode tidak sah `{ ok: false, pesan }`, selain itu `{ ok: true, data }`. Data hanya angka/string (aman diserialisasi); tidak ada `Date`. `deps.sekarang` untuk test.
+- `periode`: `{ dari: string | null, sampai, hari: number | null, sebelumnya: { dari, sampai } | null }`.
+- `kpi.{masuk, menungguVerifikasi, dikerjakanOpd, selesaiTerverifikasi, laporanUlang}`: `{ nilai, sebelumnya: number | null, perubahanPersen: number | null }`. `perubahanPersen` bulat, `null` bila tanpa pembanding atau pembanding 0.
+  - masuk: aduan dibuat dalam jendela, bukan `ditolak` (termasuk anak laporan ulang).
+  - menungguVerifikasi dan dikerjakanOpd: status SAAT INI, dibatasi aduan yang dibuat dalam jendela (pembanding: dibuat dalam jendela pembanding). dikerjakanOpd = `didisposisikan`, `dikerjakan`, `menunggu_cek_bukti`, `foto_ulang`, `dibuka_kembali`.
+  - selesaiTerverifikasi: aduan berbeda dengan riwayat `ke='selesai_terverifikasi'` dalam jendela.
+  - laporanUlang: aduan anak (`aduan_asal_id`) dibuat dalam jendela, bukan `ditolak`.
+- `kepuasan`: `{ nilai (rata-rata bintang, satu desimal, null tanpa data), jumlahPenilaian, sebelumnya }`, penilaian dibuat dalam jendela.
+- `perluTindakan` (keadaan sekarang, tidak bergantung periode): `menungguVerifikasi { jumlah, skorTertinggi }`, `buktiPerluDitinjau` (sengketa `bukti_ragu` terbuka pada aduan `perlu_tinjau_bukti`), `lewatBatas { jumlah, hariTerlama }` (aturan sama dengan kinerja: `target_selesai` < hari ini, status bukan beku/`ditolak`), `laporanGanda` (kondisi sama dengan tab `kemungkinan_duplikat` di `listLaporanMasuk`, tanpa batas 100), `perpanjanganDiajukan`, `laporanUlangAktif` (anak yang belum selesai/ditolak).
+- `tren`: `{ satuan: "hari" | "minggu" | "bulan", titik: { kunci, awal, akhir, masuk, terverifikasi }[], perKategori: { kode, nama, jumlah }[] }`. Hari bila periode <= 12 hari, minggu (blok 7 hari dari tanggal awal) bila <= 84 hari, selain itu bulan kalender; maksimal 12 titik, terisi nol. Semua waktu = 12 bulan terakhir; rentang yang menyentuh 13 bulan membuang bulan paling awal dari tren (KPI tetap mencakup seluruh rentang). `perKategori` = aduan masuk selama jendela KPI, jumlah terbesar dulu, hanya yang > 0.
+- `kinerja`: sampai 5 OPD berperingkat teratas dari perhitungan yang sama dengan `getKinerjaSemuaOpd` (`bacaPeringkatOpd`), periode bulan terdekat yang mencakup jendela (<= 31 hari: 1 bulan, <= 93: 3, <= 186: 6, selebihnya dan semua waktu: 12). Tiap item `{ peringkat, opd { id, nama, singkatan }, selesai, ditangani, lolosPertama, responsHari, kepuasan, lewatBatas }`; OPD "Belum cukup data" tidak muncul, daftar bisa kosong.
+- Performa: 4 query (KPI, perlu tindakan, tren, ganda) + kinerja bersama, paralel. Catatan `explain analyze` lokal (tabel kecil): KPI memakai `aduan_dibuat_pada_idx` dan `riwayat_status_ke_dibuat_pada_idx`; `lewatBatas` memindai `aduan` (belum ada indeks `target_selesai`, sama dengan kinerja), perlu indeks parsial bila tabel besar.
+
 ## Catatan untuk frontend: sub-rencana 05 (verifikasi dan penilaian)
 
 - **Tidak ada buka kembali, keberatan warga, maupun banding OPD** (spec §16.1). Status `dibuka_kembali` serta jenis sengketa `keberatan_warga`/`banding_opd` hanya tersisa di enum; jangan membuat tombol atau layar untuk itu. Baris lama `dibuka_kembali` masih bisa diselesaikan petugas lewat kirim bukti.
@@ -1876,5 +1893,5 @@ Fungsi berikut belum dibuat. Kontraknya ditulis di sini saat sub-rencananya dike
 
 | Fitur | Sub-rencana |
 |---|---|
-| Dashboard admin, beranda operator, riwayat pekerjaan, unduh CSV | 06 |
+| Beranda operator, riwayat pekerjaan, unduh CSV | 06 |
 | Notifikasi realtime, pengaturan admin | 07 |
