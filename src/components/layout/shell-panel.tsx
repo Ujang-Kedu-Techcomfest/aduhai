@@ -72,8 +72,8 @@ function IsiSidebar({
   return (
     <div
       className={cn(
-        "flex h-full flex-col gap-1 py-6",
-        ringkas ? "px-3" : "px-4",
+        "flex h-full flex-col gap-[3px] py-5",
+        ringkas ? "px-2.5" : "px-3.5",
         gelap
           ? "bg-gradient-to-b from-sidebar-dark-from to-sidebar-dark-to text-sidebar-dark-text"
           : "border-r border-border bg-card text-fg lg:border-r-0",
@@ -81,7 +81,7 @@ function IsiSidebar({
     >
       {/* Header brand */}
       {ringkas ? (
-        <div className="flex h-[88px] shrink-0 flex-col items-center gap-3 pb-3">
+        <div className="flex h-[74px] shrink-0 flex-col items-center gap-2.5 pb-2.5">
           <Link
             href={berandaHref}
             onClick={onPilihItem}
@@ -89,12 +89,12 @@ function IsiSidebar({
             className="inline-flex items-center justify-center"
           >
             {singkatanOpd ? (
-              <LencanaOpd singkatan={singkatanOpd} ukuran="md" onDark={gelap} />
+              <LencanaOpd singkatan={singkatanOpd} ukuran="sm" onDark={gelap} />
             ) : (
               <span
                 aria-hidden="true"
                 className={cn(
-                  "block h-8 w-8 shrink-0 rounded-[8px]",
+                  "block h-7 w-7 shrink-0 rounded-[7px]",
                   gelap ? "bg-white/15" : "bg-brand",
                 )}
               />
@@ -107,31 +107,31 @@ function IsiSidebar({
               aria-label="Lebarkan sidebar"
               title="Lebarkan sidebar"
               className={cn(
-                "hidden cursor-pointer items-center justify-center rounded-[8px] p-1.5 transition-colors lg:inline-flex",
+                "hidden cursor-pointer items-center justify-center rounded-[7px] p-1 transition-colors lg:inline-flex",
                 gelap
                   ? "text-sidebar-dark-icon hover:bg-white/10 hover:text-fg-inverse"
                   : "text-fg-muted hover:bg-subtle hover:text-fg",
               )}
             >
-              <PanelLeftOpen className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
+              <PanelLeftOpen className="h-[17px] w-[17px]" strokeWidth={2} aria-hidden="true" />
             </button>
           )}
         </div>
       ) : (
-        <div className="flex shrink-0 items-center gap-[10px] pb-5">
+        <div className="flex shrink-0 items-center gap-2 pb-4">
           <Link
             href={berandaHref}
             onClick={onPilihItem}
-            className="flex min-w-0 flex-1 items-center gap-[10px] overflow-hidden"
+            className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden"
             aria-label="Beranda ADUHAI"
           >
             {singkatanOpd ? (
-              <LencanaOpd singkatan={singkatanOpd} ukuran="md" onDark={gelap} />
+              <LencanaOpd singkatan={singkatanOpd} ukuran="sm" onDark={gelap} />
             ) : (
               <span
                 aria-hidden="true"
                 className={cn(
-                  "block h-8 w-8 shrink-0 rounded-[8px]",
+                  "block h-7 w-7 shrink-0 rounded-[7px]",
                   gelap ? "bg-white/15" : "bg-brand",
                 )}
               />
@@ -139,7 +139,7 @@ function IsiSidebar({
             <div className="min-w-0 flex-1 leading-[normal]">
               <p
                 className={cn(
-                  "truncate text-[18px] font-bold leading-[normal]",
+                  "truncate text-[15.5px] font-bold leading-[19px]",
                   gelap ? "text-fg-inverse" : "text-brand",
                 )}
               >
@@ -147,7 +147,7 @@ function IsiSidebar({
               </p>
               <p
                 className={cn(
-                  "truncate text-[11px] font-normal leading-[normal]",
+                  "truncate text-[10px] font-normal leading-[12.5px]",
                   gelap ? "text-sidebar-dark-icon" : "text-fg-muted",
                 )}
               >
@@ -163,28 +163,28 @@ function IsiSidebar({
               aria-label="Ciutkan sidebar"
               title="Ciutkan sidebar"
               className={cn(
-                "hidden shrink-0 cursor-pointer items-center justify-center rounded-[8px] p-1 transition-colors lg:inline-flex",
+                "hidden shrink-0 cursor-pointer items-center justify-center rounded-[7px] p-1 transition-colors lg:inline-flex",
                 gelap
                   ? "text-sidebar-dark-icon hover:bg-white/10 hover:text-fg-inverse"
                   : "text-fg-muted hover:bg-subtle hover:text-fg",
               )}
             >
-              <PanelLeftClose className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
+              <PanelLeftClose className="h-[17px] w-[17px]" strokeWidth={2} aria-hidden="true" />
             </button>
           )}
         </div>
       )}
 
       {/* Daftar grup menu */}
-      <nav aria-label="Menu utama" className="flex flex-1 flex-col gap-1 overflow-y-auto">
+      <nav aria-label="Menu utama" className="flex flex-1 flex-col gap-[3px] overflow-y-auto">
         {grupMenu.map((grup) => (
-          <div key={grup.judul} className="flex flex-col gap-1">
+          <div key={grup.judul} className="flex flex-col gap-[3px]">
             {ringkas ? (
-              <div className="flex items-center justify-center py-2">
+              <div className="flex items-center justify-center py-1.5">
                 <span
                   aria-hidden="true"
                   className={cn(
-                    "h-px w-8",
+                    "h-px w-7",
                     gelap ? "bg-white/15" : "bg-border",
                   )}
                 />
@@ -192,14 +192,14 @@ function IsiSidebar({
             ) : (
               <p
                 className={cn(
-                  "pt-4 pb-1.5 pl-3 text-[11px] font-semibold uppercase leading-[normal] tracking-[0.66px]",
+                  "pt-3 pb-1 pl-2.5 text-[10px] font-semibold uppercase leading-[12px] tracking-[0.55px]",
                   gelap ? "text-sidebar-dark-icon/80" : "text-fg-muted",
                 )}
               >
                 {grup.judul}
               </p>
             )}
-            <ul className="flex flex-col gap-1">
+            <ul className="flex flex-col gap-[3px]">
               {grup.items.map((item) => {
                 const aktif = isItemAktif(pathname, item.href, berandaHref);
                 const Ikon = item.ikon;
@@ -212,8 +212,8 @@ function IsiSidebar({
                       aria-current={aktif ? "page" : undefined}
                       title={ringkas ? item.label : undefined}
                       className={cn(
-                        "relative flex min-h-11 items-center gap-3 rounded-[8px] px-3 py-2.5 text-[14px] leading-[normal] transition-colors duration-[var(--duration-cepat)] lg:min-h-0",
-                        ringkas && "justify-center px-3",
+                        "relative flex min-h-11 items-center gap-2.5 rounded-[7px] px-2.5 py-2 text-[13px] leading-[16px] transition-colors duration-[var(--duration-cepat)] lg:min-h-0",
+                        ringkas && "justify-center px-2",
                         aktif
                           ? gelap
                             ? "bg-card font-semibold text-brand"
@@ -225,7 +225,7 @@ function IsiSidebar({
                     >
                       <Ikon
                         className={cn(
-                          "h-5 w-5 shrink-0",
+                          "h-[17px] w-[17px] shrink-0",
                           aktif
                             ? gelap
                               ? "text-brand"
@@ -243,7 +243,7 @@ function IsiSidebar({
                           {typeof item.badge === "number" && item.badge > 0 && (
                             <span
                               className={cn(
-                                "inline-flex h-[23px] min-w-[24px] items-center justify-center rounded-full border px-2 text-[12px] font-semibold leading-none tabular-nums",
+                                "inline-flex h-[20px] min-w-[21px] items-center justify-center rounded-full border px-1.5 text-[11px] font-semibold leading-none tabular-nums",
                                 aktif
                                   ? gelap
                                     ? "border-transparent bg-brand text-fg-inverse"
@@ -264,7 +264,7 @@ function IsiSidebar({
                           <span
                             aria-hidden="true"
                             className={cn(
-                              "absolute left-[28px] top-0 inline-flex items-center justify-center rounded-full border px-[5px] py-px text-[12px] font-semibold leading-[normal] tabular-nums",
+                              "absolute left-[22px] -top-0.5 inline-flex items-center justify-center rounded-full border px-1 py-px text-[10px] font-semibold leading-none tabular-nums",
                               gelap
                                 ? "border-badge-champagne-bg bg-badge-champagne-bg text-badge-champagne-fg"
                                 : "border-attention-border bg-attention-bg text-attention-fg",
@@ -290,14 +290,14 @@ function IsiSidebar({
           aria-label={ringkas ? "Bantuan & Panduan" : undefined}
           title={ringkas ? "Bantuan & Panduan" : undefined}
           className={cn(
-            "flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-[8px] px-3 py-2.5 text-[14px] font-medium leading-[normal] transition-colors lg:min-h-0",
-            ringkas && "justify-center px-3",
+            "flex min-h-11 w-full cursor-pointer items-center gap-2.5 rounded-[7px] px-2.5 py-2 text-[13px] font-medium leading-[16px] transition-colors lg:min-h-0",
+            ringkas && "justify-center px-2",
             gelap
               ? "text-sidebar-dark-icon hover:bg-white/10 hover:text-fg-inverse"
               : "text-fg-muted hover:bg-subtle hover:text-fg",
           )}
         >
-          <HelpCircle className="h-5 w-5 shrink-0" strokeWidth={2} aria-hidden="true" />
+          <HelpCircle className="h-[17px] w-[17px] shrink-0" strokeWidth={2} aria-hidden="true" />
           {!ringkas && <span className="truncate">Bantuan &amp; Panduan</span>}
         </button>
       </div>
@@ -372,7 +372,7 @@ export function ShellPanel({
           tema === "gelap"
             ? "bg-sidebar-dark-to"
             : "border-r border-border bg-card",
-          ringkas ? "lg:w-[72px]" : "lg:w-[248px]",
+          ringkas ? "lg:w-[62px]" : "lg:w-[212px]",
         )}
       >
         <div className="lg:sticky lg:top-0 lg:h-dvh">
@@ -444,8 +444,8 @@ export function ShellPanel({
 
       {/* Kolom Utama */}
       <div className="flex min-w-0 flex-1 flex-col">
-        {/* Topbar Sticky 64px */}
-        <header className="sticky top-0 z-30 flex h-[64px] shrink-0 items-center justify-between gap-3 border-b border-border bg-card px-4 py-2.5 md:px-6 lg:px-8">
+        {/* Topbar Sticky 54px di desktop */}
+        <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between gap-2.5 border-b border-border bg-card px-4 py-2 md:h-[54px] md:px-6 lg:px-7">
           <div className="flex items-center gap-2.5">
             {!tampilkanBottomNavHp && (
               <button
@@ -465,7 +465,7 @@ export function ShellPanel({
                 {singkatanOpd ? (
                   <LencanaOpd singkatan={singkatanOpd} ukuran="sm" />
                 ) : (
-                  <span aria-hidden="true" className="block h-8 w-8 rounded-[8px] bg-brand" />
+                  <span aria-hidden="true" className="block h-7 w-7 rounded-[7px] bg-brand" />
                 )}
                 <span className="text-[15px] font-bold leading-[normal] text-brand">
                   ADUHAI
@@ -474,7 +474,7 @@ export function ShellPanel({
             )}
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2.5">
             <Link
               href={hrefNotifikasi}
               aria-label={
@@ -482,13 +482,13 @@ export function ShellPanel({
                   ? `Notifikasi (${jumlahNotifikasi} belum dibaca)`
                   : "Notifikasi"
               }
-              className="relative inline-flex h-11 w-11 items-center justify-center rounded-[8px] border border-border bg-card text-fg transition-colors hover:bg-subtle md:h-[42px] md:w-[42px]"
+              className="relative inline-flex h-11 w-11 items-center justify-center rounded-[7px] border border-border bg-card text-fg transition-colors hover:bg-subtle md:h-[36px] md:w-[36px]"
             >
-              <Bell className="h-5 w-5 text-fg" strokeWidth={2} aria-hidden="true" />
+              <Bell className="h-[17px] w-[17px] text-fg" strokeWidth={2} aria-hidden="true" />
               {jumlahNotifikasi > 0 && (
                 <span
                   aria-hidden="true"
-                  className="absolute right-[10px] top-[8px] h-2 w-2 rounded-full bg-[#CA8A04]"
+                  className="absolute right-[8px] top-[7px] h-[7px] w-[7px] rounded-full bg-[#CA8A04]"
                 />
               )}
             </Link>
@@ -498,9 +498,9 @@ export function ShellPanel({
                 href="/"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="hidden h-[39px] items-center justify-center gap-2 rounded-[8px] border border-border bg-card px-4 text-[14px] font-medium leading-[normal] text-fg transition-colors hover:bg-subtle sm:inline-flex"
+                className="hidden h-[34px] items-center justify-center gap-1.5 rounded-[7px] border border-border bg-card px-3.5 text-[12.5px] font-medium leading-[normal] text-fg transition-colors hover:bg-subtle sm:inline-flex"
               >
-                <ExternalLink className="h-4 w-4 shrink-0 text-fg" strokeWidth={2} aria-hidden="true" />
+                <ExternalLink className="h-3.5 w-3.5 shrink-0 text-fg" strokeWidth={2} aria-hidden="true" />
                 <span>Lihat Papan Publik</span>
               </Link>
             )}
@@ -514,11 +514,11 @@ export function ShellPanel({
           </div>
         </header>
 
-        {/* Area Konten: HP 16px, md 24px, lg 32px horizontal & 24px atas */}
+        {/* Area Konten: HP 16px, md 24px, lg 28px horizontal & 20px atas */}
         <main
           className={cn(
-            "min-w-0 flex-1 px-4 py-5 md:px-6 md:py-6 lg:px-8 lg:pt-6 lg:pb-8",
-            tampilkanBottomNavHp && "pb-24 md:pb-6 lg:pb-8",
+            "min-w-0 flex-1 px-4 py-5 md:px-6 md:py-5 lg:px-7 lg:pt-5 lg:pb-7",
+            tampilkanBottomNavHp && "pb-24 md:pb-6 lg:pb-7",
           )}
         >
           {children}

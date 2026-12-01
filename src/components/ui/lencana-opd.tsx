@@ -77,7 +77,7 @@ export function AvatarInisial({
     ukuran === "sm"
       ? "h-7 w-7 text-[11px]"
       : ukuran === "topbar"
-        ? "h-9 w-9 text-[14px]"
+        ? "h-8 w-8 text-[12px]"
         : ukuran === "lg"
           ? "h-10 w-10 text-[14px]"
           : "h-8 w-8 text-[12px]";

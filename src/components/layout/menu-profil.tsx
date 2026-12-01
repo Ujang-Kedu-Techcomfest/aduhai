@@ -51,26 +51,26 @@ export function MenuProfil({
         aria-haspopup="menu"
         onClick={() => setTerbuka((v) => !v)}
         className={cn(
-          "flex min-h-11 cursor-pointer items-center gap-[10px] rounded-[8px] px-1.5 py-0.5 transition-colors hover:bg-subtle sm:min-w-[200px] sm:justify-end sm:px-0 sm:py-0 md:min-h-[36px]",
+          "flex min-h-11 cursor-pointer items-center gap-2 rounded-[8px] px-1.5 py-0.5 transition-colors hover:bg-subtle sm:min-w-[176px] sm:justify-end sm:px-0 sm:py-0 md:min-h-[32px]",
           terbuka && "bg-subtle sm:bg-transparent",
         )}
       >
         {singkatanOpd ? (
-          <LencanaOpd singkatan={singkatanOpd} ukuran="md" className="h-9 w-9 text-[11px]" />
+          <LencanaOpd singkatan={singkatanOpd} ukuran="md" className="h-8 w-8 text-[10.5px]" />
         ) : (
           <AvatarInisial nama={nama} ukuran="topbar" varian="brand" />
         )}
-        <div className="hidden flex-col items-start pt-[2px] text-left leading-[normal] sm:flex">
-          <p className="max-w-[144px] truncate text-[14px] font-semibold leading-[normal] text-[#334155]">
+        <div className="hidden flex-col items-start pt-px text-left leading-[normal] sm:flex">
+          <p className="max-w-[136px] truncate text-[12.5px] font-semibold leading-[15px] text-[#334155]">
             {nama}
           </p>
-          <p className="max-w-[144px] truncate text-[12px] font-normal leading-[normal] text-fg-muted">
+          <p className="max-w-[136px] truncate text-[11px] font-normal leading-[13.5px] text-fg-muted">
             {subjudul}
           </p>
         </div>
         <ChevronDown
           className={cn(
-            "h-4 w-4 shrink-0 text-fg-muted transition-transform duration-150",
+            "h-3.5 w-3.5 shrink-0 text-fg-muted transition-transform duration-150",
             terbuka && "rotate-180",
           )}
           strokeWidth={2}

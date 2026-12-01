@@ -138,11 +138,11 @@ function DropdownFilterRingkas({
         aria-expanded={terbuka}
         onClick={() => setTerbuka((v) => !v)}
         className={cn(
-          "inline-flex h-11 cursor-pointer items-center justify-center gap-2 rounded-[8px] border border-border bg-card px-4 text-[14px] font-medium leading-[normal] text-fg transition-colors hover:bg-subtle md:h-[39px]",
+          "inline-flex h-11 cursor-pointer items-center justify-center gap-1.5 rounded-[7px] border border-border bg-card px-3.5 text-[12.5px] font-medium leading-[normal] text-fg transition-colors hover:bg-subtle md:h-[34px]",
           terbuka && "border-selection-border bg-subtle",
         )}
       >
-        <Ikon className="h-4 w-4 shrink-0 text-fg" strokeWidth={2} aria-hidden="true" />
+        <Ikon className="h-3.5 w-3.5 shrink-0 text-fg" strokeWidth={2} aria-hidden="true" />
         <span className="whitespace-nowrap">{terpilih.label}</span>
       </button>
 
@@ -150,7 +150,7 @@ function DropdownFilterRingkas({
         <div
           role="listbox"
           aria-label={ariaLabel}
-          className="absolute right-0 z-30 mt-1.5 min-w-[196px] rounded-[10px] border border-border bg-card p-1 shadow-card"
+          className="absolute right-0 z-30 mt-1.5 min-w-[184px] rounded-[10px] border border-border bg-card p-1 shadow-card"
         >
           {opsi.map((item) => {
             const aktif = item.value === nilai;
@@ -165,7 +165,7 @@ function DropdownFilterRingkas({
                   setTerbuka(false);
                 }}
                 className={cn(
-                  "flex w-full cursor-pointer items-center justify-between gap-2 rounded-[7px] px-3 py-2 text-left text-[13px] transition-colors",
+                  "flex w-full cursor-pointer items-center justify-between gap-2 rounded-[7px] px-3 py-1.5 text-left text-[12.5px] transition-colors",
                   aktif
                     ? "bg-selection-bg font-semibold text-brand"
                     : "font-medium text-fg hover:bg-subtle",
@@ -199,14 +199,14 @@ function warnaBarKinerja(persen: number): string {
 }
 
 const LABEL_KECAMATAN_PETA = [
-  { nama: "NGALIYAN", left: 53.6, top: 90 },
-  { nama: "SEMARANG UTARA", left: 268, top: 79.2 },
-  { nama: "GENUK", left: 522.6, top: 75.6 },
-  { nama: "SEMARANG TENGAH", left: 288.1, top: 208.8 },
-  { nama: "GUNUNGPATI", left: 53.6, top: 324 },
-  { nama: "BANYUMANIK", left: 301.5, top: 331.2 },
-  { nama: "TEMBALANG", left: 522.6, top: 331.2 },
-  { nama: "PEDURUNGAN", left: 576.2, top: 216 },
+  { nama: "NGALIYAN", left: 53.6, top: 88 },
+  { nama: "SEMARANG UTARA", left: 268, top: 78 },
+  { nama: "GENUK", left: 522.6, top: 75 },
+  { nama: "SEMARANG TENGAH", left: 288.1, top: 206 },
+  { nama: "GUNUNGPATI", left: 53.6, top: 280 },
+  { nama: "BANYUMANIK", left: 301.5, top: 290 },
+  { nama: "TEMBALANG", left: 522.6, top: 290 },
+  { nama: "PEDURUNGAN", left: 576.2, top: 214 },
 ];
 
 const SUMBU_X_TREN = [
@@ -411,13 +411,13 @@ export function DashboardAdmin({
   ];
 
   return (
-    <div className="flex w-full flex-col gap-6">
-      {/* Row 1: Page Header (tinggi 39px di desktop sesuai Figma) */}
-      <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
-        <h1 className="text-[28px] font-bold leading-[34px] text-fg">
+    <div className="flex w-full flex-col gap-5">
+      {/* Row 1: Page Header */}
+      <div className="flex flex-col justify-between gap-2.5 sm:flex-row sm:items-end">
+        <h1 className="text-[23px] font-bold leading-[28px] text-fg">
           Dashboard
         </h1>
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2.5">
           <DropdownFilterRingkas
             ikon={Calendar}
             nilai={periode}
@@ -433,16 +433,16 @@ export function DashboardAdmin({
           <button
             type="button"
             onClick={unduhCsv}
-            className="inline-flex h-11 cursor-pointer items-center justify-center gap-2 rounded-[8px] border border-border bg-card px-4 text-[14px] font-medium leading-[normal] text-fg transition-colors hover:bg-subtle active:scale-[0.98] md:h-[39px]"
+            className="inline-flex h-11 cursor-pointer items-center justify-center gap-1.5 rounded-[7px] border border-border bg-card px-3.5 text-[12.5px] font-medium leading-[normal] text-fg transition-colors hover:bg-subtle active:scale-[0.98] md:h-[34px]"
           >
-            <Download className="h-4 w-4 shrink-0 text-fg" strokeWidth={2} aria-hidden="true" />
+            <Download className="h-3.5 w-3.5 shrink-0 text-fg" strokeWidth={2} aria-hidden="true" />
             <span>Unduh Laporan</span>
           </button>
         </div>
       </div>
 
-      {/* Row 2: Kartu Sambutan Adaptif (tinggi 148px di desktop, pil 35px, tombol 41px) */}
-      <div className="relative overflow-hidden rounded-[16px] bg-gradient-to-r from-[#14386F] to-[#0A1F40] px-5 py-6 text-white shadow-card sm:px-8 sm:py-7">
+      {/* Row 2: Kartu Sambutan Adaptif */}
+      <div className="relative overflow-hidden rounded-[14px] bg-gradient-to-r from-[#14386F] to-[#0A1F40] px-5 py-5 text-white shadow-card sm:px-7 sm:py-[22px]">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src="/assets/admin/welcome-ellipse.svg"
@@ -450,23 +450,23 @@ export function DashboardAdmin({
           width={320}
           height={320}
           aria-hidden="true"
-          className="pointer-events-none absolute -top-[150px] right-[48px] hidden max-w-none select-none sm:block"
+          className="pointer-events-none absolute -top-[160px] right-[40px] hidden max-w-none select-none sm:block"
         />
-        <div className="relative flex flex-col justify-between gap-6 lg:flex-row lg:items-center lg:gap-8">
-          <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-            <h2 className="text-[24px] font-bold leading-[31px] text-white sm:text-[26px]">
+        <div className="relative flex flex-col justify-between gap-5 lg:flex-row lg:items-center lg:gap-7">
+          <div className="flex min-w-0 flex-1 flex-col gap-1">
+            <h2 className="text-[21px] font-bold leading-[26px] text-white sm:text-[22px]">
               {statistik.sapaan}, {namaDepan}
             </h2>
-            <p className="text-[13px] font-normal leading-[16px] text-white/70">
+            <p className="text-[11.5px] font-normal leading-[14px] text-white/70">
               {statistik.tanggalHariIni} · Kota Semarang
             </p>
-            <p className="pt-1.5 text-[15px] font-medium leading-[18px] text-white/[0.92]">
+            <p className="pt-1 text-[13px] font-medium leading-[16px] text-white/[0.92]">
               {ctaSambutan.ringkasan}
             </p>
           </div>
 
-          <div className="flex shrink-0 flex-col items-start gap-4 lg:items-end">
-            <div className="flex flex-wrap items-center gap-2 lg:justify-end">
+          <div className="flex shrink-0 flex-col items-start gap-3 lg:items-end">
+            <div className="flex flex-wrap items-center gap-1.5 lg:justify-end">
               {[
                 {
                   label: "Laporan baru",
@@ -487,12 +487,12 @@ export function DashboardAdmin({
                 <Link
                   key={chip.label}
                   href={chip.href}
-                  className="inline-flex h-[35px] items-center gap-1.5 rounded-full border border-white/[0.18] bg-white/[0.12] px-3 transition-colors hover:bg-white/[0.18]"
+                  className="inline-flex h-[30px] items-center gap-1.5 rounded-full border border-white/[0.18] bg-white/[0.12] px-2.5 transition-colors hover:bg-white/[0.18]"
                 >
-                  <strong className="text-[14px] font-bold leading-[normal] tabular-nums text-white">
+                  <strong className="text-[12.5px] font-bold leading-none tabular-nums text-white">
                     {chip.n}
                   </strong>
-                  <span className="text-[13px] font-medium leading-[normal] text-white/85">
+                  <span className="text-[11.5px] font-medium leading-none text-white/85">
                     {chip.label}
                   </span>
                 </Link>
@@ -501,41 +501,41 @@ export function DashboardAdmin({
 
             <Link
               href={ctaSambutan.href}
-              className="inline-flex h-[41px] items-center gap-2 rounded-[10px] bg-white px-5 text-[14px] font-semibold leading-[normal] text-[#0F2C59] transition-colors hover:bg-brand-soft active:scale-[0.98]"
+              className="inline-flex h-[35px] items-center gap-1.5 rounded-[9px] bg-white px-4 text-[12.5px] font-semibold leading-none text-[#0F2C59] transition-colors hover:bg-brand-soft active:scale-[0.98]"
             >
               <span>{ctaSambutan.label}</span>
-              <ArrowRight className="h-4 w-4 text-[#0F2C59]" strokeWidth={2} aria-hidden="true" />
+              <ArrowRight className="h-3.5 w-3.5 text-[#0F2C59]" strokeWidth={2} aria-hidden="true" />
             </Link>
           </div>
         </div>
       </div>
 
-      {/* Row 3: 5 KPI Cards (tinggi 159px di desktop) */}
+      {/* Row 3: 5 KPI Cards */}
       <section
         aria-label="Ringkasan metrik utama"
-        className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5"
+        className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-5"
       >
         {kpi.map((item) => {
           const Ikon = item.ikon;
           return (
-            <Card key={item.judul} className="flex flex-col gap-2 p-5">
+            <Card key={item.judul} className="flex flex-col gap-1.5 p-4">
               <div className="flex items-center gap-2">
                 <span
                   className={cn(
-                    "inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px]",
+                    "inline-flex h-[27px] w-[27px] shrink-0 items-center justify-center rounded-[7px]",
                     item.ikonTile,
                   )}
                 >
-                  <Ikon className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
+                  <Ikon className="h-[16px] w-[16px]" strokeWidth={2} aria-hidden="true" />
                 </span>
-                <span className="truncate text-[13px] font-medium leading-[normal] text-fg-muted">
+                <span className="truncate text-[11.5px] font-medium leading-[normal] text-fg-muted">
                   {item.judul}
                 </span>
               </div>
-              <p className="text-[32px] font-bold leading-[39px] text-fg">
+              <p className="text-[27px] font-bold leading-[32px] text-fg">
                 <AngkaNaik nilai={item.nilai} />
               </p>
-              <p className="text-[12px] font-normal leading-[15px] text-fg-muted">
+              <p className="text-[11px] font-normal leading-[14px] text-fg-muted">
                 {item.sub}
               </p>
             </Card>
@@ -544,10 +544,10 @@ export function DashboardAdmin({
       </section>
 
       {/* Row 4: Peta Sebaran Aduan + Perlu Tindakan Anda */}
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-stretch">
-        <Card className="flex min-w-0 flex-1 flex-col gap-4 p-5">
+      <div className="flex flex-col gap-3.5 lg:flex-row lg:items-stretch">
+        <Card className="flex min-w-0 flex-1 flex-col gap-3.5 p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="text-[16px] font-semibold leading-[19px] text-fg">
+            <h3 className="text-[14.5px] font-semibold leading-[18px] text-fg">
               Peta sebaran aduan
             </h3>
             <div className="flex flex-wrap items-center gap-2">
@@ -583,10 +583,10 @@ export function DashboardAdmin({
           </div>
 
           {/* Kanvas Peta Sebaran Semarang */}
-          <div className="relative h-[300px] w-full overflow-hidden rounded-[8px] bg-[#EEF3F8] sm:h-[360px]">
+          <div className="relative flex h-[280px] w-full items-center justify-center overflow-hidden rounded-[8px] bg-[#EEF3F8] sm:h-[312px]">
             <div
-              className="relative h-[360px] w-[670px] origin-center transition-transform duration-200"
-              style={{ transform: `scale(${skalaPeta})` }}
+              className="relative h-[360px] w-[670px] shrink-0 origin-center transition-transform duration-200"
+              style={{ transform: `scale(${+(skalaPeta * 1.15).toFixed(3)})` }}
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
@@ -629,14 +629,14 @@ export function DashboardAdmin({
               ))}
             </div>
 
-            {/* Popup sorotan aduan (pil tinggi 16px sesuai Figma) */}
-            <div className="absolute left-3 right-12 top-3 flex max-w-[245px] flex-col gap-1 rounded-[10px] bg-white px-3 py-2.5 shadow-[0_6px_16px_rgba(15,23,41,0.16)] sm:left-[329px] sm:right-auto sm:top-[45px]">
-              <p className="truncate text-[13px] font-semibold leading-[16px] text-fg">
+            {/* Popup sorotan aduan */}
+            <div className="absolute left-3 right-12 top-3 flex max-w-[228px] flex-col gap-1 rounded-[9px] bg-white px-2.5 py-2 shadow-[0_6px_16px_rgba(15,23,41,0.16)] sm:left-[50%] sm:right-auto sm:top-[32px] sm:-translate-x-[10%]">
+              <p className="truncate text-[12px] font-semibold leading-[15px] text-fg">
                 {sorotanPeta
                   ? `${sorotanPeta.kategoriNama}${sorotanPeta.alamat ? ` · ${sorotanPeta.alamat}` : ""}`
                   : "Jalan berlubang · Jl. Majapahit"}
               </p>
-              <p className="truncate text-[11px] leading-[13px] text-fg-muted">
+              <p className="truncate text-[10.5px] leading-[13px] text-fg-muted">
                 {sorotanPeta
                   ? `Kode ${sorotanPeta.kode} · Kota Semarang`
                   : "Kec. Semarang Utara · laporan ulang"}
@@ -644,7 +644,7 @@ export function DashboardAdmin({
               <div className="flex flex-wrap items-center gap-1">
                 <span
                   className={cn(
-                    "inline-flex h-[16px] items-center rounded-full px-1.5 text-[10px] font-semibold leading-none",
+                    "inline-flex h-[15px] items-center rounded-full px-1.5 text-[9.5px] font-semibold leading-none",
                     infoPrioritasSorotan.kelas,
                   )}
                 >
@@ -652,7 +652,7 @@ export function DashboardAdmin({
                   {sorotanPeta?.skorPrioritas ?? 86}/100
                 </span>
                 {(!sorotanPeta || sorotanPeta.status === "dibuka_kembali") && (
-                  <span className="inline-flex h-[16px] items-center rounded-full bg-[#FEE2E2] px-1.5 text-[10px] font-semibold leading-none text-[#B91C1C]">
+                  <span className="inline-flex h-[15px] items-center rounded-full bg-[#FEE2E2] px-1.5 text-[9.5px] font-semibold leading-none text-[#B91C1C]">
                     Laporan ulang
                   </span>
                 )}
@@ -660,12 +660,12 @@ export function DashboardAdmin({
             </div>
 
             {/* Kontrol Zoom + / - */}
-            <div className="absolute right-3 top-3 flex flex-col overflow-hidden rounded-[8px] border border-border bg-white">
+            <div className="absolute right-2.5 top-2.5 flex flex-col overflow-hidden rounded-[7px] border border-border bg-white">
               <button
                 type="button"
                 aria-label="Perbesar peta"
                 onClick={() => setSkalaPeta((s) => Math.min(1.25, +(s + 0.1).toFixed(2)))}
-                className="flex h-7 w-7 cursor-pointer items-center justify-center border-b border-border text-[15px] font-medium text-fg transition-colors hover:bg-subtle"
+                className="flex h-6 w-6 cursor-pointer items-center justify-center border-b border-border text-[14px] font-medium text-fg transition-colors hover:bg-subtle"
               >
                 +
               </button>
@@ -673,80 +673,80 @@ export function DashboardAdmin({
                 type="button"
                 aria-label="Perkecil peta"
                 onClick={() => setSkalaPeta((s) => Math.max(0.9, +(s - 0.1).toFixed(2)))}
-                className="flex h-7 w-7 cursor-pointer items-center justify-center text-[15px] font-medium text-fg transition-colors hover:bg-subtle"
+                className="flex h-6 w-6 cursor-pointer items-center justify-center text-[14px] font-medium text-fg transition-colors hover:bg-subtle"
               >
                 −
               </button>
             </div>
 
-            <span className="pointer-events-none absolute bottom-1.5 left-2 text-[10px] leading-[12px] text-[#64748B]">
+            <span className="pointer-events-none absolute bottom-1.5 left-2 text-[9.5px] leading-[12px] text-[#64748B]">
               Ilustrasi peta · data contoh
             </span>
           </div>
 
           {/* Legenda 5 status */}
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[12px] leading-[15px] text-fg-muted">
+          <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1 text-[11px] leading-[14px] text-fg-muted">
             <span className="inline-flex items-center gap-1.5">
-              <span className="h-2.5 w-2.5 rounded-full bg-[#A16207]" />
+              <span className="h-2 w-2 rounded-full bg-[#A16207]" />
               Menunggu verifikasi
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="h-2.5 w-2.5 rounded-full bg-[#1D4ED8]" />
+              <span className="h-2 w-2 rounded-full bg-[#1D4ED8]" />
               Dalam pengerjaan
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="h-2.5 w-2.5 rounded-full bg-[#92400E]" />
+              <span className="h-2 w-2 rounded-full bg-[#92400E]" />
               Menunggu cek AI
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="h-2.5 w-2.5 rounded-full bg-[#15803D]" />
+              <span className="h-2 w-2 rounded-full bg-[#15803D]" />
               Selesai
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="h-2.5 w-2.5 rounded-full bg-[#B91C1C]" />
+              <span className="h-2 w-2 rounded-full bg-[#B91C1C]" />
               Laporan ulang
             </span>
           </div>
         </Card>
 
-        {/* Panel Perlu Tindakan Anda (gap-1 antarbaris, pil badge 23px, baris 61px) */}
-        <Card className="flex w-full shrink-0 flex-col gap-1 p-5 lg:w-[356px] xl:w-[400px]">
-          <div className="pb-2">
-            <h3 className="text-[16px] font-semibold leading-[19px] text-fg">
+        {/* Panel Perlu Tindakan Anda */}
+        <Card className="flex w-full shrink-0 flex-col gap-[3px] p-4 lg:w-[35.5%]">
+          <div className="pb-1.5">
+            <h3 className="text-[14.5px] font-semibold leading-[18px] text-fg">
               Perlu tindakan Anda
             </h3>
           </div>
 
-          <ul className="flex flex-col gap-1">
+          <ul className="flex flex-col gap-[3px]">
             {tindakan.map((item) => {
               const Ikon = item.ikon;
               return (
                 <li key={item.judul} className="border-b border-border">
                   <Link
                     href={item.href}
-                    className="group flex items-center gap-3 py-3 transition-colors hover:opacity-85"
+                    className="group flex items-center gap-2.5 py-2.5 transition-colors hover:opacity-85"
                   >
                     <span
                       className={cn(
-                        "inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[8px]",
+                        "inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[7px]",
                         item.tile,
                       )}
                     >
-                      <Ikon className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
+                      <Ikon className="h-[17px] w-[17px]" strokeWidth={2} aria-hidden="true" />
                     </span>
                     <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                      <p className="truncate text-[14px] font-semibold leading-[17px] text-fg">
+                      <p className="truncate text-[12.5px] font-semibold leading-[15px] text-fg">
                         {item.judul}
                       </p>
-                      <p className="truncate text-[12px] font-normal leading-[15px] text-fg-muted">
+                      <p className="truncate text-[11px] font-normal leading-[13.5px] text-fg-muted">
                         {item.sub}
                       </p>
                     </div>
-                    <span className="inline-flex h-[23px] min-w-[24px] items-center justify-center rounded-full border border-attention-border bg-attention-bg px-2 text-[12px] font-semibold leading-none tabular-nums text-attention-fg">
+                    <span className="inline-flex h-[20px] min-w-[21px] items-center justify-center rounded-full border border-attention-border bg-attention-bg px-1.5 text-[11px] font-semibold leading-none tabular-nums text-attention-fg">
                       {item.jumlah}
                     </span>
                     <ChevronRight
-                      className="h-4 w-4 shrink-0 text-fg-muted transition-transform group-hover:translate-x-0.5"
+                      className="h-3.5 w-3.5 shrink-0 text-fg-muted transition-transform group-hover:translate-x-0.5"
                       strokeWidth={2}
                       aria-hidden="true"
                     />
@@ -759,7 +759,7 @@ export function DashboardAdmin({
           <div className="mt-auto pt-2">
             <Link
               href="/admin/laporan-masuk"
-              className="inline-flex items-center text-[14px] font-semibold leading-[17px] text-fg transition-colors hover:text-brand"
+              className="inline-flex items-center text-[12.5px] font-semibold leading-[15px] text-fg transition-colors hover:text-brand"
             >
               <span>Buka Laporan Masuk →</span>
             </Link>
@@ -768,10 +768,10 @@ export function DashboardAdmin({
       </div>
 
       {/* Row 5: Tren Aduan Masuk vs Selesai Terverifikasi + Kinerja OPD */}
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-stretch">
-        <Card className="flex min-w-0 flex-1 flex-col gap-4 p-5">
+      <div className="flex flex-col gap-3.5 lg:flex-row lg:items-stretch">
+        <Card className="flex min-w-0 flex-1 flex-col gap-3.5 p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="text-[16px] font-semibold leading-[19px] text-fg">
+            <h3 className="text-[14.5px] font-semibold leading-[18px] text-fg">
               Tren aduan masuk vs selesai terverifikasi
             </h3>
             <DropdownFilterRingkas
@@ -791,7 +791,7 @@ export function DashboardAdmin({
           </div>
 
           <div className="w-full overflow-x-auto overflow-y-hidden rounded-[8px] bg-white [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-            <div className="relative h-[220px] w-[670px]">
+            <div className="relative mx-auto h-[220px] w-[670px]">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src="/assets/admin/grafik-tren.svg"
@@ -821,40 +821,40 @@ export function DashboardAdmin({
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-4 text-[12px] leading-[15px] text-[#475569]">
+          <div className="flex flex-wrap items-center gap-3.5 text-[11px] leading-[14px] text-[#475569]">
             <span className="inline-flex items-center gap-1.5">
-              <span className="h-[3px] w-4 rounded-[2px] bg-[#0F2C59]" />
+              <span className="h-[2.5px] w-3.5 rounded-[2px] bg-[#0F2C59]" />
               Aduan masuk
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="h-[3px] w-4 rounded-[2px] bg-[#5B7DB1]" />
+              <span className="h-[2.5px] w-3.5 rounded-[2px] bg-[#5B7DB1]" />
               Selesai terverifikasi
             </span>
           </div>
         </Card>
 
-        <Card className="flex w-full shrink-0 flex-col gap-3 p-5 lg:w-[356px] xl:w-[400px]">
+        <Card className="flex w-full shrink-0 flex-col gap-2.5 p-4 lg:w-[35.5%]">
           <div className="flex items-center justify-between gap-2">
-            <h3 className="text-[16px] font-semibold leading-[19px] text-fg">
+            <h3 className="text-[14.5px] font-semibold leading-[18px] text-fg">
               Kinerja OPD
             </h3>
-            <span className="text-[12px] leading-[15px] text-fg-muted">
+            <span className="text-[11px] leading-[14px] text-fg-muted">
               % lolos verifikasi
             </span>
           </div>
 
-          <ul className="flex flex-col gap-3">
+          <ul className="flex flex-col gap-2.5">
             {KINERJA_OPD_CONTOH.map((row) => (
-              <li key={row.nama} className="flex flex-col gap-1.5">
-                <div className="flex items-center justify-between gap-2 text-[13px] leading-[16px]">
+              <li key={row.nama} className="flex flex-col gap-1">
+                <div className="flex items-center justify-between gap-2 text-[12px] leading-[15px]">
                   <span className="truncate font-medium text-fg">{row.nama}</span>
                   <span className="font-semibold tabular-nums text-fg">
                     {row.persen}%
                   </span>
                 </div>
-                <div className="h-2 w-full overflow-hidden rounded-[4px] bg-[#F1F5F9]">
+                <div className="h-[7px] w-full overflow-hidden rounded-[4px] bg-[#F1F5F9]">
                   <div
-                    className={cn("h-2 rounded-[4px]", warnaBarKinerja(row.persen))}
+                    className={cn("h-[7px] rounded-[4px]", warnaBarKinerja(row.persen))}
                     style={{ width: `${row.persen}%` }}
                   />
                 </div>
@@ -865,7 +865,7 @@ export function DashboardAdmin({
           <div className="mt-auto">
             <Link
               href="/admin/kinerja"
-              className="inline-flex items-center text-[14px] font-semibold leading-[17px] text-fg transition-colors hover:text-brand"
+              className="inline-flex items-center text-[12.5px] font-semibold leading-[15px] text-fg transition-colors hover:text-brand"
             >
               <span>Lihat kinerja semua OPD →</span>
             </Link>
