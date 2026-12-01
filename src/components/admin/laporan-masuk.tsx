@@ -1,0 +1,650 @@
+"use client";
+
+import * as React from "react";
+import dynamic from "next/dynamic";
+import { useRouter } from "next/navigation";
+import {
+  ArrowUpDown,
+  Camera,
+  GitMerge,
+  Inbox,
+  MapPin,
+  Search,
+  Send,
+  Sparkles,
+  Users,
+  XCircle,
+} from "lucide-react";
+import type { AduanMasuk, DetailAduan } from "@/server/dal/admin-aduan";
+import { abaikanDuplikat, disposisikan, gabungkan, koreksi, tolak } from "@/app/admin/actions";
+import { KODE_KATEGORI, type KodeKategori } from "@/domain/kategori";
+import { tingkatPrioritas } from "@/domain/prioritas";
+import { NAMA_KATEGORI } from "@/lib/kategori-tampilan";
+import {
+  Button,
+  EmptyState,
+  PrioritasBadge,
+  ResponsiveDialog,
+  Select,
+  Skeleton,
+  StatusBadge,
+  Textarea,
+  useToast,
+} from "@/components/ui";
+import { cn } from "@/lib/cn";
+
+const PetaTitik = dynamic(() => import("./peta-titik").then((m) => m.PetaTitik), {
+  ssr: false,
+  loading: () => <Skeleton className="h-full min-h-[220px] w-full rounded-card" />,
+});
+
+type OpdRingkas = { id: string; nama: string; singkatan: string };
+type Tab = "semua" | "tinggi" | "serupa";
+
+const RELATIF = new Intl.RelativeTimeFormat("id-ID", { numeric: "auto" });
+function waktuRelatif(d: Date | string) {
+  const detik = (new Date(d).getTime() - Date.now()) / 1000;
+  const satuan: [Intl.RelativeTimeFormatUnit, number][] = [
+    ["day", 86400],
+    ["hour", 3600],
+    ["minute", 60],
+  ];
+  for (const [u, s] of satuan) if (Math.abs(detik) >= s) return RELATIF.format(Math.round(detik / s), u);
+  return "baru saja";
+}
+
+const FORMAT_TANGGAL = new Intl.DateTimeFormat("id-ID", {
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+  hour12: false,
+  timeZone: "Asia/Jakarta",
+});
+
+/** Hasil AI tersimpan sebagai JSON bebas; ambil field yang dikenal saja. */
+function bacaAi(x: unknown) {
+  const o = x && typeof x === "object" ? (x as Record<string, unknown>) : {};
+  return {
+    jenis: typeof o.jenisKerusakan === "string" ? o.jenisKerusakan : null,
+    deskripsi: typeof o.deskripsi === "string" ? o.deskripsi : null,
+    relevan: typeof o.relevan === "boolean" ? o.relevan : null,
+  };
+}
+
+/* ───────────────────────── Antrean ───────────────────────── */
+
+function KartuAntrean({ a, terpilih, onPilih }: { a: AduanMasuk; terpilih: boolean; onPilih: () => void }) {
+  return (
+    <li>
+      <button
+        type="button"
+        onClick={onPilih}
+        aria-current={terpilih ? "true" : undefined}
+        className={cn(
+          "group w-full cursor-pointer rounded-card border p-3.5 text-left transition-[background-color,border-color,box-shadow,transform] duration-[var(--duration-cepat)]",
+          terpilih
+            ? "border-selection-border bg-selection-bg shadow-[inset_0_0_0_0.5px_var(--color-selection-border)]"
+            : "border-transparent hover:border-border hover:bg-subtle active:scale-[0.99]",
+        )}
+      >
+        <div className="flex items-start justify-between gap-2">
+          <p className={cn("text-[14.5px] font-semibold leading-snug", terpilih ? "text-brand" : "text-fg group-hover:text-brand")}>
+            {a.kategoriNama}
+          </p>
+          <PrioritasBadge skor={a.skorPrioritas} className="shrink-0" />
+        </div>
+        <p className="mt-1 truncate text-[13px] text-fg-muted">
+          {a.alamat ?? "Lokasi belum terisi"}
+          {a.kecamatanNama ? `, Kec. ${a.kecamatanNama}` : ""}
+        </p>
+        <div className="mt-2.5 flex flex-wrap items-center gap-1.5 text-[12px]">
+          <span className="rounded-full border border-border bg-card px-2 py-0.5 font-medium text-fg-muted-strong">
+            Keparahan {a.keparahan}/5
+          </span>
+          <span className="rounded-full border border-border bg-card px-2 py-0.5 font-medium text-fg-muted-strong">
+            {a.jumlahPelapor} pelapor
+          </span>
+          {a.kemungkinanDuplikat && (
+            <span className="rounded-full bg-attention-bg px-2 py-0.5 font-medium text-attention-fg">Ada serupa</span>
+          )}
+          <span className="ml-auto text-fg-muted">{waktuRelatif(a.dibuatPada)}</span>
+        </div>
+      </button>
+    </li>
+  );
+}
+
+/* ───────────────────────── Detail ───────────────────────── */
+
+function Bagian({ judul, ikon: Ikon, aksi, children }: { judul: string; ikon?: typeof Sparkles; aksi?: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <section className="border-t border-border pt-5">
+      <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2">
+        <h3 className="flex items-center gap-2 text-[16px] font-semibold text-fg">
+          {Ikon && <Ikon className="h-[18px] w-[18px] text-brand" strokeWidth={2} aria-hidden="true" />}
+          {judul}
+        </h3>
+        {aksi}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+function BarSkor({ label, nilai, keterangan }: { label: string; nilai: number; keterangan: string }) {
+  return (
+    <div className="grid grid-cols-[150px_1fr_auto] items-center gap-3 text-[13.5px]">
+      <span className="text-fg">{label}</span>
+      <span className="h-1.5 overflow-hidden rounded-full bg-subtle">
+        <span
+          className="block h-full origin-left rounded-full bg-brand animate-[aduhai-isi_700ms_var(--ease-out)_both]"
+          style={{ width: `${Math.round(nilai * 100)}%` }}
+        />
+      </span>
+      <span className="text-right text-[12.5px] text-fg-muted">{keterangan}</span>
+    </div>
+  );
+}
+
+function DetailLaporan({
+  d,
+  opdAktif,
+  onSelesai,
+}: {
+  d: DetailAduan;
+  opdAktif: OpdRingkas[];
+  onSelesai: (pesan: string) => void;
+}) {
+  const router = useRouter();
+  const { tampilkanToast } = useToast();
+  const [sibuk, mulai] = React.useTransition();
+
+  const utama = d.laporan.find((l) => l.peran === "utama") ?? d.laporan[0];
+  const pendukung = d.laporan.filter((l) => l !== utama);
+  const ai = bacaAi(utama?.hasilAi);
+
+  // Koreksi AI
+  const [kategori, setKategori] = React.useState(d.kategori.kode);
+  const [keparahan, setKeparahan] = React.useState(String(d.keparahan));
+  const adaKoreksi = kategori !== d.kategori.kode || Number(keparahan) !== d.keparahan;
+
+  // Disposisi
+  const saranId = new Set(d.saranOpd.map((o) => o.id));
+  const opsiOpd = [
+    ...d.saranOpd.map((o) => ({ value: o.id, label: `${o.nama} (saran)` })),
+    ...opdAktif.filter((o) => !saranId.has(o.id)).map((o) => ({ value: o.id, label: o.nama })),
+  ];
+  const [opdId, setOpdId] = React.useState(d.saranOpd[0]?.id ?? "");
+  const [target, setTarget] = React.useState("");
+  const [catatan, setCatatan] = React.useState("");
+
+  // Dialog
+  const [dialogTolak, setDialogTolak] = React.useState(false);
+  const [alasan, setAlasan] = React.useState("");
+  const [gabungKe, setGabungKe] = React.useState<DetailAduan["kandidatDuplikat"][number] | null>(null);
+
+  const hariIni = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" });
+  const [sekarang] = React.useState(() => Date.now());
+  const umurHari = Math.max(0, (sekarang - new Date(d.dibuatPada).getTime()) / 86_400_000);
+  const tingkat = tingkatPrioritas(d.skorPrioritas);
+
+  function jalankan(fn: () => Promise<{ ok: true } | { ok: false; pesan: string }>, sukses: string, pindah = true) {
+    mulai(async () => {
+      const h = await fn();
+      if (!h.ok) {
+        tampilkanToast({ jenis: "gagal", pesan: h.pesan });
+        return;
+      }
+      if (pindah) onSelesai(sukses);
+      else {
+        tampilkanToast({ jenis: "sukses", pesan: sukses });
+        router.refresh();
+      }
+    });
+  }
+
+  return (
+    <article className="flex flex-col gap-5">
+      <header className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <p className="text-[13px] font-medium text-fg-muted">
+            {d.kode}
+            {utama ? ` · ${utama.kode}` : ""}
+          </p>
+          <h2 className="mt-0.5 text-[22px] font-bold tracking-tight text-fg">{ai.jenis ?? d.kategori.nama}</h2>
+        </div>
+        <StatusBadge status={d.status} />
+      </header>
+
+      <div className="grid gap-4 md:grid-cols-2">
+        <figure className="relative aspect-[4/3] overflow-hidden rounded-card border border-border bg-subtle">
+          {utama?.fotoUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={utama.fotoUrl} alt={`Foto laporan ${utama.kode}`} className="h-full w-full object-cover" />
+          ) : (
+            <div className="flex h-full flex-col items-center justify-center gap-2 text-fg-muted">
+              <Camera className="h-8 w-8" strokeWidth={1.75} aria-hidden="true" />
+              <span className="text-[13px]">Foto tidak tersedia</span>
+            </div>
+          )}
+          {utama && (
+            <figcaption className="absolute bottom-2 left-2 rounded-full bg-fg/75 px-2.5 py-1 text-[12px] font-medium text-white backdrop-blur-sm">
+              Foto warga · {FORMAT_TANGGAL.format(new Date(utama.dibuatPada))}
+            </figcaption>
+          )}
+        </figure>
+        <div className="aspect-[4/3]">
+          <PetaTitik lat={d.titik.lat} lng={d.titik.lng} />
+        </div>
+      </div>
+      <p className="-mt-1 flex items-start gap-2 text-[13.5px] text-fg-muted-strong">
+        <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-fg-muted" strokeWidth={2} aria-hidden="true" />
+        {d.alamat ?? "Alamat belum terisi"}
+        {d.kecamatanNama ? `, Kec. ${d.kecamatanNama}` : ""}
+      </p>
+
+      <Bagian
+        judul="Hasil analisis AI"
+        ikon={Sparkles}
+        aksi={<span className="text-[12.5px] text-fg-muted">Admin dapat mengoreksi sebelum disposisi</span>}
+      >
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <label className="text-[13px] font-medium text-fg-muted-strong">
+            Kategori
+            <Select
+              className="mt-1.5"
+              value={kategori}
+              onValueChange={setKategori}
+              options={KODE_KATEGORI.map((k) => ({ value: k, label: NAMA_KATEGORI[k as KodeKategori] }))}
+            />
+          </label>
+          <div className="text-[13px] font-medium text-fg-muted-strong">
+            Jenis kerusakan
+            <p className="mt-1.5 flex h-10 items-center rounded-control border border-border bg-subtle px-3 text-[14px] text-fg">
+              {ai.jenis ?? "-"}
+            </p>
+          </div>
+          <label className="text-[13px] font-medium text-fg-muted-strong">
+            Tingkat keparahan
+            <Select
+              className="mt-1.5"
+              value={keparahan}
+              onValueChange={setKeparahan}
+              options={[1, 2, 3, 4, 5].map((n) => ({ value: String(n), label: `${n} dari 5` }))}
+            />
+          </label>
+          <div className="text-[13px] font-medium text-fg-muted-strong">
+            Relevansi foto
+            <p className="mt-1.5 flex h-10 items-center rounded-control border border-border bg-subtle px-3 text-[14px] text-fg">
+              {ai.relevan === false ? "Tidak relevan" : "Relevan"}
+            </p>
+          </div>
+        </div>
+        <div className="mt-3 rounded-control border border-border bg-subtle px-3.5 py-3 text-[14px] leading-relaxed text-fg">
+          {utama?.deskripsi ?? ai.deskripsi ?? "Tidak ada deskripsi."}
+        </div>
+        {adaKoreksi && (
+          <div className="mt-3 flex items-center justify-end gap-2 animate-[aduhai-muncul_260ms_var(--ease-out)_both]">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                setKategori(d.kategori.kode);
+                setKeparahan(String(d.keparahan));
+              }}
+            >
+              Batal
+            </Button>
+            <Button
+              size="sm"
+              loading={sibuk}
+              onClick={() =>
+                jalankan(
+                  () =>
+                    koreksi({
+                      aduanId: d.id,
+                      kategoriKode: kategori !== d.kategori.kode ? kategori : undefined,
+                      keparahan: Number(keparahan) !== d.keparahan ? Number(keparahan) : undefined,
+                    }),
+                  "Koreksi disimpan. Skor prioritas dihitung ulang.",
+                  false,
+                )
+              }
+            >
+              Simpan koreksi
+            </Button>
+          </div>
+        )}
+      </Bagian>
+
+      {(d.kandidatDuplikat.length > 0 || pendukung.length > 0) && (
+        <Bagian judul={`Laporan serupa dalam radius 20 m (${d.kandidatDuplikat.length + pendukung.length})`} ikon={Users}>
+          <ul className="divide-y divide-border">
+            {d.kandidatDuplikat.map((k) => (
+              <li key={k.id} className="flex flex-wrap items-center gap-3 py-3">
+                <span className="h-11 w-11 shrink-0 overflow-hidden rounded-control bg-subtle">
+                  {k.aduanMirip.fotoUrl && (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={k.aduanMirip.fotoUrl} alt="" className="h-full w-full object-cover" />
+                  )}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="text-[14px] font-medium text-fg">
+                    {k.aduanMirip.kode} · kemiripan {Math.round(k.keyakinan * 100)}%
+                  </p>
+                  <p className="truncate text-[13px] text-fg-muted">{k.alasan}</p>
+                </div>
+                <div className="flex gap-2">
+                  <Button variant="ghost" size="sm" disabled={sibuk} onClick={() => jalankan(() => abaikanDuplikat({ kandidatId: k.id }), "Kandidat diabaikan.", false)}>
+                    Abaikan
+                  </Button>
+                  <Button variant="sekunder" size="sm" disabled={sibuk} onClick={() => setGabungKe(k)}>
+                    <GitMerge className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+                    Gabungkan
+                  </Button>
+                </div>
+              </li>
+            ))}
+            {pendukung.map((l) => (
+              <li key={l.kode} className="flex items-center gap-3 py-3">
+                <span className="h-11 w-11 shrink-0 overflow-hidden rounded-control bg-subtle">
+                  {l.fotoUrl && (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={l.fotoUrl} alt="" className="h-full w-full object-cover" />
+                  )}
+                </span>
+                <p className="flex-1 text-[14px] text-fg">
+                  {l.kode} <span className="text-fg-muted">· laporan pendukung · {waktuRelatif(l.dibuatPada)}</span>
+                </p>
+              </li>
+            ))}
+          </ul>
+        </Bagian>
+      )}
+
+      <Bagian
+        judul={`Skor prioritas: ${d.skorPrioritas} / 100`}
+        aksi={
+          <span className="flex items-center gap-2 text-[12.5px] text-fg-muted">
+            <PrioritasBadge skor={d.skorPrioritas} />
+            Dihitung otomatis
+          </span>
+        }
+      >
+        <p className="mb-3 text-[12.5px] text-fg-muted">Kritis ≥ 80 · Tinggi 60–79 · Sedang 40–59 · Rendah &lt; 40</p>
+        <div className="space-y-2.5">
+          <BarSkor label="Tingkat keparahan" nilai={(d.keparahan - 1) / 4} keterangan={`${d.keparahan} dari 5`} />
+          <BarSkor label="Jumlah pelapor" nilai={Math.min((d.laporan.length - 1) / 4, 1)} keterangan={`${d.laporan.length} warga`} />
+          <BarSkor label="Umur laporan" nilai={Math.min(umurHari / 14, 1)} keterangan={waktuRelatif(d.dibuatPada).replace(" yang lalu", "")} />
+        </div>
+        <span className="sr-only">Tingkat {tingkat}</span>
+      </Bagian>
+
+      <section className="rounded-card border border-border bg-page p-5">
+        <h3 className="text-[16px] font-semibold text-fg">Disposisi</h3>
+        <div className="mt-4 grid gap-4 sm:grid-cols-2">
+          <label className="text-[13.5px] font-semibold text-fg">
+            Disposisikan ke OPD
+            <Select className="mt-1.5" value={opdId} onValueChange={setOpdId} placeholder="Pilih OPD" options={opsiOpd} />
+          </label>
+          <label className="text-[13.5px] font-semibold text-fg">
+            Target selesai
+            <input
+              type="date"
+              min={hariIni}
+              value={target}
+              onChange={(e) => setTarget(e.target.value)}
+              className="mt-1.5 h-10 w-full rounded-control border border-border-control bg-card px-3 text-[14px] font-normal text-fg transition-colors hover:border-fg-muted focus:border-brand focus:shadow-[inset_0_0_0_0.5px_var(--color-brand)] focus:outline-none"
+            />
+            <span className="mt-1 block text-[12.5px] font-normal text-fg-muted">Kosongkan untuk memakai batas waktu kategori.</span>
+          </label>
+        </div>
+        <label className="mt-4 block text-[13.5px] font-semibold text-fg">
+          Catatan untuk OPD (opsional)
+          <Textarea
+            className="mt-1.5 font-normal"
+            value={catatan}
+            maxLength={500}
+            onChange={(e) => setCatatan(e.target.value)}
+            placeholder="Tulis instruksi tambahan…"
+          />
+        </label>
+        <div className="mt-5 flex flex-col-reverse gap-2 border-t border-border pt-4 sm:flex-row sm:justify-between">
+          <Button variant="sekunder" disabled={sibuk} onClick={() => setDialogTolak(true)}>
+            <XCircle className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+            Tolak laporan
+          </Button>
+          <Button
+            loading={sibuk}
+            disabled={!opdId}
+            onClick={() => {
+              const nama = opsiOpd.find((o) => o.value === opdId)?.label.replace(" (saran)", "") ?? "OPD";
+              jalankan(
+                () =>
+                  disposisikan({
+                    aduanId: d.id,
+                    opdId,
+                    targetSelesai: target || undefined,
+                    catatan: catatan.trim() || undefined,
+                  }),
+                `${d.kode} didisposisikan ke ${nama}.`,
+              );
+            }}
+          >
+            <Send className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+            Disposisikan ke OPD
+          </Button>
+        </div>
+      </section>
+
+      <ResponsiveDialog
+        terbuka={dialogTolak}
+        onTutup={() => setDialogTolak(false)}
+        judul={`Tolak ${d.kode}?`}
+        deskripsi="Alasan penolakan dicatat di riwayat aduan dan dikirim ke pelapor."
+        ukuran="sm"
+        footer={
+          <div className="flex justify-end gap-2">
+            <Button variant="ghost" onClick={() => setDialogTolak(false)}>
+              Batal
+            </Button>
+            <Button
+              variant="bahaya"
+              loading={sibuk}
+              disabled={alasan.trim().length < 5}
+              onClick={() => {
+                setDialogTolak(false);
+                jalankan(() => tolak({ aduanId: d.id, alasan: alasan.trim() }), `${d.kode} ditolak.`);
+              }}
+            >
+              Tolak laporan
+            </Button>
+          </div>
+        }
+      >
+        <label className="block text-[13.5px] font-semibold text-fg">
+          Alasan penolakan
+          <Textarea
+            className="mt-1.5 font-normal"
+            value={alasan}
+            maxLength={500}
+            onChange={(e) => setAlasan(e.target.value)}
+            placeholder="Mis. foto bukan fasilitas umum, lokasi di luar Kota Semarang…"
+          />
+          <span className="mt-1 block text-[12.5px] font-normal text-fg-muted">Minimal 5 karakter.</span>
+        </label>
+      </ResponsiveDialog>
+
+      <ResponsiveDialog
+        terbuka={!!gabungKe}
+        onTutup={() => setGabungKe(null)}
+        judul={`Gabungkan ${d.kode} ke ${gabungKe?.aduanMirip.kode ?? ""}?`}
+        deskripsi="Semua laporan pada aduan ini dipindah sebagai laporan pendukung, dan aduan ini ditutup. Skor prioritas aduan tujuan dihitung ulang."
+        ukuran="sm"
+        footer={
+          <div className="flex justify-end gap-2">
+            <Button variant="ghost" onClick={() => setGabungKe(null)}>
+              Batal
+            </Button>
+            <Button
+              loading={sibuk}
+              onClick={() => {
+                const tujuan = gabungKe!;
+                setGabungKe(null);
+                jalankan(() => gabungkan({ sumberId: d.id, tujuanId: tujuan.aduanMirip.id }), `${d.kode} digabung ke ${tujuan.aduanMirip.kode}.`);
+              }}
+            >
+              <GitMerge className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+              Gabungkan
+            </Button>
+          </div>
+        }
+      >
+        <p className="text-[14px] text-fg-muted-strong">{gabungKe?.alasan}</p>
+      </ResponsiveDialog>
+    </article>
+  );
+}
+
+/* ───────────────────────── Halaman ───────────────────────── */
+
+export function LaporanMasuk({
+  antrean,
+  detail,
+  opdAktif,
+}: {
+  antrean: AduanMasuk[];
+  detail: DetailAduan | null;
+  opdAktif: OpdRingkas[];
+}) {
+  const router = useRouter();
+  const { tampilkanToast } = useToast();
+  const [cari, setCari] = React.useState("");
+  const [tab, setTab] = React.useState<Tab>("semua");
+  const [urutTerbaru, setUrutTerbaru] = React.useState(false);
+  const [dipilih, setDipilih] = React.useState(detail?.id ?? null);
+  const [memuat, mulai] = React.useTransition();
+
+  const jumlah = {
+    semua: antrean.length,
+    tinggi: antrean.filter((a) => a.skorPrioritas >= 60).length,
+    serupa: antrean.filter((a) => a.kemungkinanDuplikat).length,
+  };
+
+  const q = cari.trim().toLowerCase();
+  const daftar = antrean
+    .filter((a) => (tab === "tinggi" ? a.skorPrioritas >= 60 : tab === "serupa" ? a.kemungkinanDuplikat : true))
+    .filter((a) => !q || [a.kode, a.kategoriNama, a.alamat, a.kecamatanNama].some((v) => v?.toLowerCase().includes(q)))
+    .sort((x, y) =>
+      urutTerbaru ? new Date(y.dibuatPada).getTime() - new Date(x.dibuatPada).getTime() : y.skorPrioritas - x.skorPrioritas,
+    );
+
+  function pilih(id: string) {
+    setDipilih(id);
+    mulai(() => router.push(`?id=${id}`, { scroll: false }));
+  }
+
+  /** Setelah disposisi/tolak/gabung: buka laporan berikutnya di antrean. */
+  function selesai(pesan: string) {
+    tampilkanToast({ jenis: "sukses", pesan });
+    const sisa = daftar.filter((a) => a.id !== detail?.id);
+    const berikut = sisa[0]?.id;
+    setDipilih(berikut ?? null);
+    mulai(() => {
+      router.push(berikut ? `?id=${berikut}` : "?", { scroll: false });
+      router.refresh();
+    });
+  }
+
+  const tabItem: { id: Tab; label: string }[] = [
+    { id: "semua", label: `Semua (${jumlah.semua})` },
+    { id: "tinggi", label: `Prioritas tinggi (${jumlah.tinggi})` },
+    { id: "serupa", label: `Ada laporan serupa (${jumlah.serupa})` },
+  ];
+
+  return (
+    <div className="flex flex-col gap-6 [&>*]:animate-[aduhai-muncul_420ms_var(--ease-out)_both] [&>*:nth-child(2)]:[animation-delay:60ms] [&>*:nth-child(3)]:[animation-delay:120ms]">
+      <div>
+        <h1 className="text-[28px] font-bold leading-tight tracking-tight text-fg">Laporan Masuk</h1>
+        <p className="mt-1.5 text-[15px] text-fg-muted-strong">
+          Periksa laporan baru dari warga, gabungkan laporan ganda, lalu disposisikan ke OPD yang berwenang.
+        </p>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2.5">
+        <label className="relative min-w-[220px] flex-1 sm:max-w-[280px]">
+          <span className="sr-only">Cari laporan</span>
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-fg-muted" strokeWidth={2} aria-hidden="true" />
+          <input
+            value={cari}
+            onChange={(e) => setCari(e.target.value)}
+            placeholder="Cari kode, kategori, alamat…"
+            className="h-10 w-full rounded-control border border-border-control bg-card pl-9 pr-3 text-[14px] text-fg placeholder:text-fg-muted transition-colors hover:border-fg-muted focus:border-brand focus:shadow-[inset_0_0_0_0.5px_var(--color-brand)] focus:outline-none"
+          />
+        </label>
+        <div role="group" aria-label="Saring antrean" className="flex flex-wrap gap-2">
+          {tabItem.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              aria-pressed={tab === t.id}
+              onClick={() => setTab(t.id)}
+              className={cn(
+                "h-10 cursor-pointer rounded-full border px-4 text-[13.5px] font-medium transition-[background-color,border-color,color,transform] duration-[var(--duration-cepat)] active:scale-[0.97]",
+                tab === t.id ? "border-brand bg-brand text-fg-inverse" : "border-border-control bg-card text-fg hover:border-brand hover:text-brand",
+              )}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+        <button
+          type="button"
+          onClick={() => setUrutTerbaru((v) => !v)}
+          className="ml-auto inline-flex h-10 cursor-pointer items-center gap-2 rounded-control border border-border bg-card px-4 text-[13.5px] font-medium text-fg transition-[background-color,transform] hover:bg-subtle active:scale-[0.97]"
+        >
+          <ArrowUpDown className="h-4 w-4 text-fg-muted" strokeWidth={2} aria-hidden="true" />
+          Urutkan: {urutTerbaru ? "Terbaru" : "Skor prioritas"}
+        </button>
+      </div>
+
+      {antrean.length === 0 ? (
+        <EmptyState
+          ikon={<Inbox className="h-6 w-6" strokeWidth={1.75} aria-hidden="true" />}
+          judul="Tidak ada laporan menunggu verifikasi"
+          deskripsi="Laporan baru dari warga akan muncul di sini, diurutkan dari skor prioritas tertinggi."
+        />
+      ) : (
+        <div className="grid items-start gap-6 lg:grid-cols-[minmax(320px,380px)_1fr]">
+          <div className="rounded-large border border-border bg-card p-2 shadow-card lg:sticky lg:top-[88px] lg:max-h-[calc(100dvh-112px)] lg:overflow-y-auto">
+            {daftar.length === 0 ? (
+              <p className="px-3 py-8 text-center text-[14px] text-fg-muted">Tidak ada laporan yang cocok.</p>
+            ) : (
+              <ul className="flex flex-col gap-1">
+                {daftar.map((a) => (
+                  <KartuAntrean key={a.id} a={a} terpilih={a.id === dipilih} onPilih={() => pilih(a.id)} />
+                ))}
+              </ul>
+            )}
+          </div>
+
+          <div
+            className={cn(
+              "rounded-large border border-border bg-card p-5 shadow-card transition-opacity duration-[var(--duration-sedang)] sm:p-6",
+              memuat && "opacity-60",
+            )}
+            aria-busy={memuat}
+          >
+            {detail ? (
+              <DetailLaporan key={detail.id} d={detail} opdAktif={opdAktif} onSelesai={selesai} />
+            ) : (
+              <p className="py-16 text-center text-[14px] text-fg-muted">Pilih laporan di sebelah kiri.</p>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
