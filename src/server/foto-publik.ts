@@ -24,7 +24,7 @@ const HEADER_CACHE = "public, max-age=300, s-maxage=300";
 function tidakAda(): Response {
   return new Response(JSON.stringify({ pesan: "Foto tidak ditemukan." }), {
     status: 404,
-    headers: { "content-type": "application/json", "cache-control": "no-store" },
+    headers: { "content-type": "application/json", "cache-control": "no-store", "x-content-type-options": "nosniff" },
   });
 }
 
@@ -55,18 +55,34 @@ async function cariPath(kode: string, jenis: JenisFotoPublik): Promise<{ bucket:
   return b ? { bucket: "bukti", path: b.foto_path } : null;
 }
 
-/** Penyaji untuk route `GET /api/foto-publik/[kode]/[jenis]`. Semua kegagalan data = 404 `no-store`. */
-export async function sajikanFotoPublik(kode: unknown, jenis: unknown): Promise<Response> {
-  if (!kodeAduanValid(kode) || !jenisValid(jenis)) return tidakAda();
+/**
+ * Penyaji untuk route `GET`/`HEAD /api/foto-publik/[kode]/[jenis]`. Semua kegagalan data = 404 `no-store`.
+ * Query string apa pun (`?x=1`) ditolak 404 sebelum menyentuh DB atau storage, supaya tidak bisa dipakai
+ * melewati cache CDN. HEAD hanya memeriksa DB (foto terdaftar), tanpa unduh dan tanpa sharp.
+ */
+export async function sajikanFotoPublik(
+  kode: unknown,
+  jenis: unknown,
+  opsi: { adaQuery?: boolean; hanyaKepala?: boolean } = {},
+): Promise<Response> {
+  if (opsi.adaQuery || !kodeAduanValid(kode) || !jenisValid(jenis)) return tidakAda();
   try {
     const lokasi = await cariPath(kode, jenis);
     if (!lokasi) return tidakAda();
+    if (opsi.hanyaKepala) {
+      return new Response(null, { status: 200, headers: { "content-type": "image/webp", "cache-control": HEADER_CACHE, "x-content-type-options": "nosniff" } });
+    }
     const foto = await unduhFoto(lokasi.bucket, lokasi.path);
     if (foto.data.length > BATAS_BYTE_MASUKAN) return tidakAda();
     const webp = await bersihkanFoto(foto.data);
     return new Response(new Uint8Array(webp), {
       status: 200,
-      headers: { "content-type": "image/webp", "cache-control": HEADER_CACHE, "content-length": String(webp.length) },
+      headers: {
+        "content-type": "image/webp",
+        "cache-control": HEADER_CACHE,
+        "content-length": String(webp.length),
+        "x-content-type-options": "nosniff",
+      },
     });
   } catch (e) {
     if (!(e instanceof FotoTidakDapatDibacaError)) {

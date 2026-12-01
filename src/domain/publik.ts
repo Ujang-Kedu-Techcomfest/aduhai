@@ -15,6 +15,8 @@ export const UKURAN_HALAMAN = [10, 25, 50, 100] as const;
 export const HALAMAN_MAKS = 1000;
 export const BATAS_PETA = 2000;
 export const CARI_MAKS_PANJANG = 100;
+/** Halaman di atas ini tidak di-cache (ujung daftar jarang dibuka; mempersempit ruang kunci cache). */
+export const HALAMAN_CACHE_MAKS = 20;
 export const CARI_MIN_ALAMAT = 3;
 
 /** Kode yang dipangkas dan dijadikan huruf besar bila formatnya valid; selain itu `null`. */
@@ -80,7 +82,7 @@ export type CariTernormalisasi =
  */
 export function normalisasiCari(mentah: unknown): CariTernormalisasi {
   if (typeof mentah !== "string") return { kosong: true };
-  const teks = mentah.replace(/\s+/g, " ").trim().slice(0, CARI_MAKS_PANJANG);
+  const teks = mentah.replace(/[\t\n\r]/g, " ").replace(/[\u0000-\u001f\u007f]/g, "").replace(/\s+/g, " ").trim().slice(0, CARI_MAKS_PANJANG);
   if (teks === "") return { kosong: true };
   const kode = bentukKodePublik(teks);
   const polaAlamat = teks.length >= CARI_MIN_ALAMAT ? `%${escapeLike(teks)}%` : null;

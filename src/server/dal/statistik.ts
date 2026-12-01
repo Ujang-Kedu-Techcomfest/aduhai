@@ -267,10 +267,15 @@ export async function listTitikRawanTanpaCache(o: { limit?: number } = {}): Prom
 
 /** Titik rawan untuk publik. Ter-cache (tag `aduan-publik`). */
 export async function listTitikRawan(o: { limit?: number } = {}): Promise<TitikRawan[]> {
+  // Batas dinormalisasi di luar cache: kunci cache hanya bilangan bulat 1..10.000.
+  return listTitikRawanCache(batasi(o.limit));
+}
+
+async function listTitikRawanCache(limit: number): Promise<TitikRawan[]> {
   "use cache";
   cacheTag("aduan-publik");
   cacheLife("minutes");
-  return listTitikRawanTanpaCache(o);
+  return listTitikRawanTanpaCache({ limit });
 }
 
 // ---------------------------------------------------------------------------------------------------------
@@ -311,8 +316,13 @@ export async function listPeringkatWilayahTanpaCache(o: { limit?: number } = {})
 
 /** Peringkat wilayah untuk publik. Ter-cache (tag `aduan-publik`). */
 export async function listPeringkatWilayah(o: { limit?: number } = {}): Promise<PeringkatWilayah[]> {
+  // Batas dinormalisasi di luar cache: kunci cache hanya bilangan bulat 1..10.000.
+  return listPeringkatWilayahCache(batasi(o.limit));
+}
+
+async function listPeringkatWilayahCache(limit: number): Promise<PeringkatWilayah[]> {
   "use cache";
   cacheTag("aduan-publik");
   cacheLife("minutes");
-  return listPeringkatWilayahTanpaCache(o);
+  return listPeringkatWilayahTanpaCache({ limit });
 }

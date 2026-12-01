@@ -113,7 +113,8 @@ export async function putuskanVerifikasiBuktiAksi(input: {
   return jalankan(skemaPutuskanVerifikasiBukti, input, (s, v) => putuskanVerifikasiBukti(s, v));
 }
 
-// OPD tidak tampil di data publik: tanpa revalidateTag("aduan-publik").
+// Nama/singkatan OPD tampil di detail publik: hanya ubahOpdAksi yang me-revalidate "aduan-publik".
+// tambahOpd (belum punya aduan) dan aturAktifOpdAksi (status aktif tidak tampil publik) tidak perlu.
 export async function tambahOpd(input: {
   nama: string;
   singkatan: string;
@@ -140,6 +141,7 @@ export async function ubahOpdAksi(input: {
   const { opdId, ...data } = p.data;
   const h = await jalankanAksi(() => ubahOpd(sesi, opdId, data));
   if (!h.ok) return h;
+  if (h.data.ok) revalidateTag("aduan-publik", "max");
   return h.data;
 }
 

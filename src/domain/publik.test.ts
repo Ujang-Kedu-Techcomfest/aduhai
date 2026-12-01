@@ -74,6 +74,12 @@ describe("escapeLike dan normalisasiCari", () => {
     expect(normalisasiCari("adh-000042")).toMatchObject({ kosong: false, kode: "ADH-000042" });
     expect(normalisasiCari("Jl. 100%")).toEqual({ kosong: false, kode: null, polaAlamat: "%Jl. 100\\%%" });
   });
+  it("karakter kontrol (termasuk NUL) dibuang", () => {
+    const p = normalisasiCari("Jl.\u0000 Mawar\u0007\n\t7\u007f");
+    expect(p).toEqual({ kosong: false, kode: null, polaAlamat: "%Jl. Mawar 7%" });
+    expect(normalisasiCari("\u0000\u0001")).toEqual({ kosong: true });
+    expect(normalisasiCari("ADH-\u0000000042")).toMatchObject({ kode: "ADH-000042" });
+  });
   it("terlalu pendek (bukan kode) tidak mencari alamat; panjang dipotong 100", () => {
     expect(normalisasiCari("ab")).toEqual({ kosong: false, kode: null, polaAlamat: null });
     const p = normalisasiCari("x".repeat(500));

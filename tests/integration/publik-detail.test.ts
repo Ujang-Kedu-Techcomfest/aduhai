@@ -1,20 +1,25 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { eq } from "drizzle-orm";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { eq, sql } from "drizzle-orm";
 import { aduan, bukti, kategori, kecamatan, laporan, profil, riwayatStatus, tanggapan } from "@/db/schema";
 import type { StatusAduan } from "@/domain/status";
 import {
+  cariAduanPublik,
   cariAduanPublikTanpaCache,
   getAduanPublikTanpaCache,
   listAduanPublikTanpaCache,
+  listPetaPublik,
   listPetaPublikTanpaCache,
 } from "@/server/dal/publik";
+import { pathFotoSebelumAduan } from "@/server/dal/bukti";
 import { hapusFoto, simpanFoto } from "@/server/foto";
+vi.mock("next/cache", () => ({ cacheTag: vi.fn(), cacheLife: vi.fn(), revalidateTag: vi.fn() }));
+
 import { seed } from "../../scripts/seed";
 import { adminAuthClient, closeTestDb, hapusAduanUji, hapusLaporanUji, testDb } from "./helpers";
 
 // Kode berformat asli (ADH-nnnnnn / ADU-tttt-nnnn) di rentang yang tidak dipakai data lain.
-const KODE = Array.from({ length: 12 }, (_, i) => `ADH-88${String(i + 1).padStart(4, "0")}`);
-const [A1, A2, A3, A4, A5, A6, A7, A8, A9, A10] = KODE;
+const KODE = Array.from({ length: 13 }, (_, i) => `ADH-88${String(i + 1).padStart(4, "0")}`);
+const [A1, A2, A3, A4, A5, A6, A7, A8, A9, A10, A11, A12] = KODE;
 const LAP = Array.from({ length: 6 }, (_, i) => `ADU-2030-88${String(i + 1).padStart(2, "0")}`);
 const CATATAN_RAHASIA = "CATATAN-RAHASIA-ADMIN-XYZ";
 
@@ -111,6 +116,14 @@ beforeAll(async () => {
   await buatLaporan(LAP[3], id[A3], "utama", pel1.id, { fotoPath: foto2, deskripsi: "ditolak" });
   await buatLaporan(LAP[4], id[A4], "utama", pel1.id, { fotoPath: foto1, deskripsi: "Selokan" });
   await buatLaporan(LAP[5], null, "utama", pel1.id, {});
+  // A11: satu-satunya laporan ber-foto/deskripsi berstatus ditolak (fail-closed). A12: utama dan pendukung ber-foto.
+  await buatAduan(A11, "dikerjakan", { alamat: "Jl. Laporan Ditolak Sebelas" });
+  await buatAduan(A12, "dikerjakan", { alamat: "Jl. Utama Dua Belas" });
+  await buatLaporan("ADU-2030-8809", id[A11], "utama", pel1.id, { fotoPath: foto1, deskripsi: "TOLAK-DESK", statusLaporan: "ditolak" });
+  await buatLaporan("ADU-2030-8810", id[A12], "pendukung", pel2.id, { fotoPath: foto1, dibuatPada: new Date("2030-02-01T00:00:00Z") });
+  await buatLaporan("ADU-2030-8811", id[A12], "utama", pel1.id, { fotoPath: foto2, dibuatPada: new Date("2030-02-02T00:00:00Z") });
+  // Laporan digabung (dukungan) pada A1: kodenya mengarah ke aduan target.
+  await buatLaporan("ADU-2030-8812", id[A1], "pendukung", pel2.id, { statusLaporan: "digabung" });
   await buatLaporan("ADU-2030-8807", id[A8], "utama", pel1.id, { fotoPath: "contoh/ADU-2030-8807.jpg" });
   await buatLaporan("ADU-2030-8808", id[A9], "utama", pel1.id, { fotoPath: foto1 });
 
@@ -133,7 +146,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await hapusAduanUji(KODE);
-  await hapusLaporanUji([...LAP, "ADU-2030-8807", "ADU-2030-8808"]);
+  await hapusLaporanUji([...LAP, ...Array.from({ length: 6 }, (_, i) => `ADU-2030-88${String(i + 7).padStart(2, "0")}`), "ADU-2030-8810", "ADU-2030-8811", "ADU-2030-8812"]);
   for (const f of fotoDisimpan) await hapusFoto(f.bucket, f.path).catch(() => {});
   await closeTestDb();
 });
@@ -323,5 +336,58 @@ describe("privasi", () => {
     for (const t of terlarang) expect(semua).not.toContain(t);
     expect(semua).not.toMatch(/"(id|pelaporId|petugasId|oleh|fotoPath|catatan)"/);
     expect(semua).not.toMatch(/https?:\/\//); // tanpa signed URL
+  });
+});
+
+describe("fail-closed dan pilihan foto", () => {
+  it("laporan ditolak pada aduan hidup: tanpa foto, deskripsi, atau fotoUrl", async () => {
+    const d = await getAduanPublikTanpaCache(A11);
+    expect(d).toMatchObject({ deskripsi: null, fotoSebelumUrl: null });
+    expect(JSON.stringify(d)).not.toContain("TOLAK-DESK");
+    const li = (await listAduanPublikTanpaCache(2000)).find((r) => r.kode === A11);
+    expect(li).toMatchObject({ deskripsi: null, fotoUrl: null });
+    const cari = (await cariAduanPublikTanpaCache({ halaman: 1, ukuran: 100, cari: A11 })).item[0];
+    expect(cari).toMatchObject({ deskripsi: null, fotoUrl: null });
+    expect(await pathFotoSebelumAduan(id[A11], { kecualiDitolak: true })).toBeNull();
+  });
+  it("foto laporan utama didahulukan atas pendukung (meski pendukung lebih tua)", async () => {
+    const [utama] = await testDb.select({ f: laporan.fotoPath }).from(laporan).where(eq(laporan.kode, "ADU-2030-8811"));
+    const [pend] = await testDb.select({ f: laporan.fotoPath }).from(laporan).where(eq(laporan.kode, "ADU-2030-8810"));
+    expect(utama.f).not.toBe(pend.f);
+    expect(await pathFotoSebelumAduan(id[A12], { kecualiDitolak: true })).toBe(utama.f);
+  });
+  it("kode ADU- laporan digabung mengarah ke aduan targetnya", async () => {
+    expect((await getAduanPublikTanpaCache("ADU-2030-8812"))?.kode).toBe(A1);
+    expect((await cariAduanPublikTanpaCache({ halaman: 1, ukuran: 10, cari: "ADU-2030-8812" })).item.map((r) => r.kode)).toEqual([A1]);
+  });
+  it("cari dengan karakter NUL tidak melempar", async () => {
+    const h = await cariAduanPublikTanpaCache({ halaman: 1, ukuran: 10, cari: "Mawar\u0000 100%" });
+    expect(h.item.map((r) => r.kode)).toEqual([A1]);
+  });
+});
+
+describe("paginasi dan filter dikenal", () => {
+  it("halaman saling lepas dan total persis sama dengan hitungan filter", async () => {
+    const [{ n }] = await testDb.execute<{ n: number }>(
+      sql`select count(*)::int as n from aduan where status <> 'ditolak' and kategori_id = ${katA.id}`,
+    );
+    const semua: string[] = [];
+    for (let h = 1; h <= 200; h++) {
+      const r = await cariAduanPublikTanpaCache({ kategoriId: katA.id, halaman: h, ukuran: 10 });
+      expect(r.total).toBe(n);
+      if (r.item.length === 0) break;
+      semua.push(...r.item.map((x) => x.kode));
+    }
+    expect(semua).toHaveLength(n);
+    expect(new Set(semua).size).toBe(n);
+  });
+  it("uuid tidak dikenal (format benar) = kosong; uuid dikenal berfungsi (jalur ber-cache)", async () => {
+    const asing = "00000000-0000-4000-8000-000000000000";
+    expect(await listPetaPublik({ kategoriId: asing })).toEqual([]);
+    expect(await listPetaPublik({ kecamatanId: asing })).toEqual([]);
+    expect(await cariAduanPublik({ kecamatanId: asing, halaman: 1, ukuran: 10 })).toEqual({ item: [], total: 0 });
+    expect((await listPetaPublik({ kecamatanId: kecA.id })).map((r) => r.kode)).toContain(A1);
+    expect((await cariAduanPublik({ kategoriId: katB.id, halaman: 1, ukuran: 100 })).item.map((r) => r.kode)).toContain(A2);
+    expect((await cariAduanPublik({ cari: A1, halaman: 25, ukuran: 10 })).total).toBe(1);
   });
 });

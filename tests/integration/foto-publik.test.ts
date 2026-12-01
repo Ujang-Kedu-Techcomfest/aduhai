@@ -2,21 +2,21 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import sharp from "sharp";
 import { aduan, bukti, kategori, laporan, profil } from "@/db/schema";
-import { GET } from "@/app/api/foto-publik/[kode]/[jenis]/route";
+import { GET, HEAD } from "@/app/api/foto-publik/[kode]/[jenis]/route";
 import { hapusFoto, simpanFoto } from "@/server/foto";
 import { seed } from "../../scripts/seed";
 import { adminAuthClient, closeTestDb, hapusAduanUji, hapusLaporanUji, testDb } from "./helpers";
 
-const KODE = Array.from({ length: 9 }, (_, i) => `ADH-89${String(i + 1).padStart(4, "0")}`);
-const [B1, B2, B3, B4, B5, B6, B7, B8, B9] = KODE;
+const KODE = Array.from({ length: 10 }, (_, i) => `ADH-89${String(i + 1).padStart(4, "0")}`);
+const [B1, B2, B3, B4, B5, B6, B7, B8, B9, B10] = KODE;
 const LAP = KODE.map((_, i) => `ADU-2030-89${String(i + 1).padStart(2, "0")}`);
 const id: Record<string, string> = {};
 const disimpan: { bucket: "laporan" | "bukti"; path: string }[] = [];
 let pelaporId: string;
 let asli: Buffer;
 
-async function panggil(kode: string, jenis: string) {
-  return GET(new Request(`http://localhost/api/foto-publik/${kode}/${jenis}`), {
+async function panggil(kode: string, jenis: string, query = "", fn: typeof GET = GET) {
+  return fn(new Request(`http://localhost/api/foto-publik/${kode}/${jenis}${query}`), {
     params: Promise.resolve({ kode, jenis }),
   });
 }
@@ -39,7 +39,7 @@ async function aduanBaru(kode: string, status: "dikerjakan" | "ditolak" | "seles
     .returning();
   id[kode] = a.id;
 }
-async function lap(i: number, kode: string, fotoPath: string | null) {
+async function lap(i: number, kode: string, fotoPath: string | null, statusLaporan: "jadi_aduan" | "ditolak" = "jadi_aduan") {
   await testDb.insert(laporan).values({
     kode: LAP[i],
     aduanId: id[kode],
@@ -47,7 +47,7 @@ async function lap(i: number, kode: string, fotoPath: string | null) {
     peran: "utama",
     fotoPath,
     lokasi: { x: 110.5, y: -7.5 },
-    statusLaporan: "jadi_aduan",
+    statusLaporan,
   });
 }
 async function bk(kode: string, fotoPath: string, keputusan: "lolos" | "perlu_tinjau") {
@@ -84,6 +84,7 @@ beforeAll(async () => {
   await aduanBaru(B7, "dikerjakan", id[B1]); await lap(6, B7, null); // ulang tanpa foto: foto asal dipakai
   await aduanBaru(B8, "dikerjakan", id[B2]); await lap(7, B8, null); // asal ditolak
   await aduanBaru(B9, "dikerjakan"); await lap(8, B9, null); // tanpa foto sama sekali
+  await aduanBaru(B10, "dikerjakan"); await lap(9, B10, fotoAsli, "ditolak"); // satu-satunya laporan ber-foto ditolak
 });
 
 afterAll(async () => {
@@ -96,6 +97,7 @@ afterAll(async () => {
 function tolak404(r: Response) {
   expect(r.status).toBe(404);
   expect(r.headers.get("cache-control")).toBe("no-store");
+  expect(r.headers.get("x-content-type-options")).toBe("nosniff");
 }
 
 describe("GET /api/foto-publik/[kode]/[jenis]", () => {
@@ -108,6 +110,7 @@ describe("GET /api/foto-publik/[kode]/[jenis]", () => {
     expect(r.status).toBe(200);
     expect(r.headers.get("content-type")).toBe("image/webp");
     expect(r.headers.get("cache-control")).toBe("public, max-age=300, s-maxage=300");
+    expect(r.headers.get("x-content-type-options")).toBe("nosniff");
     const out = Buffer.from(await r.arrayBuffer());
     const m = await sharp(out).metadata();
     expect(m.format).toBe("webp");
@@ -146,5 +149,25 @@ describe("GET /api/foto-publik/[kode]/[jenis]", () => {
     ]) {
       tolak404(await panggil(k, j));
     }
+  });
+  it("query string apa pun = 404 no-store (anti cache busting), tanpa menyentuh DB", async () => {
+    for (const q of ["?x=1", "?", "?v=2&w=3", "?%00"]) tolak404(await panggil(B1, "sebelum", q));
+    expect((await panggil(B1, "sebelum")).status).toBe(200);
+  });
+  it("laporan ditolak pada aduan hidup tidak pernah tampil", async () => {
+    tolak404(await panggil(B10, "sebelum"));
+  });
+  it("HEAD: tanpa badan dan tanpa unduh; 200 hanya bila foto terdaftar, selain itu 404 no-store", async () => {
+    const ok = await panggil(B1, "sebelum", "", HEAD);
+    expect(ok.status).toBe(200);
+    expect(ok.headers.get("content-type")).toBe("image/webp");
+    expect(ok.headers.get("cache-control")).toBe("public, max-age=300, s-maxage=300");
+    expect(ok.headers.get("x-content-type-options")).toBe("nosniff");
+    expect((await ok.arrayBuffer()).byteLength).toBe(0);
+    tolak404(await panggil(B2, "sebelum", "", HEAD));
+    tolak404(await panggil(B9, "sesudah", "", HEAD));
+    tolak404(await panggil(B10, "sebelum", "", HEAD));
+    tolak404(await panggil(B1, "sebelum", "?x=1", HEAD));
+    tolak404(await panggil("ADH-999999", "sebelum", "", HEAD));
   });
 });

@@ -122,6 +122,8 @@ export async function pathFotoSebelumAduan(
 ): Promise<string | null> {
   // Untuk publik: rantai berhenti di aduan `ditolak` (fotonya tidak boleh tampil), foto aduan itu pun tidak dipakai.
   const syaratAsal = opsi.kecualiDitolak ? sql`and a.status <> 'ditolak'` : sql``;
+  // Fail-closed: laporan ber-status ditolak tidak pernah jadi sumber foto publik.
+  const syaratLaporan = opsi.kecualiDitolak ? sql`and l.status_laporan <> 'ditolak'` : sql``;
   const [r] = await db.execute<{ foto_path: string }>(sql`
     with recursive rantai as (
       select id, aduan_asal_id, 0 as tingkat, array[id] as jalur
@@ -135,7 +137,7 @@ export async function pathFotoSebelumAduan(
     select l.foto_path
     from rantai r
     join laporan l on l.aduan_id = r.id
-    where l.foto_path is not null
+    where l.foto_path is not null ${syaratLaporan}
     order by r.tingkat, (l.peran = 'utama') desc, l.dibuat_pada, l.id
     limit 1`);
   return r?.foto_path ?? null;
