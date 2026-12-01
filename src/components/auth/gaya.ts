@@ -1,12 +1,12 @@
 /**
  * Gaya bersama halaman Masuk & Daftar, supaya input, tombol, dan tautan konsisten.
- * Fokus = garis navy + halo navy 3px yang sangat tipis (bukan abu), sesuai identitas brand.
+ * Fokus = garis navy tegas 2px (border + garis dalam, teks tidak bergeser) + halo navy 3px yang tipis.
  */
 export const FOKUS_NAVY =
-  "focus:border-brand focus:outline-none focus:shadow-[0_0_0_3px_rgb(15_44_89/0.08)]";
+  "focus:border-brand focus:outline-none focus:shadow-[inset_0_0_0_1px_var(--color-brand),0_0_0_3px_rgb(15_44_89/0.08)]";
 
 export const FOKUS_DALAM_NAVY =
-  "focus-within:border-brand focus-within:shadow-[0_0_0_3px_rgb(15_44_89/0.08)]";
+  "focus-within:border-brand focus-within:shadow-[inset_0_0_0_1px_var(--color-brand),0_0_0_3px_rgb(15_44_89/0.08)]";
 
 /** Input teks 48px; 16px di HP (cegah zoom iOS), 15px di layar besar. */
 export const INPUT_AUTH =
