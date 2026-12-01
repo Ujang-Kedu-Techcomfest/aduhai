@@ -10,7 +10,7 @@ export interface DaftarAduanTerbaruProps {
 /** Seksi "Aduan terbaru": daftar aduan publik asli beserta tahapnya. */
 export function DaftarAduanTerbaru({ aduan }: DaftarAduanTerbaruProps) {
   return (
-    <section id="aduan-terbaru" className="relative scroll-mt-20 bg-page pb-16 pt-6 sm:pb-20">
+    <section id="aduan-terbaru" className="relative scroll-mt-24 bg-page pb-16 pt-6 sm:pb-20">
       <div className="wadah">
         <h2 className="text-[26px] font-bold tracking-tight text-fg sm:text-[30px]">Aduan terbaru</h2>
         <p className="mt-2 max-w-xl text-[16px] text-fg-muted-strong">

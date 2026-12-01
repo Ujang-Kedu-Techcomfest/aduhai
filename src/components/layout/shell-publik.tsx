@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { Bell, FilePlus2, Menu, ShieldCheck, X } from "lucide-react";
+import { Bell, FilePlus2, Menu, ShieldCheck, X, LogIn } from "lucide-react";
 import { MenuProfil } from "./menu-profil";
 import { MenuUtamaDesktop, MenuUtamaHp } from "./menu-utama";
 import { MENU_PUBLIK, MENU_WARGA, type ItemNavigasi } from "./navigasi-role";
@@ -76,14 +76,14 @@ function NavbarPublikWarga({
 
   return (
     <header className="sticky top-0 z-30 border-b border-border bg-card">
-      <div className="wadah grid h-16 grid-cols-[1fr_auto] items-center gap-4 md:grid-cols-[1fr_auto_1fr]">
+      <div className="wadah grid h-[72px] grid-cols-[1fr_auto] items-center gap-4 md:grid-cols-[1fr_auto_1fr]">
         <Link href={berandaHref} className="flex min-h-11 items-center gap-2.5 justify-self-start" aria-label="Beranda ADUHAI">
-          <span className="flex h-9 w-9 items-center justify-center rounded-control bg-brand text-fg-inverse">
-            <ShieldCheck className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
+          <span className="flex h-10 w-10 items-center justify-center rounded-control bg-brand text-fg-inverse">
+            <ShieldCheck className="h-[22px] w-[22px]" strokeWidth={2} aria-hidden="true" />
           </span>
           <span className="leading-tight">
-            <span className="block text-[17px] font-bold tracking-tight text-brand">ADUHAI</span>
-            <span className="hidden text-[11px] text-fg-muted lg:block">Aduan &amp; Hasil Analisis Infrastruktur</span>
+            <span className="block text-[19px] font-bold tracking-tight text-brand">ADUHAI</span>
+            <span className="hidden text-[12px] text-fg-muted lg:block">Aduan &amp; Hasil Analisis Infrastruktur</span>
           </span>
         </Link>
 
@@ -124,9 +124,15 @@ export function ShellPublik({ children }: { children: React.ReactNode }) {
         kanan={
           <Link
             href="/masuk"
-            className="inline-flex h-10 items-center justify-center rounded-control bg-brand px-4 text-[14px] font-medium text-fg-inverse transition-colors hover:bg-brand-hover whitespace-nowrap"
+            className="group inline-flex h-11 items-center justify-center gap-2 whitespace-nowrap rounded-control bg-brand px-4 text-[15px] font-semibold text-fg-inverse transition-[background-color,transform] duration-[var(--duration-cepat)] hover:bg-brand-hover active:scale-[0.97] sm:px-5"
           >
-            Masuk / Daftar
+            <LogIn
+              className="h-[18px] w-[18px] transition-transform duration-[var(--duration-sedang)] group-hover:translate-x-0.5"
+              strokeWidth={2}
+              aria-hidden="true"
+            />
+            <span className="sm:hidden">Masuk</span>
+            <span className="hidden sm:inline">Masuk / Daftar</span>
           </Link>
         }
       />

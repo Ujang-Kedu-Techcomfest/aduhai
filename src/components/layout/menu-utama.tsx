@@ -31,7 +31,7 @@ export function MenuUtamaDesktop({ items, berandaHref }: { items: ItemNavigasi[]
                 <span
                   aria-disabled="true"
                   title="Halaman ini sedang disiapkan"
-                  className="inline-flex cursor-not-allowed items-center gap-1.5 px-3 text-[14px] font-medium text-fg-muted"
+                  className="inline-flex cursor-not-allowed items-center gap-1.5 px-3.5 text-[15px] font-medium text-fg-muted"
                 >
                   {item.label}
                   <LabelSegera />
@@ -46,7 +46,7 @@ export function MenuUtamaDesktop({ items, berandaHref }: { items: ItemNavigasi[]
                 href={item.href}
                 aria-current={aktif ? "page" : undefined}
                 className={cn(
-                  "inline-flex h-10 items-center rounded-control px-3 text-[14px] transition-colors duration-[var(--duration-cepat)]",
+                  "inline-flex h-11 items-center rounded-control px-3.5 text-[15px] transition-colors duration-[var(--duration-cepat)]",
                   aktif ? "font-semibold text-brand" : "font-medium text-fg-muted-strong hover:bg-subtle hover:text-fg",
                 )}
               >
@@ -55,7 +55,7 @@ export function MenuUtamaDesktop({ items, berandaHref }: { items: ItemNavigasi[]
               <span
                 aria-hidden="true"
                 className={cn(
-                  "absolute inset-x-3 bottom-0 h-[3px] rounded-t-full bg-brand transition-transform duration-[var(--duration-sedang)] ease-[var(--ease-out)]",
+                  "absolute inset-x-3.5 bottom-0 h-[3px] rounded-t-full bg-brand transition-transform duration-[var(--duration-sedang)] ease-[var(--ease-out)]",
                   aktif ? "scale-x-100" : "scale-x-0",
                 )}
               />
