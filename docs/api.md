@@ -943,6 +943,18 @@ const detail = await getDetailAduan(sesi, aduanId);
 if (!detail) notFound();
 ```
 
+## Admin: Daftar Aduan (per aduan, per laporan, peta)
+
+Status: **Tersedia**. Lokasi: `src/server/dal/admin-daftar.ts`. Dipanggil dari Server Component `/admin/aduan` setelah `requireRole("admin")`. **Hanya admin**: role lain mendapat `AksesDitolakError`. Signed URL foto dibuat sekali per panggilan (600 detik); bila gagal, semua `fotoUrl` menjadi `null` dan halaman tetap tampil. `deps.urlFoto` hanya untuk uji.
+
+### `listAduanAdmin(sesi, { limit? }, deps?)`
+
+`limit` bawaan 1000. Urut `skorPrioritas` menurun lalu `dibuatPada` menaik. Hasil `AduanAdmin[]` = `AduanRingkas` + `titik: { lat, lng }` (untuk mode peta), `kecamatanNama: string | null`, `jumlahLaporan: number` (utama + pendukung), `fotoUrl: string | null` (foto laporan utama, atau laporan tertua yang punya foto).
+
+### `listLaporanAdmin(sesi, { limit? }, deps?)`
+
+`limit` bawaan 1000, terbaru dulu. Setiap laporan warga termasuk yang `digabung`/`ditolak`. Hasil `LaporanAdmin[]`: `{ id, kode, kategoriNama, alamat, pelaporSamaran, dibuatPada, statusLaporan, alasanTolak, peran, aduan: { id, kode, status } | null, fotoUrl }`. `kategoriNama` dan `alamat` memakai milik laporan, atau milik aduannya bila kosong. `pelaporSamaran` = 4 karakter terakhir id pelapor (huruf besar), **bukan** data pribadi; tidak ada nama atau nomor HP pelapor.
+
 ## Admin: aksi verifikasi
 
 Lokasi: DAL di `src/server/dal/admin-aduan.ts`, server action di `src/app/admin/actions.ts` (`"use server"`), skema zod di `src/server/skema-aksi.ts` (`skemaDisposisi`, `skemaTolak`, `skemaKoreksi`). Semua aksi **hanya admin**: action memanggil `requireRole("admin")`, DAL melempar `AksesDitolakError` untuk role lain. Input action berupa **objek biasa** (bukan FormData). Setiap action mengembalikan `HasilAksi`: `{ ok: true }` atau `{ ok: false, pesan }`. Saat sukses, action memanggil `revalidateTag("aduan-publik", "max")`.

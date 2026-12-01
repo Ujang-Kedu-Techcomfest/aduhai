@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { requireRole } from "@/server/auth";
-import { listAduan } from "@/server/dal/aduan";
+import { listAduanAdmin, listLaporanAdmin } from "@/server/dal/admin-daftar";
 import { listOpd } from "@/server/dal/opd";
 import { AdminShell } from "@/components/admin/admin-shell";
 import { DaftarAduan } from "@/components/admin/daftar-aduan";
@@ -14,14 +14,19 @@ export const metadata: Metadata = { title: "Daftar Aduan | ADUHAI" };
 async function Isi() {
   await connection();
   const sesi = await requireRole("admin");
-  const [aduan, opd, badge] = await Promise.all([
-    listAduan(sesi, { limit: 1000 }),
+  const [aduan, laporan, opd, badge] = await Promise.all([
+    listAduanAdmin(sesi),
+    listLaporanAdmin(sesi),
     listOpd(sesi).catch(() => []),
     ambilBadgeAdmin(sesi),
   ]);
   return (
     <AdminShell nama={sesi.nama} badge={badge.badge} jumlahNotifikasi={badge.jumlahNotifikasi}>
-      <DaftarAduan aduan={aduan} opd={opd.map((o) => ({ id: o.id, nama: o.nama, singkatan: o.singkatan }))} />
+      <DaftarAduan
+        aduan={aduan}
+        laporan={laporan}
+        opd={opd.map((o) => ({ id: o.id, nama: o.nama, singkatan: o.singkatan }))}
+      />
     </AdminShell>
   );
 }

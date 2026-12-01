@@ -1,320 +1,527 @@
 "use client";
 
 import * as React from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
-import { ArrowDown, ArrowUp, ArrowUpDown, ChevronRight, Download, Search, SearchX } from "lucide-react";
-import type { AduanRingkas } from "@/server/dal/aduan";
+import { ArrowDown, ArrowUp, ArrowUpDown, ChevronRight, Download, MapPin, Search, SearchX } from "lucide-react";
+import type { AduanAdmin, LaporanAdmin } from "@/server/dal/admin-daftar";
+import type { StatusLaporan } from "@/server/dal/laporan";
 import { STATUS_ADUAN, type StatusAduan } from "@/domain/status";
 import { tingkatPrioritas, type TingkatPrioritas } from "@/domain/prioritas";
-import { getTampilanStatus } from "@/lib/status-tampilan";
-import { EmptyState, Pagination, PrioritasBadge, Select, StatusBadge } from "@/components/ui";
+import { getTampilanStatus, type VarianStatus } from "@/lib/status-tampilan";
+import { Badge, EmptyState, Pagination, PrioritasBadge, Select, Skeleton, StatusBadge } from "@/components/ui";
 import { cn } from "@/lib/cn";
+import { Thumbnail } from "./thumbnail";
+import { PilihPeriode, dalamPeriode, labelPeriode, type Periode } from "./pilih-periode";
+import { WARNA_VARIAN } from "./peta-aduan";
+
+const PetaAduan = dynamic(() => import("./peta-aduan").then((m) => m.PetaAduan), {
+  ssr: false,
+  loading: () => <Skeleton className="h-[600px] w-full rounded-large" />,
+});
 
 type OpdRingkas = { id: string; nama: string; singkatan: string };
-type Kolom = "kode" | "kategori" | "opd" | "status" | "skor" | "umur";
+type Tampilan = "aduan" | "laporan";
+type Mode = "tabel" | "peta";
+type KolomAduan = "kode" | "kategori" | "opd" | "status" | "skor" | "umur" | "laporan";
 
 const FORMAT_TANGGAL = new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Jakarta" });
+const FORMAT_WAKTU = new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "Asia/Jakarta" });
 const LABEL_PRIORITAS: Record<TingkatPrioritas, string> = { kritis: "Kritis", tinggi: "Tinggi", sedang: "Sedang", rendah: "Rendah" };
 
-function umurHari(d: Date | string, sekarang: number) {
-  return Math.max(0, Math.floor((sekarang - new Date(d).getTime()) / 86_400_000));
+const umurHari = (d: Date | string, sekarang: number) => Math.max(0, Math.floor((sekarang - new Date(d).getTime()) / 86_400_000));
+
+/** Status laporan warga (bukan status aduan): label & warna badge. */
+function tampilanStatusLaporan(l: LaporanAdmin): { label: string; varian: VarianStatus } {
+  const s: StatusLaporan = l.statusLaporan;
+  if (s === "jadi_aduan") return { label: l.peran === "utama" ? "Jadi aduan utama" : "Pendukung aduan", varian: "info" };
+  if (s === "digabung") return { label: `Digabung ke ${l.aduan?.kode ?? "aduan lain"}`, varian: "dikerjakan" };
+  if (s === "menunggu_verifikasi") return { label: "Menunggu verifikasi", varian: "menunggu" };
+  if (s === "menunggu_ai") return { label: "Menunggu cek AI", varian: "menunggu" };
+  return { label: l.alasanTolak ? `Ditolak · ${l.alasanTolak}` : "Ditolak", varian: "bahaya" };
 }
 
-/** Kolom bisa diurutkan: klik untuk naik/turun, ikon menunjukkan arah aktif. */
-function KepalaUrut({
-  label,
-  kolom,
-  aktif,
-  arah,
-  onUrut,
-  className,
-}: {
-  label: string;
-  kolom: Kolom;
-  aktif: Kolom;
-  arah: "naik" | "turun";
-  onUrut: (k: Kolom) => void;
-  className?: string;
-}) {
-  const ini = aktif === kolom;
-  const Ikon = !ini ? ArrowUpDown : arah === "naik" ? ArrowUp : ArrowDown;
+const STATUS_LAPORAN_OPSI: { value: StatusLaporan; label: string }[] = [
+  { value: "menunggu_ai", label: "Menunggu cek AI" },
+  { value: "menunggu_verifikasi", label: "Menunggu verifikasi" },
+  { value: "jadi_aduan", label: "Jadi aduan" },
+  { value: "digabung", label: "Digabung" },
+  { value: "ditolak", label: "Ditolak" },
+];
+
+/** Tombol pil berpasangan (Per aduan | Per laporan, Tabel | Peta). */
+function PilihanPil<T extends string>({ nilai, opsi, onUbah, label }: { nilai: T; opsi: { value: T; label: string }[]; onUbah: (v: T) => void; label: string }) {
   return (
-    <th scope="col" aria-sort={ini ? (arah === "naik" ? "ascending" : "descending") : "none"} className={cn("px-4 py-3 text-left font-semibold", className)}>
-      <button
-        type="button"
-        onClick={() => onUrut(kolom)}
-        className={cn("group inline-flex cursor-pointer items-center gap-1.5 transition-colors hover:text-fg", ini ? "text-fg" : "text-fg-muted-strong")}
-      >
+    <div role="group" aria-label={label} className="flex gap-1.5">
+      {opsi.map((o) => (
+        <button
+          key={o.value}
+          type="button"
+          aria-pressed={nilai === o.value}
+          onClick={() => onUbah(o.value)}
+          className={cn(
+            "h-10 cursor-pointer rounded-full border px-4 text-[14px] font-medium transition-[background-color,border-color,color,transform] duration-[var(--duration-cepat)] active:scale-[0.97]",
+            nilai === o.value ? "border-brand bg-brand text-fg-inverse" : "border-border-control bg-card text-fg hover:border-brand hover:text-brand",
+          )}
+        >
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function KepalaUrut({ label, kolom, urut, onUrut }: { label: string; kolom: KolomAduan; urut: { kolom: KolomAduan; arah: "naik" | "turun" }; onUrut: (k: KolomAduan) => void }) {
+  const ini = urut.kolom === kolom;
+  const Ikon = !ini ? ArrowUpDown : urut.arah === "naik" ? ArrowUp : ArrowDown;
+  return (
+    <th scope="col" aria-sort={ini ? (urut.arah === "naik" ? "ascending" : "descending") : "none"} className="px-4 py-3 text-left font-semibold">
+      <button type="button" onClick={() => onUrut(kolom)} className={cn("group inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap transition-colors hover:text-fg", ini ? "text-fg" : "text-fg-muted-strong")}>
         {label}
-        <Ikon className={cn("h-3.5 w-3.5 transition-transform", ini ? "text-brand" : "text-fg-muted group-hover:text-fg")} strokeWidth={2} aria-hidden="true" />
+        <Ikon className={cn("h-3.5 w-3.5", ini ? "text-brand" : "text-fg-muted group-hover:text-fg")} strokeWidth={2} aria-hidden="true" />
       </button>
     </th>
   );
 }
 
-export function DaftarAduan({ aduan, opd }: { aduan: AduanRingkas[]; opd: OpdRingkas[] }) {
+const kelasSel = "px-4 py-3";
+const kelasBaris =
+  "group border-b border-border transition-colors duration-[var(--duration-cepat)] last:border-b-0 hover:bg-selection-bg/60 animate-[aduhai-muncul_320ms_var(--ease-out)_both]";
+
+export function DaftarAduan({ aduan, laporan, opd }: { aduan: AduanAdmin[]; laporan: LaporanAdmin[]; opd: OpdRingkas[] }) {
   const [sekarang] = React.useState(() => Date.now());
+  const [tampilan, setTampilan] = React.useState<Tampilan>("aduan");
+  const [mode, setMode] = React.useState<Mode>("tabel");
   const [cari, setCari] = React.useState("");
   const [status, setStatus] = React.useState("");
   const [opdId, setOpdId] = React.useState("");
   const [kategori, setKategori] = React.useState("");
+  const [kecamatan, setKecamatan] = React.useState("");
   const [prioritas, setPrioritas] = React.useState("");
-  const [urut, setUrut] = React.useState<{ kolom: Kolom; arah: "naik" | "turun" }>({ kolom: "skor", arah: "turun" });
+  const [periode, setPeriode] = React.useState<Periode>({ jenis: "preset", hari: null });
+  const [urut, setUrut] = React.useState<{ kolom: KolomAduan; arah: "naik" | "turun" }>({ kolom: "skor", arah: "turun" });
   const [perHalaman, setPerHalaman] = React.useState(10);
   const [halaman, setHalaman] = React.useState(1);
+  const [dipilih, setDipilih] = React.useState<string | null>(null);
+  const [idTerlihat, setIdTerlihat] = React.useState<string[] | null>(null);
 
   const namaOpd = React.useMemo(() => new Map(opd.map((o) => [o.id, o.singkatan])), [opd]);
   const kategoriAda = React.useMemo(() => [...new Set(aduan.map((a) => a.kategoriNama))].sort(), [aduan]);
-
+  const kecamatanAda = React.useMemo(() => [...new Set(aduan.map((a) => a.kecamatanNama).filter((k): k is string => !!k))].sort(), [aduan]);
   const q = cari.trim().toLowerCase();
-  const tersaring = aduan
-    .filter((a) => !status || a.status === status)
-    .filter((a) => !opdId || (opdId === "belum" ? !a.opdId : a.opdId === opdId))
-    .filter((a) => !kategori || a.kategoriNama === kategori)
-    .filter((a) => !prioritas || tingkatPrioritas(a.skorPrioritas) === prioritas)
-    .filter((a) => !q || a.kode.toLowerCase().includes(q) || a.kategoriNama.toLowerCase().includes(q) || a.alamat?.toLowerCase().includes(q));
 
-  const kunci: Record<Kolom, (a: AduanRingkas) => string | number> = {
+  // ─── Per aduan ───
+  const aduanTersaring = React.useMemo(
+    () =>
+      aduan
+        .filter((a) => !status || a.status === status)
+        .filter((a) => !opdId || (opdId === "belum" ? !a.opdId : a.opdId === opdId))
+        .filter((a) => !kategori || a.kategoriNama === kategori)
+        .filter((a) => !kecamatan || a.kecamatanNama === kecamatan)
+        .filter((a) => !prioritas || tingkatPrioritas(a.skorPrioritas) === prioritas)
+        .filter((a) => dalamPeriode(a.dibuatPada, periode, sekarang))
+        .filter((a) => !q || a.kode.toLowerCase().includes(q) || a.kategoriNama.toLowerCase().includes(q) || a.alamat?.toLowerCase().includes(q)),
+    [aduan, status, opdId, kategori, kecamatan, prioritas, periode, q, sekarang],
+  );
+  const kunci: Record<KolomAduan, (a: AduanAdmin) => string | number> = {
     kode: (a) => a.kode,
     kategori: (a) => a.kategoriNama,
     opd: (a) => (a.opdId ? (namaOpd.get(a.opdId) ?? "") : "~"),
     status: (a) => getTampilanStatus(a.status).label,
     skor: (a) => a.skorPrioritas,
     umur: (a) => -new Date(a.dibuatPada).getTime(),
+    laporan: (a) => a.jumlahLaporan,
   };
-  const urutan = [...tersaring].sort((x, y) => {
+  const aduanUrut = [...aduanTersaring].sort((x, y) => {
     const a = kunci[urut.kolom](x);
     const b = kunci[urut.kolom](y);
-    const hasil = typeof a === "number" && typeof b === "number" ? a - b : String(a).localeCompare(String(b), "id");
-    return urut.arah === "naik" ? hasil : -hasil;
+    const h = typeof a === "number" && typeof b === "number" ? a - b : String(a).localeCompare(String(b), "id");
+    return urut.arah === "naik" ? h : -h;
   });
 
-  const totalHalaman = Math.max(1, Math.ceil(urutan.length / perHalaman));
+  // ─── Per laporan ───
+  const laporanTersaring = laporan
+    .filter((l) => !status || l.statusLaporan === status)
+    .filter((l) => !kategori || l.kategoriNama === kategori)
+    .filter((l) => dalamPeriode(l.dibuatPada, periode, sekarang))
+    .filter((l) => !q || l.kode.toLowerCase().includes(q) || l.alamat?.toLowerCase().includes(q) || l.aduan?.kode.toLowerCase().includes(q));
+
+  const jumlahBaris = tampilan === "aduan" ? aduanUrut.length : laporanTersaring.length;
+  const totalHalaman = Math.max(1, Math.ceil(jumlahBaris / perHalaman));
   const hal = Math.min(halaman, totalHalaman);
   const mulai = (hal - 1) * perHalaman;
-  const tampil = urutan.slice(mulai, mulai + perHalaman);
 
-  // Kembali ke halaman 1 setiap saringan berubah.
   const ubah = <T,>(set: (v: T) => void) => (v: T) => {
     set(v);
     setHalaman(1);
   };
-
-  function urutkan(k: Kolom) {
-    setUrut((u) => (u.kolom === k ? { kolom: k, arah: u.arah === "naik" ? "turun" : "naik" } : { kolom: k, arah: k === "skor" ? "turun" : "naik" }));
+  function gantiTampilan(t: Tampilan) {
+    setTampilan(t);
+    setStatus("");
+    setHalaman(1);
+    if (t === "laporan") setMode("tabel");
   }
+  function hapusSaringan() {
+    setCari("");
+    setStatus("");
+    setOpdId("");
+    setKategori("");
+    setKecamatan("");
+    setPrioritas("");
+    setPeriode({ jenis: "preset", hari: null });
+    setHalaman(1);
+  }
+  const adaSaringan = !!(q || status || opdId || kategori || kecamatan || prioritas || periode.jenis === "rentang" || periode.hari !== null);
 
   function unduhCsv() {
     const sel = (v: string | number) => `"${String(v).replace(/"/g, '""')}"`;
-    const baris = [
-      ["No. aduan", "Kategori", "Alamat", "OPD", "Status", "Skor prioritas", "Tingkat", "Masuk"],
-      ...urutan.map((a) => [
-        a.kode,
-        a.kategoriNama,
-        a.alamat ?? "",
-        a.opdId ? (namaOpd.get(a.opdId) ?? "") : "",
-        getTampilanStatus(a.status).label,
-        a.skorPrioritas,
-        LABEL_PRIORITAS[tingkatPrioritas(a.skorPrioritas)],
-        FORMAT_TANGGAL.format(new Date(a.dibuatPada)),
-      ]),
-    ];
+    const baris =
+      tampilan === "aduan"
+        ? [
+            ["No. aduan", "Kategori", "Alamat", "Kecamatan", "OPD", "Status", "Skor prioritas", "Tingkat", "Jumlah laporan", "Masuk"],
+            ...aduanUrut.map((a) => [a.kode, a.kategoriNama, a.alamat ?? "", a.kecamatanNama ?? "", a.opdId ? (namaOpd.get(a.opdId) ?? "") : "", getTampilanStatus(a.status).label, a.skorPrioritas, LABEL_PRIORITAS[tingkatPrioritas(a.skorPrioritas)], a.jumlahLaporan, FORMAT_TANGGAL.format(new Date(a.dibuatPada))]),
+          ]
+        : [
+            ["No. laporan", "Kategori", "Alamat", "Pelapor", "Masuk", "Status laporan", "Aduan"],
+            ...laporanTersaring.map((l) => [l.kode, l.kategoriNama ?? "", l.alamat ?? "", `Warga #${l.pelaporSamaran}`, FORMAT_WAKTU.format(new Date(l.dibuatPada)), tampilanStatusLaporan(l).label, l.aduan?.kode ?? ""]),
+          ];
     const blob = new Blob(["﻿" + baris.map((b) => b.map(sel).join(",")).join("\n")], { type: "text/csv;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const el = document.createElement("a");
     el.href = url;
-    el.download = `daftar-aduan-${new Date().toISOString().slice(0, 10)}.csv`;
+    el.download = `daftar-${tampilan}-${new Date().toISOString().slice(0, 10)}.csv`;
     el.click();
     URL.revokeObjectURL(url);
   }
 
-  const kelasFilter = "!w-[180px] [&>button]:h-10";
-  const adaSaringan = !!(status || opdId || kategori || prioritas || q);
+  const kelasFilter = "!w-[192px] [&>button]:h-10";
+  const aduanDiArea = idTerlihat ? aduanTersaring.filter((a) => idTerlihat.includes(a.id)) : aduanTersaring;
+  const aduanDipilih = aduanTersaring.find((a) => a.id === dipilih) ?? null;
 
   return (
-    <div className="flex flex-col gap-6 [&>*]:animate-[aduhai-muncul_420ms_var(--ease-out)_both] [&>*:nth-child(2)]:[animation-delay:60ms] [&>*:nth-child(3)]:[animation-delay:120ms]">
+    <div className="flex flex-col gap-6 [&>*]:relative [&>*:nth-child(1)]:z-[3] [&>*:nth-child(2)]:z-[2] [&>*:nth-child(3)]:z-[1] [&>*]:animate-[aduhai-muncul_420ms_var(--ease-out)_both] [&>*:nth-child(2)]:[animation-delay:60ms] [&>*:nth-child(3)]:[animation-delay:120ms]">
+      {/* Judul + Per aduan/Per laporan + Unduh */}
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-[28px] font-bold leading-tight tracking-tight text-fg">Daftar Aduan</h1>
-          <p className="mt-1.5 text-[15px] text-fg-muted-strong">Semua aduan beserta status penanganannya.</p>
+          <p className="mt-1.5 text-[15px] text-fg-muted-strong">
+            {tampilan === "aduan" ? "Semua aduan beserta status penanganannya." : "Setiap laporan warga, termasuk yang digabung ke aduan lain atau ditolak."}
+          </p>
         </div>
-        <button
-          type="button"
-          onClick={unduhCsv}
-          disabled={urutan.length === 0}
-          className="group inline-flex h-10 cursor-pointer items-center gap-2 rounded-control border border-border-control bg-card px-4 text-[14px] font-semibold text-fg transition-[background-color,border-color,transform] hover:border-brand hover:bg-brand-soft hover:text-brand active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          <Download className="h-4 w-4 transition-transform group-hover:translate-y-0.5" strokeWidth={2} aria-hidden="true" />
-          Unduh CSV
-        </button>
-      </div>
-
-      <div className="flex flex-wrap items-center gap-2.5">
-        <label className="relative min-w-[240px] flex-1 lg:max-w-[320px]">
-          <span className="sr-only">Cari aduan</span>
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-fg-muted" strokeWidth={2} aria-hidden="true" />
-          <input
-            value={cari}
-            onChange={(e) => ubah(setCari)(e.target.value)}
-            placeholder="Cari nomor aduan atau alamat…"
-            className="h-10 w-full rounded-control border border-border-control bg-card pl-9 pr-3 text-[14px] text-fg placeholder:text-fg-muted transition-colors hover:border-fg-muted focus:border-brand focus:shadow-[inset_0_0_0_0.5px_var(--color-brand)] focus:outline-none"
-          />
-        </label>
-        <Select
-          className={kelasFilter}
-          value={status}
-          placeholder="Status: Semua"
-          onValueChange={ubah(setStatus)}
-          options={[{ value: "", label: "Status: Semua" }, ...STATUS_ADUAN.map((s) => ({ value: s, label: getTampilanStatus(s as StatusAduan).label }))]}
-        />
-        <Select
-          className={kelasFilter}
-          value={opdId}
-          placeholder="OPD: Semua"
-          onValueChange={ubah(setOpdId)}
-          options={[{ value: "", label: "OPD: Semua" }, { value: "belum", label: "Belum didisposisikan" }, ...opd.map((o) => ({ value: o.id, label: o.nama }))]}
-        />
-        <Select
-          className={kelasFilter}
-          value={kategori}
-          placeholder="Kategori: Semua"
-          cari
-          onValueChange={ubah(setKategori)}
-          options={[{ value: "", label: "Kategori: Semua" }, ...kategoriAda.map((k) => ({ value: k, label: k }))]}
-        />
-        <Select
-          className={kelasFilter}
-          value={prioritas}
-          placeholder="Prioritas: Semua"
-          onValueChange={ubah(setPrioritas)}
-          options={[{ value: "", label: "Prioritas: Semua" }, ...(["kritis", "tinggi", "sedang", "rendah"] as const).map((p) => ({ value: p, label: LABEL_PRIORITAS[p] }))]}
-        />
-        {adaSaringan && (
+        <div className="flex flex-wrap items-center gap-3">
+          <PilihanPil label="Tampilan daftar" nilai={tampilan} onUbah={gantiTampilan} opsi={[{ value: "aduan", label: "Per aduan" }, { value: "laporan", label: "Per laporan" }]} />
           <button
             type="button"
-            onClick={() => {
-              setCari("");
-              setStatus("");
-              setOpdId("");
-              setKategori("");
-              setPrioritas("");
-              setHalaman(1);
-            }}
-            className="h-10 cursor-pointer rounded-control px-3 text-[14px] font-semibold text-brand transition-colors hover:bg-brand-soft"
+            onClick={unduhCsv}
+            disabled={jumlahBaris === 0}
+            className="group inline-flex h-10 cursor-pointer items-center gap-2 rounded-control border border-border-control bg-card px-4 text-[14px] font-semibold text-fg transition-[background-color,border-color,transform] hover:border-brand hover:bg-brand-soft hover:text-brand active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50"
           >
-            Hapus saringan
+            <Download className="h-4 w-4 transition-transform group-hover:translate-y-0.5" strokeWidth={2} aria-hidden="true" />
+            Unduh CSV
           </button>
-        )}
-        <div className="ml-auto flex items-center gap-2 text-[14px] text-fg-muted-strong">
-          Tampilkan
-          <Select
-            className="w-[80px] [&>button]:h-10"
-            value={String(perHalaman)}
-            onValueChange={(v) => {
-              setPerHalaman(Number(v));
-              setHalaman(1);
-            }}
-            options={[10, 20, 50].map((n) => ({ value: String(n), label: String(n) }))}
-          />
-          baris
         </div>
       </div>
 
-      <div className="overflow-hidden rounded-large border border-border bg-card shadow-card">
-        {tampil.length === 0 ? (
-          <EmptyState
-            className="m-4 border-0"
-            ikon={<SearchX className="h-6 w-6" strokeWidth={1.75} aria-hidden="true" />}
-            judul={aduan.length === 0 ? "Belum ada aduan" : "Tidak ada aduan yang cocok"}
-            deskripsi={aduan.length === 0 ? "Aduan dari warga akan tampil di sini." : "Ubah kata kunci atau saringan."}
+      {/* Saringan + Tabel/Peta + baris */}
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="flex flex-1 flex-wrap items-center gap-2.5">
+          <label className="relative w-full sm:w-[280px]">
+            <span className="sr-only">Cari</span>
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-fg-muted" strokeWidth={2} aria-hidden="true" />
+            <input
+              value={cari}
+              onChange={(e) => ubah(setCari)(e.target.value)}
+              placeholder={tampilan === "aduan" ? "Cari nomor aduan atau alamat…" : "Cari nomor laporan atau alamat…"}
+              className="h-10 w-full rounded-control border border-border-control bg-card pl-9 pr-3 text-[14px] text-fg placeholder:text-fg-muted transition-colors hover:border-fg-muted focus:border-brand focus:shadow-[inset_0_0_0_0.5px_var(--color-brand)] focus:outline-none"
+            />
+          </label>
+          <Select
+            className={kelasFilter}
+            value={status}
+            placeholder="Status: Semua"
+            onValueChange={ubah(setStatus)}
+            options={[
+              { value: "", label: "Status: Semua" },
+              ...(tampilan === "aduan" ? STATUS_ADUAN.map((s) => ({ value: s, label: getTampilanStatus(s as StatusAduan).label })) : STATUS_LAPORAN_OPSI),
+            ]}
           />
-        ) : (
-          <>
-            {/* Tabel (>= md) */}
-            <div className="hidden overflow-x-auto md:block">
-              <table className="w-full min-w-[860px] border-collapse text-[14px]">
-                <thead className="border-b border-border bg-page text-[13px]">
-                  <tr>
-                    <KepalaUrut label="No. aduan" kolom="kode" aktif={urut.kolom} arah={urut.arah} onUrut={urutkan} />
-                    <KepalaUrut label="Aduan & lokasi" kolom="kategori" aktif={urut.kolom} arah={urut.arah} onUrut={urutkan} />
-                    <KepalaUrut label="OPD" kolom="opd" aktif={urut.kolom} arah={urut.arah} onUrut={urutkan} />
-                    <KepalaUrut label="Status" kolom="status" aktif={urut.kolom} arah={urut.arah} onUrut={urutkan} />
-                    <KepalaUrut label="Skor prioritas" kolom="skor" aktif={urut.kolom} arah={urut.arah} onUrut={urutkan} />
-                    <KepalaUrut label="Umur" kolom="umur" aktif={urut.kolom} arah={urut.arah} onUrut={urutkan} />
-                    <th scope="col" className="w-10 px-2" aria-label="Aksi" />
-                  </tr>
-                </thead>
-                <tbody>
-                  {tampil.map((a, i) => {
-                    const bisaDibuka = a.status === "menunggu_verifikasi";
-                    return (
-                      <tr
-                        key={a.id}
-                        style={{ animationDelay: `${Math.min(i, 10) * 25}ms` }}
-                        className="group border-b border-border transition-colors duration-[var(--duration-cepat)] last:border-b-0 hover:bg-selection-bg/60 animate-[aduhai-muncul_320ms_var(--ease-out)_both]"
-                      >
-                        <td className="whitespace-nowrap px-4 py-3.5 font-medium tabular-nums text-fg">{a.kode}</td>
-                        <td className="px-4 py-3.5">
-                          <p className="font-medium text-fg">{a.kategoriNama}</p>
-                          <p className="max-w-[320px] truncate text-[13px] text-fg-muted">{a.alamat ?? "-"}</p>
-                        </td>
-                        <td className="px-4 py-3.5 text-fg-muted-strong">{a.opdId ? (namaOpd.get(a.opdId) ?? "-") : "-"}</td>
-                        <td className="px-4 py-3.5">
-                          <StatusBadge status={a.status} />
-                        </td>
-                        <td className="px-4 py-3.5">
-                          <PrioritasBadge skor={a.skorPrioritas} />
-                        </td>
-                        <td className="whitespace-nowrap px-4 py-3.5 text-fg-muted-strong">{umurHari(a.dibuatPada, sekarang)} hari</td>
-                        <td className="px-2 py-3.5">
-                          {bisaDibuka && (
-                            <Link
-                              href={`/admin/laporan-masuk?id=${a.id}`}
-                              aria-label={`Verifikasi ${a.kode}`}
-                              className="inline-flex h-8 w-8 items-center justify-center rounded-control text-fg-muted transition-[background-color,color,transform] hover:bg-brand-soft hover:text-brand group-hover:translate-x-0.5"
-                            >
-                              <ChevronRight className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
-                            </Link>
-                          )}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+          {tampilan === "aduan" && (
+            <Select
+              className={kelasFilter}
+              value={opdId}
+              placeholder="OPD: Semua"
+              onValueChange={ubah(setOpdId)}
+              options={[{ value: "", label: "OPD: Semua" }, { value: "belum", label: "Belum didisposisikan" }, ...opd.map((o) => ({ value: o.id, label: o.nama }))]}
+            />
+          )}
+          <Select
+            className={kelasFilter}
+            value={kategori}
+            placeholder="Kategori: Semua"
+            cari
+            onValueChange={ubah(setKategori)}
+            options={[{ value: "", label: "Kategori: Semua" }, ...kategoriAda.map((k) => ({ value: k, label: k }))]}
+          />
+          {tampilan === "aduan" && (
+            <>
+              <Select
+                className={kelasFilter}
+                value={kecamatan}
+                placeholder="Kecamatan: Semua"
+                cari
+                onValueChange={ubah(setKecamatan)}
+                options={[{ value: "", label: "Kecamatan: Semua" }, ...kecamatanAda.map((k) => ({ value: k, label: k }))]}
+              />
+              <Select
+                className={kelasFilter}
+                value={prioritas}
+                placeholder="Prioritas: Semua"
+                onValueChange={ubah(setPrioritas)}
+                options={[{ value: "", label: "Prioritas: Semua" }, ...(["kritis", "tinggi", "sedang", "rendah"] as const).map((p) => ({ value: p, label: LABEL_PRIORITAS[p] }))]}
+              />
+            </>
+          )}
+          <PilihPeriode nilai={periode} onUbah={ubah(setPeriode)} />
+          {adaSaringan && (
+            <button type="button" onClick={hapusSaringan} className="h-10 cursor-pointer rounded-control px-3 text-[14px] font-semibold text-brand transition-colors hover:bg-brand-soft">
+              Hapus saringan
+            </button>
+          )}
+        </div>
+        <div className="flex items-center gap-3">
+          {tampilan === "aduan" && (
+            <PilihanPil label="Mode tampilan" nilai={mode} onUbah={setMode} opsi={[{ value: "tabel", label: "Tabel" }, { value: "peta", label: "Peta" }]} />
+          )}
+          {mode === "tabel" && (
+            <div className="flex items-center gap-2 text-[14px] text-fg-muted-strong">
+              Tampilkan
+              <Select
+                className="!w-[76px] [&>button]:h-10"
+                value={String(perHalaman)}
+                onValueChange={(v) => {
+                  setPerHalaman(Number(v));
+                  setHalaman(1);
+                }}
+                options={[10, 20, 50].map((n) => ({ value: String(n), label: String(n) }))}
+              />
+              baris
             </div>
+          )}
+        </div>
+      </div>
 
-            {/* Kartu (< md) */}
-            <ul className="divide-y divide-border md:hidden">
-              {tampil.map((a) => (
-                <li key={a.id} className="flex flex-col gap-2 p-4">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-[13px] font-semibold tabular-nums text-fg-muted-strong">{a.kode}</span>
-                    <StatusBadge status={a.status} />
-                  </div>
-                  <p className="text-[15px] font-semibold text-fg">{a.kategoriNama}</p>
-                  <p className="text-[13px] text-fg-muted">{a.alamat ?? "-"}</p>
-                  <div className="flex items-center justify-between gap-2 text-[13px] text-fg-muted-strong">
-                    <PrioritasBadge skor={a.skorPrioritas} />
-                    <span>
-                      {a.opdId ? (namaOpd.get(a.opdId) ?? "-") : "Belum didisposisikan"} · {umurHari(a.dibuatPada, sekarang)} hari
+      {/* Isi */}
+      {mode === "peta" && tampilan === "aduan" ? (
+        <div className="grid gap-4 lg:grid-cols-[340px_1fr]">
+          <div className="flex max-h-[600px] flex-col overflow-hidden rounded-large border border-border bg-card shadow-card">
+            <p className="flex items-baseline justify-between border-b border-border px-4 py-3 text-[14px] font-semibold text-fg">
+              {aduanDiArea.length} aduan di area peta
+              <span className="text-[12.5px] font-normal text-fg-muted">dari {aduanTersaring.length}</span>
+            </p>
+            <ul className="flex-1 overflow-y-auto p-1.5">
+              {aduanDiArea.length === 0 && <li className="px-3 py-8 text-center text-[13.5px] text-fg-muted">Geser atau perkecil peta untuk melihat aduan.</li>}
+              {aduanDiArea.map((a) => (
+                <li key={a.id}>
+                  <button
+                    type="button"
+                    onClick={() => setDipilih(a.id)}
+                    aria-current={dipilih === a.id ? "true" : undefined}
+                    className={cn(
+                      "group flex w-full cursor-pointer items-center gap-3 rounded-card border p-2 text-left transition-colors",
+                      dipilih === a.id ? "border-selection-border bg-selection-bg" : "border-transparent hover:bg-subtle",
+                    )}
+                  >
+                    <Thumbnail url={a.fotoUrl} ukuran="kecil" />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-[13.5px] font-semibold text-fg">{a.kategoriNama}</span>
+                      <span className="block truncate text-[12px] text-fg-muted">
+                        {a.alamat ?? "-"}
+                        {a.kecamatanNama ? ` · Kec. ${a.kecamatanNama}` : ""}
+                      </span>
+                      <span className="mt-1 flex flex-wrap gap-1">
+                        <PrioritasBadge skor={a.skorPrioritas} className="h-5 px-2 text-[11px]" />
+                        <StatusBadge status={a.status} className="h-5 px-2 text-[11px]" />
+                      </span>
                     </span>
-                  </div>
+                  </button>
                 </li>
               ))}
             </ul>
-
-            <Pagination
-              halaman={hal}
-              totalHalaman={totalHalaman}
-              mulai={mulai + 1}
-              selesai={Math.min(mulai + perHalaman, urutan.length)}
-              totalItem={urutan.length}
-              onPindah={setHalaman}
+          </div>
+          <div className="relative h-[600px]">
+            <PetaAduan aduan={aduanTersaring} dipilih={dipilih} onPilih={setDipilih} onAreaBerubah={setIdTerlihat} />
+            {aduanDipilih && (
+              <div key={aduanDipilih.id} className="absolute bottom-4 right-4 z-10 w-[280px] rounded-card border border-border bg-card p-3 shadow-[0_16px_32px_-12px_rgb(15_44_89/0.35)] animate-[aduhai-muncul_220ms_var(--ease-out)_both]">
+                <div className="aspect-[16/9] overflow-hidden rounded-control bg-subtle">
+                  {aduanDipilih.fotoUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={aduanDipilih.fotoUrl} alt="" className="h-full w-full object-cover" />
+                  ) : (
+                    <span className="flex h-full items-center justify-center text-[12.5px] text-fg-muted">Foto belum tersedia</span>
+                  )}
+                </div>
+                <p className="mt-2.5 text-[14.5px] font-semibold text-fg">{aduanDipilih.kategoriNama}</p>
+                <p className="flex items-start gap-1 text-[12.5px] text-fg-muted">
+                  <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
+                  {aduanDipilih.alamat ?? "-"}
+                  {aduanDipilih.kecamatanNama ? ` · Kec. ${aduanDipilih.kecamatanNama}` : ""}
+                </p>
+                <div className="mt-2 flex flex-wrap gap-1">
+                  <PrioritasBadge skor={aduanDipilih.skorPrioritas} className="h-5 px-2 text-[11px]" />
+                  <StatusBadge status={aduanDipilih.status} className="h-5 px-2 text-[11px]" />
+                </div>
+                <p className="mt-2 text-[12.5px] text-fg-muted-strong">
+                  {aduanDipilih.kode} · {aduanDipilih.opdId ? (namaOpd.get(aduanDipilih.opdId) ?? "-") : "Belum didisposisikan"} · umur {umurHari(aduanDipilih.dibuatPada, sekarang)} hari
+                </p>
+                {aduanDipilih.status === "menunggu_verifikasi" && (
+                  <Link
+                    href={`/admin/laporan-masuk?id=${aduanDipilih.id}`}
+                    className="mt-3 flex h-9 items-center justify-center rounded-control bg-brand text-[13.5px] font-semibold text-fg-inverse transition-[background-color,transform] hover:bg-brand-hover active:scale-[0.98]"
+                  >
+                    Verifikasi sekarang
+                  </Link>
+                )}
+              </div>
+            )}
+          </div>
+          <div className="flex flex-wrap gap-x-4 gap-y-1.5 text-[12.5px] text-fg-muted-strong lg:col-start-2">
+            {(["menunggu", "info", "dikerjakan", "sukses", "bahaya"] as VarianStatus[]).map((v) => (
+              <span key={v} className="inline-flex items-center gap-1.5">
+                <span className="h-2.5 w-2.5 rounded-full" style={{ background: WARNA_VARIAN[v] }} aria-hidden="true" />
+                {{ menunggu: "Menunggu", info: "Didisposisikan", dikerjakan: "Dikerjakan", sukses: "Selesai", bahaya: "Ditolak / foto ulang", eskalasi: "" }[v]}
+              </span>
+            ))}
+            <span className="inline-flex items-center gap-1.5">
+              <span className="flex h-4 w-4 items-center justify-center rounded-full bg-brand text-[9px] font-bold text-fg-inverse" aria-hidden="true">
+                n
+              </span>
+              Klaster (klik untuk memperbesar)
+            </span>
+          </div>
+        </div>
+      ) : (
+        <div className="overflow-hidden rounded-large border border-border bg-card shadow-card">
+          {jumlahBaris === 0 ? (
+            <EmptyState
+              className="m-4 border-0"
+              ikon={<SearchX className="h-6 w-6" strokeWidth={1.75} aria-hidden="true" />}
+              judul={adaSaringan ? "Tidak ada data yang cocok" : "Belum ada data"}
+              deskripsi={adaSaringan ? `Ubah kata kunci atau saringan (periode: ${labelPeriode(periode)}).` : "Data dari warga akan tampil di sini."}
             />
-          </>
-        )}
-      </div>
+          ) : (
+            <>
+              <div className="overflow-x-auto">
+                {tampilan === "aduan" ? (
+                  <table className="w-full min-w-[980px] border-collapse text-[14px]">
+                    <thead className="border-b border-border bg-page text-[13px]">
+                      <tr>
+                        <KepalaUrut label="No. aduan" kolom="kode" urut={urut} onUrut={(k) => setUrut((u) => ({ kolom: k, arah: u.kolom === k && u.arah === "naik" ? "turun" : "naik" }))} />
+                        <th scope="col" className="px-4 py-3 text-left font-semibold text-fg-muted-strong">Foto</th>
+                        <KepalaUrut label="Aduan & lokasi" kolom="kategori" urut={urut} onUrut={(k) => setUrut((u) => ({ kolom: k, arah: u.kolom === k && u.arah === "naik" ? "turun" : "naik" }))} />
+                        <KepalaUrut label="OPD" kolom="opd" urut={urut} onUrut={(k) => setUrut((u) => ({ kolom: k, arah: u.kolom === k && u.arah === "naik" ? "turun" : "naik" }))} />
+                        <KepalaUrut label="Status" kolom="status" urut={urut} onUrut={(k) => setUrut((u) => ({ kolom: k, arah: u.kolom === k && u.arah === "naik" ? "turun" : "naik" }))} />
+                        <KepalaUrut label="Skor prioritas" kolom="skor" urut={urut} onUrut={(k) => setUrut((u) => ({ kolom: k, arah: u.kolom === k && u.arah === "turun" ? "naik" : "turun" }))} />
+                        <KepalaUrut label="Umur" kolom="umur" urut={urut} onUrut={(k) => setUrut((u) => ({ kolom: k, arah: u.kolom === k && u.arah === "naik" ? "turun" : "naik" }))} />
+                        <KepalaUrut label="Laporan" kolom="laporan" urut={urut} onUrut={(k) => setUrut((u) => ({ kolom: k, arah: u.kolom === k && u.arah === "turun" ? "naik" : "turun" }))} />
+                        <th scope="col" className="w-10 px-2" aria-label="Aksi" />
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {aduanUrut.slice(mulai, mulai + perHalaman).map((a, i) => (
+                        <tr key={a.id} style={{ animationDelay: `${Math.min(i, 10) * 25}ms` }} className={kelasBaris}>
+                          <td className={cn(kelasSel, "whitespace-nowrap font-medium tabular-nums text-fg")}>{a.kode}</td>
+                          <td className={cn(kelasSel, "py-2.5")}>
+                            <Thumbnail url={a.fotoUrl} ukuran="kecil" />
+                          </td>
+                          <td className={kelasSel}>
+                            <p className="font-medium text-fg">{a.kategoriNama}</p>
+                            <p className="max-w-[300px] truncate text-[13px] text-fg-muted">
+                              {a.alamat ?? "-"}
+                              {a.kecamatanNama ? `, Kec. ${a.kecamatanNama}` : ""}
+                            </p>
+                          </td>
+                          <td className={cn(kelasSel, "text-fg-muted-strong")}>{a.opdId ? (namaOpd.get(a.opdId) ?? "-") : "-"}</td>
+                          <td className={kelasSel}>
+                            <StatusBadge status={a.status} />
+                          </td>
+                          <td className={kelasSel}>
+                            <PrioritasBadge skor={a.skorPrioritas} />
+                          </td>
+                          <td className={cn(kelasSel, "whitespace-nowrap text-fg-muted-strong")}>{umurHari(a.dibuatPada, sekarang)} hari</td>
+                          <td className={cn(kelasSel, "tabular-nums text-fg-muted-strong")}>
+                            {a.jumlahLaporan > 1 ? `${a.jumlahLaporan} (1+${a.jumlahLaporan - 1})` : a.jumlahLaporan}
+                          </td>
+                          <td className="px-2 py-3">
+                            {a.status === "menunggu_verifikasi" && (
+                              <Link
+                                href={`/admin/laporan-masuk?id=${a.id}`}
+                                aria-label={`Verifikasi ${a.kode}`}
+                                className="inline-flex h-8 w-8 items-center justify-center rounded-control text-fg-muted transition-[background-color,color,transform] hover:bg-brand-soft hover:text-brand group-hover:translate-x-0.5"
+                              >
+                                <ChevronRight className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+                              </Link>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                ) : (
+                  <table className="w-full min-w-[980px] border-collapse text-[14px]">
+                    <thead className="border-b border-border bg-page text-left text-[13px] text-fg-muted-strong">
+                      <tr>
+                        {["No. laporan", "Foto", "Laporan & lokasi", "Pelapor", "Masuk", "Status laporan", "Aduan"].map((h) => (
+                          <th key={h} scope="col" className="px-4 py-3 font-semibold">
+                            {h}
+                          </th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {laporanTersaring.slice(mulai, mulai + perHalaman).map((l, i) => {
+                        const st = tampilanStatusLaporan(l);
+                        return (
+                          <tr key={l.id} style={{ animationDelay: `${Math.min(i, 10) * 25}ms` }} className={kelasBaris}>
+                            <td className={cn(kelasSel, "whitespace-nowrap font-medium tabular-nums text-fg")}>{l.kode}</td>
+                            <td className={cn(kelasSel, "py-2.5")}>
+                              <Thumbnail url={l.fotoUrl} ukuran="kecil" />
+                            </td>
+                            <td className={kelasSel}>
+                              <p className="font-medium text-fg">{l.kategoriNama ?? "Belum dikategorikan"}</p>
+                              <p className="max-w-[280px] truncate text-[13px] text-fg-muted">{l.alamat ?? "-"}</p>
+                            </td>
+                            <td className={cn(kelasSel, "whitespace-nowrap text-fg-muted-strong")}>Warga #{l.pelaporSamaran}</td>
+                            <td className={cn(kelasSel, "whitespace-nowrap text-fg-muted-strong")}>{FORMAT_WAKTU.format(new Date(l.dibuatPada))}</td>
+                            <td className={kelasSel}>
+                              <Badge tone={st.varian} className="max-w-[260px] truncate">
+                                {st.label}
+                              </Badge>
+                            </td>
+                            <td className={cn(kelasSel, "whitespace-nowrap")}>
+                              {l.aduan ? (
+                                l.aduan.status === "menunggu_verifikasi" ? (
+                                  <Link href={`/admin/laporan-masuk?id=${l.aduan.id}`} className="font-semibold text-brand underline-offset-4 hover:underline">
+                                    {l.aduan.kode}
+                                  </Link>
+                                ) : (
+                                  <span className="font-semibold text-brand">{l.aduan.kode}</span>
+                                )
+                              ) : (
+                                <span className="text-fg-muted">-</span>
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                )}
+              </div>
+              <Pagination halaman={hal} totalHalaman={totalHalaman} mulai={mulai + 1} selesai={Math.min(mulai + perHalaman, jumlahBaris)} totalItem={jumlahBaris} onPindah={setHalaman} />
+            </>
+          )}
+        </div>
+      )}
     </div>
   );
 }

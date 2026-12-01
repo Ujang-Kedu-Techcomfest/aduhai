@@ -243,7 +243,7 @@ export function Select({
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={kurangiGerak ? { opacity: 0 } : { opacity: 0, scale: 0.96, y: -4 }}
             transition={{ duration: kurangiGerak ? 0 : 0.16, ease: [0.22, 1, 0.36, 1] }}
-            className="absolute z-50 mt-1.5 w-full origin-top overflow-hidden rounded-control border border-border bg-card shadow-card"
+            className="absolute left-0 z-50 mt-1.5 w-max min-w-full max-w-[320px] origin-top overflow-hidden rounded-control border border-border bg-card shadow-card"
           >
             {cari && (
               <div className="border-b border-border p-1.5">

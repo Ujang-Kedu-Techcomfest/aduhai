@@ -1,0 +1,140 @@
+import "server-only";
+import { asc, desc, eq, sql } from "drizzle-orm";
+import { db } from "@/db";
+import { aduan, kategori, kecamatan, laporan } from "@/db/schema";
+import type { StatusAduan } from "@/domain/status";
+import type { SesiPengguna } from "@/server/auth";
+import { urlFotoLaporan } from "@/server/foto";
+import { AksesDitolakError, type AduanRingkas } from "./aduan";
+import type { StatusLaporan } from "./laporan";
+
+const LIMIT_BAWAAN = 1000;
+
+export type AduanAdmin = AduanRingkas & {
+  titik: { lat: number; lng: number };
+  kecamatanNama: string | null;
+  /** Jumlah laporan warga di aduan ini (utama + pendukung). */
+  jumlahLaporan: number;
+  /** Foto laporan utama (signed URL 600 detik) atau null. */
+  fotoUrl: string | null;
+};
+
+export type LaporanAdmin = {
+  id: string;
+  kode: string;
+  kategoriNama: string | null;
+  alamat: string | null;
+  /** Penanda pelapor tersamar: 4 karakter terakhir id pelapor (bukan data pribadi). */
+  pelaporSamaran: string;
+  dibuatPada: Date;
+  statusLaporan: StatusLaporan;
+  alasanTolak: string | null;
+  peran: "utama" | "pendukung";
+  aduan: { id: string; kode: string; status: StatusAduan } | null;
+  fotoUrl: string | null;
+};
+
+type DepsFoto = { urlFoto?: typeof urlFotoLaporan };
+
+/** Signed URL untuk banyak path sekaligus; gagal membuat URL = semua null (halaman tetap tampil). */
+async function petaFoto(paths: (string | null)[], deps: DepsFoto): Promise<Record<string, string>> {
+  const unik = [...new Set(paths.filter((p): p is string => !!p))];
+  try {
+    return await (deps.urlFoto ?? urlFotoLaporan)(unik);
+  } catch (e) {
+    console.error("[admin-daftar] signed URL foto gagal", e);
+    return {};
+  }
+}
+
+function hanyaAdmin(sesi: SesiPengguna) {
+  if (sesi.role !== "admin") throw new AksesDitolakError("Hanya admin.");
+}
+
+/** Semua aduan untuk Daftar Aduan admin (mode tabel & peta). Hanya admin. Urut skor menurun lalu tertua. */
+export async function listAduanAdmin(
+  sesi: SesiPengguna,
+  opsi: { limit?: number } = {},
+  deps: DepsFoto = {},
+): Promise<AduanAdmin[]> {
+  hanyaAdmin(sesi);
+  const baris = await db
+    .select({
+      id: aduan.id,
+      kode: aduan.kode,
+      status: aduan.status,
+      kategoriNama: kategori.nama,
+      alamat: aduan.alamat,
+      skorPrioritas: aduan.skorPrioritas,
+      opdId: aduan.opdId,
+      petugasId: aduan.petugasId,
+      dibuatPada: aduan.dibuatPada,
+      lokasi: aduan.lokasi,
+      kecamatanNama: kecamatan.nama,
+      jumlahLaporan: sql<number>`(select count(*)::int from laporan l where l.aduan_id = "aduan"."id")`,
+      fotoPath: sql<string | null>`(
+        select l.foto_path from laporan l
+        where l.aduan_id = "aduan"."id" and l.foto_path is not null
+        order by (l.peran = 'utama') desc, l.dibuat_pada asc limit 1
+      )`,
+    })
+    .from(aduan)
+    .innerJoin(kategori, eq(kategori.id, aduan.kategoriId))
+    .leftJoin(kecamatan, eq(kecamatan.id, aduan.kecamatanId))
+    .orderBy(desc(aduan.skorPrioritas), asc(aduan.dibuatPada))
+    .limit(opsi.limit ?? LIMIT_BAWAAN);
+
+  const foto = await petaFoto(baris.map((b) => b.fotoPath), deps);
+  return baris.map(({ lokasi, fotoPath, ...b }) => ({
+    ...b,
+    titik: { lat: lokasi.y, lng: lokasi.x },
+    fotoUrl: fotoPath ? (foto[fotoPath] ?? null) : null,
+  }));
+}
+
+/** Setiap laporan warga (termasuk yang digabung/ditolak) untuk mode "Per laporan". Hanya admin. Terbaru dulu. */
+export async function listLaporanAdmin(
+  sesi: SesiPengguna,
+  opsi: { limit?: number } = {},
+  deps: DepsFoto = {},
+): Promise<LaporanAdmin[]> {
+  hanyaAdmin(sesi);
+  const baris = await db
+    .select({
+      id: laporan.id,
+      kode: laporan.kode,
+      kategoriNama: kategori.nama,
+      // Laporan lama/pendukung bisa tanpa alamat sendiri: pakai alamat aduannya.
+      alamat: sql<string | null>`coalesce(${laporan.alamat}, ${aduan.alamat})`,
+      pelaporId: laporan.pelaporId,
+      dibuatPada: laporan.dibuatPada,
+      statusLaporan: laporan.statusLaporan,
+      alasanTolak: laporan.alasanTolak,
+      peran: laporan.peran,
+      fotoPath: laporan.fotoPath,
+      aduanId: aduan.id,
+      aduanKode: aduan.kode,
+      aduanStatus: aduan.status,
+    })
+    .from(laporan)
+    .leftJoin(aduan, eq(aduan.id, laporan.aduanId))
+    // Kategori laporan, atau kategori aduannya bila laporan belum dikategorikan.
+    .leftJoin(kategori, eq(kategori.id, sql`coalesce(${laporan.kategoriId}, ${aduan.kategoriId})`))
+    .orderBy(desc(laporan.dibuatPada))
+    .limit(opsi.limit ?? LIMIT_BAWAAN);
+
+  const foto = await petaFoto(baris.map((b) => b.fotoPath), deps);
+  return baris.map((b) => ({
+    id: b.id,
+    kode: b.kode,
+    kategoriNama: b.kategoriNama,
+    alamat: b.alamat,
+    pelaporSamaran: b.pelaporId.replace(/-/g, "").slice(-4).toUpperCase(),
+    dibuatPada: b.dibuatPada,
+    statusLaporan: b.statusLaporan,
+    alasanTolak: b.alasanTolak,
+    peran: b.peran,
+    aduan: b.aduanId && b.aduanKode && b.aduanStatus ? { id: b.aduanId, kode: b.aduanKode, status: b.aduanStatus } : null,
+    fotoUrl: b.fotoPath ? (foto[b.fotoPath] ?? null) : null,
+  }));
+}
