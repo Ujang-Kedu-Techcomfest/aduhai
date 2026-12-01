@@ -321,6 +321,12 @@ Contoh isi (data seed):
 - **Hasil:** `AduanRingkas`, atau `null` kalau aduan tidak ada atau di luar cakupan role. Tampilkan `notFound()` kalau hasilnya `null`.
 - **Perhatian:** `id` yang bukan uuid, misalnya dari URL yang diketik manual, saat ini memicu error database. Validasi dulu dengan `z.string().uuid()` sebelum memanggil.
 
+### `cariAduanAsalOtomatis(tx, { kategoriId, titik })`: aduan asal laporan ulang otomatis
+
+`src/server/dal/laporan-ulang.ts`, internal (untuk sistem, dalam transaksi pemanggil). Mengembalikan id aduan sekategori berstatus `selesai`/`selesai_terverifikasi` dalam `pengaturan.radius_duplikat_m` (geography, inklusif di batas) yang `selesaiPadaSql` (riwayat `selesai` terakhir, jam DB) tidak lebih dari 180 hari lalu, atau `null`. Aduan tanpa riwayat `selesai` tidak pernah cocok. Beberapa kandidat: selesai terbaru, lalu terdekat, lalu id. Prefilter `&&` memakai indeks GiST `aduan_lokasi_gist`. Dipanggil `buatLaporanBaru` (jalur kirim langsung, `hasilAi` ada) dan `jadikanAduanDariLaporan` (cron AI); aduan baru lalu mendapat `aduan_asal_id` dan `jenis_ulang = 'otomatis'`. Tidak dipanggil oleh `catatTanggapan` (anak penilaian selalu `belum_beres`), `dukungAduan`, dan koreksi admin (koreksi kategori sesudahnya tidak menautkan ulang).
+
+Efek pada fitur sub-rencana 05: (1) `laporanUlang` di `getDetailAduan` dan `listVerifikasiPerbaikan` (penanda "Ada laporan ulang") kini juga memuat anak otomatis, dari warga mana pun, bukan hanya penilaian pelapor. (2) Penilaian "belum beres" yang menemukan anak aktif (otomatis maupun `belum_beres`) bergabung ke sana sebagai pendukung (`baru: false`); jenis anak tidak berubah. (3) Penutupan cron (`listAduanPenutupan`, `tutupAduanBilaMasaHabis`) hanya diblokir oleh tanggapan `belum_beres`; anak otomatis aktif tidak menghalangi. (4) Label petugas `laporan_ulang` (`aduan_asal_id` terisi) dan rantai foto sebelum (`pathFotoSebelumAduan`) juga berlaku untuk anak otomatis. (5) `gabungkanAduan` dan alat duplikat tetap bekerja pada anak otomatis.
+
 ### `cariAduanDalamRadius(titik, radiusM, opsi?)`: cari aduan di sekitar titik
 
 - **Input:**
@@ -702,7 +708,7 @@ Dipakai bersama oleh `buatLaporanBaru`, `dukungAduan`, dan `catatTanggapan`. `fo
 
 | Fungsi | Hasil |
 |---|---|
-| `buatAduanDenganLaporanTx(tx, data)` | `{ laporan: { id, kode }, aduan: { id, kode } }`: laporan `utama`/`jadi_aduan`, aduan `menunggu_verifikasi`, riwayat sistem, skor. `kecamatanId`/`aduanAsalId` hanya untuk laporan ulang |
+| `buatAduanDenganLaporanTx(tx, data)` | `{ laporan: { id, kode }, aduan: { id, kode } }`: laporan `utama`/`jadi_aduan`, aduan `menunggu_verifikasi`, riwayat sistem, skor. `kecamatanId`/`aduanAsalId`/`jenisUlang` hanya untuk laporan ulang (`jenisUlang` bawaan `belum_beres`; `buatLaporanBaru` mengisi `otomatis`) |
 | `tambahPendukungTx(tx, data)` | `{ id, kode }`: laporan `pendukung`/`digabung` dan skor. Pemanggil sudah mengunci aduan dan memastikan warga belum melapor |
 | `laporanWargaDiAduanTx(tx, aduanId, wargaId)` | id laporan warga itu pada aduan, atau `null` |
 
@@ -907,7 +913,7 @@ Lokasi: `src/server/dal/admin-aduan.ts`. Dipanggil langsung dari Server Componen
 - Tanpa id/nama pelapor. `laporan[].fotoUrl` adalah signed URL berlaku 600 detik, `null` bila file tidak ada di Storage (mis. path contoh seed). Jangan disimpan atau di-cache lintas request. Bila pembuatan signed URL gagal (storage bermasalah), semua `fotoUrl` menjadi `null` dan halaman tetap dimuat.
 - `kandidatDuplikat` = kandidat duplikat berstatus `terbuka` untuk aduan ini (keyakinan tertinggi dulu): `{ id, aduanMirip: { id, kode, status, fotoUrl }, keyakinan, alasan }`, `fotoUrl` = foto laporan utama aduan mirip (signed URL 600 detik, bisa `null`). Hanya diisi untuk **admin** dan **hanya saat aduan `menunggu_verifikasi`** (setelah didisposisikan, ditolak, dst. menjadi `[]`); role lain mendapat `[]`.
 - `kendala` (opsional, `ItemKendala[]`, terbaru dulu, bentuk sama dengan `listKendala`): **hanya ada untuk operator (OPD-nya) dan admin**; `[]` bila belum ada kendala. Untuk petugas field ini **tidak ada** (petugas memakai `kendala` milik `getDetailTugasPetugas`, bentuk berbeda). Signed URL foto kendala (bucket `bukti`, 600 detik) dibuat sekali untuk semua kendala; gagal membuat URL membuat `fotoUrl` menjadi `null`.
-- `aduanAsal` (`{ id, kode } | null`): aduan yang digantikan laporan ulang ini (`aduan_asal_id`). `laporanUlang` (`{ id, kode, status }[]`, terbaru `dibuat_pada, id` dulu): aduan baru dari penilaian "belum beres" atas aduan ini. `tanggapan` (`{ beres, belumBeres, rataBintang }`): hitungan penilaian warga, `rataBintang` dibulatkan 1 desimal dan `null` bila belum ada bintang; hanya angka, tanpa identitas. Field ini ada untuk admin, operator, dan petugas (`getDetailTugasPetugas` mewarisinya lewat `DetailAduan`). **Sengaja:** kode dan status aduan yang tertaut (`aduanAsal`, `laporanUlang`) terlihat oleh operator dan petugas walau aduan itu milik OPD lain atau tidak ditugaskan kepadanya, karena penanganan laporan ulang perlu konteks aduan asal; yang terbuka hanya `id`, `kode`, dan `status`, bukan isi aduannya. Warga tidak pernah menerima identitas pelapor lain.
+- `aduanAsal` (`{ id, kode, jenisUlang } | null`): aduan yang digantikan laporan ulang ini (`aduan_asal_id`); `jenisUlang` = `belum_beres` | `otomatis`. `laporanUlang` (`{ id, kode, status, jenisUlang }[]`, terbaru `dibuat_pada, id` dulu): aduan baru yang menunjuk aduan ini sebagai asal, dari penilaian "belum beres" (`belum_beres`) atau laporan biasa dekat aduan selesai (`otomatis`). `tanggapan` (`{ beres, belumBeres, rataBintang }`): hitungan penilaian warga, `rataBintang` dibulatkan 1 desimal dan `null` bila belum ada bintang; hanya angka, tanpa identitas. Field ini ada untuk admin, operator, dan petugas (`getDetailTugasPetugas` mewarisinya lewat `DetailAduan`). **Sengaja:** kode dan status aduan yang tertaut (`aduanAsal`, `laporanUlang`) terlihat oleh operator dan petugas walau aduan itu milik OPD lain atau tidak ditugaskan kepadanya, karena penanganan laporan ulang perlu konteks aduan asal; yang terbuka hanya `id`, `kode`, dan `status`, bukan isi aduannya. Warga tidak pernah menerima identitas pelapor lain.
 - `riwayat` = `LangkahTimeline[]` (lama ke baru). `saranOpd` = OPD aktif yang menangani kategori aduan (`opd_kategori`), urut nama.
 
 ```json
@@ -925,8 +931,8 @@ Lokasi: `src/server/dal/admin-aduan.ts`. Dipanggil langsung dari Server Componen
     { "dari": null, "ke": "menunggu_verifikasi", "catatan": null, "olehRole": null, "dibuatPada": "2026-11-28T08:15:00.000Z" }
   ],
   "saranOpd": [ { "id": "c0...", "nama": "Dinas Pekerjaan Umum", "singkatan": "DPU" } ],
-  "aduanAsal": { "id": "5b10...", "kode": "ADH-000031" },
-  "laporanUlang": [ { "id": "5b2e...", "kode": "ADH-000051", "status": "menunggu_verifikasi" } ],
+  "aduanAsal": { "id": "5b10...", "kode": "ADH-000031", "jenisUlang": "belum_beres" },
+  "laporanUlang": [ { "id": "5b2e...", "kode": "ADH-000051", "status": "menunggu_verifikasi", "jenisUlang": "otomatis" } ],
   "tanggapan": { "beres": 2, "belumBeres": 1, "rataBintang": 4.5 },
   "kandidatDuplikat": [
     { "id": "d1...", "aduanMirip": { "id": "5b1d...", "kode": "ADH-000040", "status": "menunggu_verifikasi", "fotoUrl": "https://.../laporan/...jpg?token=..." },
@@ -1233,7 +1239,7 @@ Lokasi: `src/server/dal/tanggapan.ts`. Dipanggil dari Server Component warga; ro
 
 ### `listVerifikasiPerbaikan(sesi, { tab })`
 
-`tab`: `"perlu_dinilai"` (hanya `bolehMenilai` true, disaring di SQL sebelum limit) atau `"semua"`. Hanya aduan `selesai|selesai_terverifikasi`, maks. 200, `selesaiPada` terbaru dulu (yang tanpa riwayat di akhir). Satu query tanpa N+1. Item: `{ aduanId, kode, kategoriNama, alamat, opdNama, status, keparahan, skor, jumlahPelapor, selesaiPada, batasTanggapan, bolehMenilai, peranSaya, tanggapanSaya: { nilai, bintang, komentar, dibuatPada } | null, laporanUlang: { id, kode, status } | null }`. `laporanUlang` = aduan anak (`aduan_asal_id`) terbaru menurut `(dibuat_pada, id)`.
+`tab`: `"perlu_dinilai"` (hanya `bolehMenilai` true, disaring di SQL sebelum limit) atau `"semua"`. Hanya aduan `selesai|selesai_terverifikasi`, maks. 200, `selesaiPada` terbaru dulu (yang tanpa riwayat di akhir). Satu query tanpa N+1. Item: `{ aduanId, kode, kategoriNama, alamat, opdNama, status, keparahan, skor, jumlahPelapor, selesaiPada, batasTanggapan, bolehMenilai, peranSaya, tanggapanSaya: { nilai, bintang, komentar, dibuatPada } | null, laporanUlang: { id, kode, status } | null }`. `laporanUlang` = aduan anak (`aduan_asal_id`) terbaru menurut `(dibuat_pada, id)`, termasuk anak otomatis (`jenis_ulang = otomatis`) dari laporan biasa warga mana pun.
 
 ### `getVerifikasiPerbaikan(sesi, aduanId, deps?)`
 

@@ -108,6 +108,7 @@ async function buat(
       kecamatanId,
       lokasi: LOKASI,
       aduanAsalId: o.asalId,
+      jenisUlang: o.asalId ? "belum_beres" : undefined,
     })
     .returning();
   id[kode] = a.id;
@@ -359,7 +360,7 @@ describe("belum beres", () => {
     expect(h).toEqual({ ok: true, status: "selesai", laporanUlang: { aduanId: anak.id, kode: anak.kode, baru: true } });
     expect(anak).toMatchObject({
       status: "menunggu_verifikasi", kategoriId: kat.id, keparahan: 4, alamat: `Jl. ${KODE[0]}`, kecamatanId,
-      lokasi: LOKASI, opdId: null, petugasId: null, targetSelesai: null, mulaiDikerjakanPada: null, aduanAsalId: a,
+      lokasi: LOKASI, opdId: null, petugasId: null, targetSelesai: null, mulaiDikerjakanPada: null, aduanAsalId: a, jenisUlang: "belum_beres",
     });
     expect(anak.kode).toMatch(/^ADH-\d{6}$/);
     expect(anak.skorPrioritas).toBeGreaterThan(0);
@@ -495,7 +496,7 @@ describe("belum beres", () => {
     await ubahStatusAduan({ sesi: operatorDpu }, anak.id, "dikerjakan", undefined, { petugasId: petugas.id });
     const tugas = (await listTugasPetugas(petugas, { tab: "aktif" })).find((t) => t.kode === anak.kode);
     expect(tugas).toMatchObject({ label: "laporan_ulang" });
-    expect((await getDetailTugasPetugas(petugas, anak.id))!.aduanAsal).toEqual({ id: a, kode: KODE[0] });
+    expect((await getDetailTugasPetugas(petugas, anak.id))!.aduanAsal).toEqual({ id: a, kode: KODE[0], jenisUlang: "belum_beres" });
   });
 
   it("daftar verifikasi mencerminkan penilaian", async () => {

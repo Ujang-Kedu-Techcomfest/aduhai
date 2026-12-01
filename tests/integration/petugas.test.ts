@@ -76,6 +76,7 @@ describe("petugas: beranda dan daftar tugas", () => {
           kecamatanId: kec.id,
           mulaiDikerjakanPada: mulai,
           lokasi: { x: 110.6, y: -7.6 - y / 1000 },
+          ...(v.aduanAsalId ? { jenisUlang: "belum_beres" as const } : {}),
           ...v,
         })
         .returning();

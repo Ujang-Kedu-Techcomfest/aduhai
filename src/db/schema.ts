@@ -35,6 +35,8 @@ export const jenisLokasiPenting = pgEnum("jenis_lokasi_penting", [
   "jalan_utama",
   "lainnya",
 ]);
+/** Jenis laporan ulang: `belum_beres` = penilaian warga; `otomatis` = laporan biasa dekat aduan selesai. */
+export const jenisUlang = pgEnum("jenis_ulang", ["belum_beres", "otomatis"]);
 export const peranLaporan = pgEnum("peran_laporan", ["utama", "pendukung"]);
 export const statusLaporan = pgEnum("status_laporan", [
   "menunggu_ai",
@@ -195,6 +197,7 @@ export const aduan = pgTable(
     dibuatPada: waktu("dibuat_pada"),
     diperbaruiPada: waktu("diperbarui_pada"),
     aduanAsalId: uuid("aduan_asal_id").references((): AnyPgColumn => aduan.id),
+    jenisUlang: jenisUlang("jenis_ulang"),
     mulaiDikerjakanPada: timestamp("mulai_dikerjakan_pada", { withTimezone: true }),
   },
   (t) => [
@@ -205,6 +208,7 @@ export const aduan = pgTable(
     index("aduan_aduan_asal_id_idx").on(t.aduanAsalId),
     check("aduan_keparahan_1_5", sql`${t.keparahan} between 1 and 5`),
     check("aduan_skor_0_100", sql`${t.skorPrioritas} between 0 and 100`),
+    check("aduan_jenis_ulang_asal", sql`(${t.jenisUlang} is null) = (${t.aduanAsalId} is null)`),
   ],
 ).enableRLS();
 

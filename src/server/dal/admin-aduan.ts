@@ -151,9 +151,9 @@ export type DetailAduan = {
     alasan: string;
   }>;
   /** Aduan yang digantikan laporan ulang ini (`aduan_asal_id`), atau null. */
-  aduanAsal: { id: string; kode: string } | null;
+  aduanAsal: { id: string; kode: string; jenisUlang: "belum_beres" | "otomatis" | null } | null;
   /** Aduan baru dari penilaian "belum beres" atas aduan ini, terbaru dulu. */
-  laporanUlang: Array<{ id: string; kode: string; status: StatusAduan }>;
+  laporanUlang: Array<{ id: string; kode: string; status: StatusAduan; jenisUlang: "belum_beres" | "otomatis" | null }>;
   /** Ringkasan penilaian warga (angka saja). */
   tanggapan: RingkasanTanggapan;
   /** Kendala dari petugas. Hanya untuk operator (OPD-nya) dan admin; petugas tidak mendapat field ini. */
@@ -188,6 +188,7 @@ export async function getDetailAduan(
       targetSelesai: aduan.targetSelesai,
       dibuatPada: aduan.dibuatPada,
       aduanAsalId: aduan.aduanAsalId,
+      jenisUlang: aduan.jenisUlang,
     })
     .from(aduan)
     .innerJoin(kategori, eq(kategori.id, aduan.kategoriId))
@@ -223,10 +224,10 @@ export async function getDetailAduan(
           .select({ id: aduan.id, kode: aduan.kode })
           .from(aduan)
           .where(eq(aduan.id, a.aduanAsalId))
-          .then((r) => r[0] ?? null)
+          .then((r) => (r[0] ? { ...r[0], jenisUlang: a.jenisUlang } : null))
       : Promise.resolve(null),
     db
-      .select({ id: aduan.id, kode: aduan.kode, status: aduan.status })
+      .select({ id: aduan.id, kode: aduan.kode, status: aduan.status, jenisUlang: aduan.jenisUlang })
       .from(aduan)
       .where(eq(aduan.aduanAsalId, aduanId))
       .orderBy(desc(aduan.dibuatPada), desc(aduan.id)),

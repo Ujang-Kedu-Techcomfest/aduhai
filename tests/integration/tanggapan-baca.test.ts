@@ -65,6 +65,7 @@ async function buat(
       kecamatanId,
       lokasi: { x: 110.6, y: -7.6 },
       aduanAsalId: o.asalId,
+      jenisUlang: o.asalId ? "belum_beres" : undefined,
       ...(o.dibuat ? { dibuatPada: o.dibuat } : {}),
     })
     .returning();
@@ -236,7 +237,7 @@ describe("listVerifikasiPerbaikan", () => {
     expect(d.aduanAsal).toBeNull();
     expect(d.laporanUlang.map((x) => x.kode)).toEqual([KODE[2], KODE[1]]);
     const anak = (await getDetailAduan(admin, id[KODE[2]]))!;
-    expect(anak.aduanAsal).toEqual({ id: id[KODE[0]], kode: KODE[0] });
+    expect(anak.aduanAsal).toEqual({ id: id[KODE[0]], kode: KODE[0], jenisUlang: "belum_beres" });
     expect(anak.laporanUlang).toEqual([]);
   });
 

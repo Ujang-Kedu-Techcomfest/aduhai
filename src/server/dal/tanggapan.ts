@@ -342,6 +342,7 @@ async function laporUlangTx(
     alamat: asal.alamat,
     kecamatanId: asal.kecamatanId,
     aduanAsalId: asal.id,
+    jenisUlang: "belum_beres",
     deskripsi: isi.alasan,
     fotoPath: isi.fotoPath,
     hasilAi: null,

@@ -11,6 +11,7 @@ Konvensi:
 - Tipe `geometry(point, 4326)` dan `geometry(multipolygon, 4326)` ditulis lewat `src/db/geometri.ts`, karena `geometry()` bawaan Drizzle tidak menyimpan SRID dan tidak mendukung multipolygon.
 - Index: GiST di setiap kolom `lokasi`. Btree di `aduan(status)`, `aduan(opd_id)`, `aduan(petugas_id)`, `laporan(pelapor_id)`.
 - Index btree `aduan_aduan_asal_id_idx` pada `aduan(aduan_asal_id)` (menelusuri laporan ulang).
+- Laporan ulang (sub-rencana 06): enum `jenis_ulang` (`belum_beres`, `otomatis`) dan kolom `aduan.jenis_ulang` (null). Check `aduan_jenis_ulang_asal`: `jenis_ulang` terisi bila dan hanya bila `aduan_asal_id` terisi. `belum_beres` = anak dari penilaian warga (`catatTanggapan`); `otomatis` = laporan biasa (kirim langsung atau cron AI) yang jatuh dalam `pengaturan.radius_duplikat_m` dari aduan sekategori berstatus `selesai`/`selesai_terverifikasi` yang selesai (`selesaiPadaSql`, jam DB) <= 180 hari lalu. Migrasi `laporan_ulang_otomatis` hanya menambah: membuat enum dan kolom, mengisi `belum_beres` pada semua baris ber-`aduan_asal_id` (aman di data cloud, semua baris lama adalah anak penilaian), baru lalu memasang check. Tautan otomatis ditetapkan saat aduan dibuat; koreksi kategori oleh admin sesudahnya tidak menautkan atau melepas ulang.
 - **Gerbang deploy wajib untuk migrasi `20261130153723_adorable_tempest`** (sub-rencana 05): sebelum dipasang ke DB cloud, kedua query ini harus mengembalikan 0 baris, kalau tidak pembuatan unique index/constraint gagal. Migrasi tidak mengubah data.
   - `select aduan_id, jenis, count(*) from sengketa where status = 'terbuka' group by 1, 2 having count(*) > 1;`
   - `select aduan_id, warga_id, count(*) from tanggapan group by 1, 2 having count(*) > 1;`
@@ -68,6 +69,7 @@ erDiagram
         smallint skor_prioritas "0-100"
         date target_selesai
         uuid aduan_asal_id FK "null"
+        enum jenis_ulang "null: belum_beres atau otomatis"
         timestamptz dibuat_pada
         timestamptz diperbarui_pada
     }
@@ -137,7 +139,7 @@ Nilai `status_aduan` dan artinya ada di [arsitektur.md](arsitektur.md#status-adu
 
 ## Sequence kode
 
-`public.kode_aduan_seq` dan `public.kode_laporan_seq` menghasilkan nomor urut untuk kode `ADU-<tahun>-NNNN` dan `ADH-NNNNNN`. Nilai awal dihitung di migrasi `kode_sequence_dan_bucket` dari angka terbesar di akhir kode yang sudah ada, jadi `nextval` pertama = angka terbesar + 1 (seed ADH-000014 berarti 15). Data contoh sub-rencana 05: n=8 `dikerjakan`, n=13 laporan ulang (`aduan_asal_id` = n=10, status `didisposisikan`, plus satu `tanggapan` "belum beres" pada n=10), dan aduan `perlu_tinjau_bukti` mendapat sengketa `bukti_ragu` terbuka (`bukti_id` null) bila belum punya sengketa. Baris seed yang sudah ada tidak diubah (seed hanya menambah), jadi database lama tidak berganti bentuk tanpa reset. `scripts/seed.ts` menyinkronkan ulang kedua sequence di akhir seed karena seed menyisipkan kode eksplisit.
+`public.kode_aduan_seq` dan `public.kode_laporan_seq` menghasilkan nomor urut untuk kode `ADU-<tahun>-NNNN` dan `ADH-NNNNNN`. Nilai awal dihitung di migrasi `kode_sequence_dan_bucket` dari angka terbesar di akhir kode yang sudah ada, jadi `nextval` pertama = angka terbesar + 1 (seed ADH-000014 berarti 15). Data contoh sub-rencana 05: n=8 `dikerjakan`, n=13 laporan ulang (`aduan_asal_id` = n=10, `jenis_ulang` = `belum_beres`, status `didisposisikan`, plus satu `tanggapan` "belum beres" pada n=10), dan aduan `perlu_tinjau_bukti` mendapat sengketa `bukti_ragu` terbuka (`bukti_id` null) bila belum punya sengketa. Baris seed yang sudah ada tidak diubah (seed hanya menambah), jadi database lama tidak berganti bentuk tanpa reset. `scripts/seed.ts` menyinkronkan ulang kedua sequence di akhir seed karena seed menyisipkan kode eksplisit.
 
 ## Storage
 

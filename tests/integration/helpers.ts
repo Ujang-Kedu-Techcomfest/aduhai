@@ -79,6 +79,12 @@ export async function hapusAduanUji(kodes: string[]) {
     );
     await tx.execute(sql`alter table riwayat_status enable trigger riwayat_status_append_only`);
   });
+  // Aduan lain (anak laporan ulang, mis. anak otomatis yang kode-nya tidak dilacak test) yang menunjuk aduan
+  // ini sebagai asal: lepas tautannya (jenis_ulang ikut null karena check), lalu hapus.
+  await testDb.execute(
+    sql`update aduan set aduan_asal_id = null, jenis_ulang = null
+      where aduan_asal_id in (select id from aduan where kode in (${daftarKode}))`,
+  );
   await testDb.delete(aduan).where(inArray(aduan.kode, kodes));
 }
 

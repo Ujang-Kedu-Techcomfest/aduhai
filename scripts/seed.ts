@@ -192,6 +192,7 @@ export async function seed(db: Db, authAdmin: AuthAdmin): Promise<void> {
           skorPrioritas: skor,
           targetSelesai: sudahDisposisi ? target.toISOString().slice(0, 10) : null,
           aduanAsalId: asalId ?? null,
+          jenisUlang: asalId ? "belum_beres" : null,
           dibuatPada: dibuat,
           diperbaruiPada: dibuat,
         })
