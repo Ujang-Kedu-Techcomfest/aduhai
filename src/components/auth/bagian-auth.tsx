@@ -159,11 +159,11 @@ function IsiPesanGalat({
           animate={{ opacity: 1, y: 0 }}
           exit={kurangiGerak ? { opacity: 0 } : { opacity: 0, y: -4 }}
           transition={{ duration: kurangiGerak ? 0 : 0.2, ease: [0.22, 1, 0.36, 1] }}
-          className="flex items-start gap-2.5 rounded-control border border-status-bahaya-fg/30 bg-status-bahaya-bg px-4 py-3 text-[14px] font-medium text-status-bahaya-fg"
+          className="flex items-start gap-2.5 rounded-control border border-status-bahaya-fg/30 bg-status-bahaya-bg px-4 py-3 text-[14px] font-medium leading-snug text-status-bahaya-fg"
         >
           <AlertCircle
-            className="mt-0.5 h-4 w-4 shrink-0"
-            strokeWidth={2}
+            className="mt-[1px] h-[18px] w-[18px] shrink-0"
+            strokeWidth={2.2}
             aria-hidden="true"
           />
           <span>{pesan}</span>
