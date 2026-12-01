@@ -1,6 +1,10 @@
 @import "tailwindcss";
 
 @theme {
+  /* Satuan jarak 4px (bukan 0.25rem): teks kita ber-px, jadi jarak & tinggi juga px agar
+     tidak menyusut sendiri saat ukuran font bawaan browser diubah (mis. Edge "Small"). */
+  --spacing: 4px;
+
   /* Font (DESIGN.md §2.2) */
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
 

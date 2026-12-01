@@ -111,8 +111,7 @@ function IsiSidebar({
       {/* Brand: setinggi topbar (64px) agar garis bawahnya segaris */}
       <div
         className={cn(
-          "flex h-16 shrink-0 items-center gap-3 border-b",
-          gelap ? "border-white/10" : "border-border",
+          "flex h-16 shrink-0 items-center gap-3",
           ringkas ? "justify-center px-3" : "px-4",
         )}
       >
@@ -159,7 +158,7 @@ function IsiSidebar({
 
       <nav
         aria-label="Menu utama"
-        className={cn("flex-1 px-3 py-3", ringkas ? "overflow-visible" : "overflow-y-auto overflow-x-hidden")}
+        className={cn("flex-1 px-3 pb-3 pt-4", ringkas ? "overflow-visible" : "overflow-y-auto overflow-x-hidden")}
       >
         {onToggleRingkas && ringkas && (
           <button
@@ -177,7 +176,7 @@ function IsiSidebar({
         )}
 
         {grupMenu.map((grup, gi) => (
-          <div key={grup.judul} className={cn(gi > 0 && "mt-4")}>
+          <div key={grup.judul} className={cn(gi > 0 && "mt-6")}>
             {ringkas ? (
               gi > 0 && <span aria-hidden="true" className={cn("mx-auto mb-3 block h-px w-8", gelap ? "bg-white/15" : "bg-border")} />
             ) : (
@@ -190,7 +189,7 @@ function IsiSidebar({
                 {grup.judul}
               </p>
             )}
-            <ul className="flex flex-col gap-1">
+            <ul className="flex flex-col gap-1.5">
               {grup.items.map((item) => {
                 const aktif = isItemAktif(pathname, item.href, berandaHref);
                 const Ikon = item.ikon;
@@ -438,6 +437,20 @@ export function ShellPanel({
           </div>
 
           <div className="flex items-center gap-2 sm:gap-3">
+            <Link
+              href={hrefNotifikasi}
+              aria-label={jumlahNotifikasi > 0 ? `Notifikasi (${jumlahNotifikasi} belum dibaca)` : "Notifikasi"}
+              className={cn(kontrolTopbar, "group relative w-11 sm:w-10")}
+            >
+              <Bell className="h-5 w-5 origin-top group-hover:animate-[aduhai-lonceng_520ms_var(--ease-out)]" strokeWidth={2} aria-hidden="true" />
+              {jumlahNotifikasi > 0 && (
+                <span aria-hidden="true" className="absolute right-2 top-2 flex h-2 w-2">
+                  <span className="absolute inline-flex h-full w-full rounded-full bg-accent-gold animate-denyut" />
+                  <span className="relative inline-flex h-2 w-2 rounded-full bg-accent-gold ring-2 ring-card" />
+                </span>
+              )}
+            </Link>
+
             {tampilkanPapanPublik && (
               <Link
                 href="/"
@@ -454,21 +467,6 @@ export function ShellPanel({
               </Link>
             )}
 
-            <Link
-              href={hrefNotifikasi}
-              aria-label={jumlahNotifikasi > 0 ? `Notifikasi (${jumlahNotifikasi} belum dibaca)` : "Notifikasi"}
-              className={cn(kontrolTopbar, "group relative w-11 sm:w-10")}
-            >
-              <Bell className="h-5 w-5 origin-top group-hover:animate-[aduhai-lonceng_520ms_var(--ease-out)]" strokeWidth={2} aria-hidden="true" />
-              {jumlahNotifikasi > 0 && (
-                <span aria-hidden="true" className="absolute right-2 top-2 flex h-2 w-2">
-                  <span className="absolute inline-flex h-full w-full rounded-full bg-accent-gold animate-denyut" />
-                  <span className="relative inline-flex h-2 w-2 rounded-full bg-accent-gold ring-2 ring-card" />
-                </span>
-              )}
-            </Link>
-
-            <span aria-hidden="true" className="mx-1 hidden h-6 w-px bg-border sm:block" />
 
             <MenuProfil nama={namaPengguna} subjudul={subjudulPengguna} hrefProfil={hrefProfil} singkatanOpd={singkatanOpd} />
           </div>
