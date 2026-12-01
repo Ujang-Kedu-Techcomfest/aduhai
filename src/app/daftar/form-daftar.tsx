@@ -275,6 +275,7 @@ export function FormDaftar() {
                 <Select
                   className="[&>button]:h-12 [&>button]:text-[16px] md:[&>button]:text-[14px]"
                   id="daftar-kota"
+                  cari
                   value={data.kota}
                   onValueChange={(v) => ubah("kota", v)}
                   options={KOTA_KABUPATEN.map((k) => ({ value: k, label: k }))}
@@ -297,28 +298,17 @@ export function FormDaftar() {
                   />
                 </Field>
                 <Field id="daftar-kelurahan" label="Kelurahan" galat={galatDari("kelurahan")}>
-                  {kelurahanPilihan ? (
-                    <Select
+                  <Select
                     className="[&>button]:h-12 [&>button]:text-[16px] md:[&>button]:text-[14px]"
-                      id="daftar-kelurahan"
-                      cari
-                      value={data.kelurahan}
-                      onValueChange={(v) => ubah("kelurahan", v)}
-                      placeholder="Pilih kelurahan"
-                      options={kelurahanPilihan.map((k) => ({ value: k, label: k }))}
-                      hasError={!!galatDari("kelurahan")}
-                    />
-                  ) : (
-                    <input
-                      id="daftar-kelurahan"
-                      value={data.kelurahan}
-                      onChange={(e) => ubah("kelurahan", e.target.value)}
-                      placeholder={data.kecamatan ? "Tulis kelurahan" : "Pilih kecamatan dulu"}
-                      disabled={!data.kecamatan}
-                      aria-invalid={!!galatDari("kelurahan") || undefined}
-                      className={cn(INPUT_AUTH, galatDari("kelurahan") && INPUT_GALAT)}
-                    />
-                  )}
+                    id="daftar-kelurahan"
+                    cari
+                    disabled={!kelurahanPilihan}
+                    value={data.kelurahan}
+                    onValueChange={(v) => ubah("kelurahan", v)}
+                    placeholder={data.kecamatan ? "Pilih kelurahan" : "Pilih kecamatan dulu"}
+                    options={(kelurahanPilihan ?? []).map((k) => ({ value: k, label: k }))}
+                    hasError={!!galatDari("kelurahan")}
+                  />
                 </Field>
               </div>
 
