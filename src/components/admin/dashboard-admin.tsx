@@ -6,7 +6,6 @@ import { useReducedMotion } from "motion/react";
 import {
   AlertTriangle,
   ArrowRight,
-  Calendar,
   Check,
   ChevronRight,
   Clock,
@@ -22,6 +21,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { Card, useToast } from "@/components/ui";
+import { PilihPeriode, dalamPeriode, labelPeriode, type Periode } from "./pilih-periode";
 import { tingkatPrioritas, type TingkatPrioritas } from "@/domain/prioritas";
 import { cn } from "@/lib/cn";
 import type { AduanRingkas } from "@/server/dal/aduan";
@@ -138,7 +138,7 @@ function DropdownFilterRingkas({
         aria-expanded={terbuka}
         onClick={() => setTerbuka((v) => !v)}
         className={cn(
-          "inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-control border border-border bg-card px-4 text-[14px] font-medium leading-[normal] text-fg active:scale-[0.97] transition-colors hover:bg-subtle md:h-[34px]",
+          "inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-control border border-border bg-card px-4 text-[14px] font-medium leading-[normal] text-fg active:scale-[0.97] transition-colors hover:bg-subtle",
           terbuka && "border-selection-border bg-subtle",
         )}
       >
@@ -150,7 +150,7 @@ function DropdownFilterRingkas({
         <div
           role="listbox"
           aria-label={ariaLabel}
-          className="absolute right-0 z-30 mt-1.5 min-w-[184px] rounded-[10px] border border-border bg-card p-1 shadow-card"
+          className="absolute right-0 z-50 mt-2 min-w-[200px] rounded-card border border-border bg-card p-1.5 shadow-[0_2px_4px_rgb(0_0_0/0.04),0_16px_32px_-12px_rgb(15_44_89/0.25)] animate-[aduhai-muncul_160ms_var(--ease-out)_both]"
         >
           {opsi.map((item) => {
             const aktif = item.value === nilai;
@@ -165,7 +165,7 @@ function DropdownFilterRingkas({
                   setTerbuka(false);
                 }}
                 className={cn(
-                  "flex w-full cursor-pointer items-center justify-between gap-2 rounded-[7px] px-3 py-1.5 text-left text-[12.5px] transition-colors",
+                  "flex h-10 w-full cursor-pointer items-center justify-between gap-2 rounded-control px-3 text-left text-[14px] transition-colors",
                   aktif
                     ? "bg-selection-bg font-semibold text-brand"
                     : "font-medium text-fg hover:bg-subtle",
@@ -238,7 +238,7 @@ export function DashboardAdmin({
   daftarAduan: AduanRingkas[];
 }) {
   const { tampilkanToast } = useToast();
-  const [periode, setPeriode] = React.useState("7h");
+  const [periode, setPeriode] = React.useState<Periode>({ jenis: "preset", hari: 7 });
   const [filterStatusPeta, setFilterStatusPeta] = React.useState("semua");
   const [filterOpdPeta, setFilterOpdPeta] = React.useState("semua");
   const [filterKategoriTren, setFilterKategoriTren] = React.useState("semua");
@@ -267,7 +267,8 @@ export function DashboardAdmin({
 
   function unduhCsv() {
     const header = ["Kode", "Kategori", "Status", "Skor Prioritas", "Alamat"];
-    const rows = daftarAduan.map((a) => [
+    const dalam = daftarAduan.filter((a) => dalamPeriode(a.dibuatPada, periode));
+    const rows = dalam.map((a) => [
       a.kode,
       `"${a.kategoriNama.replace(/"/g, '""')}"`,
       a.status,
@@ -279,12 +280,12 @@ export function DashboardAdmin({
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = `laporan-aduhai-${periode}.csv`;
+    link.download = `laporan-aduhai-${labelPeriode(periode).replace(/[^w]+/g, "-").toLowerCase()}.csv`;
     link.click();
     URL.revokeObjectURL(url);
     tampilkanToast({
       jenis: "sukses",
-      pesan: `Mengunduh ${daftarAduan.length} data aduan (CSV).`,
+      pesan: `Mengunduh ${dalam.length} aduan (${labelPeriode(periode)}) sebagai CSV.`,
     });
   }
 
@@ -411,29 +412,18 @@ export function DashboardAdmin({
   ];
 
   return (
-    <div className="flex w-full flex-col gap-6 [&>*]:animate-[aduhai-muncul_480ms_var(--ease-out)_both] [&>*:nth-child(2)]:[animation-delay:60ms] [&>*:nth-child(3)]:[animation-delay:120ms] [&>*:nth-child(4)]:[animation-delay:180ms] [&>*:nth-child(5)]:[animation-delay:240ms]">
+    <div className="flex w-full flex-col gap-6 [&>*]:relative [&>*:nth-child(1)]:z-[5] [&>*:nth-child(2)]:z-[4] [&>*:nth-child(3)]:z-[3] [&>*:nth-child(4)]:z-[2] [&>*:nth-child(5)]:z-[1] [&>*]:animate-[aduhai-muncul_480ms_var(--ease-out)_both] [&>*:nth-child(2)]:[animation-delay:60ms] [&>*:nth-child(3)]:[animation-delay:120ms] [&>*:nth-child(4)]:[animation-delay:180ms] [&>*:nth-child(5)]:[animation-delay:240ms]">
       {/* Row 1: Page Header */}
       <div className="flex flex-col justify-between gap-2.5 sm:flex-row sm:items-end">
         <h1 className="text-[28px] font-bold leading-tight tracking-tight text-fg">
           Dashboard
         </h1>
         <div className="flex flex-wrap items-center gap-2.5">
-          <DropdownFilterRingkas
-            ikon={Calendar}
-            nilai={periode}
-            onPilih={setPeriode}
-            ariaLabel="Pilih rentang waktu"
-            opsi={[
-              { value: "7h", label: "7 hari terakhir" },
-              { value: "30h", label: "30 hari terakhir" },
-              { value: "90h", label: "90 hari terakhir" },
-              { value: "semua", label: "Semua waktu" },
-            ]}
-          />
+          <PilihPeriode nilai={periode} onUbah={setPeriode} />
           <button
             type="button"
             onClick={unduhCsv}
-            className="inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-control border border-border bg-card px-4 text-[14px] font-medium leading-[normal] text-fg active:scale-[0.97] transition-colors hover:bg-subtle active:scale-[0.98] md:h-[34px]"
+            className="inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-control border border-border bg-card px-4 text-[14px] font-medium leading-[normal] text-fg transition-colors hover:bg-subtle active:scale-[0.97]"
           >
             <Download className="h-4 w-4 shrink-0 text-fg" strokeWidth={2} aria-hidden="true" />
             <span>Unduh Laporan</span>
