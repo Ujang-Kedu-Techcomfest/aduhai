@@ -21,6 +21,12 @@ describe("periode dashboard", () => {
     expect([j(1).satuan, j(12).bucket.length, j(30).satuan, j(84).satuan, j(84).bucket.length, j(90).satuan]).toEqual(["hari", 12, "minggu", "minggu", 12, "bulan"]);
     expect(rencanaTren(hitungJendela({ dari: "2030-03-15", sampai: "2031-03-15" }, "2031-03-15")).bucket).toHaveLength(12);
   });
+  it("tren bulan: 13 bulan membuang bulan paling awal tanpa menimpa awal bucket pertama", () => {
+    const b = rencanaTren(hitungJendela({ dari: "2030-03-15", sampai: "2031-03-15" }, "2031-03-15")).bucket;
+    expect([b[0].kunci, b[0].awal, b[11].kunci, b[11].akhir]).toEqual(["2030-04", "2030-04-01", "2031-03", "2031-03-15"]);
+    const c = rencanaTren(hitungJendela({ dari: "2030-04-15", sampai: "2031-03-15" }, "2031-03-15")).bucket;
+    expect([c[0].kunci, c[0].awal]).toEqual(["2030-04", "2030-04-15"]);
+  });
   it("perubahan persen null bila pembanding 0/null", () => {
     expect([perubahanPersen(5, 0), perubahanPersen(5, null), perubahanPersen(6, 4)]).toEqual([null, null, 50]);
   });

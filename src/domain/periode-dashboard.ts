@@ -111,7 +111,7 @@ export function rencanaTren(j: Jendela): RencanaTren {
   const bucket: BucketTren[] = [];
   for (let a = awalPertama; a <= awalTerakhir; a = tambahBulan(a, 1)) bucket.push({ kunci: a.slice(0, 7), awal: a, akhir: akhirBulan(a) });
   while (bucket.length > MAKS_TITIK_TREN) bucket.shift();
-  if (j.dari !== null && awalPertama < j.dari) bucket[0].awal = j.dari;
+  if (j.dari !== null && bucket[0].awal < j.dari) bucket[0].awal = j.dari;
   if (bucket[bucket.length - 1].akhir > j.sampai) bucket[bucket.length - 1].akhir = j.sampai;
   return { satuan: "bulan", mulai: bucket[0].awal, sampai: j.sampai, bucket };
 }

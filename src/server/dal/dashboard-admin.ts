@@ -147,7 +147,7 @@ async function bacaTindakan(hariIni: string): Promise<BarisTindakan> {
     select
       (select count(*)::int from aduan where status = 'menunggu_verifikasi') as menunggu,
       (select max(skor_prioritas)::int from aduan where status = 'menunggu_verifikasi') as skor_tertinggi,
-      (select count(*)::int from sengketa s join aduan a on a.id = s.aduan_id
+      (select count(distinct s.aduan_id)::int from sengketa s join aduan a on a.id = s.aduan_id
          where s.jenis = 'bukti_ragu' and s.status = 'terbuka' and a.status = 'perlu_tinjau_bukti') as bukti,
       (select count(*)::int from aduan where target_selesai < ${hariIni}::date and status::text not in (${beku})) as lewat,
       (select (${hariIni}::date - min(target_selesai))::int from aduan
