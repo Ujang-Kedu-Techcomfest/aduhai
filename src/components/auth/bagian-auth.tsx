@@ -170,7 +170,7 @@ export function KotakCentang({
       <span
         aria-hidden="true"
         className={cn(
-          "mt-px flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-[5px] border bg-card text-transparent",
+          "mt-[2px] flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-[5px] border bg-card text-transparent",
           "transition-[background-color,border-color,box-shadow,color] duration-[var(--duration-cepat)]",
           "group-hover:border-brand peer-checked:border-brand peer-checked:bg-brand peer-checked:text-white",
           "peer-focus-visible:shadow-[0_0_0_3px_rgb(15_44_89/0.15)]",
@@ -179,7 +179,7 @@ export function KotakCentang({
       >
         <Check className="h-3 w-3" strokeWidth={3.5} />
       </span>
-      <span className="text-[13.5px] leading-relaxed text-fg">{children}</span>
+      <span className="text-[13.5px] leading-[1.45] text-fg">{children}</span>
     </label>
   );
 }
