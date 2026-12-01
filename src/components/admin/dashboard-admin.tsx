@@ -138,11 +138,11 @@ function DropdownFilterRingkas({
         aria-expanded={terbuka}
         onClick={() => setTerbuka((v) => !v)}
         className={cn(
-          "inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-[8px] border border-border bg-card px-4 py-2.5 text-[14px] font-medium text-fg transition-colors hover:bg-subtle md:min-h-[40px]",
+          "inline-flex h-11 cursor-pointer items-center justify-center gap-2 rounded-[8px] border border-border bg-card px-4 text-[14px] font-medium leading-[normal] text-fg transition-colors hover:bg-subtle md:h-[39px]",
           terbuka && "border-selection-border bg-subtle",
         )}
       >
-        <Ikon className="h-4 w-4 shrink-0 text-fg-muted" strokeWidth={1.9} aria-hidden="true" />
+        <Ikon className="h-4 w-4 shrink-0 text-fg" strokeWidth={2} aria-hidden="true" />
         <span className="whitespace-nowrap">{terpilih.label}</span>
       </button>
 
@@ -327,14 +327,14 @@ export function DashboardAdmin({
       nilai: statistik.totalAduan,
       sub: "Laporan baru dari warga · ±0% dari pekan lalu",
       ikon: FileText,
-      ikonTile: "bg-[#E0E7F1] text-brand",
+      ikonTile: "bg-[#E0E7F1] text-[#0F2C59]",
     },
     {
       judul: "Menunggu verifikasi",
       nilai: statistik.menungguVerifikasi,
       sub: "Belum didisposisikan · ±0% dari pekan lalu",
       ikon: Clock,
-      ikonTile: "bg-[#FEF3C7] text-[#A16207]",
+      ikonTile: "bg-[#FEF3C7] text-[#854D0E]",
     },
     {
       judul: "Dikerjakan OPD",
@@ -371,7 +371,7 @@ export function DashboardAdmin({
       jumlah: statistik.menungguVerifikasi,
       href: "/admin/laporan-masuk",
       ikon: Inbox,
-      tile: "bg-[#E0E7F1] text-brand",
+      tile: "bg-[#E0E7F1] text-[#0F2C59]",
     },
     {
       judul: "Bukti perlu ditinjau",
@@ -379,7 +379,7 @@ export function DashboardAdmin({
       jumlah: statistik.buktiPerluDitinjau,
       href: "/admin/verifikasi-bukti",
       ikon: Scale,
-      tile: "bg-[#FEF3C7] text-[#A16207]",
+      tile: "bg-[#FEF3C7] text-[#854D0E]",
     },
     {
       judul: "Aduan melewati batas waktu",
@@ -398,7 +398,7 @@ export function DashboardAdmin({
       jumlah: statistik.laporanGanda,
       href: "/admin/laporan-masuk?tab=kemungkinan_duplikat",
       ikon: Copy,
-      tile: "bg-[#E0E7F1] text-brand",
+      tile: "bg-[#E0E7F1] text-[#0F2C59]",
     },
     {
       judul: "Laporan ulang (belum beres)",
@@ -412,9 +412,9 @@ export function DashboardAdmin({
 
   return (
     <div className="flex w-full flex-col gap-6">
-      {/* Row 1: Page Header */}
+      {/* Row 1: Page Header (tinggi 39px di desktop sesuai Figma) */}
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
-        <h1 className="text-[28px] font-bold leading-tight tracking-tight text-fg">
+        <h1 className="text-[28px] font-bold leading-[34px] text-fg">
           Dashboard
         </h1>
         <div className="flex flex-wrap items-center gap-3">
@@ -433,15 +433,15 @@ export function DashboardAdmin({
           <button
             type="button"
             onClick={unduhCsv}
-            className="inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-[8px] border border-border bg-card px-4 py-2.5 text-[14px] font-medium text-fg transition-colors hover:bg-subtle active:scale-[0.98] md:min-h-[40px]"
+            className="inline-flex h-11 cursor-pointer items-center justify-center gap-2 rounded-[8px] border border-border bg-card px-4 text-[14px] font-medium leading-[normal] text-fg transition-colors hover:bg-subtle active:scale-[0.98] md:h-[39px]"
           >
-            <Download className="h-4 w-4 shrink-0 text-fg-muted" strokeWidth={1.9} aria-hidden="true" />
+            <Download className="h-4 w-4 shrink-0 text-fg" strokeWidth={2} aria-hidden="true" />
             <span>Unduh Laporan</span>
           </button>
         </div>
       </div>
 
-      {/* Row 2: Kartu Sambutan Adaptif */}
+      {/* Row 2: Kartu Sambutan Adaptif (tinggi 148px di desktop, pil 35px, tombol 41px) */}
       <div className="relative overflow-hidden rounded-[16px] bg-gradient-to-r from-[#14386F] to-[#0A1F40] px-5 py-6 text-white shadow-card sm:px-8 sm:py-7">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
@@ -454,13 +454,13 @@ export function DashboardAdmin({
         />
         <div className="relative flex flex-col justify-between gap-6 lg:flex-row lg:items-center lg:gap-8">
           <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-            <h2 className="text-[24px] font-bold leading-tight tracking-tight text-white sm:text-[26px]">
+            <h2 className="text-[24px] font-bold leading-[31px] text-white sm:text-[26px]">
               {statistik.sapaan}, {namaDepan}
             </h2>
-            <p className="text-[13px] font-normal text-white/70">
+            <p className="text-[13px] font-normal leading-[16px] text-white/70">
               {statistik.tanggalHariIni} · Kota Semarang
             </p>
-            <p className="pt-1.5 text-[15px] font-medium text-white/[0.92]">
+            <p className="pt-1.5 text-[15px] font-medium leading-[18px] text-white/[0.92]">
               {ctaSambutan.ringkasan}
             </p>
           </div>
@@ -487,12 +487,12 @@ export function DashboardAdmin({
                 <Link
                   key={chip.label}
                   href={chip.href}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.18] bg-white/[0.12] px-3 py-2 leading-none transition-colors hover:bg-white/[0.18]"
+                  className="inline-flex h-[35px] items-center gap-1.5 rounded-full border border-white/[0.18] bg-white/[0.12] px-3 transition-colors hover:bg-white/[0.18]"
                 >
-                  <strong className="text-[14px] font-bold tabular-nums text-white">
+                  <strong className="text-[14px] font-bold leading-[normal] tabular-nums text-white">
                     {chip.n}
                   </strong>
-                  <span className="text-[13px] font-medium text-white/85">
+                  <span className="text-[13px] font-medium leading-[normal] text-white/85">
                     {chip.label}
                   </span>
                 </Link>
@@ -501,16 +501,16 @@ export function DashboardAdmin({
 
             <Link
               href={ctaSambutan.href}
-              className="inline-flex items-center gap-2 rounded-[10px] bg-white px-5 py-3 text-[14px] font-semibold leading-none text-brand transition-colors hover:bg-brand-soft active:scale-[0.98]"
+              className="inline-flex h-[41px] items-center gap-2 rounded-[10px] bg-white px-5 text-[14px] font-semibold leading-[normal] text-[#0F2C59] transition-colors hover:bg-brand-soft active:scale-[0.98]"
             >
               <span>{ctaSambutan.label}</span>
-              <ArrowRight className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+              <ArrowRight className="h-4 w-4 text-[#0F2C59]" strokeWidth={2} aria-hidden="true" />
             </Link>
           </div>
         </div>
       </div>
 
-      {/* Row 3: 5 KPI Cards */}
+      {/* Row 3: 5 KPI Cards (tinggi 159px di desktop) */}
       <section
         aria-label="Ringkasan metrik utama"
         className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5"
@@ -522,20 +522,22 @@ export function DashboardAdmin({
               <div className="flex items-center gap-2">
                 <span
                   className={cn(
-                    "inline-flex shrink-0 items-center justify-center rounded-[8px] p-1.5",
+                    "inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px]",
                     item.ikonTile,
                   )}
                 >
-                  <Ikon className="h-5 w-5" strokeWidth={1.9} aria-hidden="true" />
+                  <Ikon className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
                 </span>
-                <span className="truncate text-[13px] font-medium text-fg-muted">
+                <span className="truncate text-[13px] font-medium leading-[normal] text-fg-muted">
                   {item.judul}
                 </span>
               </div>
-              <p className="text-[32px] font-bold leading-tight tracking-tight text-fg">
+              <p className="text-[32px] font-bold leading-[39px] text-fg">
                 <AngkaNaik nilai={item.nilai} />
               </p>
-              <p className="text-[12px] leading-snug text-fg-muted">{item.sub}</p>
+              <p className="text-[12px] font-normal leading-[15px] text-fg-muted">
+                {item.sub}
+              </p>
             </Card>
           );
         })}
@@ -545,7 +547,7 @@ export function DashboardAdmin({
       <div className="flex flex-col gap-4 lg:flex-row lg:items-stretch">
         <Card className="flex min-w-0 flex-1 flex-col gap-4 p-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="text-[16px] font-semibold leading-snug text-fg">
+            <h3 className="text-[16px] font-semibold leading-[19px] text-fg">
               Peta sebaran aduan
             </h3>
             <div className="flex flex-wrap items-center gap-2">
@@ -619,7 +621,7 @@ export function DashboardAdmin({
               {LABEL_KECAMATAN_PETA.map((kec) => (
                 <span
                   key={kec.nama}
-                  className="pointer-events-none absolute text-[11px] font-semibold tracking-[0.04em] text-[#64748B] select-none"
+                  className="pointer-events-none absolute text-[11px] font-semibold tracking-[0.44px] text-[#64748B] select-none"
                   style={{ left: kec.left, top: kec.top }}
                 >
                   {kec.nama}
@@ -627,22 +629,22 @@ export function DashboardAdmin({
               ))}
             </div>
 
-            {/* Popup sorotan aduan */}
-            <div className="absolute left-3 right-12 top-3 max-w-[260px] rounded-[10px] bg-white px-3 py-2.5 shadow-[0_6px_16px_rgba(15,23,41,0.16)] sm:left-[329px] sm:right-auto sm:top-[45px]">
-              <p className="truncate text-[13px] font-semibold leading-snug text-fg">
+            {/* Popup sorotan aduan (pil tinggi 16px sesuai Figma) */}
+            <div className="absolute left-3 right-12 top-3 flex max-w-[245px] flex-col gap-1 rounded-[10px] bg-white px-3 py-2.5 shadow-[0_6px_16px_rgba(15,23,41,0.16)] sm:left-[329px] sm:right-auto sm:top-[45px]">
+              <p className="truncate text-[13px] font-semibold leading-[16px] text-fg">
                 {sorotanPeta
                   ? `${sorotanPeta.kategoriNama}${sorotanPeta.alamat ? ` · ${sorotanPeta.alamat}` : ""}`
                   : "Jalan berlubang · Jl. Majapahit"}
               </p>
-              <p className="mt-0.5 truncate text-[11px] text-fg-muted">
+              <p className="truncate text-[11px] leading-[13px] text-fg-muted">
                 {sorotanPeta
                   ? `Kode ${sorotanPeta.kode} · Kota Semarang`
                   : "Kec. Semarang Utara · laporan ulang"}
               </p>
-              <div className="mt-1.5 flex flex-wrap items-center gap-1">
+              <div className="flex flex-wrap items-center gap-1">
                 <span
                   className={cn(
-                    "inline-flex items-center rounded-full px-1.5 py-0.5 text-[10px] font-semibold",
+                    "inline-flex h-[16px] items-center rounded-full px-1.5 text-[10px] font-semibold leading-none",
                     infoPrioritasSorotan.kelas,
                   )}
                 >
@@ -650,7 +652,7 @@ export function DashboardAdmin({
                   {sorotanPeta?.skorPrioritas ?? 86}/100
                 </span>
                 {(!sorotanPeta || sorotanPeta.status === "dibuka_kembali") && (
-                  <span className="inline-flex items-center rounded-full bg-[#FEE2E2] px-1.5 py-0.5 text-[10px] font-semibold text-[#B91C1C]">
+                  <span className="inline-flex h-[16px] items-center rounded-full bg-[#FEE2E2] px-1.5 text-[10px] font-semibold leading-none text-[#B91C1C]">
                     Laporan ulang
                   </span>
                 )}
@@ -658,7 +660,7 @@ export function DashboardAdmin({
             </div>
 
             {/* Kontrol Zoom + / - */}
-            <div className="absolute right-3 top-3 flex flex-col overflow-hidden rounded-[8px] border border-border bg-white shadow-xs">
+            <div className="absolute right-3 top-3 flex flex-col overflow-hidden rounded-[8px] border border-border bg-white">
               <button
                 type="button"
                 aria-label="Perbesar peta"
@@ -677,13 +679,13 @@ export function DashboardAdmin({
               </button>
             </div>
 
-            <span className="pointer-events-none absolute bottom-1.5 left-2 text-[10px] text-[#64748B]">
+            <span className="pointer-events-none absolute bottom-1.5 left-2 text-[10px] leading-[12px] text-[#64748B]">
               Ilustrasi peta · data contoh
             </span>
           </div>
 
           {/* Legenda 5 status */}
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[12px] text-fg-muted">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[12px] leading-[15px] text-fg-muted">
             <span className="inline-flex items-center gap-1.5">
               <span className="h-2.5 w-2.5 rounded-full bg-[#A16207]" />
               Menunggu verifikasi
@@ -707,38 +709,40 @@ export function DashboardAdmin({
           </div>
         </Card>
 
-        {/* Panel Perlu Tindakan Anda */}
-        <Card className="flex w-full shrink-0 flex-col p-5 lg:w-[356px] xl:w-[400px]">
-          <h3 className="pb-2 text-[16px] font-semibold leading-snug text-fg">
-            Perlu tindakan Anda
-          </h3>
+        {/* Panel Perlu Tindakan Anda (gap-1 antarbaris, pil badge 23px, baris 61px) */}
+        <Card className="flex w-full shrink-0 flex-col gap-1 p-5 lg:w-[356px] xl:w-[400px]">
+          <div className="pb-2">
+            <h3 className="text-[16px] font-semibold leading-[19px] text-fg">
+              Perlu tindakan Anda
+            </h3>
+          </div>
 
-          <ul className="flex flex-col">
+          <ul className="flex flex-col gap-1">
             {tindakan.map((item) => {
               const Ikon = item.ikon;
               return (
                 <li key={item.judul} className="border-b border-border">
                   <Link
                     href={item.href}
-                    className="group -mx-2 flex items-center gap-3 rounded-[8px] px-2 py-3 transition-colors hover:bg-subtle/70"
+                    className="group flex items-center gap-3 py-3 transition-colors hover:opacity-85"
                   >
                     <span
                       className={cn(
-                        "inline-flex shrink-0 items-center justify-center rounded-[8px] p-2",
+                        "inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[8px]",
                         item.tile,
                       )}
                     >
-                      <Ikon className="h-5 w-5" strokeWidth={1.9} aria-hidden="true" />
+                      <Ikon className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
                     </span>
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-[14px] font-semibold leading-snug text-fg">
+                    <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                      <p className="truncate text-[14px] font-semibold leading-[17px] text-fg">
                         {item.judul}
                       </p>
-                      <p className="mt-0.5 truncate text-[12px] text-fg-muted">
+                      <p className="truncate text-[12px] font-normal leading-[15px] text-fg-muted">
                         {item.sub}
                       </p>
                     </div>
-                    <span className="inline-flex items-center justify-center rounded-full border border-attention-border bg-attention-bg px-2 py-[3px] text-[12px] font-semibold leading-none tabular-nums text-attention-fg">
+                    <span className="inline-flex h-[23px] min-w-[24px] items-center justify-center rounded-full border border-attention-border bg-attention-bg px-2 text-[12px] font-semibold leading-none tabular-nums text-attention-fg">
                       {item.jumlah}
                     </span>
                     <ChevronRight
@@ -752,10 +756,10 @@ export function DashboardAdmin({
             })}
           </ul>
 
-          <div className="mt-auto pt-3">
+          <div className="mt-auto pt-2">
             <Link
               href="/admin/laporan-masuk"
-              className="inline-flex items-center gap-1 text-[14px] font-semibold text-fg transition-colors hover:text-brand"
+              className="inline-flex items-center text-[14px] font-semibold leading-[17px] text-fg transition-colors hover:text-brand"
             >
               <span>Buka Laporan Masuk →</span>
             </Link>
@@ -767,7 +771,7 @@ export function DashboardAdmin({
       <div className="flex flex-col gap-4 lg:flex-row lg:items-stretch">
         <Card className="flex min-w-0 flex-1 flex-col gap-4 p-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="text-[16px] font-semibold leading-snug text-fg">
+            <h3 className="text-[16px] font-semibold leading-[19px] text-fg">
               Tren aduan masuk vs selesai terverifikasi
             </h3>
             <DropdownFilterRingkas
@@ -786,7 +790,7 @@ export function DashboardAdmin({
             />
           </div>
 
-          <div className="w-full overflow-x-auto overflow-y-hidden rounded-[8px] bg-white">
+          <div className="w-full overflow-x-auto overflow-y-hidden rounded-[8px] bg-white [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             <div className="relative h-[220px] w-[670px]">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
@@ -799,7 +803,7 @@ export function DashboardAdmin({
               {SUMBU_Y_TREN.map((y) => (
                 <span
                   key={y.label}
-                  className="pointer-events-none absolute left-[2px] text-[10px] leading-none text-[#64748B] tabular-nums"
+                  className="pointer-events-none absolute left-[2px] text-[10px] leading-[12px] text-[#64748B] tabular-nums"
                   style={{ top: y.top }}
                 >
                   {y.label}
@@ -808,7 +812,7 @@ export function DashboardAdmin({
               {SUMBU_X_TREN.map((x) => (
                 <span
                   key={x.label}
-                  className="pointer-events-none absolute top-[202px] text-[10px] leading-none text-[#64748B]"
+                  className="pointer-events-none absolute top-[202px] text-[10px] leading-[12px] text-[#64748B]"
                   style={{ left: x.left }}
                 >
                   {x.label}
@@ -817,7 +821,7 @@ export function DashboardAdmin({
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-4 text-[12px] text-[#475569]">
+          <div className="flex flex-wrap items-center gap-4 text-[12px] leading-[15px] text-[#475569]">
             <span className="inline-flex items-center gap-1.5">
               <span className="h-[3px] w-4 rounded-[2px] bg-[#0F2C59]" />
               Aduan masuk
@@ -831,16 +835,18 @@ export function DashboardAdmin({
 
         <Card className="flex w-full shrink-0 flex-col gap-3 p-5 lg:w-[356px] xl:w-[400px]">
           <div className="flex items-center justify-between gap-2">
-            <h3 className="text-[16px] font-semibold leading-snug text-fg">
+            <h3 className="text-[16px] font-semibold leading-[19px] text-fg">
               Kinerja OPD
             </h3>
-            <span className="text-[12px] text-fg-muted">% lolos verifikasi</span>
+            <span className="text-[12px] leading-[15px] text-fg-muted">
+              % lolos verifikasi
+            </span>
           </div>
 
           <ul className="flex flex-col gap-3">
             {KINERJA_OPD_CONTOH.map((row) => (
               <li key={row.nama} className="flex flex-col gap-1.5">
-                <div className="flex items-center justify-between gap-2 text-[13px]">
+                <div className="flex items-center justify-between gap-2 text-[13px] leading-[16px]">
                   <span className="truncate font-medium text-fg">{row.nama}</span>
                   <span className="font-semibold tabular-nums text-fg">
                     {row.persen}%
@@ -856,10 +862,10 @@ export function DashboardAdmin({
             ))}
           </ul>
 
-          <div className="mt-auto pt-1">
+          <div className="mt-auto">
             <Link
               href="/admin/kinerja"
-              className="inline-flex items-center gap-1 text-[14px] font-semibold text-fg transition-colors hover:text-brand"
+              className="inline-flex items-center text-[14px] font-semibold leading-[17px] text-fg transition-colors hover:text-brand"
             >
               <span>Lihat kinerja semua OPD →</span>
             </Link>

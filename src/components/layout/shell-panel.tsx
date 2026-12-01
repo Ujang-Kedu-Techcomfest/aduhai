@@ -72,16 +72,16 @@ function IsiSidebar({
   return (
     <div
       className={cn(
-        "flex h-full flex-col py-6",
+        "flex h-full flex-col gap-1 py-6",
         ringkas ? "px-3" : "px-4",
         gelap
           ? "bg-gradient-to-b from-sidebar-dark-from to-sidebar-dark-to text-sidebar-dark-text"
-          : "border-r border-border bg-card text-fg",
+          : "border-r border-border bg-card text-fg lg:border-r-0",
       )}
     >
       {/* Header brand */}
       {ringkas ? (
-        <div className="flex shrink-0 flex-col items-center gap-3 pb-3">
+        <div className="flex h-[88px] shrink-0 flex-col items-center gap-3 pb-3">
           <Link
             href={berandaHref}
             onClick={onPilihItem}
@@ -113,16 +113,16 @@ function IsiSidebar({
                   : "text-fg-muted hover:bg-subtle hover:text-fg",
               )}
             >
-              <PanelLeftOpen className="h-5 w-5" strokeWidth={1.8} aria-hidden="true" />
+              <PanelLeftOpen className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
             </button>
           )}
         </div>
       ) : (
-        <div className="flex shrink-0 items-center gap-2.5 pb-5">
+        <div className="flex shrink-0 items-center gap-[10px] pb-5">
           <Link
             href={berandaHref}
             onClick={onPilihItem}
-            className="flex min-w-0 flex-1 items-center gap-2.5 overflow-hidden"
+            className="flex min-w-0 flex-1 items-center gap-[10px] overflow-hidden"
             aria-label="Beranda ADUHAI"
           >
             {singkatanOpd ? (
@@ -136,10 +136,10 @@ function IsiSidebar({
                 )}
               />
             )}
-            <div className="min-w-0 flex-1">
+            <div className="min-w-0 flex-1 leading-[normal]">
               <p
                 className={cn(
-                  "truncate text-[18px] font-bold leading-tight tracking-tight",
+                  "truncate text-[18px] font-bold leading-[normal]",
                   gelap ? "text-fg-inverse" : "text-brand",
                 )}
               >
@@ -147,7 +147,7 @@ function IsiSidebar({
               </p>
               <p
                 className={cn(
-                  "truncate text-[11px] leading-tight",
+                  "truncate text-[11px] font-normal leading-[normal]",
                   gelap ? "text-sidebar-dark-icon" : "text-fg-muted",
                 )}
               >
@@ -169,16 +169,16 @@ function IsiSidebar({
                   : "text-fg-muted hover:bg-subtle hover:text-fg",
               )}
             >
-              <PanelLeftClose className="h-5 w-5" strokeWidth={1.8} aria-hidden="true" />
+              <PanelLeftClose className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
             </button>
           )}
         </div>
       )}
 
       {/* Daftar grup menu */}
-      <nav aria-label="Menu utama" className="flex-1 overflow-y-auto">
-        {grupMenu.map((grup, indeksGrup) => (
-          <div key={grup.judul}>
+      <nav aria-label="Menu utama" className="flex flex-1 flex-col gap-1 overflow-y-auto">
+        {grupMenu.map((grup) => (
+          <div key={grup.judul} className="flex flex-col gap-1">
             {ringkas ? (
               <div className="flex items-center justify-center py-2">
                 <span
@@ -192,15 +192,14 @@ function IsiSidebar({
             ) : (
               <p
                 className={cn(
-                  "pb-1.5 pl-3 text-[11px] font-semibold uppercase tracking-[0.06em]",
-                  indeksGrup === 0 ? "pt-4" : "pt-5",
+                  "pt-4 pb-1.5 pl-3 text-[11px] font-semibold uppercase leading-[normal] tracking-[0.66px]",
                   gelap ? "text-sidebar-dark-icon/80" : "text-fg-muted",
                 )}
               >
                 {grup.judul}
               </p>
             )}
-            <ul className="space-y-1">
+            <ul className="flex flex-col gap-1">
               {grup.items.map((item) => {
                 const aktif = isItemAktif(pathname, item.href, berandaHref);
                 const Ikon = item.ikon;
@@ -213,7 +212,7 @@ function IsiSidebar({
                       aria-current={aktif ? "page" : undefined}
                       title={ringkas ? item.label : undefined}
                       className={cn(
-                        "relative flex min-h-11 items-center gap-3 rounded-[8px] px-3 py-2.5 text-[14px] transition-colors duration-[var(--duration-cepat)] lg:min-h-[40px]",
+                        "relative flex min-h-11 items-center gap-3 rounded-[8px] px-3 py-2.5 text-[14px] leading-[normal] transition-colors duration-[var(--duration-cepat)] lg:min-h-0",
                         ringkas && "justify-center px-3",
                         aktif
                           ? gelap
@@ -235,7 +234,7 @@ function IsiSidebar({
                               ? "text-sidebar-dark-icon"
                               : "text-fg-muted",
                         )}
-                        strokeWidth={1.85}
+                        strokeWidth={2}
                         aria-hidden="true"
                       />
                       {!ringkas && (
@@ -244,7 +243,7 @@ function IsiSidebar({
                           {typeof item.badge === "number" && item.badge > 0 && (
                             <span
                               className={cn(
-                                "inline-flex items-center justify-center rounded-full border px-2 py-[3px] text-[12px] font-semibold leading-none tabular-nums",
+                                "inline-flex h-[23px] min-w-[24px] items-center justify-center rounded-full border px-2 text-[12px] font-semibold leading-none tabular-nums",
                                 aktif
                                   ? gelap
                                     ? "border-transparent bg-brand text-fg-inverse"
@@ -265,7 +264,7 @@ function IsiSidebar({
                           <span
                             aria-hidden="true"
                             className={cn(
-                              "absolute left-[26px] top-0 inline-flex items-center justify-center rounded-full border px-[5px] py-px text-[11px] font-semibold leading-tight tabular-nums",
+                              "absolute left-[28px] top-0 inline-flex items-center justify-center rounded-full border px-[5px] py-px text-[12px] font-semibold leading-[normal] tabular-nums",
                               gelap
                                 ? "border-badge-champagne-bg bg-badge-champagne-bg text-badge-champagne-fg"
                                 : "border-attention-border bg-attention-bg text-attention-fg",
@@ -284,21 +283,21 @@ function IsiSidebar({
       </nav>
 
       {/* Footer Bantuan & Panduan */}
-      <div className="mt-auto pt-3">
+      <div className="mt-auto">
         <button
           type="button"
           onClick={onKlikBantuan}
           aria-label={ringkas ? "Bantuan & Panduan" : undefined}
           title={ringkas ? "Bantuan & Panduan" : undefined}
           className={cn(
-            "flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-[8px] px-3 py-2.5 text-[14px] font-medium transition-colors lg:min-h-[40px]",
+            "flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-[8px] px-3 py-2.5 text-[14px] font-medium leading-[normal] transition-colors lg:min-h-0",
             ringkas && "justify-center px-3",
             gelap
               ? "text-sidebar-dark-icon hover:bg-white/10 hover:text-fg-inverse"
               : "text-fg-muted hover:bg-subtle hover:text-fg",
           )}
         >
-          <HelpCircle className="h-5 w-5 shrink-0" strokeWidth={1.85} aria-hidden="true" />
+          <HelpCircle className="h-5 w-5 shrink-0" strokeWidth={2} aria-hidden="true" />
           {!ringkas && <span className="truncate">Bantuan &amp; Panduan</span>}
         </button>
       </div>
@@ -369,20 +368,25 @@ export function ShellPanel({
       {/* Sidebar Desktop >= lg */}
       <aside
         className={cn(
-          "hidden shrink-0 transition-[width] duration-[var(--duration-sedang)] ease-[var(--ease-in-out)] lg:sticky lg:top-0 lg:block lg:h-screen",
+          "hidden shrink-0 transition-[width] duration-[var(--duration-sedang)] ease-[var(--ease-in-out)] lg:block",
+          tema === "gelap"
+            ? "bg-sidebar-dark-to"
+            : "border-r border-border bg-card",
           ringkas ? "lg:w-[72px]" : "lg:w-[248px]",
         )}
       >
-        <IsiSidebar
-          tema={tema}
-          grupMenu={grupMenu}
-          berandaHref={berandaHref}
-          pathname={pathname}
-          ringkas={ringkas}
-          singkatanOpd={singkatanOpd}
-          onToggleRingkas={() => setRingkas((v) => !v)}
-          onKlikBantuan={bukaPanduan}
-        />
+        <div className="lg:sticky lg:top-0 lg:h-dvh">
+          <IsiSidebar
+            tema={tema}
+            grupMenu={grupMenu}
+            berandaHref={berandaHref}
+            pathname={pathname}
+            ringkas={ringkas}
+            singkatanOpd={singkatanOpd}
+            onToggleRingkas={() => setRingkas((v) => !v)}
+            onKlikBantuan={bukaPanduan}
+          />
+        </div>
       </aside>
 
       {/* Drawer Mobile & Tablet (< lg) */}
@@ -441,14 +445,14 @@ export function ShellPanel({
       {/* Kolom Utama */}
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Topbar Sticky 64px */}
-        <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between gap-3 border-b border-border bg-card px-4 md:px-6 lg:px-8">
+        <header className="sticky top-0 z-30 flex h-[64px] shrink-0 items-center justify-between gap-3 border-b border-border bg-card px-4 py-2.5 md:px-6 lg:px-8">
           <div className="flex items-center gap-2.5">
             {!tampilkanBottomNavHp && (
               <button
                 type="button"
                 onClick={() => setDrawerTerbuka(true)}
                 aria-label="Buka menu navigasi"
-                className="inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-control text-fg hover:bg-subtle lg:hidden"
+                className="inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-[8px] text-fg hover:bg-subtle lg:hidden"
               >
                 <Menu className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
               </button>
@@ -463,14 +467,14 @@ export function ShellPanel({
                 ) : (
                   <span aria-hidden="true" className="block h-8 w-8 rounded-[8px] bg-brand" />
                 )}
-                <span className="text-[15px] font-bold tracking-tight text-brand">
+                <span className="text-[15px] font-bold leading-[normal] text-brand">
                   ADUHAI
                 </span>
               </Link>
             )}
           </div>
 
-          <div className="flex items-center gap-2.5 sm:gap-3">
+          <div className="flex items-center gap-3">
             <Link
               href={hrefNotifikasi}
               aria-label={
@@ -478,13 +482,13 @@ export function ShellPanel({
                   ? `Notifikasi (${jumlahNotifikasi} belum dibaca)`
                   : "Notifikasi"
               }
-              className="relative inline-flex h-11 w-11 items-center justify-center rounded-[10px] border border-border bg-card text-fg transition-colors hover:bg-subtle md:h-[42px] md:w-[42px]"
+              className="relative inline-flex h-11 w-11 items-center justify-center rounded-[8px] border border-border bg-card text-fg transition-colors hover:bg-subtle md:h-[42px] md:w-[42px]"
             >
-              <Bell className="h-[18px] w-[18px]" strokeWidth={1.9} aria-hidden="true" />
+              <Bell className="h-5 w-5 text-fg" strokeWidth={2} aria-hidden="true" />
               {jumlahNotifikasi > 0 && (
                 <span
                   aria-hidden="true"
-                  className="absolute right-[10px] top-[10px] h-2 w-2 rounded-full bg-[#F59E0B] ring-2 ring-card"
+                  className="absolute right-[10px] top-[8px] h-2 w-2 rounded-full bg-[#CA8A04]"
                 />
               )}
             </Link>
@@ -494,9 +498,9 @@ export function ShellPanel({
                 href="/"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="hidden h-[40px] items-center gap-2 rounded-[8px] border border-border bg-card px-4 py-2.5 text-[14px] font-medium text-fg transition-colors hover:bg-subtle sm:inline-flex"
+                className="hidden h-[39px] items-center justify-center gap-2 rounded-[8px] border border-border bg-card px-4 text-[14px] font-medium leading-[normal] text-fg transition-colors hover:bg-subtle sm:inline-flex"
               >
-                <ExternalLink className="h-4 w-4 text-fg-muted" strokeWidth={1.9} aria-hidden="true" />
+                <ExternalLink className="h-4 w-4 shrink-0 text-fg" strokeWidth={2} aria-hidden="true" />
                 <span>Lihat Papan Publik</span>
               </Link>
             )}

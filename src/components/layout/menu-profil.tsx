@@ -51,8 +51,8 @@ export function MenuProfil({
         aria-haspopup="menu"
         onClick={() => setTerbuka((v) => !v)}
         className={cn(
-          "flex min-h-11 cursor-pointer items-center gap-[10px] rounded-control px-1.5 py-1 transition-colors hover:bg-subtle md:min-h-10",
-          terbuka && "bg-subtle",
+          "flex min-h-11 cursor-pointer items-center gap-[10px] rounded-[8px] px-1.5 py-0.5 transition-colors hover:bg-subtle sm:min-w-[200px] sm:justify-end sm:px-0 sm:py-0 md:min-h-[36px]",
+          terbuka && "bg-subtle sm:bg-transparent",
         )}
       >
         {singkatanOpd ? (
@@ -60,11 +60,11 @@ export function MenuProfil({
         ) : (
           <AvatarInisial nama={nama} ukuran="topbar" varian="brand" />
         )}
-        <div className="hidden text-left sm:block">
-          <p className="max-w-[148px] truncate text-[14px] font-semibold leading-tight text-[#334155]">
+        <div className="hidden flex-col items-start pt-[2px] text-left leading-[normal] sm:flex">
+          <p className="max-w-[144px] truncate text-[14px] font-semibold leading-[normal] text-[#334155]">
             {nama}
           </p>
-          <p className="mt-0.5 max-w-[148px] truncate text-[12px] leading-tight text-fg-muted">
+          <p className="max-w-[144px] truncate text-[12px] font-normal leading-[normal] text-fg-muted">
             {subjudul}
           </p>
         </div>

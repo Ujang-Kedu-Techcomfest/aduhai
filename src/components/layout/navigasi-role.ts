@@ -10,7 +10,7 @@ import {
   History,
   Home,
   Inbox,
-  LayoutGrid,
+  LayoutDashboard,
   ListChecks,
   MapPin,
   MoreHorizontal,
@@ -41,7 +41,7 @@ export const MENU_ADMIN: GrupNavigasi[] = [
   {
     judul: "Operasional",
     items: [
-      { id: "dashboard", label: "Dashboard", href: "/admin", ikon: LayoutGrid },
+      { id: "dashboard", label: "Dashboard", href: "/admin", ikon: LayoutDashboard },
       {
         id: "laporan-masuk",
         label: "Laporan Masuk",
