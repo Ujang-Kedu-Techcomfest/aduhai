@@ -1806,6 +1806,18 @@ Status: **Tersedia** (`@/server/dal/statistik`, **server-only**, tanpa sesi: pub
 - `responsJam` (satu desimal atau `null`): rata-rata waktu dari disposisi sampai diterima operator, definisi di bawah. Seluruh waktu, bukan periode.
 - `titikRawan`: jumlah klaster `listTitikRawan` (sumber SQL yang sama).
 
+### `getBerandaPublik({ terbaru? })`
+`{ tuntas, persenTerverifikasi, responsJam, titikRawan, terbaru }` untuk beranda. Menyusun `getStatistikPublik()` dan `listAduanPublik(terbaru)` (keduanya ter-cache, tag `aduan-publik`) secara paralel; tanpa SQL baru, jadi ikut segar saat `revalidateTag("aduan-publik", "max")`. `terbaru` bawaan 6, rentang 1..50.
+- `tuntas` = jumlah aduan **berstatus** `selesai` + `selesai_terverifikasi` saat ini (sama dengan `selesai` pada statistik; cocok dengan "Laporan Tuntas" di Figma). Berbeda dengan "pernah selesai" (punya riwayat `ke='selesai'`), yang hanya dipakai sebagai penyebut `persenTerverifikasi`.
+- `persenTerverifikasi` dan `responsJam` sama dengan statistik (`null` tanpa data). Database kosong: `tuntas` 0, `titikRawan` 0, `terbaru` `[]`. Galat database tidak disamarkan (dilempar). Varian test: `getBerandaPublikTanpaCache(terbaru)`.
+
+### `getStatistikPengunjung()` (server-only, `@/server/pengunjung`)
+`{ hariIni, bulanIni, tahunIni, total } | null`. **`null` = sembunyikan seluruh blok pengunjung di frontend** (env belum diisi, Web Analytics belum aktif, token salah, timeout, atau bentuk respons tidak dikenal; tidak pernah angka 0 pengganti). Sumber: Vercel Web Analytics API, `GET https://api.vercel.com/v1/query/web-analytics/visits/count` dengan `Authorization: Bearer <token>`, query `projectId` (wajib), `teamId` (bila project milik Team), `since`/`until` (epoch milidetik). Respons 200: `{ data: { pageviews, visitors }, query, version }`; yang dipakai adalah `data.pageviews` (divalidasi zod, bilangan bulat >= 0).
+- Empat permintaan paralel (hari ini, bulan ini, tahun ini sejak awal Asia/Jakarta sampai sekarang, dan `total` tanpa `since` = sejak Web Analytics diaktifkan). Endpoint `count` hanya menghitung data **produksi**. Satu batas waktu 5 detik untuk semuanya; satu permintaan gagal (non-2xx, timeout, bukan JSON, bentuk salah) membuat semuanya `null` dengan satu `console.warn` tanpa token/ID.
+- Cache: berhasil 1 jam (`cacheLife("hours")`, tag `pengunjung`); `null` hanya `cacheLife("seconds")` (kedaluwarsa 1 menit) supaya pulih cepat setelah env/Web Analytics diperbaiki. Fungsi ini tidak melempar, jadi galat tidak di-cache.
+- Env opsional: `VERCEL_ANALYTICS_TOKEN`, `VERCEL_PROJECT_ID`, `VERCEL_TEAM_ID`. Argumen `deps` (fetch, env, now, timeoutMs, warn) hanya untuk test dan melewati cache.
+- Catatan frontend: data hanya terkumpul bila `@vercel/analytics` (`<Analytics />`) dipasang di layout (tugas frontend/deploy, belum ditambahkan di sini). Sembunyikan blok bila `null`.
+
 ### `listTitikRawan({ limit? })`
 `{ kategoriNama, kecamatanNama, pusat: { lat, lng }, jumlahAduan, jumlahUlang, aduanTerakhirPada }[]`. Aduan bukan `ditolak`, 12 bulan terakhir, dikelompokkan per kategori dengan `ST_ClusterDBSCAN` pada EPSG:32749 (meter), eps 50 m, minimal 3 aduan; titik noise tidak tampil. `pusat` = centroid anggota (kembali ke 4326). `kecamatanNama` = kecamatan non-null terbanyak (`null` bila tidak ada). `jumlahUlang` = anggota laporan ulang (`aduan_asal_id`). Urut: `jumlahAduan` terbanyak, lalu terbaru. `limit` bawaan 50, rentang 1..10.000. Catatan: EPSG:32749 adalah UTM zona 49S (meridian 111 BT); jarak makin menyimpang di timur Indonesia (sekitar 1% pada 9 derajat dari meridian), cukup untuk radius 50 m.
 

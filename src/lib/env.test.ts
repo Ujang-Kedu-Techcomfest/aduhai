@@ -40,3 +40,16 @@ describe("parseServerEnv", () => {
     expect(e.DEMO_LOGIN_ENABLED).toBe(false);
   });
 });
+
+describe("env analitik Vercel (opsional)", () => {
+  it("tidak wajib dan string kosong dianggap tidak diisi", () => {
+    const e = parseServerEnv({ ...valid, VERCEL_ANALYTICS_TOKEN: "", VERCEL_PROJECT_ID: " ", VERCEL_TEAM_ID: undefined });
+    expect(e.VERCEL_ANALYTICS_TOKEN).toBeUndefined();
+    expect(e.VERCEL_PROJECT_ID).toBeUndefined();
+    expect(e.VERCEL_TEAM_ID).toBeUndefined();
+  });
+  it("terbaca bila diisi", () => {
+    const e = parseServerEnv({ ...valid, VERCEL_ANALYTICS_TOKEN: "t", VERCEL_PROJECT_ID: "p", VERCEL_TEAM_ID: "m" });
+    expect([e.VERCEL_ANALYTICS_TOKEN, e.VERCEL_PROJECT_ID, e.VERCEL_TEAM_ID]).toEqual(["t", "p", "m"]);
+  });
+});

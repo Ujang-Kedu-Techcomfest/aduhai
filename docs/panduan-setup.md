@@ -93,4 +93,15 @@ Migrasi hanya diterapkan lewat Supabase CLI: `npx supabase db reset` (lokal) ata
 5. Env build di Vercel harus mengarah ke database cloud: `npm run build` melakukan prerender halaman `/` yang membaca data publik.
 6. **Konfirmasi email:** Supabase cloud mengaktifkan "Confirm email" secara bawaan dengan SMTP bawaan yang sangat terbatas. Untuk demo, matikan di Authentication → Sign In / Providers → Email → Confirm email; `daftar` lalu langsung redirect ke `/warga`. Alternatifnya, pasang SMTP kustom.
 7. **Cron proses AI:** Vercel Hobby hanya menjalankan cron paling banyak sekali sehari. Gunakan penjadwal eksternal (misalnya cron-job.org) atau Supabase `pg_cron` + `pg_net` untuk memanggil `GET /api/cron/proses-ai` tiap 5 menit dengan header `Authorization: Bearer $CRON_SECRET`.
-8. Setelah deploy, ukur performa sesuai [performa.md](performa.md) dan catat hasilnya.
+8. **Statistik pengunjung (opsional):** lihat bagian di bawah. Tanpa pengaturan ini blok pengunjung di beranda disembunyikan.
+9. Setelah deploy, ukur performa sesuai [performa.md](performa.md) dan catat hasilnya.
+
+## Statistik pengunjung (Vercel Web Analytics)
+
+Beranda publik menampilkan pengunjung hari ini, bulan ini, tahun ini, dan total lewat Vercel Web Analytics API (`GET /v1/query/web-analytics/visits/count`, hanya data produksi). Semua opsional; bila belum diatur, `getStatistikPengunjung()` mengembalikan `null` dan bagian itu disembunyikan.
+
+1. Vercel Dashboard -> project -> Analytics -> **Enable Web Analytics**.
+2. Pasang `@vercel/analytics` dan `<Analytics />` di layout root (tugas frontend/deploy; tanpa ini tidak ada data yang terkumpul).
+3. Buat token: Account Settings -> Tokens -> Create (scope: Team yang memuat project bila project milik Team). Simpan hanya sebagai env, jangan di repo atau log.
+4. Isi env di Vercel (dan `.env.local` bila ingin mencoba lokal): `VERCEL_ANALYTICS_TOKEN` (token), `VERCEL_PROJECT_ID` (Project Settings -> General, `prj_...`, atau nama project), `VERCEL_TEAM_ID` (`team_...`, hanya untuk project Team; kosongkan untuk akun pribadi).
+5. Batasan: Hobby menyertakan 50.000 event/bulan dengan reporting window 1 bulan (Pro 12 bulan); setelah kuota habis pengumpulan berhenti. Data cache 1 jam, jadi angka bisa tertinggal sampai 1 jam. Gagal/timeout 5 detik mengembalikan `null` (dicoba lagi dalam sekitar 1 menit).

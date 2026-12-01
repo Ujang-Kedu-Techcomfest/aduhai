@@ -2,6 +2,7 @@ import "server-only";
 import { sql, type SQL } from "drizzle-orm";
 import { cacheLife, cacheTag } from "next/cache";
 import { db } from "@/db";
+import { listAduanPublik, listAduanPublikTanpaCache, type AduanPublik } from "@/server/dal/publik";
 
 /*
  * Statistik publik, titik rawan, dan peringkat wilayah. Dihitung langsung dengan satu query teragregasi per
@@ -225,6 +226,48 @@ export async function getStatistikPublik(): Promise<StatistikPublik> {
   cacheTag("aduan-publik");
   cacheLife("minutes");
   return getStatistikPublikTanpaCache();
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// Beranda publik
+// ---------------------------------------------------------------------------------------------------------
+
+export type BerandaPublik = {
+  /** Aduan berstatus `selesai` + `selesai_terverifikasi` ("Laporan Tuntas" di Figma), bukan "pernah selesai". */
+  tuntas: number;
+  persenTerverifikasi: number | null;
+  responsJam: number | null;
+  titikRawan: number;
+  terbaru: AduanPublik[];
+};
+
+const TERBARU_BAWAAN = 6;
+
+/** Pemetaan murni statistik + daftar terbaru -> beranda. Tanpa data: tuntas 0, persen/respons `null`, daftar `[]`. */
+export function rakitBeranda(s: StatistikPublik, terbaru: AduanPublik[]): BerandaPublik {
+  return {
+    tuntas: s.selesai,
+    persenTerverifikasi: s.persenTerverifikasi,
+    responsJam: s.responsJam,
+    titikRawan: s.titikRawan,
+    terbaru,
+  };
+}
+
+/** Tanpa cache (diuji); tidak ada SQL baru, hanya komposisi dua fungsi yang sudah ada, paralel. */
+export async function getBerandaPublikTanpaCache(terbaru: number = TERBARU_BAWAAN): Promise<BerandaPublik> {
+  const [s, t] = await Promise.all([getStatistikPublikTanpaCache(), listAduanPublikTanpaCache(terbaru)]);
+  return rakitBeranda(s, t);
+}
+
+/**
+ * Ringkasan beranda publik: menyusun `getStatistikPublik` dan `listAduanPublik` (keduanya ter-cache dengan
+ * tag `aduan-publik`) secara paralel. Galat database dilempar apa adanya (tidak disamarkan jadi data kosong).
+ */
+export async function getBerandaPublik(o: { terbaru?: number } = {}): Promise<BerandaPublik> {
+  const n = Math.min(50, Math.max(1, Math.trunc(o.terbaru ?? TERBARU_BAWAAN) || TERBARU_BAWAAN));
+  const [s, t] = await Promise.all([getStatistikPublik(), listAduanPublik(n)]);
+  return rakitBeranda(s, t);
 }
 
 // ---------------------------------------------------------------------------------------------------------
