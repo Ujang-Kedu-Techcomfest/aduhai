@@ -1,5 +1,6 @@
 import type { AduanPublik } from "@/server/dal/publik";
 import { EmptyState } from "@/components/ui";
+import { Muncul } from "@/components/gerak";
 import { KartuAduan } from "./kartu-aduan";
 
 export interface DaftarAduanTerbaruProps {
@@ -29,8 +30,8 @@ export function DaftarAduanTerbaru({ aduan }: DaftarAduanTerbaruProps) {
           />
         ) : (
           <ul className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {aduan.map((a) => (
-              <li key={a.kode}>
+            {aduan.map((a, i) => (
+              <Muncul as="li" key={a.kode} tunda={(i % 3) * 0.08}>
                 <KartuAduan
                   kode={a.kode}
                   kategori={a.kategoriNama}
@@ -38,7 +39,7 @@ export function DaftarAduanTerbaru({ aduan }: DaftarAduanTerbaruProps) {
                   dibuatPada={a.dibuatPada}
                   alamat={a.alamat}
                 />
-              </li>
+              </Muncul>
             ))}
           </ul>
         )}

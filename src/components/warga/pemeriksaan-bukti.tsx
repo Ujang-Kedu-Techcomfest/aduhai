@@ -1,3 +1,5 @@
+import { Muncul } from "@/components/gerak";
+
 /** Pemeriksaan yang harus dilalui sebelum aduan dinyatakan selesai (DESIGN.md §4.2). */
 const PEMERIKSAAN = [
   { oleh: "Sistem", isi: "Foto bukti diambil maksimal 30 meter dari titik laporan, dicek dari GPS ponsel petugas." },
@@ -31,13 +33,13 @@ export function PemeriksaanBukti() {
         </div>
 
         <ol className="divide-y divide-border border-y border-border lg:col-span-7">
-          {PEMERIKSAAN.map((p) => (
-            <li key={p.isi} className="grid grid-cols-[72px_1fr] items-start gap-4 py-5 sm:grid-cols-[88px_1fr]">
+          {PEMERIKSAAN.map((p, i) => (
+            <Muncul as="li" tunda={i * 0.08} key={p.isi} className="grid grid-cols-[72px_1fr] items-start gap-4 py-5 sm:grid-cols-[88px_1fr]">
               <span className={`inline-flex h-7 w-fit items-center rounded-full px-2.5 text-[12px] font-semibold ${WARNA_LABEL[p.oleh]}`}>
                 {p.oleh}
               </span>
               <p className="text-[15px] leading-relaxed text-fg">{p.isi}</p>
-            </li>
+            </Muncul>
           ))}
         </ol>
       </div>

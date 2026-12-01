@@ -12,6 +12,7 @@ import type { StatusAduan } from "@/domain/status";
 import { StatusBadge } from "@/components/ui";
 import { TAHAP_WARGA, tahapWarga } from "@/lib/tahap-warga";
 import { cn } from "@/lib/cn";
+import { GarisTahap } from "@/components/gerak";
 
 export interface KartuAduanProps {
   kode: string;
@@ -54,7 +55,7 @@ export function KartuAduan({ kode, kategori, status, dibuatPada, alamat, classNa
   const tahap = tahapWarga(status);
 
   return (
-    <article className={cn("flex h-full flex-col rounded-card border border-border bg-card p-5", className)}>
+    <article className={cn("flex h-full flex-col rounded-card border border-border bg-card p-5 transition-[transform,border-color,box-shadow] duration-[var(--duration-sedang)] ease-[var(--ease-out)] hover:-translate-y-0.5 hover:border-selection-border hover:shadow-card", className)}>
       <div className="flex items-center justify-between gap-3">
         <span className="text-[13px] font-semibold tabular-nums text-fg-muted-strong">{kode}</span>
         <StatusBadge status={status} />
@@ -74,11 +75,7 @@ export function KartuAduan({ kode, kategori, status, dibuatPada, alamat, classNa
           <p className="text-[13px] font-medium text-status-bahaya-fg">Tidak dilanjutkan oleh admin</p>
         ) : (
           <>
-            <div className="flex gap-1" aria-hidden="true">
-              {TAHAP_WARGA.map((t, i) => (
-                <span key={t} className={cn("h-1.5 flex-1 rounded-full", i < tahap ? "bg-brand" : "bg-subtle")} />
-              ))}
-            </div>
+            <GarisTahap jumlah={TAHAP_WARGA.length} terisi={tahap} />
             <p className="mt-2 text-[13px] text-fg-muted-strong">
               Tahap {tahap} dari {TAHAP_WARGA.length}: <span className="font-medium text-fg">{TAHAP_WARGA[tahap - 1]}</span>
             </p>

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { TAHAP_WARGA } from "@/lib/tahap-warga";
+import { Muncul } from "@/components/gerak";
 
 export interface HeroBerandaProps {
   mode?: "warga" | "publik";
@@ -32,16 +33,21 @@ export function HeroBeranda({ mode = "warga" }: HeroBerandaProps) {
 
       <div className="wadah grid items-center gap-10 pb-24 pt-12 sm:pb-28 lg:grid-cols-12 lg:gap-16 lg:pt-16">
         <div className="lg:col-span-7">
+          <Muncul segera>
           <h1 className="max-w-2xl text-balance text-[32px] font-bold leading-[1.12] tracking-tight sm:text-[42px] xl:text-[50px]">
             {publik
               ? "Pantau perbaikan infrastruktur Kota Semarang"
               : "Lapor kerusakan, pastikan perbaikannya tuntas"}
           </h1>
+          </Muncul>
+          <Muncul segera tunda={0.08}>
           <p className="mt-5 max-w-xl text-pretty text-[16px] leading-relaxed text-white/80 sm:text-[17px]">
             Setiap aduan jalan, drainase, lampu jalan, dan fasilitas umum lain dicatat dari laporan warga
             sampai ada bukti perbaikan dari lokasi. Dinas tidak bisa menutup aduan tanpa bukti itu.
           </p>
+          </Muncul>
 
+          <Muncul segera tunda={0.16}>
           <div className="mt-8 flex flex-wrap gap-3">
             {publik && (
               <Link
@@ -58,18 +64,19 @@ export function HeroBeranda({ mode = "warga" }: HeroBerandaProps) {
               Lihat aduan terbaru
             </Link>
           </div>
+          </Muncul>
           {!publik && (
             <p className="mt-3 text-[13px] text-white/70">Formulir lapor sedang disiapkan.</p>
           )}
         </div>
 
         {/* Jalur penanganan: motif identitas, dipakai ulang sebagai penanda tahap di kartu aduan */}
-        <div className="lg:col-span-5">
+        <Muncul segera tunda={0.2} className="lg:col-span-5">
           <div className="rounded-large bg-card p-6 text-fg sm:p-7">
             <h2 className="text-[16px] font-semibold">Jalur penanganan aduan</h2>
             <ol className="mt-5">
               {TAHAP_WARGA.map((tahap, i) => (
-                <li key={tahap} className="relative flex gap-4 pb-5 last:pb-0">
+                <Muncul as="li" segera tunda={0.45 + i * 0.12} key={tahap} className="relative flex gap-4 pb-5 last:pb-0">
                   {i < TAHAP_WARGA.length - 1 && (
                     <span aria-hidden="true" className="absolute left-[13px] top-7 h-[calc(100%-24px)] w-0.5 bg-border" />
                   )}
@@ -82,11 +89,11 @@ export function HeroBeranda({ mode = "warga" }: HeroBerandaProps) {
                       {KETERANGAN_TAHAP[tahap]}
                     </p>
                   </div>
-                </li>
+                </Muncul>
               ))}
             </ol>
           </div>
-        </div>
+        </Muncul>
       </div>
     </section>
   );
