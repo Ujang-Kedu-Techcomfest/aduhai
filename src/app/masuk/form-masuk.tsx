@@ -3,7 +3,7 @@
 import * as React from "react";
 import { startTransition, useActionState } from "react";
 import Link from "next/link";
-import { Eye, EyeOff, MessageCircle } from "lucide-react";
+import { Eye, EyeOff } from "lucide-react";
 import { masuk, masukCepat } from "./actions";
 import type { Role } from "@/lib/role";
 import { normalisasiHp } from "@/domain/data-warga";
@@ -12,7 +12,7 @@ import { KartuAuth } from "@/components/auth/kerangka-auth";
 import { GantiLayar } from "@/components/auth/ganti-layar";
 import { InputHp } from "@/components/auth/input-hp";
 import { InputOtp, useHitungMundur } from "@/components/auth/input-otp";
-import { CatatanKeamanan, KotakCentang, Pemisah, PesanGalat, TombolGoogle } from "@/components/auth/bagian-auth";
+import { CatatanKeamanan, KotakCentang, LogoWhatsApp, Pemisah, PesanGalat, TombolGoogle } from "@/components/auth/bagian-auth";
 import { TeksDokumenLegal } from "@/components/auth/dokumen-legal";
 import { cn } from "@/lib/cn";
 import { INPUT_AUTH, LABEL, KETERANGAN, TAUTAN, TOMBOL_GARIS, TOMBOL_UTAMA } from "@/components/auth/gaya";
@@ -140,7 +140,15 @@ export function FormMasuk({ demo }: { demo: boolean }) {
             <form onSubmit={masukOtp} noValidate>
               <Judul
                 judul="Masukkan kode OTP"
-                sub={<>Kode 6 digit sudah dikirim lewat SMS ke nomor {samarkanHp(hp)}.</>}
+                sub={
+                  <>
+                    Kode 6 digit sudah dikirim lewat SMS ke nomor{" "}
+                    <span className="whitespace-nowrap font-semibold text-fg">
+                      {samarkanHp(hp)}
+                    </span>
+                    .
+                  </>
+                }
               />
               <p id="label-otp" className="sr-only">
                 Kode OTP
@@ -177,9 +185,9 @@ export function FormMasuk({ demo }: { demo: boolean }) {
                 <button
                   type="button"
                   onClick={mundur.ulang}
-                  className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 font-semibold text-status-sukses-fg hover:underline"
+                  className="inline-flex min-h-11 cursor-pointer items-center gap-2 font-semibold text-[#15803D] transition-transform duration-[var(--duration-cepat)] hover:underline active:scale-[0.97]"
                 >
-                  <MessageCircle className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+                  <LogoWhatsApp />
                   Kirim lewat WhatsApp
                 </button>
                 <button type="button" onClick={() => pindah("hp", -1)} className={cn(kelasTautan, "min-h-11 text-fg")}>

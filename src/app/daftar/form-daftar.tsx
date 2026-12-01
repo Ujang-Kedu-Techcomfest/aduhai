@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { AlertCircle, Check, CircleCheckBig, Lock, MessageCircle } from "lucide-react";
+import { AlertCircle, Check, CircleCheckBig, Lock } from "lucide-react";
 import { daftar, periksaDataWargaAksi } from "./actions";
 import {
   normalisasiNik,
@@ -17,7 +17,7 @@ import { KartuAuth } from "@/components/auth/kerangka-auth";
 import { GantiLayar } from "@/components/auth/ganti-layar";
 import { InputHp } from "@/components/auth/input-hp";
 import { InputOtp, useHitungMundur } from "@/components/auth/input-otp";
-import { CatatanKeamanan, KotakCentang, Pemisah, PesanGalat, StepperDaftar, TombolGoogle } from "@/components/auth/bagian-auth";
+import { CatatanKeamanan, KotakCentang, LogoWhatsApp, Pemisah, PesanGalat, StepperDaftar, TombolGoogle } from "@/components/auth/bagian-auth";
 import { TeksDokumenLegal } from "@/components/auth/dokumen-legal";
 import { cn } from "@/lib/cn";
 import { INPUT_AUTH, INPUT_GALAT, KETERANGAN, LABEL, TAUTAN, TOMBOL_UTAMA } from "@/components/auth/gaya";
@@ -409,9 +409,9 @@ export function FormDaftar() {
               <button
                 type="button"
                 onClick={mundur.ulang}
-                className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 font-semibold text-status-sukses-fg hover:underline"
+                className="inline-flex min-h-11 cursor-pointer items-center gap-2 font-semibold text-[#15803D] transition-transform duration-[var(--duration-cepat)] hover:underline active:scale-[0.97]"
               >
-                <MessageCircle className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+                <LogoWhatsApp />
                 Kirim lewat WhatsApp
               </button>
               <button type="button" onClick={() => pindah("data", -1)} className={cn(kelasTautan, "min-h-11 text-fg")}>

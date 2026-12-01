@@ -69,11 +69,13 @@ export function InputOtp({
           }}
           onFocus={(e) => e.target.select()}
           className={cn(
-            "h-14 w-full min-w-0 rounded-control border text-center text-[22px] font-bold tabular-nums text-fg focus:outline-none",
+            "h-14 w-full min-w-0 rounded-[10px] border-[1.5px] text-center text-[22px] font-bold tabular-nums text-fg focus:outline-none sm:h-16 sm:text-[24px]",
             "transition-[border-color,box-shadow,background-color] duration-[var(--duration-cepat)]",
-            "focus:bg-card hover:border-fg-muted",
+            "focus:border-brand focus:bg-card hover:border-brand/70",
             FOKUS_NAVY,
-            d ? "border-border-control bg-subtle" : "border-border bg-card",
+            d
+              ? "border-brand bg-selection-bg/45"
+              : "border-border-control bg-card",
             invalid && "border-status-bahaya-fg",
           )}
         />

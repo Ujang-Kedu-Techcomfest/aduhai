@@ -42,6 +42,22 @@ export function TombolGoogle({ label, onClick }: { label: string; onClick: () =>
   );
 }
 
+/** Ikon resmi WhatsApp berwarna hijau (#25D366) untuk tombol kirim OTP via WhatsApp. */
+export function LogoWhatsApp({ className = "h-[18px] w-[18px]" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 32 32" className={cn("shrink-0", className)} aria-hidden="true">
+      <path
+        fill="#25D366"
+        d="M16 3C8.82 3 3 8.82 3 16c0 2.47.69 4.78 1.88 6.75L3.3 28.7l6.12-1.56A12.93 12.93 0 0 0 16 29c7.18 0 13-5.82 13-13S23.18 3 16 3z"
+      />
+      <path
+        fill="#FFFFFF"
+        d="M22.42 19.16c-.35-.18-2.06-1.02-2.38-1.13-.32-.12-.55-.18-.78.18-.23.35-.9 1.13-1.1 1.36-.2.23-.41.26-.76.09-.35-.18-1.48-.55-2.82-1.74-1.04-.93-1.75-2.08-1.95-2.43-.2-.35-.02-.54.15-.71.16-.16.35-.41.52-.61.18-.2.23-.35.35-.58.12-.23.06-.44-.03-.61-.09-.18-.78-1.89-1.07-2.59-.28-.68-.57-.59-.78-.6h-.67c-.23 0-.61.09-.93.44-.32.35-1.22 1.19-1.22 2.9 0 1.71 1.25 3.37 1.42 3.6.18.23 2.46 3.76 5.96 5.27.83.36 1.48.57 1.99.73.84.27 1.6.23 2.2.14.67-.1 2.06-.84 2.35-1.66.29-.81.29-1.51.2-1.66-.09-.15-.32-.23-.67-.41z"
+      />
+    </svg>
+  );
+}
+
 /** Garis pemisah bertulisan, mis. "atau pakai nomor HP". */
 export function Pemisah({ teks }: { teks: string }) {
   return (
@@ -126,7 +142,7 @@ export function CatatanKeamanan() {
   return (
     <p className="flex gap-2.5 rounded-control bg-subtle px-4 py-3 text-[13px] leading-relaxed text-fg-muted-strong">
       <Lock className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={2} aria-hidden="true" />
-      Jangan bagikan kode ini ke siapa pun, termasuk petugas ADUHAI. Kode berlaku 5 menit.
+      Jangan bagikan kode ini ke siapa pun. Kode berlaku 5 menit.
     </p>
   );
 }
