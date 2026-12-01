@@ -55,14 +55,16 @@ export function LencanaOpd({
   );
 }
 
-/** Avatar inisial untuk warga/admin/petugas (lingkaran indigo muda, teks navy). */
+/** Avatar inisial untuk warga/admin/petugas (lingkaran indigo muda atau gradasi navy). */
 export function AvatarInisial({
   nama,
   ukuran = "md",
+  varian = "terang",
   className,
 }: {
   nama: string;
-  ukuran?: "sm" | "md" | "lg";
+  ukuran?: "sm" | "md" | "topbar" | "lg";
+  varian?: "terang" | "brand";
   className?: string;
 }) {
   const bagian = nama.trim().split(/\s+/).filter(Boolean);
@@ -74,15 +76,28 @@ export function AvatarInisial({
   const sizeClasses =
     ukuran === "sm"
       ? "h-7 w-7 text-[11px]"
-      : ukuran === "lg"
-        ? "h-10 w-10 text-[14px]"
-        : "h-8 w-8 text-[12px]";
+      : ukuran === "topbar"
+        ? "h-9 w-9 text-[14px]"
+        : ukuran === "lg"
+          ? "h-10 w-10 text-[14px]"
+          : "h-8 w-8 text-[12px]";
 
   return (
     <span
       aria-hidden="true"
+      style={
+        varian === "brand"
+          ? {
+              backgroundImage:
+                "linear-gradient(135deg, #2F57C2 0%, #0F2C59 71.43%)",
+            }
+          : undefined
+      }
       className={cn(
-        "inline-flex shrink-0 items-center justify-center rounded-full bg-status-info-bg font-semibold text-brand select-none",
+        "inline-flex shrink-0 items-center justify-center rounded-full select-none",
+        varian === "brand"
+          ? "font-bold text-white"
+          : "bg-status-info-bg font-semibold text-brand",
         sizeClasses,
         className,
       )}

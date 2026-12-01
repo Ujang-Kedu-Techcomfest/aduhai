@@ -51,26 +51,26 @@ export function MenuProfil({
         aria-haspopup="menu"
         onClick={() => setTerbuka((v) => !v)}
         className={cn(
-          "flex h-10 cursor-pointer items-center gap-2.5 rounded-control px-2 transition-colors hover:bg-subtle",
+          "flex min-h-11 cursor-pointer items-center gap-[10px] rounded-control px-1.5 py-1 transition-colors hover:bg-subtle md:min-h-10",
           terbuka && "bg-subtle",
         )}
       >
         {singkatanOpd ? (
-          <LencanaOpd singkatan={singkatanOpd} ukuran="sm" />
+          <LencanaOpd singkatan={singkatanOpd} ukuran="md" className="h-9 w-9 text-[11px]" />
         ) : (
-          <AvatarInisial nama={nama} ukuran="sm" />
+          <AvatarInisial nama={nama} ukuran="topbar" varian="brand" />
         )}
         <div className="hidden text-left sm:block">
-          <p className="max-w-[140px] truncate text-[13px] font-semibold leading-tight text-fg">
+          <p className="max-w-[148px] truncate text-[14px] font-semibold leading-tight text-[#334155]">
             {nama}
           </p>
-          <p className="max-w-[140px] truncate text-[11px] leading-tight text-fg-muted">
+          <p className="mt-0.5 max-w-[148px] truncate text-[12px] leading-tight text-fg-muted">
             {subjudul}
           </p>
         </div>
         <ChevronDown
           className={cn(
-            "h-4 w-4 text-fg-muted transition-transform duration-150",
+            "h-4 w-4 shrink-0 text-fg-muted transition-transform duration-150",
             terbuka && "rotate-180",
           )}
           strokeWidth={2}

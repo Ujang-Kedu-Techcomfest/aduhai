@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { requireRole } from "@/server/auth";
-import { listAduan } from "@/server/dal/aduan";
+import { STATUS_NONAKTIF, listAduan } from "@/server/dal/aduan";
 import { listLaporanMasuk } from "@/server/dal/admin-aduan";
 import { listPerpanjangan } from "@/server/dal/perpanjangan";
 import { listVerifikasiBukti } from "@/server/dal/verifikasi-bukti";
@@ -12,8 +12,8 @@ import {
 } from "@/components/admin/dashboard-admin";
 import { Skeleton } from "@/components/ui";
 
-function formatTanggalHariIni(): string {
-  return new Date().toLocaleDateString("id-ID", {
+function formatTanggalHariIni(now: Date): string {
+  return now.toLocaleDateString("id-ID", {
     weekday: "long",
     day: "numeric",
     month: "long",
@@ -22,9 +22,24 @@ function formatTanggalHariIni(): string {
   });
 }
 
+function sapaanWaktuWib(now: Date): string {
+  const jam = Number(
+    new Intl.DateTimeFormat("en-US", {
+      hour: "numeric",
+      hour12: false,
+      timeZone: "Asia/Jakarta",
+    }).format(now),
+  );
+  if (jam >= 4 && jam < 11) return "Selamat pagi";
+  if (jam >= 11 && jam < 15) return "Selamat siang";
+  if (jam >= 15 && jam < 19) return "Selamat sore";
+  return "Selamat malam";
+}
+
 async function IsiDashboard() {
   await connection();
   const sesi = await requireRole("admin");
+  const sekarang = new Date();
 
   const [semuaAduan, duplikat, verifikasiBukti, perpanjangan] = await Promise.all([
     listAduan(sesi, { limit: 200 }).catch(() => []),
@@ -44,22 +59,58 @@ async function IsiDashboard() {
   const selesai = semuaAduan.filter(
     (a) => a.status === "selesai" || a.status === "selesai_terverifikasi",
   );
+  const laporanUlang = semuaAduan.filter((a) => a.status === "dibuka_kembali");
+  const perluTinjauAduan = semuaAduan.filter(
+    (a) => a.status === "perlu_tinjau_bukti",
+  );
+
+  const batasMs = 7 * 24 * 60 * 60 * 1000;
+  const aduanTerlambat = semuaAduan.filter(
+    (a) =>
+      !STATUS_NONAKTIF.includes(a.status) &&
+      sekarang.getTime() - new Date(a.dibuatPada).getTime() > batasMs,
+  );
+  const hariTerlambatTerlama =
+    aduanTerlambat.length > 0
+      ? Math.max(
+          ...aduanTerlambat.map((a) =>
+            Math.max(
+              1,
+              Math.floor(
+                (sekarang.getTime() -
+                  new Date(a.dibuatPada).getTime() -
+                  batasMs) /
+                  (24 * 60 * 60 * 1000),
+              ),
+            ),
+          ),
+        )
+      : null;
 
   const skorTertinggiMasuk =
     menungguVerifikasi.length > 0
       ? Math.max(...menungguVerifikasi.map((a) => a.skorPrioritas))
       : null;
 
+  const buktiPerluDitinjau = Math.max(
+    verifikasiBukti.length,
+    perluTinjauAduan.length,
+  );
+
   const statistik: StatistikDashboardAdmin = {
     totalAduan: semuaAduan.length,
     menungguVerifikasi: menungguVerifikasi.length,
     dikerjakanOpd: dikerjakanOpd.length,
     selesai: selesai.length,
-    buktiPerluDitinjau: verifikasiBukti.length,
+    laporanUlang: laporanUlang.length,
+    buktiPerluDitinjau,
+    lewatBatasWaktu: aduanTerlambat.length,
+    hariTerlambatTerlama,
     laporanGanda: duplikat.length,
     perpanjanganMenunggu: perpanjangan.length,
     skorTertinggiMasuk,
-    tanggalHariIni: formatTanggalHariIni(),
+    sapaan: sapaanWaktuWib(sekarang),
+    tanggalHariIni: formatTanggalHariIni(sekarang),
   };
 
   return (
@@ -69,7 +120,11 @@ async function IsiDashboard() {
         laporanMasuk: statistik.menungguVerifikasi,
         verifikasiBukti: statistik.buktiPerluDitinjau,
       }}
-      jumlahNotifikasi={statistik.perpanjanganMenunggu}
+      jumlahNotifikasi={
+        statistik.menungguVerifikasi +
+        statistik.buktiPerluDitinjau +
+        statistik.perpanjanganMenunggu
+      }
     >
       <DashboardAdmin
         namaAdmin={sesi.nama}
@@ -84,14 +139,14 @@ export default function BerandaAdmin() {
   return (
     <Suspense
       fallback={
-        <div className="space-y-6 p-4 md:p-6 lg:p-8">
+        <div className="space-y-6 p-4 md:p-6 lg:px-8 lg:pt-6 lg:pb-8">
           <Skeleton className="h-36 w-full rounded-large" />
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
             {[0, 1, 2, 3, 4].map((i) => (
               <Skeleton key={i} className="h-28 rounded-card" />
             ))}
           </div>
-          <Skeleton className="h-80 w-full rounded-card" />
+          <Skeleton className="h-96 w-full rounded-card" />
         </div>
       }
     >
