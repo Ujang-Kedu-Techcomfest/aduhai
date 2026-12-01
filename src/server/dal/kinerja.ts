@@ -6,7 +6,7 @@ import { STATUS_TANPA_SISA } from "@/domain/status";
 import { hariIniJakarta } from "@/lib/tanggal";
 import type { SesiPengguna } from "@/server/auth";
 import { AksesDitolakError } from "@/server/dal/aduan";
-import { buktiPertamaSql, persenBulat, rataSatuDesimal, responsSql } from "@/server/dal/statistik";
+import { buktiPertamaSql, lolosPertamaSql, persenBulat, rataSatuDesimal, responsSql } from "@/server/dal/statistik";
 import { selesaiPadaSql } from "@/server/dal/tanggapan";
 
 /*
@@ -179,7 +179,7 @@ async function bacaKinerjaMentah(periode: PeriodeBulan, sekarang: Date): Promise
       from ${responsSql()} x where ${dalam(sql`x.diterima_pada`, r)} group by x.opd_id
     ) rp on rp.opd_id = o.id
     left join (
-      select x.opd_id, (count(*) filter (where x.keputusan = 'lolos'))::int as lolos, count(x.keputusan)::int as diputuskan
+      select x.opd_id, ${lolosPertamaSql(sql`x.keputusan`)}
       from ${buktiPertamaSql()} x where ${dalam(sql`x.diambil_pada`, r)} group by x.opd_id
     ) bp on bp.opd_id = o.id
     left join (
@@ -325,23 +325,55 @@ async function bacaLaporanUlang(r: Rentang, opdId?: string): Promise<ItemLaporan
 const bulanTren = (sekarang: Date) => Array.from({ length: BULAN_TREN }, (_, i) => bulanJakarta(sekarang, i + 1 - BULAN_TREN));
 const bulanSql = (kolom: SQL): SQL => sql`to_char(${kolom} at time zone 'Asia/Jakarta', 'YYYY-MM')`;
 
-export type TitikTrenRespons = { bulan: string; responsHari: number | null };
+export type TrenRespons = {
+  /** 6 bulan Jakarta terakhir (`YYYY-MM`), lama ke baru; setiap larik titik sejajar dengan ini. */
+  bulan: string[];
+  /** Rata-rata hari respons semua OPD (dari jumlah mentah). */
+  total: (number | null)[];
+  /** Satu garis per OPD pada `baris`, urutan sama; bulan tanpa data `null`. */
+  perOpd: { opd: { id: string; singkatan: string }; titik: (number | null)[] }[];
+};
 export type TitikTrenLolos = { bulan: string; lolosPertama: number | null };
 
-async function bacaTrenRespons(sekarang: Date): Promise<TitikTrenRespons[]> {
-  const rows = await db.execute<{ bulan: string; n: number; ms: number }>(sql`
-    select x.bulan, count(*)::int as n, sum(round(x.detik * 1000))::float8 as ms
+/** Jumlah respons per OPD per bulan (satu query); baris dan garis gabungan disusun dari jumlah mentah ini. */
+async function bacaTrenRespons(sekarang: Date): Promise<Array<{ opdId: string; bulan: string; n: number; ms: number }>> {
+  const rows = await db.execute<{ opd_id: string; bulan: string; n: number; ms: number }>(sql`
+    select x.opd_id, x.bulan, count(*)::int as n, sum(round(x.detik * 1000))::float8 as ms
     from (
-      select ${bulanSql(sql`r.diterima_pada`)} as bulan, r.detik from ${responsSql()} r
+      select r.opd_id, ${bulanSql(sql`r.diterima_pada`)} as bulan, r.detik from ${responsSql()} r
       where r.opd_id is not null and ${dalam(sql`r.diterima_pada`, rentangPeriode(BULAN_TREN, sekarang))}
-    ) x group by x.bulan`);
-  const peta = new Map(rows.map((b) => [b.bulan, rataSatuDesimal(Number(b.ms) / b.n / MS_HARI)]));
-  return bulanTren(sekarang).map((bulan) => ({ bulan, responsHari: peta.get(bulan) ?? null }));
+    ) x group by x.opd_id, x.bulan`);
+  return rows.map((b) => ({ opdId: b.opd_id, bulan: b.bulan, n: b.n, ms: Number(b.ms) }));
+}
+
+function susunTrenRespons(
+  mentah: Awaited<ReturnType<typeof bacaTrenRespons>>,
+  daftarOpd: Array<{ id: string; singkatan: string }>,
+  sekarang: Date,
+): TrenRespons {
+  const bulan = bulanTren(sekarang);
+  const jumlah = new Map<string, { n: number; ms: number }>();
+  for (const m of mentah) {
+    for (const kunci of [m.bulan, `${m.opdId}|${m.bulan}`]) {
+      const j = jumlah.get(kunci) ?? { n: 0, ms: 0 };
+      jumlah.set(kunci, { n: j.n + m.n, ms: j.ms + m.ms });
+    }
+  }
+  const titik = (awalan: string) =>
+    bulan.map((b) => {
+      const j = jumlah.get(awalan + b);
+      return j ? rataSatuDesimal(j.ms / j.n / MS_HARI) : null;
+    });
+  return {
+    bulan,
+    total: titik(""),
+    perOpd: daftarOpd.map((o) => ({ opd: { id: o.id, singkatan: o.singkatan }, titik: titik(`${o.id}|`) })),
+  };
 }
 
 async function bacaTrenLolos(opdId: string, sekarang: Date): Promise<TitikTrenLolos[]> {
   const rows = await db.execute<{ bulan: string; lolos: number; diputuskan: number }>(sql`
-    select x.bulan, (count(*) filter (where x.keputusan = 'lolos'))::int as lolos, count(x.keputusan)::int as diputuskan
+    select x.bulan, ${lolosPertamaSql(sql`x.keputusan`)}
     from (
       select ${bulanSql(sql`b.diambil_pada`)} as bulan, b.keputusan from ${buktiPertamaSql()} b
       where b.opd_id = ${opdId} and ${dalam(sql`b.diambil_pada`, rentangPeriode(BULAN_TREN, sekarang))}
@@ -359,8 +391,8 @@ export type KinerjaSemuaOpd = {
   baris: BarisKinerjaOpd[];
   /** Gabungan baris di atas, dihitung dari jumlah mentah. */
   total: Omit<AngkaKinerja, "cukupData"> & { selesai: number };
-  /** Rata-rata respons semua OPD, 6 bulan Jakarta terakhir. */
-  trenRespons: TitikTrenRespons[];
+  /** Hari respons 6 bulan Jakarta terakhir: garis gabungan dan per OPD. */
+  trenRespons: TrenRespons;
   /** Terbaru dulu, maksimal 200. `opd` = OPD aduan asal. */
   laporanUlang: ItemLaporanUlangOpd[];
 };
@@ -373,7 +405,7 @@ export async function getKinerjaSemuaOpd(
   if (sesi.role !== "admin") throw new AksesDitolakError("Hanya admin yang dapat melihat kinerja semua OPD");
   pastikanPeriode(periode);
   const sekarang = deps.sekarang ?? new Date();
-  const [semua, trenRespons, laporanUlang] = await Promise.all([
+  const [semua, tren, laporanUlang] = await Promise.all([
     bacaKinerjaMentah(periode, sekarang),
     bacaTrenRespons(sekarang),
     bacaLaporanUlang(rentangPeriode(periode, sekarang)),
@@ -396,7 +428,13 @@ export async function getKinerjaSemuaOpd(
     lewatBatas: jumlah((m) => m.lewatBatas),
   });
   void _c;
-  return { baris: susunKinerja(mentah), total: { ...total, selesai }, trenRespons, laporanUlang };
+  const baris = susunKinerja(mentah);
+  return {
+    baris,
+    total: { ...total, selesai },
+    trenRespons: susunTrenRespons(tren, baris.map((b) => b.opd), sekarang),
+    laporanUlang,
+  };
 }
 
 // ---------------------------------------------------------------------------------------------------------
@@ -410,7 +448,7 @@ export type KinerjaPetugas = {
   selesai: number;
   /** % lolos dari bukti pertama miliknya yang sudah diputuskan. */
   lolosPertama: number | null;
-  /** Rata-rata mulai dikerjakan (atau diterima) sampai selesai. */
+  /** Rata-rata mulai dikerjakan (atau diterima) sampai bukti lolos terakhir diambil; tidak termasuk menunggu pemeriksaan. */
   pengerjaanJam: number | null;
   pengerjaanHari: number | null;
   kepuasan: number | null;
@@ -432,14 +470,19 @@ export type KinerjaOpd = {
 /**
  * Per petugas OPD (petugas aktif, atau nonaktif yang punya data), aduan OPD itu saja. Selesai, penilaian, dan
  * laporan ulang diatribusikan ke petugas pemilik bukti lolos TERAKHIR aduan itu; lolos pertama ke pemilik bukti pertama.
+ * Pengerjaan: `mulai_dikerjakan_pada`, bila kosong waktu diterima operator, sampai `diambil_pada` bukti lolos terakhir
+ * (menunggu AI/admin bukan waktu kerja petugas). Dua batasan:
+ * - `gantiPetugas` mengosongkan `mulai_dikerjakan_pada`. Bila petugas baru tidak menekan "mulai", hitungan jatuh ke
+ *   waktu diterima, jadi waktu petugas sebelumnya ikut terhitung.
+ * - Petugas yang sudah pindah OPD tidak tampil, sehingga jumlah baris bisa lebih kecil dari angka OPD.
  */
-async function bacaPerPetugas(opdId: string, r: Rentang): Promise<KinerjaPetugas[]> {
+async function bacaPerPetugas(opdId: string, r: Rentang, petugasId?: string): Promise<KinerjaPetugas[]> {
   const rows = await db.execute<{
     id: string; nama: string; selesai: number; n_kerja: number; detik_kerja: number; lolos: number; diputuskan: number;
     berbintang: number; total: number; ulang: number;
   }>(sql`
     with pemilik as (
-      select distinct on (b.aduan_id) b.aduan_id, b.petugas_id
+      select distinct on (b.aduan_id) b.aduan_id, b.petugas_id, b.diambil_pada
       from bukti b join aduan a on a.id = b.aduan_id
       where a.opd_id = ${opdId} and a.status <> 'ditolak' and b.keputusan = 'lolos'
       order by b.aduan_id, b.diambil_pada desc, b.id desc
@@ -447,16 +490,16 @@ async function bacaPerPetugas(opdId: string, r: Rentang): Promise<KinerjaPetugas
       select x.petugas_id, count(*)::int as n, count(x.detik)::int as n_kerja, sum(x.detik)::float8 as detik
       from (
         select pm.petugas_id,
-               extract(epoch from (sp.selesai_pada - m.mulai)) as detik
+               extract(epoch from (pm.diambil_pada - m.mulai)) as detik
         from ${selesaiPeriodeSql(r)} sp
         join pemilik pm on pm.aduan_id = sp.aduan_id
         left join ${responsSql()} rp on rp.aduan_id = sp.aduan_id
         left join lateral (
-          select w.mulai from (select coalesce(sp.mulai_dikerjakan_pada, rp.diterima_pada) as mulai) w where w.mulai <= sp.selesai_pada
+          select w.mulai from (select coalesce(sp.mulai_dikerjakan_pada, rp.diterima_pada) as mulai) w where w.mulai <= pm.diambil_pada
         ) m on true
       ) x group by x.petugas_id
     ), bp as (
-      select x.petugas_id, (count(*) filter (where x.keputusan = 'lolos'))::int as lolos, count(x.keputusan)::int as diputuskan
+      select x.petugas_id, ${lolosPertamaSql(sql`x.keputusan`)}
       from ${buktiPertamaSql()} x where x.opd_id = ${opdId} and ${dalam(sql`x.diambil_pada`, r)} group by x.petugas_id
     ), tg as (
       select pm.petugas_id, count(x.bintang)::int as berbintang, sum(x.bintang)::int as total
@@ -473,7 +516,7 @@ async function bacaPerPetugas(opdId: string, r: Rentang): Promise<KinerjaPetugas
     left join bp on bp.petugas_id = p.id
     left join tg on tg.petugas_id = p.id
     left join ul on ul.petugas_id = p.id
-    where p.opd_id = ${opdId} and p.role = 'petugas'
+    where p.opd_id = ${opdId} and p.role = 'petugas' ${petugasId ? sql`and p.id = ${petugasId}` : sql``}
       and (p.aktif or s.n > 0 or bp.diputuskan > 0 or tg.berbintang > 0 or ul.n > 0)
     order by p.nama, p.id`);
   return rows.map((b) => {
@@ -489,6 +532,19 @@ async function bacaPerPetugas(opdId: string, r: Rentang): Promise<KinerjaPetugas
       laporanUlang: b.ulang,
     };
   });
+}
+
+/**
+ * Bulan berjalan (Jakarta) untuk beranda petugas: rumus yang sama dengan `perPetugas` periode 1, hanya baris miliknya.
+ * Internal DAL (pemanggil menegakkan role); tanpa OPD atau tanpa data: 0 dan `null`.
+ */
+export async function kinerjaPetugasBulanIni(
+  sesi: SesiPengguna,
+  sekarang: Date = new Date(),
+): Promise<{ selesai: number; persenLolosPertama: number | null }> {
+  if (!sesi.opdId) return { selesai: 0, persenLolosPertama: null };
+  const [k] = await bacaPerPetugas(sesi.opdId, rentangPeriode(1, sekarang), sesi.id);
+  return { selesai: k?.selesai ?? 0, persenLolosPertama: k?.lolosPertama ?? null };
 }
 
 /** OPD yang boleh dilihat: admin wajib menyebut `opdId`; operator/petugas hanya OPD sendiri (fail-closed). */

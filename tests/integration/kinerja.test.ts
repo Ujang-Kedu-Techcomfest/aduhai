@@ -134,10 +134,13 @@ beforeAll(async () => {
   await bk(a2.id, P.p1, "lolos", wib("03-06T08:00:00"));
   const a3 = await tuntas(OPD.A, { disposisi: wib("03-04T00:00:00"), terima: wib("03-04T12:00:00"), selesai: wib("03-08T12:00:00") });
   await testDb.update(aduan).set({ mulaiDikerjakanPada: wib("03-07T12:00:00") }).where(eq(aduan.id, a3.id));
-  await bk(a3.id, P.p2, "perlu_tinjau", wib("03-07T13:00:00"));
+  await bk(a3.id, P.p2, "gagal", wib("03-07T13:00:00"));
   await bk(a3.id, P.p2, "lolos", wib("03-08T08:00:00"));
   await bk(a3.id, P.p1, "gagal", wib("03-08T09:00:00")); // bukan lolos: tidak mengubah pemilik (p2)
   // Bukti pertama p1 bulan Februari: hanya masuk tren, bukan periode Maret.
+  // Bukti pertama p1 masih perlu_tinjau (menunggu admin): bukan penyebut di mana pun.
+  const aT = await buat(OPD.A, "perlu_tinjau_bukti");
+  await bk(aT.id, P.p1, "perlu_tinjau", wib("03-09T00:00:00"));
   const a0 = await buat(OPD.A, "dikerjakan");
   await bk(a0.id, P.p1, "gagal", wib("02-15T00:00:00"));
   // a4: bukti pertama belum diputuskan -> bukan penyebut; respons 24 jam.
@@ -290,7 +293,7 @@ describe("papan transparansi", () => {
       opd: { nama: "Uji Kinerja A", singkatan: "UKA" },
       ditangani: 4, // a1..a4; a5 ditolak
       responsHari: 0.9, // (12+36+12+24)/4 = 21 jam = 0,875 hari
-      lolosPertama: 33, // a1 lolos; a2 gagal; a3 perlu_tinjau; a4 belum diputuskan
+      lolosPertama: 33, // a1 lolos; a2, a3 gagal; a4 (null) dan aT (perlu_tinjau) belum diputuskan
       kepuasan: 4.5, // (5+4)/2
       jumlahTanggapan: 3,
       jumlahPenilaian: 2,
@@ -373,10 +376,16 @@ describe("getKinerjaSemuaOpd", () => {
 
   it("tren respons 6 bulan Jakarta, bulan kosong null; daftar laporan ulang", async () => {
     const h = await getKinerjaSemuaOpd(sesi("admin"), 1, { sekarang: NOW });
-    expect(h.trenRespons).toEqual([
-      { bulan: "2030-10", responsHari: null }, { bulan: "2030-11", responsHari: null }, { bulan: "2030-12", responsHari: null },
-      { bulan: "2031-01", responsHari: null }, { bulan: "2031-02", responsHari: 0 }, { bulan: "2031-03", responsHari: 0.2 },
-    ]);
+    expect(h.trenRespons.bulan).toEqual(["2030-10", "2030-11", "2030-12", "2031-01", "2031-02", "2031-03"]);
+    expect(h.trenRespons.total).toEqual([null, null, null, null, 0, 0.2]);
+    // Satu baris per OPD, urutan sama dengan `baris`; titik sejajar dengan `bulan`.
+    expect(h.trenRespons.perOpd.map((t) => t.opd)).toEqual(h.baris.map((b) => ({ id: b.opd.id, singkatan: b.opd.singkatan })));
+    const titik = (n: NamaOpd) => h.trenRespons.perOpd.find((t) => t.opd.id === OPD[n])!.titik;
+    expect(titik("A")).toEqual([null, null, null, null, null, 0.9]);
+    expect(titik("B")).toEqual([null, null, null, null, null, 0.1]); // 2 jam = 0,083 hari
+    expect(titik("G")).toEqual([null, null, null, null, 0, 0]); // Feb 23:59:59.999 dan Mar 00:00 terpisah
+    expect(titik("E")).toEqual([null, null, null, null, null, null]);
+    expect(titik("X")).toEqual([null, null, null, null, null, 0]); // 30 menit = 0,02 hari
     expect(h.laporanUlang.map((u) => [u.opd.singkatan, u.jenis, u.hariSetelahSelesai])).toEqual([
       ["UKA", "otomatis", 8], ["UKA", "belum_beres", 6], ["UKG", "otomatis", 0],
     ]);
@@ -429,10 +438,11 @@ describe("getKinerjaOpd", () => {
 
   it("perPetugas dihitung tangan (admin dan operator)", async () => {
     const harap = [
-      // selesai a1 (12 jam dari mulai), a2 (48 jam dari diterima): 30 jam = 1,25 hari; bukti pertama a1 lolos (a4 belum diputuskan).
-      { petugasId: P.p1, nama: "Petugas p1", selesai: 2, lolosPertama: 100, pengerjaanJam: 30, pengerjaanHari: 1.3, kepuasan: 4.5, laporanUlang: 2 },
-      // selesai a3 24 jam; bukti pertama a2 gagal, a3 perlu_tinjau.
-      { petugasId: P.p2, nama: "Petugas p2", selesai: 1, lolosPertama: 0, pengerjaanJam: 24, pengerjaanHari: 1, kepuasan: null, laporanUlang: 0 },
+      // Sampai bukti lolos terakhir: a1 2 Mar 22:00 -> 3 Mar 08:00 = 10 jam (dari mulai); a2 4 Mar 12:00 -> 6 Mar 08:00 = 44 jam
+      // (dari diterima). Rata 27 jam = 1,125 hari. Bukti pertama a1 lolos; a4 (null) dan aT (perlu_tinjau) belum diputuskan.
+      { petugasId: P.p1, nama: "Petugas p1", selesai: 2, lolosPertama: 100, pengerjaanJam: 27, pengerjaanHari: 1.1, kepuasan: 4.5, laporanUlang: 2 },
+      // a3 7 Mar 12:00 -> 8 Mar 08:00 = 20 jam = 0,83 hari; bukti pertama a2 dan a3 gagal.
+      { petugasId: P.p2, nama: "Petugas p2", selesai: 1, lolosPertama: 0, pengerjaanJam: 20, pengerjaanHari: 0.8, kepuasan: null, laporanUlang: 0 },
       { petugasId: P.p3, nama: "Petugas p3", selesai: 0, lolosPertama: null, pengerjaanJam: null, pengerjaanHari: null, kepuasan: null, laporanUlang: 0 },
     ];
     for (const s of [sesi("operator", OPD.A), sesi("admin")])
@@ -455,6 +465,25 @@ describe("getKinerjaOpd", () => {
       expect(h.trenLolos.every((t) => t.lolosPertama === null)).toBe(true);
     }
   });
+});
+
+it("disposisi pindah OPD: A mengembalikan, B menerima -> hanya B mendapat respons dan ditangani", async () => {
+  const [kota] = await testDb.select().from(kabupatenKota).where(eq(kabupatenKota.nama, KOTA));
+  const [ka, kb] = await testDb
+    .insert(opd)
+    .values(["PA", "PB"].map((n) => ({ kabupatenKotaId: kota.id, nama: `Uji Pindah ${n}`, singkatan: `UP${n}` })))
+    .returning();
+  const a = await buat(kb.id, "dikerjakan");
+  await rw(a.id, "menunggu_verifikasi", "didisposisikan", wib("03-02T08:00:00")); // ke PA
+  await rw(a.id, "didisposisikan", "menunggu_verifikasi", wib("03-03T08:00:00")); // dikembalikan
+  await rw(a.id, "menunggu_verifikasi", "didisposisikan", wib("03-05T08:00:00")); // ke PB
+  await rw(a.id, "didisposisikan", "dikerjakan", wib("03-05T20:00:00")); // 12 jam = 0,5 hari (bukan 3,5 hari dari disposisi PA)
+  const { baris, trenRespons } = await getKinerjaSemuaOpd(sesi("admin"), 1, { sekarang: NOW });
+  expect(baris.find((b) => b.opd.id === kb.id)).toMatchObject({ ditangani: 1, responsHari: 0.5 });
+  expect(baris.find((b) => b.opd.id === ka.id)).toMatchObject({ ditangani: 0, responsHari: null });
+  const titik = (id: string) => trenRespons.perOpd.find((t) => t.opd.id === id)!.titik;
+  expect(titik(kb.id)).toEqual([null, null, null, null, null, 0.5]);
+  expect(titik(ka.id).every((x) => x === null)).toBe(true);
 });
 
 it("fixture tidak melebihi kode yang dibersihkan", async () => {

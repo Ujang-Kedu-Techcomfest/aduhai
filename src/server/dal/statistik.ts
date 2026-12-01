@@ -73,9 +73,8 @@ export function responsSql(): SQL {
 /**
  * BUKTI PERTAMA: satu baris per aduan (bukan `ditolak`) yang punya bukti, yaitu bukti dengan
  * `(diambil_pada, id)` terkecil. Kolom: `aduan_id`, `opd_id` (OPD aduan saat ini), `petugas_id`, `diambil_pada`,
- * `keputusan` (`lolos|perlu_tinjau|gagal`, `null` = belum diputuskan AI). Lolos pertama = `keputusan = 'lolos'`;
- * penyebut = baris dengan `keputusan is not null`. Bukti yang disahkan admin sudah berkeputusan `lolos`
- * (`putuskanVerifikasiBukti` menulis `bukti.keputusan`), jadi otomatis dihitung lolos.
+ * `keputusan` (`lolos|perlu_tinjau|gagal`, `null` = menunggu AI). Persen lolos pertama dihitung lewat
+ * `lolosPertamaSql` (satu-satunya rumus pembilang dan penyebut).
  */
 export function buktiPertamaSql(): SQL {
   return sql`(
@@ -84,6 +83,17 @@ export function buktiPertamaSql(): SQL {
     where a.status <> 'ditolak'
     order by b.aduan_id, b.diambil_pada asc, b.id asc
   )`;
+}
+
+/**
+ * LOLOS PERTAMA, rumus tunggal: dua agregat `lolos` dan `diputuskan` atas kolom `keputusan` dari `buktiPertamaSql`.
+ * Diputuskan = `lolos` atau `gagal`. `perlu_tinjau` (menunggu admin) dan `null` (menunggu AI) BELUM diputuskan, jadi
+ * bukan pembilang maupun penyebut. Keputusan admin menulis `bukti.keputusan` (`sahkan` = `lolos`, `foto_ulang` =
+ * `gagal`), jadi bukti ragu ikut dihitung begitu admin memutuskan. Pakai `persenBulat(lolos, diputuskan)`.
+ */
+export function lolosPertamaSql(keputusan: SQL): SQL {
+  return sql`(count(*) filter (where ${keputusan} = 'lolos'))::int as lolos,
+    (count(*) filter (where ${keputusan} in ('lolos', 'gagal')))::int as diputuskan`;
 }
 
 /**
@@ -101,13 +111,14 @@ export function klasterRawanSql(): SQL {
            ST_Y(ST_Transform(ST_Centroid(ST_Collect(k.g)), 4326)) as lat,
            ST_X(ST_Transform(ST_Centroid(ST_Collect(k.g)), 4326)) as lng,
            count(*)::int as jumlah_aduan,
-           count(k.aduan_asal_id)::int as jumlah_ulang,
+           count(k.asal_id)::int as jumlah_ulang,
            max(k.dibuat_pada) as aduan_terakhir_pada
     from (
-      select a.kategori_id, a.kecamatan_id, a.aduan_asal_id, a.dibuat_pada, ST_Transform(a.lokasi, 32749) as g,
+      select a.kategori_id, a.kecamatan_id, asal.id as asal_id, a.dibuat_pada, ST_Transform(a.lokasi, 32749) as g,
              ST_ClusterDBSCAN(ST_Transform(a.lokasi, 32749), eps => ${sql.raw(String(KLASTER_EPS_M))}, minpoints => ${sql.raw(String(KLASTER_MIN_ADUAN))})
                over (partition by a.kategori_id) as cid
       from aduan a
+      left join aduan asal on asal.id = a.aduan_asal_id and asal.status <> 'ditolak' -- asal ditolak: bukan laporan ulang
       where a.status <> 'ditolak' and a.dibuat_pada >= now() - interval '12 months'
     ) k
     join kategori kat on kat.id = k.kategori_id

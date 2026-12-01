@@ -100,7 +100,8 @@ export async function putuskanPerpanjanganAksi(input: {
     putuskanPerpanjangan(sesi, p.data.perpanjanganId, { setujui: p.data.setujui, catatan: p.data.catatan }),
   );
   if (!h.ok) return h;
-  // Target selesai belum tampil di data publik: tidak perlu revalidateTag("aduan-publik").
+  // Persetujuan menggeser target selesai, jadi `lewatBatas` di papan transparansi ikut berubah.
+  if (h.data.ok) revalidateTag("aduan-publik", "max");
   return h.data;
 }
 
@@ -113,8 +114,8 @@ export async function putuskanVerifikasiBuktiAksi(input: {
   return jalankan(skemaPutuskanVerifikasiBukti, input, (s, v) => putuskanVerifikasiBukti(s, v));
 }
 
-// Nama/singkatan OPD tampil di detail publik: hanya ubahOpdAksi yang me-revalidate "aduan-publik".
-// tambahOpd (belum punya aduan) dan aturAktifOpdAksi (status aktif tidak tampil publik) tidak perlu.
+// Nama/singkatan OPD tampil di detail publik, dan papan transparansi memuat semua OPD aktif (termasuk yang baru).
+// Jadi tambahOpd, ubahOpdAksi, dan aturAktifOpdAksi me-revalidate "aduan-publik"; tambahOperator tidak tampil publik.
 export async function tambahOpd(input: {
   nama: string;
   singkatan: string;
@@ -126,6 +127,7 @@ export async function tambahOpd(input: {
   if (!p.success) return { ok: false, pesan: p.error.issues[0].message };
   const h = await jalankanAksi(() => buatOpd(sesi, p.data));
   if (!h.ok) return h;
+  if (h.data.ok) revalidateTag("aduan-publik", "max");
   return h.data;
 }
 
@@ -151,6 +153,7 @@ export async function aturAktifOpdAksi(input: { opdId: string; aktif: boolean })
   if (!p.success) return { ok: false, pesan: p.error.issues[0].message };
   const h = await jalankanAksi(() => aturAktifOpd(sesi, p.data.opdId, p.data.aktif));
   if (!h.ok) return h;
+  if (h.data.ok) revalidateTag("aduan-publik", "max");
   return h.data;
 }
 

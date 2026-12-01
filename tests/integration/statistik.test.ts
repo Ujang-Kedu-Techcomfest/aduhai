@@ -225,7 +225,9 @@ describe("listTitikRawanTanpaCache", () => {
   it("rantai 3 aduan (45 m + 45 m) menjadi satu klaster; ditolak, lama, kategori lain, dan hanya 2 titik tidak", async () => {
     const L = -7.77, G = 110.95;
     const asal = await buat("selesai", { lat: -7.6, lng: 110.8 });
-    const a = await buat("didisposisikan", { lat: L, lng: G, kecamatanId: null });
+    const asalDitolak = await buat("ditolak", { lat: -7.6, lng: 110.8 });
+    // a adalah anak dari asal ditolak: tetap anggota klaster, tetapi bukan laporan ulang.
+    const a = await buat("didisposisikan", { lat: L, lng: G, kecamatanId: null, asalId: asalDitolak.id });
     const b = await buat("didisposisikan", { lat: L + 45 * M, lng: G, asalId: asal.id });
     const c = await buat("dikerjakan", { lat: L + 90 * M, lng: G });
     await buat("ditolak", { lat: L + 20 * M, lng: G });

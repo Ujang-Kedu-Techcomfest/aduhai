@@ -7,6 +7,7 @@ import { hariIniJakarta, selisihHari } from "@/lib/tanggal";
 import type { SesiPengguna } from "@/server/auth";
 import { AksesDitolakError, type AduanRingkas, cakupan } from "@/server/dal/aduan";
 import { type DetailAduan, getDetailAduan } from "@/server/dal/admin-aduan";
+import { kinerjaPetugasBulanIni } from "@/server/dal/kinerja";
 import { urlFoto } from "@/server/foto";
 
 export type TabTugas = "aktif" | "menunggu_cek" | "selesai";
@@ -160,34 +161,12 @@ export async function listPerluTindakLanjut(sesi: SesiPengguna): Promise<TugasPe
   }));
 }
 
-async function kinerjaBulanIni(petugasId: string): Promise<RingkasanBerandaPetugas["kinerjaBulanIni"]> {
-  const [r] = await db.execute<{ selesai: string; lolos: string }>(sql`
-    select count(*)::text as selesai,
-           count(*) filter (where (
-             select b.keputusan from bukti b
-             where b.aduan_id = a.id order by b.diambil_pada asc limit 1
-           ) = 'lolos')::text as lolos
-    from aduan a
-    where a.petugas_id = ${petugasId}
-      and exists (
-        select 1 from riwayat_status r
-        where r.aduan_id = a.id and r.ke = 'selesai'
-          and (r.dibuat_pada at time zone 'Asia/Jakarta') >= date_trunc('month', now() at time zone 'Asia/Jakarta')
-          and (r.dibuat_pada at time zone 'Asia/Jakarta') < date_trunc('month', now() at time zone 'Asia/Jakarta') + interval '1 month'
-      )`);
-  const selesai = Number(r.selesai);
-  return {
-    selesai,
-    persenLolosPertama: selesai === 0 ? null : Math.round((Number(r.lolos) / selesai) * 100),
-  };
-}
-
 export async function ringkasanBerandaPetugas(sesi: SesiPengguna): Promise<RingkasanBerandaPetugas> {
   pastikanPetugas(sesi);
   const [aktif, menunggu, kinerja] = await Promise.all([
     listTugasPetugas(sesi, { tab: "aktif" }),
     listTugasPetugas(sesi, { tab: "menunggu_cek" }),
-    kinerjaBulanIni(sesi.id),
+    kinerjaPetugasBulanIni(sesi),
   ]);
   const dekat = aktif.filter((t) => t.sisaHari !== null && t.sisaHari >= 0 && t.sisaHari <= 1);
   const foto = aktif.filter((t) => t.status === "foto_ulang");

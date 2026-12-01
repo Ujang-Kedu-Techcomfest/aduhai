@@ -100,7 +100,7 @@ export async function ajukanPerpanjanganAksi(input: {
   );
   if (!h.ok) return h;
   if (!h.data.ok) return h.data;
-  // Target selesai belum tampil di data publik: tidak perlu revalidateTag("aduan-publik").
+  // Pengajuan belum mengubah target selesai; data publik baru berubah (dan di-revalidate) saat admin menyetujui.
   return { ok: true };
 }
 

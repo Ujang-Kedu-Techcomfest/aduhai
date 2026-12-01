@@ -266,7 +266,7 @@ export const bukti = pgTable(
     diambilPada: waktu("diambil_pada"),
     catatan: text("catatan"),
     hasilCek: jsonb("hasil_cek"),
-    // null = menunggu AI; lolos|perlu_tinjau|gagal = sudah diputuskan.
+    // null = menunggu AI; perlu_tinjau = menunggu keputusan admin; lolos|gagal = sudah diputuskan.
     keputusan: keputusanBukti("keputusan"),
   },
   (t) => [
