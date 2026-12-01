@@ -24,7 +24,7 @@ export default function HalamanLogAktivitas(props: { searchParams: Promise<Param
   return (
     <Suspense
       fallback={
-        <div className="space-y-6 p-4 md:p-6 lg:px-8 lg:pt-6 lg:pb-8">
+        <div className="flex flex-col gap-6">
           <Skeleton className="h-16 w-96" />
           <Skeleton className="h-10 w-full" />
           <Skeleton className="h-[520px] rounded-card" />

@@ -27,7 +27,7 @@ export default function HalamanKinerjaOpd() {
   return (
     <Suspense
       fallback={
-        <div className="space-y-6 p-4 md:p-6 lg:px-8 lg:pt-6 lg:pb-8">
+        <div className="flex flex-col gap-6">
           <Skeleton className="h-16 w-96" />
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
             {[0, 1, 2, 3].map((i) => (
