@@ -12,7 +12,7 @@ import { KartuAuth } from "@/components/auth/kerangka-auth";
 import { GantiLayar } from "@/components/auth/ganti-layar";
 import { InputHp } from "@/components/auth/input-hp";
 import { InputOtp, useHitungMundur } from "@/components/auth/input-otp";
-import { CatatanKeamanan, Pemisah, PesanGalat, TombolGoogle } from "@/components/auth/bagian-auth";
+import { CatatanKeamanan, KotakCentang, Pemisah, PesanGalat, TombolGoogle } from "@/components/auth/bagian-auth";
 import { cn } from "@/lib/cn";
 import { INPUT_AUTH, LABEL, KETERANGAN, TAUTAN, TOMBOL_GARIS, TOMBOL_UTAMA } from "@/components/auth/gaya";
 
@@ -154,15 +154,12 @@ export function FormMasuk({ demo }: { demo: boolean }) {
                   </button>
                 )}
               </p>
-              <label className="mt-4 flex cursor-pointer items-start gap-2.5">
-                <input type="checkbox" className="mt-0.5 h-[18px] w-[18px] cursor-pointer accent-brand" />
-                <span>
-                  <span className="block text-[14px] text-fg">Ingat perangkat ini selama 30 hari</span>
-                  <span className="block text-[12.5px] text-fg-muted">
-                    Jangan centang di HP atau komputer milik orang lain.
-                  </span>
-                </span>
-              </label>
+              <div className="mt-5">
+                <KotakCentang>
+                  Ingat perangkat ini selama 30 hari
+                  <span className="block text-[12.5px] text-fg-muted">Jangan centang di HP atau komputer milik orang lain.</span>
+                </KotakCentang>
+              </div>
               {pesan && (
                 <div className="mt-4">
                   <PesanGalat pesan={pesan} />

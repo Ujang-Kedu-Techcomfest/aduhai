@@ -17,7 +17,7 @@ import { KartuAuth } from "@/components/auth/kerangka-auth";
 import { GantiLayar } from "@/components/auth/ganti-layar";
 import { InputHp } from "@/components/auth/input-hp";
 import { InputOtp, useHitungMundur } from "@/components/auth/input-otp";
-import { CatatanKeamanan, Pemisah, PesanGalat, StepperDaftar, TombolGoogle } from "@/components/auth/bagian-auth";
+import { CatatanKeamanan, KotakCentang, Pemisah, PesanGalat, StepperDaftar, TombolGoogle } from "@/components/auth/bagian-auth";
 import { cn } from "@/lib/cn";
 import { INPUT_AUTH, INPUT_GALAT, KETERANGAN, LABEL, TAUTAN, TOMBOL_UTAMA } from "@/components/auth/gaya";
 
@@ -187,7 +187,7 @@ export function FormDaftar() {
               )}
             </div>
 
-            <div className="mt-5 space-y-4">
+            <div className="mt-6 space-y-5">
               <Field id="daftar-nama" label="Nama lengkap" ket="Sesuai KTP." galat={galatDari("nama")}>
                 <input
                   id="daftar-nama"
@@ -272,7 +272,7 @@ export function FormDaftar() {
 
               <Field id="daftar-kota" label="Kota/Kabupaten" ket="Pilih sesuai alamat KTP atau domisili saat ini." galat={galatDari("kota")}>
                 <Select
-                  className="[&>button]:h-12 [&>button]:text-[16px]"
+                  className="[&>button]:h-12 [&>button]:text-[16px] md:[&>button]:text-[14px]"
                   id="daftar-kota"
                   value={data.kota}
                   onValueChange={(v) => ubah("kota", v)}
@@ -282,11 +282,12 @@ export function FormDaftar() {
                 />
               </Field>
 
-              <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid gap-5 sm:grid-cols-2 sm:gap-4">
                 <Field id="daftar-kecamatan" label="Kecamatan" galat={galatDari("kecamatan")}>
                   <Select
-                  className="[&>button]:h-12 [&>button]:text-[16px]"
+                    className="[&>button]:h-12 [&>button]:text-[16px] md:[&>button]:text-[14px]"
                     id="daftar-kecamatan"
+                    cari
                     value={data.kecamatan}
                     onValueChange={(v) => ubah("kecamatan", v)}
                     placeholder="Pilih kecamatan"
@@ -297,8 +298,9 @@ export function FormDaftar() {
                 <Field id="daftar-kelurahan" label="Kelurahan" galat={galatDari("kelurahan")}>
                   {kelurahanPilihan ? (
                     <Select
-                  className="[&>button]:h-12 [&>button]:text-[16px]"
+                    className="[&>button]:h-12 [&>button]:text-[16px] md:[&>button]:text-[14px]"
                       id="daftar-kelurahan"
+                      cari
                       value={data.kelurahan}
                       onValueChange={(v) => ubah("kelurahan", v)}
                       placeholder="Pilih kelurahan"
@@ -319,21 +321,17 @@ export function FormDaftar() {
                 </Field>
               </div>
 
-              <div className={cn(galatDari("setuju") && "animate-shake")}>
-                <label className="flex cursor-pointer items-start gap-2.5">
-                  <input
-                    id="daftar-setuju"
-                    type="checkbox"
-                    checked={data.setuju}
-                    onChange={(e) => ubah("setuju", e.target.checked)}
-                    className="mt-0.5 h-[18px] w-[18px] shrink-0 cursor-pointer accent-brand"
-                  />
-                  <span className="text-[14px] leading-relaxed text-fg">
-                    Saya setuju dengan Ketentuan Layanan dan Kebijakan Privasi, dan menyatakan data di atas benar.
-                  </span>
-                </label>
+              <div className={cn("pt-1", galatDari("setuju") && "animate-shake")}>
+                <KotakCentang
+                  id="daftar-setuju"
+                  checked={data.setuju}
+                  onChange={(v) => ubah("setuju", v)}
+                  invalid={!!galatDari("setuju")}
+                >
+                  Saya setuju dengan Ketentuan Layanan dan Kebijakan Privasi, dan menyatakan data di atas benar.
+                </KotakCentang>
                 {galatDari("setuju") && (
-                  <p className="mt-1.5 text-[13px] font-medium text-status-bahaya-fg">{galatDari("setuju")}</p>
+                  <p className="mt-1.5 pl-[30px] text-[12.5px] font-medium text-status-bahaya-fg">{galatDari("setuju")}</p>
                 )}
               </div>
             </div>
@@ -343,10 +341,10 @@ export function FormDaftar() {
                 <PesanGalat pesan={galatUmum} />
               </div>
             )}
-            <Button type="submit" className={cn(TOMBOL_UTAMA, "mt-5")} loading={proses}>
+            <Button type="submit" className={cn(TOMBOL_UTAMA, "mt-7")} loading={proses}>
               Daftar &amp; kirim kode OTP
             </Button>
-            <p className="mt-4 text-center text-[14px] text-fg-muted-strong">
+            <p className="mt-5 text-center text-[14px] text-fg-muted-strong">
               Sudah punya akun?{" "}
               <Link href="/masuk" className={kelasTautan}>
                 Masuk
@@ -378,13 +376,12 @@ export function FormDaftar() {
                 </button>
               )}
             </p>
-            <label className="mt-4 flex cursor-pointer items-start gap-2.5">
-              <input type="checkbox" className="mt-0.5 h-[18px] w-[18px] cursor-pointer accent-brand" />
-              <span>
-                <span className="block text-[14px] text-fg">Ingat perangkat ini selama 30 hari</span>
+            <div className="mt-5">
+              <KotakCentang>
+                Ingat perangkat ini selama 30 hari
                 <span className="block text-[12.5px] text-fg-muted">Jangan centang di HP atau komputer milik orang lain.</span>
-              </span>
-            </label>
+              </KotakCentang>
+            </div>
             {galatUmum && (
               <div className="mt-4">
                 <PesanGalat pesan={galatUmum} />

@@ -1,16 +1,16 @@
 /**
  * Gaya bersama halaman Masuk & Daftar, supaya input, tombol, dan tautan konsisten.
- * Fokus = garis navy tegas 2px (border + garis dalam, teks tidak bergeser) + halo navy 3px yang tipis.
+ * Fokus = garis navy 1,5px saja (border 1px + garis dalam 0,5px, teks tidak bergeser), tanpa bayangan luar.
  */
 export const FOKUS_NAVY =
-  "focus:border-brand focus:outline-none focus:shadow-[inset_0_0_0_1px_var(--color-brand),0_0_0_3px_rgb(15_44_89/0.08)]";
+  "focus:border-brand focus:outline-none focus:shadow-[inset_0_0_0_0.5px_var(--color-brand)]";
 
 export const FOKUS_DALAM_NAVY =
-  "focus-within:border-brand focus-within:shadow-[inset_0_0_0_1px_var(--color-brand),0_0_0_3px_rgb(15_44_89/0.08)]";
+  "focus-within:border-brand focus-within:shadow-[inset_0_0_0_0.5px_var(--color-brand)]";
 
-/** Input teks 48px; 16px di HP (cegah zoom iOS), 15px di layar besar. */
+/** Input teks 48px; 16px di HP (cegah zoom iOS), 14px di layar besar. */
 export const INPUT_AUTH =
-  "h-12 w-full rounded-control border border-border-control bg-card px-3.5 text-[16px] text-fg placeholder:text-fg-muted transition-[border-color,box-shadow] duration-[var(--duration-cepat)] hover:border-fg-muted md:text-[15px] disabled:cursor-not-allowed disabled:bg-subtle disabled:text-fg-muted-strong " +
+  "h-12 w-full rounded-control border border-border-control bg-card px-3.5 text-[16px] text-fg placeholder:text-fg-muted transition-[border-color,box-shadow] duration-[var(--duration-cepat)] hover:border-fg-muted md:text-[14px] disabled:cursor-not-allowed disabled:bg-subtle disabled:text-fg-muted-strong " +
   FOKUS_NAVY;
 
 export const INPUT_GALAT = "border-status-bahaya-fg hover:border-status-bahaya-fg";
@@ -26,5 +26,5 @@ export const TOMBOL_GARIS =
 export const TAUTAN =
   "cursor-pointer font-semibold text-brand underline decoration-transparent underline-offset-4 transition-[text-decoration-color] duration-[var(--duration-cepat)] hover:decoration-brand";
 
-export const LABEL = "mb-1.5 block text-[14px] font-semibold text-fg";
-export const KETERANGAN = "mt-1.5 text-[13px] text-fg-muted";
+export const LABEL = "mb-2 block text-[13.5px] font-semibold text-fg";
+export const KETERANGAN = "mt-1.5 text-[12.5px] leading-snug text-fg-muted";

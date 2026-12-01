@@ -33,7 +33,7 @@ export function InputHp({
         invalid ? "border-status-bahaya-fg" : "border-border-control hover:border-fg-muted",
       )}
     >
-      <span className="border-r border-border px-3.5 text-[15px] font-medium text-fg-muted-strong">+62</span>
+      <span className="border-r border-border px-3.5 text-[16px] font-medium text-fg-muted-strong md:text-[14px]">+62</span>
       <input
         id={id}
         type="tel"
@@ -45,7 +45,7 @@ export function InputHp({
         onChange={(e) => onChange(formatHp(e.target.value))}
         aria-invalid={invalid || undefined}
         aria-describedby={describedBy}
-        className="h-full min-w-0 flex-1 bg-transparent px-3.5 text-[16px] text-fg placeholder:text-fg-muted focus:outline-none md:text-[15px]"
+        className="h-full min-w-0 flex-1 bg-transparent px-3.5 text-[16px] text-fg placeholder:text-fg-muted focus:outline-none md:text-[14px]"
       />
     </div>
   );

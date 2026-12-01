@@ -1,3 +1,4 @@
+import type * as React from "react";
 import { Check, Lock } from "lucide-react";
 import { cn } from "@/lib/cn";
 
@@ -104,5 +105,48 @@ export function PesanGalat({ pesan }: { pesan: string }) {
     >
       {pesan}
     </p>
+  );
+}
+
+/**
+ * Kotak centang ADUHAI: kotak 18px bersudut lembut, terisi navy dengan centang putih saat dipilih.
+ * Memakai <input type="checkbox"> asli (tersembunyi visual) agar keyboard & pembaca layar tetap jalan.
+ */
+export function KotakCentang({
+  id,
+  checked,
+  onChange,
+  invalid,
+  children,
+}: {
+  id?: string;
+  checked?: boolean;
+  onChange?: (v: boolean) => void;
+  invalid?: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <label className="group flex cursor-pointer items-start gap-3">
+      <input
+        id={id}
+        type="checkbox"
+        checked={checked}
+        onChange={onChange ? (e) => onChange(e.target.checked) : undefined}
+        className="peer sr-only"
+      />
+      <span
+        aria-hidden="true"
+        className={cn(
+          "mt-px flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-[5px] border bg-card text-transparent",
+          "transition-[background-color,border-color,box-shadow,color] duration-[var(--duration-cepat)]",
+          "group-hover:border-brand peer-checked:border-brand peer-checked:bg-brand peer-checked:text-white",
+          "peer-focus-visible:shadow-[0_0_0_3px_rgb(15_44_89/0.15)]",
+          invalid ? "border-status-bahaya-fg" : "border-border-control",
+        )}
+      >
+        <Check className="h-3 w-3" strokeWidth={3.5} />
+      </span>
+      <span className="text-[13.5px] leading-relaxed text-fg">{children}</span>
+    </label>
   );
 }

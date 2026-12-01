@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { Check, ChevronDown } from "lucide-react";
+import { Check, ChevronDown, Search } from "lucide-react";
 import { cn } from "@/lib/cn";
 
 export type OpsiSelect = {
@@ -26,6 +26,8 @@ export interface SelectProps {
   className?: string;
   children?: React.ReactNode;
   "aria-describedby"?: string;
+  /** Tampilkan kolom cari di atas daftar (untuk daftar panjang, mis. kecamatan). */
+  cari?: boolean;
 }
 
 function ekstrakOpsiDariChildren(children: React.ReactNode): OpsiSelect[] {
@@ -68,6 +70,7 @@ export function Select({
   className,
   children,
   "aria-describedby": ariaDescribedBy,
+  cari = false,
 }: SelectProps) {
   const daftarOpsi = React.useMemo(
     () => options ?? ekstrakOpsiDariChildren(children),
@@ -80,6 +83,7 @@ export function Select({
 
   const [terbuka, setTerbuka] = React.useState(false);
   const [indeksFokus, setIndeksFokus] = React.useState<number>(-1);
+  const [kueri, setKueri] = React.useState("");
 
   const wadahRef = React.useRef<HTMLDivElement>(null);
   const tombolRef = React.useRef<HTMLButtonElement>(null);
@@ -89,13 +93,22 @@ export function Select({
   const opsiTerpilih = daftarOpsi.find((o) => o.value === nilaiAktif);
   const placeholderEfektif =
     daftarOpsi.find((o) => o.value === "" && o.disabled)?.label ?? placeholder;
-  const opsiTampil = daftarOpsi.filter((o) => !(o.value === "" && o.disabled));
+  const opsiSemua = daftarOpsi.filter((o) => !(o.value === "" && o.disabled));
+  const kueriBersih = kueri.trim().toLowerCase();
+  const opsiTampil = kueriBersih
+    ? opsiSemua.filter((o) => o.label.toLowerCase().includes(kueriBersih))
+    : opsiSemua;
+
+  function tutup() {
+    setTerbuka(false);
+    setKueri("");
+  }
 
   React.useEffect(() => {
     if (!terbuka) return;
     function handleKlikLuar(e: MouseEvent) {
       if (wadahRef.current && !wadahRef.current.contains(e.target as Node)) {
-        setTerbuka(false);
+        tutup();
       }
     }
     document.addEventListener("mousedown", handleKlikLuar);
@@ -109,17 +122,20 @@ export function Select({
     }
     onValueChange?.(opsi.value);
     onChange?.({ target: { value: opsi.value, name } });
-    setTerbuka(false);
+    tutup();
+    if (cari) tombolRef.current?.focus();
   }
 
-  function handleKeyDown(e: React.KeyboardEvent<HTMLButtonElement>) {
+  function handleKeyDown(e: React.KeyboardEvent<HTMLElement>) {
     if (disabled) return;
+    const dariKolomCari = e.currentTarget instanceof HTMLInputElement;
     if (e.key === "Tab") {
-      setTerbuka(false);
+      tutup();
       return;
     }
     if (e.key === "Escape") {
-      setTerbuka(false);
+      tutup();
+      if (dariKolomCari) tombolRef.current?.focus();
       return;
     }
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
@@ -139,7 +155,7 @@ export function Select({
       });
       return;
     }
-    if (e.key === "Enter" || e.key === " ") {
+    if (e.key === "Enter" || (e.key === " " && !dariKolomCari)) {
       if (terbuka && indeksFokus >= 0 && opsiTampil[indeksFokus]) {
         e.preventDefault();
         pilih(opsiTampil[indeksFokus]);
@@ -178,11 +194,12 @@ export function Select({
         }
         disabled={disabled}
         onBlur={(e) => {
-          if (!wadahRef.current?.contains(e.relatedTarget as Node)) setTerbuka(false);
+          if (!wadahRef.current?.contains(e.relatedTarget as Node)) tutup();
         }}
         onClick={() => {
           if (disabled) return;
-          setTerbuka((v) => !v);
+          if (terbuka) return tutup();
+          setTerbuka(true);
           const idx = opsiTampil.findIndex((o) => o.value === nilaiAktif);
           setIndeksFokus(idx >= 0 ? idx : 0);
         }}
@@ -221,15 +238,43 @@ export function Select({
 
       <AnimatePresence>
         {terbuka && (
-          <motion.ul
-            id={listboxId}
-            role="listbox"
+          <motion.div
             initial={kurangiGerak ? { opacity: 1 } : { opacity: 0, scale: 0.96, y: -4 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={kurangiGerak ? { opacity: 0 } : { opacity: 0, scale: 0.96, y: -4 }}
             transition={{ duration: kurangiGerak ? 0 : 0.16, ease: [0.22, 1, 0.36, 1] }}
-            className="absolute z-50 mt-1.5 max-h-60 w-full origin-top overflow-auto rounded-control border border-border bg-card p-1 shadow-card"
+            className="absolute z-50 mt-1.5 w-full origin-top overflow-hidden rounded-control border border-border bg-card shadow-card"
           >
+            {cari && (
+              <div className="border-b border-border p-1.5">
+                <div className="flex items-center gap-2 rounded-[6px] bg-subtle px-2.5">
+                  <Search className="h-4 w-4 shrink-0 text-fg-muted" strokeWidth={2} aria-hidden="true" />
+                  <input
+                    autoFocus
+                    value={kueri}
+                    onChange={(e) => {
+                      setKueri(e.target.value);
+                      setIndeksFokus(0);
+                    }}
+                    onKeyDown={handleKeyDown}
+                    onBlur={(e) => {
+                      if (!wadahRef.current?.contains(e.relatedTarget as Node)) tutup();
+                    }}
+                    placeholder="Cari…"
+                    aria-label="Cari pilihan"
+                    aria-controls={listboxId}
+                    aria-activedescendant={indeksFokus >= 0 ? `${listboxId}-${indeksFokus}` : undefined}
+                    className="h-9 min-w-0 flex-1 bg-transparent text-[16px] text-fg placeholder:text-fg-muted focus:outline-none md:text-[14px]"
+                  />
+                </div>
+              </div>
+            )}
+            <ul id={listboxId} role="listbox" className="max-h-60 overflow-auto p-1">
+            {opsiTampil.length === 0 && (
+              <li role="presentation" className="px-3 py-2.5 text-[14px] text-fg-muted">
+                Tidak ditemukan
+              </li>
+            )}
             {opsiTampil.map((opsi, idx) => {
               const terpilih = opsi.value === nilaiAktif;
               const disorot = idx === indeksFokus;
@@ -265,7 +310,8 @@ export function Select({
                 </li>
               );
             })}
-          </motion.ul>
+            </ul>
+          </motion.div>
         )}
       </AnimatePresence>
     </div>
