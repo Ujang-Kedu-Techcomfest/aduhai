@@ -55,8 +55,8 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
         type={type}
         disabled={isDisabled}
         className={cn(
-          "inline-flex items-center justify-center rounded-control font-medium transition-colors",
-          "disabled:pointer-events-none disabled:opacity-50",
+          "inline-flex items-center justify-center rounded-control font-medium transition-[background-color,border-color,color,transform] duration-[var(--duration-cepat)] ease-[var(--ease-out)]",
+          "active:scale-[0.97] disabled:pointer-events-none disabled:opacity-50",
           "cursor-pointer select-none whitespace-nowrap",
           VARIANT_CLASSES[variant],
           SIZE_CLASSES[size],

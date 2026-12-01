@@ -14,8 +14,8 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
       ref={ref}
       aria-invalid={hasError || undefined}
       className={cn(
-        "h-10 w-full rounded-control bg-card px-3 text-[14px] text-fg placeholder:text-fg-muted-strong",
-        "transition-colors disabled:cursor-not-allowed disabled:bg-subtle disabled:opacity-60",
+        "h-11 w-full rounded-control bg-card px-3 text-[16px] text-fg placeholder:text-fg-muted-strong md:h-10 md:text-[14px]",
+        "transition-colors duration-[var(--duration-cepat)] disabled:cursor-not-allowed disabled:bg-subtle disabled:opacity-60",
         hasError
           ? "border-[1.5px] border-status-bahaya-fg"
           : "border border-border-control hover:border-fg",
@@ -38,8 +38,8 @@ export const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(
       ref={ref}
       aria-invalid={hasError || undefined}
       className={cn(
-        "min-h-[96px] w-full rounded-control bg-card px-3 py-2.5 text-[14px] text-fg placeholder:text-fg-muted-strong",
-        "transition-colors disabled:cursor-not-allowed disabled:bg-subtle disabled:opacity-60",
+        "min-h-[96px] w-full rounded-control bg-card px-3 py-2.5 text-[16px] text-fg placeholder:text-fg-muted-strong md:text-[14px]",
+        "transition-colors duration-[var(--duration-cepat)] disabled:cursor-not-allowed disabled:bg-subtle disabled:opacity-60",
         hasError
           ? "border-[1.5px] border-status-bahaya-fg"
           : "border border-border-control hover:border-fg",

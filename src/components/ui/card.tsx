@@ -3,6 +3,7 @@ import { cn } from "@/lib/cn";
 
 export interface CardProps extends React.HTMLAttributes<HTMLDivElement> {
   variant?: "default" | "welcome" | "subtle";
+  klikable?: boolean;
 }
 
 /**
@@ -12,6 +13,7 @@ export interface CardProps extends React.HTMLAttributes<HTMLDivElement> {
 export function Card({
   className,
   variant = "default",
+  klikable = false,
   ...props
 }: CardProps) {
   return (
@@ -23,6 +25,8 @@ export function Card({
           "rounded-card border border-border bg-subtle",
         variant === "welcome" &&
           "relative overflow-hidden rounded-large bg-gradient-to-r from-brand-hover via-brand to-brand-dark text-fg-inverse shadow-card",
+        klikable &&
+          "transition-[transform,box-shadow] duration-[var(--duration-cepat)] ease-[var(--ease-out)] hover:-translate-y-0.5 hover:shadow-md",
         className,
       )}
       {...props}

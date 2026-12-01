@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Check, ChevronDown } from "lucide-react";
 import { cn } from "@/lib/cn";
 
@@ -83,6 +84,7 @@ export function Select({
   const wadahRef = React.useRef<HTMLDivElement>(null);
   const tombolRef = React.useRef<HTMLButtonElement>(null);
   const listboxId = React.useId();
+  const kurangiGerak = useReducedMotion();
 
   const opsiTerpilih = daftarOpsi.find((o) => o.value === nilaiAktif);
   const placeholderEfektif =
@@ -186,7 +188,7 @@ export function Select({
         }}
         onKeyDown={handleKeyDown}
         className={cn(
-          "flex h-10 w-full cursor-pointer items-center justify-between gap-2 rounded-control bg-card px-3 text-left text-[14px] transition-colors",
+          "flex h-11 w-full cursor-pointer items-center justify-between gap-2 rounded-control bg-card px-3 text-left text-[16px] transition-colors md:h-10 md:text-[14px]",
           "disabled:cursor-not-allowed disabled:bg-subtle disabled:opacity-60",
           hasError
             ? "border-[1.5px] border-status-bahaya-fg"
@@ -217,49 +219,55 @@ export function Select({
         />
       </button>
 
-      {terbuka && (
-        <ul
-          id={listboxId}
-          role="listbox"
-          className="absolute z-50 mt-1.5 max-h-60 w-full overflow-auto rounded-control border border-border bg-card p-1 shadow-card"
-        >
-          {opsiTampil.map((opsi, idx) => {
-            const terpilih = opsi.value === nilaiAktif;
-            const disorot = idx === indeksFokus;
-            return (
-              <li
-                key={opsi.value}
-                id={`${listboxId}-${idx}`}
-                role="option"
-                aria-selected={terpilih}
-                aria-disabled={opsi.disabled || undefined}
-                onMouseEnter={() => setIndeksFokus(idx)}
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={() => pilih(opsi)}
-                className={cn(
-                  "flex cursor-pointer items-center justify-between gap-2 rounded-[6px] px-3 py-2 text-[14px] transition-colors",
-                  opsi.disabled &&
-                    "cursor-not-allowed text-fg-muted opacity-50",
-                  terpilih
-                    ? "bg-selection-bg font-medium text-brand"
-                    : disorot
-                      ? "bg-subtle text-fg"
-                      : "text-fg hover:bg-subtle",
-                )}
-              >
-                <span className="truncate">{opsi.label}</span>
-                {terpilih && (
-                  <Check
-                    className="h-4 w-4 shrink-0 text-brand"
-                    strokeWidth={2}
-                    aria-hidden="true"
-                  />
-                )}
-              </li>
-            );
-          })}
-        </ul>
-      )}
+      <AnimatePresence>
+        {terbuka && (
+          <motion.ul
+            id={listboxId}
+            role="listbox"
+            initial={kurangiGerak ? { opacity: 1 } : { opacity: 0, scale: 0.96, y: -4 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={kurangiGerak ? { opacity: 0 } : { opacity: 0, scale: 0.96, y: -4 }}
+            transition={{ duration: kurangiGerak ? 0 : 0.16, ease: [0.22, 1, 0.36, 1] }}
+            className="absolute z-50 mt-1.5 max-h-60 w-full origin-top overflow-auto rounded-control border border-border bg-card p-1 shadow-card"
+          >
+            {opsiTampil.map((opsi, idx) => {
+              const terpilih = opsi.value === nilaiAktif;
+              const disorot = idx === indeksFokus;
+              return (
+                <li
+                  key={opsi.value}
+                  id={`${listboxId}-${idx}`}
+                  role="option"
+                  aria-selected={terpilih}
+                  aria-disabled={opsi.disabled || undefined}
+                  onMouseEnter={() => setIndeksFokus(idx)}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => pilih(opsi)}
+                  className={cn(
+                    "flex cursor-pointer items-center justify-between gap-2 rounded-[6px] px-3 py-2.5 text-[14px] transition-colors md:py-2",
+                    opsi.disabled &&
+                      "cursor-not-allowed text-fg-muted opacity-50",
+                    terpilih
+                      ? "bg-selection-bg font-medium text-brand"
+                      : disorot
+                        ? "bg-subtle text-fg"
+                        : "text-fg hover:bg-subtle",
+                  )}
+                >
+                  <span className="truncate">{opsi.label}</span>
+                  {terpilih && (
+                    <Check
+                      className="h-4 w-4 shrink-0 text-brand"
+                      strokeWidth={2}
+                      aria-hidden="true"
+                    />
+                  )}
+                </li>
+              );
+            })}
+          </motion.ul>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

@@ -12,11 +12,13 @@ import {
   CardDescription,
   CardHeader,
   CardTitle,
+  DataList,
   EmptyState,
   FilterTabs,
   FormField,
   Input,
   LencanaOpd,
+  ModalKonfirmasi,
   Pagination,
   PrioritasBadge,
   Select,
@@ -30,6 +32,7 @@ import {
   TableHeader,
   TableRow,
   Textarea,
+  useToast,
   type ArahSort,
 } from "@/components/ui";
 
@@ -72,6 +75,8 @@ export function ShowcaseUi() {
   const [tabAktif, setTabAktif] = React.useState("semua");
   const [halaman, setHalaman] = React.useState(1);
   const [arahSort, setArahSort] = React.useState<ArahSort>("desc");
+  const [modalTerbuka, setModalTerbuka] = React.useState(false);
+  const { tampilkanToast } = useToast();
 
   const barisUrut = React.useMemo(() => {
     const salinan = [...CONTOH_BARIS];
@@ -147,13 +152,13 @@ export function ShowcaseUi() {
         </div>
       </Card>
 
-      {/* Tombol */}
+      {/* Tombol & Pola Umpan Balik */}
       <Card>
         <CardHeader>
-          <CardTitle>Button (Tinggi md = 40px)</CardTitle>
+          <CardTitle>Button, Modal Konfirmasi &amp; Toast</CardTitle>
           <CardDescription>
-            Varian utama, sekunder, bahaya, ghost, serta state loading &
-            disabled.
+            Varian utama, sekunder, bahaya, ghost, serta modal konfirmasi
+            (catatan wajib) dan toast bawah-tengah.
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-wrap items-center gap-3">
@@ -162,11 +167,33 @@ export function ShowcaseUi() {
             Utama
           </Button>
           <Button variant="sekunder">Sekunder</Button>
-          <Button variant="bahaya">
+          <Button variant="bahaya" onClick={() => setModalTerbuka(true)}>
             <Trash2 className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
-            Bahaya
+            Uji Modal Konfirmasi
           </Button>
-          <Button variant="ghost">Ghost</Button>
+          <Button
+            variant="sekunder"
+            onClick={() =>
+              tampilkanToast({
+                jenis: "sukses",
+                pesan: "Aduan ADH-2026-0118 didisposisikan ke DPU.",
+                urungkan: () => {},
+              })
+            }
+          >
+            Toast Sukses
+          </Button>
+          <Button
+            variant="ghost"
+            onClick={() =>
+              tampilkanToast({
+                jenis: "gagal",
+                pesan: "Gagal menyimpan perubahan. Periksa koneksi Anda.",
+              })
+            }
+          >
+            Toast Gagal
+          </Button>
           <Button variant="utama" size="sm">
             Kecil (sm)
           </Button>
@@ -178,6 +205,22 @@ export function ShowcaseUi() {
           </Button>
         </CardContent>
       </Card>
+
+      <ModalKonfirmasi
+        terbuka={modalTerbuka}
+        onTutup={() => setModalTerbuka(false)}
+        judul="Tolak Laporan Masuk?"
+        konsekuensi="Laporan ADU-2026-0391 akan berstatus Ditolak dan tidak dapat didisposisikan ke OPD."
+        labelKonfirmasi="Tolak Laporan"
+        onKonfirmasi={() => {
+          setModalTerbuka(false);
+          tampilkanToast({
+            jenis: "sukses",
+            pesan: "Laporan ditolak dengan catatan audit.",
+            urungkan: () => {},
+          });
+        }}
+      />
 
       {/* Status & Prioritas */}
       <div className="grid gap-4 md:grid-cols-2">
@@ -288,47 +331,71 @@ export function ShowcaseUi() {
             ]}
           />
         </div>
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Kode</TableHead>
-              <TableHead>Kategori &amp; Lokasi</TableHead>
-              <TableHead>OPD</TableHead>
-              <TableHead
-                sortable
-                sortDirection={arahSort}
-                onSort={() =>
-                  setArahSort((prev) => (prev === "desc" ? "asc" : "desc"))
-                }
-              >
-                Skor Prioritas
-              </TableHead>
-              <TableHead>Status</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {barisUrut.map((b, idx) => (
-              <TableRow key={b.kode} terpilih={idx === 0}>
-                <TableCell className="font-mono font-medium text-brand">
+        <DataList
+          data={barisUrut}
+          kunci={(b) => b.kode}
+          renderTabel={() => (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Kode</TableHead>
+                  <TableHead>Kategori &amp; Lokasi</TableHead>
+                  <TableHead>OPD</TableHead>
+                  <TableHead
+                    sortable
+                    sortDirection={arahSort}
+                    onSort={() =>
+                      setArahSort((prev) => (prev === "desc" ? "asc" : "desc"))
+                    }
+                  >
+                    Skor Prioritas
+                  </TableHead>
+                  <TableHead>Status</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {barisUrut.map((b, idx) => (
+                  <TableRow key={b.kode} terpilih={idx === 0}>
+                    <TableCell className="font-mono font-medium text-brand">
+                      {b.kode}
+                    </TableCell>
+                    <TableCell>
+                      <p className="font-medium text-fg">{b.kategori}</p>
+                      <p className="text-[12px] text-fg-muted">{b.lokasi}</p>
+                    </TableCell>
+                    <TableCell>
+                      <LencanaOpd singkatan={b.opd} ukuran="sm" />
+                    </TableCell>
+                    <TableCell>
+                      <PrioritasBadge skor={b.skor} />
+                    </TableCell>
+                    <TableCell>
+                      <StatusBadge status={b.status} />
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+          renderKartu={(b) => (
+            <div className="mx-4 rounded-card border border-border bg-card p-3.5 shadow-sm">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-mono text-[13px] font-semibold text-brand">
                   {b.kode}
-                </TableCell>
-                <TableCell>
-                  <p className="font-medium text-fg">{b.kategori}</p>
-                  <p className="text-[12px] text-fg-muted">{b.lokasi}</p>
-                </TableCell>
-                <TableCell>
-                  <LencanaOpd singkatan={b.opd} ukuran="sm" />
-                </TableCell>
-                <TableCell>
-                  <PrioritasBadge skor={b.skor} />
-                </TableCell>
-                <TableCell>
-                  <StatusBadge status={b.status} />
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+                </span>
+                <StatusBadge status={b.status} />
+              </div>
+              <p className="mt-1.5 text-[14px] font-medium text-fg">
+                {b.kategori}
+              </p>
+              <p className="text-[12px] text-fg-muted">{b.lokasi}</p>
+              <div className="mt-2.5 flex items-center justify-between gap-2">
+                <PrioritasBadge skor={b.skor} />
+                <LencanaOpd singkatan={b.opd} ukuran="sm" />
+              </div>
+            </div>
+          )}
+        />
         <Pagination
           halaman={halaman}
           totalHalaman={16}

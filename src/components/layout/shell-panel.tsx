@@ -3,6 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import {
   Bell,
   ExternalLink,
@@ -72,7 +73,7 @@ function IsiSidebar({
         "flex h-full flex-col",
         gelap
           ? "bg-gradient-to-b from-sidebar-dark-from to-sidebar-dark-to text-sidebar-dark-text"
-          : "bg-card text-fg border-r border-border",
+          : "border-r border-border bg-card text-fg",
       )}
     >
       {/* Header brand */}
@@ -107,7 +108,7 @@ function IsiSidebar({
             <div className="min-w-0">
               <p
                 className={cn(
-                  "truncate text-[16px] font-bold tracking-tight leading-tight",
+                  "truncate text-[16px] font-bold leading-tight tracking-tight",
                   gelap ? "text-fg-inverse" : "text-brand",
                 )}
               >
@@ -132,7 +133,7 @@ function IsiSidebar({
             aria-label="Ciutkan sidebar"
             title="Ciutkan sidebar"
             className={cn(
-              "hidden h-8 w-8 cursor-pointer items-center justify-center rounded-control transition-colors md:inline-flex",
+              "hidden h-9 w-9 cursor-pointer items-center justify-center rounded-control transition-colors lg:inline-flex",
               gelap
                 ? "text-sidebar-dark-icon hover:bg-white/10 hover:text-fg-inverse"
                 : "text-fg-muted hover:bg-subtle hover:text-fg",
@@ -146,7 +147,7 @@ function IsiSidebar({
       {/* Daftar grup menu */}
       <nav
         aria-label="Menu utama"
-        className="flex-1 overflow-y-auto px-3 py-4 space-y-5"
+        className="flex-1 space-y-5 overflow-y-auto px-3 py-4"
       >
         {grupMenu.map((grup) => (
           <div key={grup.judul} className="space-y-1">
@@ -173,7 +174,7 @@ function IsiSidebar({
                       aria-current={aktif ? "page" : undefined}
                       title={ringkas ? item.label : undefined}
                       className={cn(
-                        "relative flex h-10 items-center gap-3 rounded-control px-3 text-[14px] transition-colors",
+                        "relative flex h-11 items-center gap-3 rounded-control px-3 text-[14px] transition-colors duration-[var(--duration-cepat)] lg:h-10",
                         ringkas && "justify-center px-0",
                         aktif
                           ? gelap
@@ -243,7 +244,7 @@ function IsiSidebar({
       {onToggleRingkas && ringkas && (
         <div
           className={cn(
-            "hidden p-3 md:flex md:justify-center",
+            "hidden p-3 lg:flex lg:justify-center",
             gelap ? "border-t border-white/10" : "border-t border-border",
           )}
         >
@@ -268,9 +269,10 @@ function IsiSidebar({
 }
 
 /**
- * Shell utama untuk Admin Kota, Operator OPD, dan Petugas Lapangan.
- * Mendukung sidebar Lebar (248px) / Ringkas (72px), topbar sticky 64px,
- * drawer mobile, dan bottom navigation HP untuk Petugas Lapangan.
+ * Shell utama untuk Admin Kota, Operator OPD, dan Petugas Lapangan (RESPONSIF.md):
+ * - >= lg (1024px): sidebar Lebar (248px) / Ringkas (72px)
+ * - < lg: drawer slide dari kiri dengan Esc, backdrop, dan manajemen fokus
+ * - Petugas HP (< md): bottom nav fixed dengan env(safe-area-inset-bottom)
  */
 export function ShellPanel({
   tema,
@@ -287,16 +289,40 @@ export function ShellPanel({
   children,
 }: ShellPanelProps) {
   const pathname = usePathname();
+  const kurangiGerak = useReducedMotion();
   const [ringkas, setRingkas] = React.useState(false);
   const [drawerTerbuka, setDrawerTerbuka] = React.useState(false);
+  const drawerRef = React.useRef<HTMLDivElement>(null);
+
+  React.useEffect(() => {
+    if (!drawerTerbuka) return;
+    const prevFocus = document.activeElement as HTMLElement | null;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+
+    const timer = window.setTimeout(() => {
+      drawerRef.current?.focus();
+    }, 10);
+
+    function handleKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") setDrawerTerbuka(false);
+    }
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      window.clearTimeout(timer);
+      document.body.style.overflow = prevOverflow;
+      document.removeEventListener("keydown", handleKeyDown);
+      prevFocus?.focus?.();
+    };
+  }, [drawerTerbuka]);
 
   return (
     <div className="flex min-h-screen bg-page">
-      {/* Sidebar Desktop */}
+      {/* Sidebar Desktop >= lg */}
       <aside
         className={cn(
-          "hidden shrink-0 transition-[width] duration-200 md:sticky md:top-0 md:block md:h-screen",
-          ringkas ? "md:w-[72px]" : "md:w-[248px]",
+          "hidden shrink-0 transition-[width] duration-[var(--duration-sedang)] ease-[var(--ease-in-out)] lg:sticky lg:top-0 lg:block lg:h-screen",
+          ringkas ? "lg:w-[72px]" : "lg:w-[248px]",
         )}
       >
         <IsiSidebar
@@ -310,47 +336,69 @@ export function ShellPanel({
         />
       </aside>
 
-      {/* Drawer Mobile / Tablet */}
-      {drawerTerbuka && (
-        <div className="fixed inset-0 z-50 flex md:hidden">
+      {/* Drawer Mobile & Tablet (< lg) */}
+      <AnimatePresence>
+        {drawerTerbuka && (
           <div
-            aria-hidden="true"
-            onClick={() => setDrawerTerbuka(false)}
-            className="fixed inset-0 bg-black/40"
-          />
-          <div className="relative z-10 h-full w-[264px]">
-            <button
-              type="button"
+            className="fixed inset-0 z-50 flex lg:hidden"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Menu navigasi"
+          >
+            <motion.div
+              aria-hidden="true"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: kurangiGerak ? 0 : 0.2 }}
               onClick={() => setDrawerTerbuka(false)}
-              aria-label="Tutup menu"
-              className="absolute right-3 top-3.5 z-20 inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-control bg-card/90 text-fg shadow-sm"
-            >
-              <X className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
-            </button>
-            <IsiSidebar
-              tema={tema}
-              grupMenu={grupMenu}
-              berandaHref={berandaHref}
-              pathname={pathname}
-              ringkas={false}
-              singkatanOpd={singkatanOpd}
-              onPilihItem={() => setDrawerTerbuka(false)}
+              className="fixed inset-0 bg-black/45"
             />
+            <motion.div
+              ref={drawerRef}
+              tabIndex={-1}
+              initial={kurangiGerak ? { x: 0 } : { x: -264 }}
+              animate={{ x: 0 }}
+              exit={kurangiGerak ? { opacity: 0 } : { x: -264 }}
+              transition={{
+                duration: kurangiGerak ? 0 : 0.26,
+                ease: [0.22, 1, 0.36, 1],
+              }}
+              className="relative z-10 h-full w-[264px] outline-none"
+            >
+              <button
+                type="button"
+                onClick={() => setDrawerTerbuka(false)}
+                aria-label="Tutup menu"
+                className="absolute right-3 top-3 z-20 inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-control bg-card/95 text-fg shadow-sm"
+              >
+                <X className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
+              </button>
+              <IsiSidebar
+                tema={tema}
+                grupMenu={grupMenu}
+                berandaHref={berandaHref}
+                pathname={pathname}
+                ringkas={false}
+                singkatanOpd={singkatanOpd}
+                onPilihItem={() => setDrawerTerbuka(false)}
+              />
+            </motion.div>
           </div>
-        </div>
-      )}
+        )}
+      </AnimatePresence>
 
       {/* Kolom Utama */}
       <div className="flex min-w-0 flex-1 flex-col">
-        {/* Topbar Sticky 64px (tanpa kolom cari per DESIGN.md §3) */}
-        <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between gap-3 border-b border-border bg-card px-4 sm:px-6">
+        {/* Topbar Sticky 64px */}
+        <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between gap-3 border-b border-border bg-card px-4 md:px-6 lg:px-8">
           <div className="flex items-center gap-2.5">
             {!tampilkanBottomNavHp && (
               <button
                 type="button"
                 onClick={() => setDrawerTerbuka(true)}
                 aria-label="Buka menu navigasi"
-                className="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-control text-fg hover:bg-subtle md:hidden"
+                className="inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-control text-fg hover:bg-subtle lg:hidden"
               >
                 <Menu className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
               </button>
@@ -358,12 +406,12 @@ export function ShellPanel({
             {tampilkanBottomNavHp && (
               <Link
                 href={berandaHref}
-                className="flex items-center gap-2 md:hidden"
+                className="flex items-center gap-2 lg:hidden"
               >
                 {singkatanOpd ? (
                   <LencanaOpd singkatan={singkatanOpd} ukuran="sm" />
                 ) : (
-                  <span className="flex h-7 w-7 items-center justify-center rounded-control bg-brand text-fg-inverse">
+                  <span className="flex h-8 w-8 items-center justify-center rounded-control bg-brand text-fg-inverse">
                     <ShieldCheck className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
                   </span>
                 )}
@@ -380,7 +428,7 @@ export function ShellPanel({
                 href="/"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="hidden h-9 items-center gap-1.5 rounded-control border border-border-control bg-card px-3 text-[13px] font-medium text-fg transition-colors hover:bg-subtle sm:inline-flex"
+                className="hidden h-10 items-center gap-1.5 rounded-control border border-border-control bg-card px-3 text-[13px] font-medium text-fg transition-colors hover:bg-subtle sm:inline-flex"
               >
                 <span>Lihat Papan Publik</span>
                 <ExternalLink className="h-3.5 w-3.5 text-fg-muted" strokeWidth={2} aria-hidden="true" />
@@ -394,7 +442,7 @@ export function ShellPanel({
                   ? `Notifikasi (${jumlahNotifikasi} belum dibaca)`
                   : "Notifikasi"
               }
-              className="relative inline-flex h-10 w-10 items-center justify-center rounded-control text-fg hover:bg-subtle"
+              className="relative inline-flex h-11 w-11 items-center justify-center rounded-control text-fg hover:bg-subtle md:h-10 md:w-10"
             >
               <Bell className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
               {jumlahNotifikasi > 0 && (
@@ -413,18 +461,18 @@ export function ShellPanel({
           </div>
         </header>
 
-        {/* Area Konten */}
+        {/* Area Konten: HP 16px, md 24px, lg 32px */}
         <main
           className={cn(
-            "flex-1 px-4 py-6 sm:px-8",
-            tampilkanBottomNavHp && "pb-24 md:pb-6",
+            "min-w-0 flex-1 p-4 md:p-6 lg:p-8",
+            tampilkanBottomNavHp && "pb-24 md:pb-6 lg:pb-8",
           )}
         >
           {children}
         </main>
       </div>
 
-      {/* Bottom Navigation HP khusus Petugas Lapangan (DESIGN.md 26 Nov) */}
+      {/* Bottom Navigation HP khusus Petugas Lapangan */}
       {tampilkanBottomNavHp && (
         <BottomNavPetugas pathname={pathname} items={BOTTOM_NAV_PETUGAS} />
       )}
@@ -442,7 +490,7 @@ function BottomNavPetugas({
   return (
     <nav
       aria-label="Navigasi bawah petugas"
-      className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card px-2 py-1.5 md:hidden"
+      className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card px-2 pt-1.5 pb-[calc(0.375rem+env(safe-area-inset-bottom))] md:hidden"
     >
       <ul className="grid grid-cols-5 gap-1">
         {items.map((item) => {
@@ -454,14 +502,14 @@ function BottomNavPetugas({
                 href={item.href}
                 aria-current={aktif ? "page" : undefined}
                 className={cn(
-                  "flex flex-col items-center justify-center gap-0.5 rounded-control py-1.5 text-[11px] font-medium transition-colors",
+                  "flex min-h-11 flex-col items-center justify-center gap-0.5 rounded-control py-1 text-[11px] font-medium transition-colors",
                   aktif
                     ? "bg-brand text-fg-inverse"
                     : "text-fg-muted hover:bg-subtle hover:text-fg",
                 )}
               >
                 <Ikon className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
-                <span className="truncate max-w-full px-1">{item.label}</span>
+                <span className="max-w-full truncate px-1">{item.label}</span>
               </Link>
             </li>
           );
