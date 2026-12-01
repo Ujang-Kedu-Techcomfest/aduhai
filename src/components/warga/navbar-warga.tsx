@@ -2,20 +2,14 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
 import { Bell, Menu, ShieldCheck, X } from "lucide-react";
-import { cn } from "@/lib/cn";
 import { MenuProfil } from "@/components/layout/menu-profil";
 import { MENU_WARGA } from "@/components/layout/navigasi-role";
+import { MenuUtamaDesktop, MenuUtamaHp } from "@/components/layout/menu-utama";
 
 export interface NavbarWargaProps {
   namaWarga: string;
   jumlahNotifikasi?: number;
-}
-
-function isAktif(pathname: string, href: string): boolean {
-  if (href === "/warga") return pathname === "/warga";
-  return pathname === href || pathname.startsWith(`${href}/`);
 }
 
 /**
@@ -27,14 +21,13 @@ export function NavbarWarga({
   namaWarga,
   jumlahNotifikasi = 0,
 }: NavbarWargaProps) {
-  const pathname = usePathname();
   const [menuHpTerbuka, setMenuHpTerbuka] = React.useState(false);
 
   return (
     <header className="sticky top-0 z-40 border-b border-border bg-[#F8FAFC]/95 backdrop-blur-md">
-      <div className="wadah flex h-16 items-center justify-between gap-4">
+      <div className="wadah grid h-16 grid-cols-[1fr_auto] items-center gap-4 md:grid-cols-[1fr_auto_1fr]">
         {/* Brand & Logo */}
-        <div className="flex items-center gap-6">
+        <div className="flex items-center gap-6 justify-self-start">
           <Link
             href="/warga"
             className="flex items-center gap-2.5 group"
@@ -53,31 +46,12 @@ export function NavbarWarga({
             </div>
           </Link>
 
-          {/* Menu Navigasi Desktop */}
-          <nav aria-label="Navigasi Warga" className="hidden items-center gap-1 md:flex">
-            {MENU_WARGA.map((item) => {
-              const aktif = isAktif(pathname, item.href);
-              return (
-                <Link
-                  key={item.id}
-                  href={item.href}
-                  aria-current={aktif ? "page" : undefined}
-                  className={cn(
-                    "inline-flex h-9 items-center rounded-md px-3 text-[13.5px] transition-colors whitespace-nowrap",
-                    aktif
-                      ? "font-semibold text-[#0F2C59] bg-slate-200/60"
-                      : "font-normal text-[#1E293B] hover:text-[#0F2C59] hover:bg-slate-100/70",
-                  )}
-                >
-                  {item.label}
-                </Link>
-              );
-            })}
-          </nav>
         </div>
 
+        <MenuUtamaDesktop items={MENU_WARGA} berandaHref="/warga" />
+
         {/* Bagian Kanan: Notifikasi & Profil */}
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-2.5 justify-self-end">
           {/* Tombol Notifikasi */}
           <Link
             href="/warga/notifikasi"
@@ -120,37 +94,8 @@ export function NavbarWarga({
         </div>
       </div>
 
-      {/* Navigasi Mobile Responsif */}
       {menuHpTerbuka && (
-        <nav
-          aria-label="Navigasi mobile"
-          className="border-t border-border bg-[#F8FAFC] px-4 py-2.5 md:hidden shadow-md animate-in fade-in-50 duration-150"
-        >
-          <ul className="space-y-1">
-            {MENU_WARGA.map((item) => {
-              const aktif = isAktif(pathname, item.href);
-              const Ikon = item.ikon;
-              return (
-                <li key={item.id}>
-                  <Link
-                    href={item.href}
-                    onClick={() => setMenuHpTerbuka(false)}
-                    aria-current={aktif ? "page" : undefined}
-                    className={cn(
-                      "flex h-9 items-center gap-2.5 rounded-md px-3 text-sm font-medium transition-colors",
-                      aktif
-                        ? "bg-[#0F2C59] text-white"
-                        : "text-[#1E293B] hover:bg-slate-200/60",
-                    )}
-                  >
-                    <Ikon className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
-                    <span>{item.label}</span>
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        </nav>
+        <MenuUtamaHp items={MENU_WARGA} berandaHref="/warga" onPilih={() => setMenuHpTerbuka(false)} />
       )}
     </header>
   );

@@ -29,6 +29,8 @@ export type ItemNavigasi = {
   href: string;
   ikon: LucideIcon;
   badge?: number;
+  /** Halaman belum dibuat: tampil sebagai "Segera", bukan tautan (antislop R-24). */
+  segera?: boolean;
 };
 
 export type GrupNavigasi = {
@@ -207,9 +209,9 @@ export const BOTTOM_NAV_PETUGAS: ItemNavigasi[] = [
 
 export const MENU_PUBLIK: ItemNavigasi[] = [
   { id: "beranda", label: "Beranda", href: "/", ikon: Home },
-  { id: "peta", label: "Peta & Aduan", href: "/peta", ikon: MapPin },
-  { id: "statistik", label: "Statistik", href: "/statistik", ikon: BarChart3 },
-  { id: "bantuan", label: "Bantuan", href: "/bantuan", ikon: HelpCircle },
+  { id: "peta", label: "Peta & Aduan", href: "/peta", ikon: MapPin, segera: true },
+  { id: "statistik", label: "Statistik", href: "/statistik", ikon: BarChart3, segera: true },
+  { id: "bantuan", label: "Bantuan", href: "/bantuan", ikon: HelpCircle, segera: true },
 ];
 
 export const MENU_WARGA: ItemNavigasi[] = [
@@ -219,14 +221,16 @@ export const MENU_WARGA: ItemNavigasi[] = [
     label: "Laporanku",
     href: "/warga/laporanku",
     ikon: ClipboardCheck,
+    segera: true,
   },
   {
     id: "verifikasi",
     label: "Verifikasi Perbaikan",
     href: "/warga/verifikasi",
     ikon: ShieldCheck,
+    segera: true,
   },
-  { id: "bantuan", label: "Bantuan", href: "/warga/bantuan", ikon: HelpCircle },
+  { id: "bantuan", label: "Bantuan", href: "/warga/bantuan", ikon: HelpCircle, segera: true },
 ];
 
 export const IKON_AKSI_UMUM = {

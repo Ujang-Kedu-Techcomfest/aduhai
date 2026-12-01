@@ -7,8 +7,7 @@ import {
   NavbarWarga,
   HeroBeranda,
   DaftarAduanTerbaru,
-  CaraKerjaAduhai,
-  TransparansiWilayah,
+  PemeriksaanBukti,
   FooterWarga,
 } from "@/components/warga";
 
@@ -33,13 +32,10 @@ async function IsiBerandaWarga() {
         <HeroBeranda />
 
         {/* Pengaduan Terbaru: Warm cream #F0E4D7 */}
-        <DaftarAduanTerbaru aduan={aduanTerbaru} mode="warga" />
+        <DaftarAduanTerbaru aduan={aduanTerbaru} />
 
-        {/* Cara Kerja ADUHAI: Putih bersih #FFFFFF */}
-        <CaraKerjaAduhai />
+        <PemeriksaanBukti />
 
-        {/* Transparansi Wilayah: Abu muda #F1F5F9 + siluet kota Semarang */}
-        <TransparansiWilayah mode="warga" />
       </main>
 
       {/* 3. Footer: Navy #0F2C59 */}

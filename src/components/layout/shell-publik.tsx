@@ -2,16 +2,10 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
 import { Bell, FilePlus2, Menu, ShieldCheck, X } from "lucide-react";
-import { cn } from "@/lib/cn";
 import { MenuProfil } from "./menu-profil";
+import { MenuUtamaDesktop, MenuUtamaHp } from "./menu-utama";
 import { MENU_PUBLIK, MENU_WARGA, type ItemNavigasi } from "./navigasi-role";
-
-function isAktif(pathname: string, href: string, berandaHref: string): boolean {
-  if (href === berandaHref) return pathname === berandaHref;
-  return pathname === href || pathname.startsWith(`${href}/`);
-}
 
 function FooterAduhai() {
   return (
@@ -35,26 +29,19 @@ function FooterAduhai() {
         <div className="space-y-2.5 lg:col-span-3">
           <p className="text-[14px] font-semibold">Menu</p>
           <ul className="space-y-2 text-white/80">
-            <li>
-              <Link href="/" className="hover:text-white hover:underline">
-                Beranda
-              </Link>
-            </li>
-            <li>
-              <Link href="/peta" className="hover:text-white hover:underline">
-                Peta &amp; Aduan
-              </Link>
-            </li>
-            <li>
-              <Link href="/statistik" className="hover:text-white hover:underline">
-                Statistik
-              </Link>
-            </li>
-            <li>
-              <Link href="/bantuan" className="hover:text-white hover:underline">
-                Bantuan
-              </Link>
-            </li>
+            {MENU_PUBLIK.map((item) =>
+              item.segera ? (
+                <li key={item.id} className="text-white/55">
+                  {item.label} <span className="text-[11px]">(segera)</span>
+                </li>
+              ) : (
+                <li key={item.id}>
+                  <Link href={item.href} className="inline-flex min-h-11 items-center hover:text-white hover:underline md:min-h-0">
+                    {item.label}
+                  </Link>
+                </li>
+              ),
+            )}
           </ul>
         </div>
 
@@ -85,61 +72,31 @@ function NavbarPublikWarga({
   berandaHref: string;
   kanan: React.ReactNode;
 }) {
-  const pathname = usePathname();
   const [menuHpTerbuka, setMenuHpTerbuka] = React.useState(false);
 
   return (
     <header className="sticky top-0 z-30 border-b border-border bg-card">
-      <div className="wadah flex h-16 items-center justify-between gap-4">
-        <div className="flex items-center gap-6">
-          <Link
-            href={berandaHref}
-            className="flex items-center gap-2.5"
-            aria-label="Beranda ADUHAI"
-          >
-            <span className="flex h-9 w-9 items-center justify-center rounded-control bg-brand text-fg-inverse">
-              <ShieldCheck className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
-            </span>
-            <div className="leading-tight">
-              <span className="block text-[17px] font-bold tracking-tight text-brand">
-                ADUHAI
-              </span>
-              <span className="hidden text-[11px] text-fg-muted sm:block">
-                Aduan &amp; Hasil Analisis Infrastruktur
-              </span>
-            </div>
-          </Link>
+      <div className="wadah grid h-16 grid-cols-[1fr_auto] items-center gap-4 md:grid-cols-[1fr_auto_1fr]">
+        <Link href={berandaHref} className="flex min-h-11 items-center gap-2.5 justify-self-start" aria-label="Beranda ADUHAI">
+          <span className="flex h-9 w-9 items-center justify-center rounded-control bg-brand text-fg-inverse">
+            <ShieldCheck className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
+          </span>
+          <span className="leading-tight">
+            <span className="block text-[17px] font-bold tracking-tight text-brand">ADUHAI</span>
+            <span className="hidden text-[11px] text-fg-muted lg:block">Aduan &amp; Hasil Analisis Infrastruktur</span>
+          </span>
+        </Link>
 
-          <nav aria-label="Navigasi utama" className="hidden items-center gap-1 md:flex">
-            {items.map((item) => {
-              const aktif = isAktif(pathname, item.href, berandaHref);
-              return (
-                <Link
-                  key={item.id}
-                  href={item.href}
-                  aria-current={aktif ? "page" : undefined}
-                  className={cn(
-                    "inline-flex h-10 items-center rounded-control px-3 text-[14px] font-medium transition-colors whitespace-nowrap",
-                    aktif
-                      ? "bg-brand-soft font-semibold text-brand"
-                      : "text-fg hover:bg-subtle",
-                  )}
-                >
-                  {item.label}
-                </Link>
-              );
-            })}
-          </nav>
-        </div>
+        <MenuUtamaDesktop items={items} berandaHref={berandaHref} />
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 justify-self-end">
           {kanan}
           <button
             type="button"
             onClick={() => setMenuHpTerbuka((v) => !v)}
             aria-label={menuHpTerbuka ? "Tutup menu" : "Buka menu"}
             aria-expanded={menuHpTerbuka}
-            className="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-control text-fg hover:bg-subtle md:hidden"
+            className="inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-control text-fg hover:bg-subtle md:hidden"
           >
             {menuHpTerbuka ? (
               <X className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
@@ -150,37 +107,8 @@ function NavbarPublikWarga({
         </div>
       </div>
 
-      {/* Menu responsif HP */}
       {menuHpTerbuka && (
-        <nav
-          aria-label="Navigasi mobile"
-          className="border-t border-border bg-card px-4 py-3 md:hidden"
-        >
-          <ul className="space-y-1">
-            {items.map((item) => {
-              const aktif = isAktif(pathname, item.href, berandaHref);
-              const Ikon = item.ikon;
-              return (
-                <li key={item.id}>
-                  <Link
-                    href={item.href}
-                    onClick={() => setMenuHpTerbuka(false)}
-                    aria-current={aktif ? "page" : undefined}
-                    className={cn(
-                      "flex h-10 items-center gap-2.5 rounded-control px-3 text-[14px] font-medium",
-                      aktif
-                        ? "bg-brand-soft font-semibold text-brand"
-                        : "text-fg hover:bg-subtle",
-                    )}
-                  >
-                    <Ikon className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
-                    <span>{item.label}</span>
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        </nav>
+        <MenuUtamaHp items={items} berandaHref={berandaHref} onPilih={() => setMenuHpTerbuka(false)} />
       )}
     </header>
   );
