@@ -7,7 +7,18 @@ import type { SesiPengguna } from "@/server/auth";
 
 /** Baca satu profil berdasarkan id auth.users. `undefined` jika tidak ada. */
 export async function bacaProfil(id: string) {
-  const [baris] = await db.select().from(profil).where(eq(profil.id, id)).limit(1);
+  const [baris] = await db
+    .select({
+      id: profil.id,
+      nama: profil.nama,
+      role: profil.role,
+      opdId: profil.opdId,
+      kecamatanId: profil.kecamatanId,
+      aktif: profil.aktif,
+    })
+    .from(profil)
+    .where(eq(profil.id, id))
+    .limit(1);
   return baris;
 }
 
