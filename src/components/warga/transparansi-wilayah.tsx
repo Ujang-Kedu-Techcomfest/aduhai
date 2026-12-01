@@ -14,7 +14,7 @@ export function TransparansiWilayah() {
       {/* Siluet Landmark Kota Semarang di dasar seksi */}
       <SiluetKota />
 
-      <div className="mx-auto w-full max-w-6xl px-4 sm:px-6 relative z-10">
+      <div className="mx-auto w-full max-w-7xl px-4 sm:px-6 relative z-10">
         <div className="rounded-xl border border-slate-200/90 bg-white p-5 sm:p-6 lg:p-7 shadow-xs">
           <div className="grid grid-cols-1 items-center gap-6 lg:grid-cols-12">
             {/* Sisi Kiri: Deskripsi & Tombol Peta */}

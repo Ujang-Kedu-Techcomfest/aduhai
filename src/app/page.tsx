@@ -43,7 +43,7 @@ async function BagianAduanTerbaru() {
     lokasi: item.alamat ?? "Kota Semarang",
   }));
 
-  return <DaftarAduanTerbaru daftarAduan={aduanTerbaru} />;
+  return <DaftarAduanTerbaru daftarAduan={aduanTerbaru} mode="publik" />;
 }
 
 export default function BerandaTamu() {

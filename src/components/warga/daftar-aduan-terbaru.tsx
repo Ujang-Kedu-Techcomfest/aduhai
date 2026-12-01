@@ -5,6 +5,7 @@ import { KartuAduan, type KartuAduanProps } from "./kartu-aduan";
 
 export interface DaftarAduanTerbaruProps {
   daftarAduan?: KartuAduanProps[];
+  mode?: "warga" | "publik";
 }
 
 /** Data contoh bawaan persis sesuai spesifikasi desain YAML */
@@ -68,13 +69,14 @@ const CONTOH_ADUAN_TERBARU: KartuAduanProps[] = [
  */
 export function DaftarAduanTerbaru({
   daftarAduan = CONTOH_ADUAN_TERBARU,
+  mode = "warga",
 }: DaftarAduanTerbaruProps) {
   const list = daftarAduan.length > 0 ? daftarAduan : CONTOH_ADUAN_TERBARU;
 
   return (
     <section className="pt-6 pb-10 bg-[radial-gradient(ellipse_at_center,_#FFFFFF_0%,_#BDD7FF_100%)]">
 
-      <div className="mx-auto w-full max-w-6xl px-4 sm:px-6">
+      <div className="mx-auto w-full max-w-7xl px-4 sm:px-6">
         {/* Header Seksi */}
         <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
           <div className="max-w-xl">
@@ -87,7 +89,7 @@ export function DaftarAduanTerbaru({
           </div>
 
           <Link
-            href="/warga/laporanku"
+            href={mode === "publik" ? "/peta" : "/warga/laporanku"}
             className="inline-flex items-center gap-1.5 shrink-0 self-start rounded-md bg-white/10 backdrop-blur-md px-3 py-1.5 text-sm font-medium text-[#0F2C59] whitespace-nowrap transition-colors hover:bg-white/20 sm:mt-1"
           >
             <span>Lihat Semua Laporan</span>

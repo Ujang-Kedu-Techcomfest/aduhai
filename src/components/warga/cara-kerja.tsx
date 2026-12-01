@@ -30,7 +30,7 @@ const LANGKAH_CARA_KERJA = [
 export function CaraKerjaAduhai() {
   return (
     <section className="pt-8 pb-8 bg-white">
-      <div className="mx-auto w-full max-w-6xl px-4 sm:px-6">
+      <div className="mx-auto w-full max-w-7xl px-4 sm:px-6">
         {/* Header Seksi */}
         <div>
           <h2 className="text-xl sm:text-2xl lg:text-[26px] font-bold tracking-tight text-[#1E293B] leading-tight">

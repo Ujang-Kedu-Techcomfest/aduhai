@@ -83,7 +83,7 @@ export function HeroBeranda({
         <div className="absolute inset-x-0 bottom-0 h-10 bg-gradient-to-b from-transparent to-[#C8DEF8]/40" />
       </div>
 
-      <div className="relative z-10 mx-auto w-full max-w-6xl px-4 sm:px-6 space-y-4">
+      <div className="relative z-10 mx-auto w-full max-w-7xl px-4 sm:px-6 space-y-4">
         {/* Search Bar: Lebar penuh, tinggi 48px */}
         <form
           onSubmit={handleCari}
