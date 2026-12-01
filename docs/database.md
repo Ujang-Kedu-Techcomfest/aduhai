@@ -103,6 +103,9 @@ erDiagram
         uuid opd_id FK
         uuid kecamatan_id FK
         boolean aktif
+        text nik "unik, warga"
+        text no_hp "unik, 62..."
+        text kelurahan
     }
 ```
 
@@ -115,7 +118,7 @@ erDiagram
 | `kategori` | 8 kategori aduan + batas waktu penanganan (hari) | Jalan & jembatan, drainase & saluran, trotoar, lampu penerangan, rambu & marka, pohon & taman, halte, taman bermain |
 | `opd` | Dinas (DPU, Dishub, DLH, Disperkim) | Terikat ke satu kabupaten/kota. Indeks unik `opd_kota_singkatan_lower_idx` pada `(kabupaten_kota_id, lower(singkatan))`: singkatan unik per kabupaten/kota tanpa membedakan huruf besar/kecil |
 | `opd_kategori` | Kategori yang ditangani tiap OPD | Dasar saran disposisi |
-| `profil` | Data pengguna dan role-nya | `id` sama dengan `auth.users.id`. `aktif = false` berarti tidak bisa masuk |
+| `profil` | Data pengguna dan role-nya | `id` sama dengan `auth.users.id`. `aktif = false` berarti tidak bisa masuk. Data warga (diisi saat daftar mandiri, `null` untuk admin/dinas): `nik` (16 digit, indeks unik `profil_nik_unik`), `no_hp` (format `62` + nomor tanpa `+`, indeks unik `profil_no_hp_unik`), `kelurahan` (text); kota tersimpan lewat `kecamatan_id` → `kecamatan.kabupaten_kota_id` |
 | `lokasi_penting` | Sekolah, rumah sakit, jalan utama + radius pengaruh | Menaikkan skor prioritas aduan di sekitarnya |
 | `pengaturan` | Satu baris: bobot prioritas, ambang AI, radius | Diubah admin. Kolom: `bobot_keparahan` 40, `bobot_lokasi_penting` 20, `bobot_pelapor` 20, `bobot_umur` 20, `ambang_keyakinan_ai` 0,75, `radius_duplikat_m` 20, `radius_bukti_m` 30, `radius_verifikasi_warga_m` 500, `masa_tanggapan_hari` 14, `ambang_belum_beres` 2, `akurasi_gps_maks_m` 50 (integer, akurasi GPS terburuk yang diterima untuk foto bukti), `batas_foto_ulang_hari` 3 (integer, target foto ulang = hari ini + nilai ini; sub-rencana 05). Kolom `id` boolean dengan `check (id)` menjaga hanya ada satu baris |
 | `aduan` | Tiket yang ditangani OPD | Satu aduan bisa berisi banyak laporan. `mulai_dikerjakan_pada` (timestamptz, null) diisi saat petugas mulai mengerjakan |

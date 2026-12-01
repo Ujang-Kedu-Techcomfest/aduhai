@@ -132,7 +132,15 @@ export const profil = pgTable("profil", {
   opdId: uuid("opd_id").references(() => opd.id),
   kecamatanId: uuid("kecamatan_id").references(() => kecamatan.id),
   aktif: boolean("aktif").notNull().default(true),
-}).enableRLS();
+  /** Data warga (null untuk akun admin/dinas). Satu NIK dan satu nomor HP untuk satu akun. */
+  nik: text("nik"),
+  /** Format 62 + nomor tanpa "+", lihat `normalisasiHp` di `@/domain/data-warga`. */
+  noHp: text("no_hp"),
+  kelurahan: text("kelurahan"),
+}, (t) => [
+  uniqueIndex("profil_nik_unik").on(t.nik),
+  uniqueIndex("profil_no_hp_unik").on(t.noHp),
+]).enableRLS();
 
 export const lokasiPenting = pgTable(
   "lokasi_penting",

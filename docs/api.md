@@ -146,58 +146,52 @@ export function FormMasuk() {
 }
 ```
 
-### `daftar(state, formData)`: pendaftaran warga
+### `periksaDataWargaAksi(input)` dan `daftar(input)`: pendaftaran warga lengkap
 
-- **Lokasi:** `@/app/daftar/actions`, server action. Logika di `daftarWarga` (`@/server/lapor/daftar`). Jika pembuatan profil gagal, user auth yang baru dibuat dihapus dan sesi di-logout, sehingga pendaftaran bisa diulang.
-- **Dipakai dengan:** `useActionState`. Halaman `/daftar` publik.
-- **Input (field form):**
+Status: **Tersedia** (data warga). Pengiriman dan verifikasi OTP nomor HP **direncanakan** (dikerjakan terpisah, titik sambungnya ditandai `TODO(hamim)` di kode).
+
+- **Lokasi:** `@/app/daftar/actions`, server action. Logika di `periksaDataWarga` dan `daftarWarga` (`@/server/lapor/daftar`, dependensi disuntikkan lewat `DepsDaftar`), aturan format di `validasiDataWarga` (`@/domain/data-warga`, aman dipakai di komponen client).
+- **Dipakai dengan:** dipanggil langsung dengan **objek biasa** (bukan FormData/`useActionState`). Halaman `/daftar` publik.
+- **Alur halaman:** langkah 1 "Daftar & kirim kode OTP" memanggil `periksaDataWargaAksi`; bila `ok`, kirim OTP ke HP (`TODO(hamim)`) lalu tampilkan layar OTP. Langkah 2 "Selesaikan pendaftaran" memanggil `daftar`. **`TODO(hamim)`: `daftar` hanya boleh dipanggil setelah kode OTP terverifikasi.**
+- **Input (`InputDataWarga`):**
 
 | Field | Tipe | Aturan |
 |---|---|---|
 | `nama` | string | 2 sampai 80 karakter, spasi di awal dan akhir dibuang |
-| `email` | string | Format email valid |
-| `password` | string | Minimal 8 karakter |
+| `nik` | string | 16 digit angka (spasi boleh, dibuang); bukan semua nol. Unik |
+| `noHp` | string | HP Indonesia: `812-3456-7890`, `0812…`, `+62 812…`. Disimpan sebagai `62` + nomor tanpa `+`. Unik (juga terhadap `auth.users.phone`) |
+| `email` | string | Format email valid, disimpan huruf kecil. Unik di `auth.users` |
+| `kota` | string | Salah satu `KOTA_KABUPATEN` (saat ini hanya `"Kota Semarang"`) |
+| `kecamatan` | string | Salah satu `KECAMATAN_SEMARANG`, dan harus ada di kota tersebut di tabel `kecamatan` |
+| `kelurahan` | string | 2 sampai 80 karakter |
+| `setuju` | boolean | Wajib `true` (Ketentuan Layanan & Kebijakan Privasi) |
 
-- **Hasil:**
+- **Hasil (`HasilDaftar`):** `{ ok: true }` atau `{ ok: false, pesan, field? }`. `field` (nama field input) dipakai frontend untuk menandai field yang salah.
 
-| Kondisi | Yang terjadi |
+| Kondisi | Hasil |
 |---|---|
-| Berhasil, sesi langsung aktif (konfirmasi email mati) | Tidak ada nilai kembalian. Browser diarahkan ke `/warga` |
-| Berhasil, butuh konfirmasi email | `{ ok: true, perluKonfirmasi: true }`. Tampilkan pesan cek email |
-| Nama terlalu pendek | `{ ok: false, pesan: "Nama minimal 2 karakter." }` |
-| Nama lebih dari 80 karakter | `{ ok: false, pesan: "Nama maksimal 80 karakter." }` |
-| Email tidak valid | `{ ok: false, pesan: "Format email tidak valid." }` |
-| Password kurang dari 8 | `{ ok: false, pesan: "Password minimal 8 karakter." }` |
-| Email sudah terdaftar | `{ ok: false, pesan: "Email sudah terdaftar. Silakan masuk." }` |
-| Error lain, termasuk profil gagal dibuat | `{ ok: false, pesan: "Pendaftaran gagal. Coba lagi." }` |
+| Format tidak sah | `{ ok: false, field, pesan }` dari `validasiDataWarga`, mis. `"NIK harus 16 digit angka."`, `"Nomor HP tidak valid. Contoh: 812-3456-7890."`, `"Pilih kecamatan."` |
+| NIK sudah dipakai | `{ ok: false, field: "nik", pesan: "NIK sudah terdaftar. Silakan masuk dengan nomor HP Anda." }` |
+| Nomor HP sudah dipakai | `{ ok: false, field: "noHp", pesan: "Nomor HP sudah dipakai akun lain." }` |
+| Email sudah dipakai | `{ ok: false, field: "email", pesan: "Email sudah dipakai akun lain." }` |
+| Kecamatan tidak ada di kota itu (`daftar`) | `{ ok: false, field: "kecamatan", pesan: "Pilih kecamatan." }` |
+| User auth bentrok saat dibuat (balapan) | `{ ok: false, field: "email", pesan: "Email atau nomor HP sudah dipakai akun lain." }` |
+| Profil gagal dibuat | User auth yang baru dibuat dihapus lagi; `{ ok: false, pesan: "Pendaftaran gagal. Coba lagi." }` |
+| Error tak terduga | `periksaDataWargaAksi`: `"Data belum bisa diperiksa. Coba lagi."`; `daftar`: `"Pendaftaran gagal. Coba lagi."` |
 
-- **Contoh:**
+- **Yang dibuat `daftar`:** user Supabase Auth lewat admin client dengan `email`, `phone` (format `62…`), `user_metadata.nama`, **tanpa kata sandi** (warga masuk dengan OTP HP), lalu baris `profil` role `warga` berisi `nik`, `no_hp`, `kecamatan_id`, `kelurahan`. Tidak membuat sesi; halaman menampilkan "Pendaftaran berhasil" lalu tautan ke `/masuk`.
+- **DAL baru** (`@/server/dal/profil`, internal pendaftaran): `cariKecamatanId(namaKota, namaKecamatan)` → `string | null`; `cekDataWargaTerpakai({ nik, noHp, email })` → `"nik" | "noHp" | "email" | null`; `buatProfilWarga(id, nama, data?)` kini menerima data warga opsional.
+- **Migrasi:** `supabase/migrations/20261201014620_parallel_bruce_banner.sql` (kolom `nik`, `no_hp`, `kelurahan` + indeks unik). Harus diterapkan ke database (`npx supabase db push`) sebelum pendaftaran bisa dipakai.
 
-```tsx
-"use client";
-import { useActionState } from "react";
-import { daftar } from "@/app/daftar/actions";
+### Masuk dengan nomor HP + OTP dan Google
 
-export function FormDaftar() {
-  const [hasil, kirim, proses] = useActionState(daftar, null);
-  return (
-    <form action={kirim}>
-      <input name="nama" required />
-      <input name="email" type="email" required />
-      <input name="password" type="password" minLength={8} required />
-      <button disabled={proses}>Daftar</button>
-      {hasil?.ok === false && <p role="alert">{hasil.pesan}</p>}
-      {hasil?.ok === true && <p>Cek email untuk konfirmasi.</p>}
-    </form>
-  );
-}
-```
+Status: **Direncanakan** (`TODO(hamim)`). Frontend `/masuk` sudah punya layar Nomor HP → Kode OTP, tombol Google, dan layar email admin & dinas (tersambung ke `masuk`). Sementara OTP belum ada: bila `DEMO_LOGIN_ENABLED=true`, tombol "Masuk" di layar OTP memakai `masukCepat("warga")`.
 
 ### `getProfilSaya(sesi)`
 
 - **Lokasi:** `@/server/dal/profil`, fungsi DAL. Semua role. Hanya membaca baris `sesi.id`.
 - **Hasil:** `{ id, nama, email, role, opd: { id, nama, singkatan } | null, kecamatanNama: string | null, aktif }`. `email` dari `auth.users` (`null` bila tidak ada). `opd` dan `kecamatanNama` bernilai `null` bila profil tidak punya (warga, admin, atau petugas tanpa kecamatan). Melempar `Profil tidak ditemukan: {id}` bila baris profil hilang.
-- **NIP dan nomor HP** belum ada (ditunda).
+- **NIP petugas** belum ada (ditunda). Nomor HP, NIK, dan kelurahan warga ada di tabel `profil` tetapi belum dikembalikan fungsi ini.
 
 ```ts
 await getProfilSaya(sesi);

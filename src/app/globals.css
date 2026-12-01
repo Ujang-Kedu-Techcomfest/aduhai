@@ -142,6 +142,16 @@
   }
 }
 
+/* Masuk halus satu kali (panel auth, hero). Mati otomatis saat prefers-reduced-motion. */
+@keyframes aduhai-muncul {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: none; }
+}
+
+.auth-muncul {
+  animation: aduhai-muncul 520ms var(--ease-out) both;
+}
+
 @keyframes aduhai-denyut {
   0% { transform: scale(1); opacity: 0.55; }
   100% { transform: scale(2.6); opacity: 0; }

@@ -1,70 +1,84 @@
 import "server-only";
-import { z } from "zod";
-import { buatProfilWarga as buatProfilBawaan } from "@/server/dal/profil";
+import { validasiDataWarga, type FieldDataWarga, type InputDataWarga } from "@/domain/data-warga";
 
-export type HasilSignUp = {
-  userId: string | null;
-  sudahAda: boolean;
-  perluKonfirmasi: boolean;
-  error: string | null;
+export type HasilDaftar = { ok: true } | { ok: false; pesan: string; field?: FieldDataWarga };
+
+type FieldUnik = "nik" | "noHp" | "email";
+
+/** Dependensi pendaftaran, disuntikkan agar logika bisa diuji tanpa database/Supabase. */
+export type DepsDaftar = {
+  /** Field pertama yang sudah dipakai akun lain, atau `null`. */
+  cekTerpakai: (v: { nik: string; noHp: string; email: string }) => Promise<FieldUnik | null>;
+  /** Id kecamatan bernama `kecamatan` di dalam `kota`, atau `null`. */
+  cariKecamatanId: (kota: string, kecamatan: string) => Promise<string | null>;
+  /** Buat user Supabase Auth (email + nomor HP, tanpa kata sandi: masuk lewat OTP HP). */
+  buatUser: (v: { email: string; noHp: string; nama: string }) => Promise<{ userId: string } | { sudahAda: true }>;
+  buatProfil: (
+    id: string,
+    nama: string,
+    data: { nik: string; noHp: string; kecamatanId: string; kelurahan: string },
+  ) => Promise<void>;
+  /** Dipanggil bila profil gagal dibuat, supaya tidak ada user auth yatim. */
+  hapusUser: (userId: string) => Promise<void>;
 };
 
-type DataSignUp = {
-  user: { id: string; identities?: unknown[] | null } | null;
-  session: unknown | null;
+const PESAN_TERPAKAI: Record<FieldUnik, string> = {
+  nik: "NIK sudah terdaftar. Silakan masuk dengan nomor HP Anda.",
+  noHp: "Nomor HP sudah dipakai akun lain.",
+  email: "Email sudah dipakai akun lain.",
 };
-type ErrorSignUp = { code?: string; message: string } | null;
 
-/** Petakan respons supabase.auth.signUp ke HasilSignUp. Murni, bisa diuji. */
-export function petakanHasilSignUp(data: DataSignUp | null, error: ErrorSignUp): HasilSignUp {
-  if (error) {
-    const sudahAda = error.code === "user_already_exists" || /already registered/i.test(error.message);
-    return { userId: null, sudahAda, perluKonfirmasi: false, error: error.message };
-  }
-  if (!data?.user) return { userId: null, sudahAda: false, perluKonfirmasi: false, error: "Tidak ada user." };
-  // Konfirmasi email aktif + email sudah ada: user palsu tanpa identities.
-  if (data.user.identities?.length === 0) {
-    return { userId: null, sudahAda: true, perluKonfirmasi: false, error: null };
-  }
-  return { userId: data.user.id, sudahAda: false, perluKonfirmasi: !data.session, error: null };
+/**
+ * Langkah 1 pendaftaran ("Daftar & kirim kode OTP"): validasi format dan keunikan NIK/HP/email.
+ * Tidak membuat apa pun. Pengiriman OTP ke HP dikerjakan terpisah (TODO(hamim)).
+ */
+export async function periksaDataWarga(
+  input: InputDataWarga,
+  deps: Pick<DepsDaftar, "cekTerpakai">,
+): Promise<HasilDaftar> {
+  const cek = validasiDataWarga(input);
+  if (!cek.ok) return cek;
+  const { nik, noHp, email } = cek.data;
+  const terpakai = await deps.cekTerpakai({ nik, noHp, email });
+  if (terpakai) return { ok: false, field: terpakai, pesan: PESAN_TERPAKAI[terpakai] };
+  return { ok: true };
 }
 
-export type HasilDaftar = { ok: true; perluKonfirmasi: boolean } | { ok: false; pesan: string };
+/**
+ * Langkah 2 pendaftaran ("Selesaikan pendaftaran"): buat user auth + profil warga lengkap.
+ * TODO(hamim): panggil hanya setelah kode OTP nomor HP terverifikasi.
+ */
+export async function daftarWarga(input: InputDataWarga, deps: DepsDaftar): Promise<HasilDaftar> {
+  const cek = validasiDataWarga(input);
+  if (!cek.ok) return cek;
+  const d = cek.data;
 
-const skema = z.object({
-  nama: z.string().trim().min(2, "Nama minimal 2 karakter.").max(80, "Nama maksimal 80 karakter."),
-  email: z.string().trim().email("Format email tidak valid."),
-  password: z.string().min(8, "Password minimal 8 karakter."),
-});
+  const terpakai = await deps.cekTerpakai({ nik: d.nik, noHp: d.noHp, email: d.email });
+  if (terpakai) return { ok: false, field: terpakai, pesan: PESAN_TERPAKAI[terpakai] };
 
-/** Validasi lalu daftarkan warga. `signUp` diinjeksi agar bisa diuji. */
-export async function daftarWarga(
-  input: { nama: string; email: string; password: string },
-  deps: {
-    signUp: (email: string, password: string, nama: string) => Promise<HasilSignUp>;
-    /** Dipanggil jika profil gagal dibuat, supaya tidak ada user auth yatim. */
-    hapusUser?: (userId: string) => Promise<void>;
-    buatProfil?: (id: string, nama: string) => Promise<void>;
-  },
-): Promise<HasilDaftar> {
-  const cek = skema.safeParse(input);
-  if (!cek.success) return { ok: false, pesan: cek.error.issues[0].message };
-  const { nama, email, password } = cek.data;
+  const kecamatanId = await deps.cariKecamatanId(d.kota, d.kecamatan);
+  if (!kecamatanId) return { ok: false, field: "kecamatan", pesan: "Pilih kecamatan." };
 
-  const r = await deps.signUp(email, password, nama);
-  if (r.sudahAda) return { ok: false, pesan: "Email sudah terdaftar. Silakan masuk." };
-  if (r.error || !r.userId) return { ok: false, pesan: "Pendaftaran gagal. Coba lagi." };
+  const user = await deps.buatUser({ email: d.email, noHp: d.noHp, nama: d.nama });
+  if ("sudahAda" in user) {
+    return { ok: false, field: "email", pesan: "Email atau nomor HP sudah dipakai akun lain." };
+  }
 
   try {
-    await (deps.buatProfil ?? buatProfilBawaan)(r.userId, nama);
+    await deps.buatProfil(user.userId, d.nama, {
+      nik: d.nik,
+      noHp: d.noHp,
+      kecamatanId,
+      kelurahan: d.kelurahan,
+    });
   } catch (e) {
     console.error("daftarWarga: gagal membuat profil", e);
     try {
-      await deps.hapusUser?.(r.userId);
+      await deps.hapusUser(user.userId);
     } catch (e2) {
-      console.error("daftarWarga: gagal menghapus user yatim", r.userId, e2);
+      console.error("daftarWarga: gagal menghapus user yatim", user.userId, e2);
     }
     return { ok: false, pesan: "Pendaftaran gagal. Coba lagi." };
   }
-  return { ok: true, perluKonfirmasi: r.perluKonfirmasi };
+  return { ok: true };
 }

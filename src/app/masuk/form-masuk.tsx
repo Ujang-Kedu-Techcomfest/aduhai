@@ -3,198 +3,266 @@
 import * as React from "react";
 import { startTransition, useActionState } from "react";
 import Link from "next/link";
-import {
-  AlertCircle,
-  Building2,
-  Eye,
-  EyeOff,
-  HardHat,
-  LogIn,
-  ShieldCheck,
-  User,
-  UserCheck,
-} from "lucide-react";
+import { Eye, EyeOff, MessageCircle } from "lucide-react";
 import { masuk, masukCepat } from "./actions";
 import type { Role } from "@/lib/role";
-import { Button, Card, FormField, Input } from "@/components/ui";
+import { normalisasiHp } from "@/domain/data-warga";
+import { Button } from "@/components/ui";
+import { KartuAuth } from "@/components/auth/kerangka-auth";
+import { GantiLayar } from "@/components/auth/ganti-layar";
+import { InputHp } from "@/components/auth/input-hp";
+import { InputOtp, useHitungMundur } from "@/components/auth/input-otp";
+import { CatatanKeamanan, Pemisah, PesanGalat, TombolGoogle } from "@/components/auth/bagian-auth";
+import { cn } from "@/lib/cn";
+import { INPUT_AUTH, LABEL, KETERANGAN, TAUTAN, TOMBOL_GARIS, TOMBOL_UTAMA } from "@/components/auth/gaya";
 
-const TOMBOL_CEPAT: {
-  role: Role;
-  label: string;
-  keterangan: string;
-  ikon: React.ComponentType<{ className?: string; strokeWidth?: number }>;
-}[] = [
-  {
-    role: "warga",
-    label: "Warga",
-    keterangan: "Lapor & nilai hasil",
-    ikon: User,
-  },
-  {
-    role: "admin",
-    label: "Admin Kota",
-    keterangan: "Verifikasi & disposisi",
-    ikon: UserCheck,
-  },
-  {
-    role: "operator",
-    label: "Operator OPD",
-    keterangan: "Terima & tugaskan",
-    ikon: Building2,
-  },
-  {
-    role: "petugas",
-    label: "Petugas Lapangan",
-    keterangan: "Foto bukti kamera",
-    ikon: HardHat,
-  },
-];
+type Layar = "hp" | "otp" | "email";
+
+/** "812-3456-7890" → "+62 812-••••-7890" untuk ditampilkan di layar OTP. */
+function samarkanHp(hp: string) {
+  const d = hp.replace(/\D/g, "");
+  return `+62 ${d.slice(0, 3)}-••••-${d.slice(-4)}`;
+}
+
+function Judul({ judul, sub }: { judul: string; sub: React.ReactNode }) {
+  return (
+    <div className="mb-6">
+      <h1 className="text-[26px] font-bold tracking-tight text-fg">{judul}</h1>
+      <p className="mt-1.5 text-[14.5px] leading-relaxed text-fg-muted-strong">{sub}</p>
+    </div>
+  );
+}
+
+const kelasTautan = TAUTAN;
 
 export function FormMasuk({ demo }: { demo: boolean }) {
-  const [state, aksi, pending] = useActionState(masuk, null);
-  const [stateCepat, aksiCepat, pendingCepat] = useActionState(
+  const [layar, setLayar] = React.useState<Layar>("hp");
+  const [arah, setArah] = React.useState<1 | -1>(1);
+  const [hp, setHp] = React.useState("");
+  const [otp, setOtp] = React.useState("");
+  const [galat, setGalat] = React.useState<string | null>(null);
+  const [getar, setGetar] = React.useState(0);
+  const [tampilSandi, setTampilSandi] = React.useState(false);
+  const mundur = useHitungMundur(45);
+
+  const [hasilEmail, kirimEmail, prosesEmail] = useActionState(masuk, null);
+  const [hasilCepat, kirimCepat, prosesCepat] = useActionState(
     (_s: Awaited<ReturnType<typeof masukCepat>>, role: Role) => masukCepat(role),
     null,
   );
-  const [tampilSandi, setTampilSandi] = React.useState(false);
-  const [roleAktif, setRoleAktif] = React.useState<Role | null>(null);
+  const sibuk = prosesEmail || prosesCepat;
 
-  const pesan = state?.pesan ?? stateCepat?.pesan;
+  function pindah(ke: Layar, a: 1 | -1 = 1) {
+    setGalat(null);
+    setArah(a);
+    setLayar(ke);
+  }
+
+  function gagal(pesan: string) {
+    setGalat(pesan);
+    setGetar((g) => g + 1);
+  }
+
+  function kirimKode(e: React.FormEvent) {
+    e.preventDefault();
+    if (!normalisasiHp(hp)) return gagal("Nomor HP tidak valid. Contoh: 812-3456-7890.");
+    // TODO(hamim): kirim OTP SMS ke nomor ini (Supabase phone OTP).
+    setOtp("");
+    mundur.ulang();
+    pindah("otp");
+  }
+
+  function masukOtp(e: React.FormEvent) {
+    e.preventDefault();
+    if (otp.length < 6) return gagal("Masukkan 6 digit kode OTP.");
+    // TODO(hamim): verifikasi OTP. Sementara: mode demo masuk sebagai akun demo warga.
+    if (demo) startTransition(() => kirimCepat("warga"));
+    else gagal("Kode OTP tidak dapat diverifikasi. Coba lagi atau masuk dengan email.");
+  }
+
+  const pesan = galat ?? hasilEmail?.pesan ?? hasilCepat?.pesan ?? null;
 
   return (
     <div className="space-y-5">
-      <Card className="p-5 sm:p-7">
-        <div className="mb-5">
-          <h1 className="text-[22px] font-bold tracking-tight text-fg sm:text-[24px]">
-            Masuk ke ADUHAI
-          </h1>
-          <p className="mt-1 text-[13px] text-fg-muted">
-            Gunakan akun terdaftar untuk memantau atau menindaklanjuti aduan.
-          </p>
-        </div>
-
-        {pesan && (
-          <div
-            role="alert"
-            className="mb-4 flex items-start gap-2.5 rounded-control border border-status-bahaya-fg/30 bg-status-bahaya-bg px-3.5 py-2.5 text-[13px] font-medium text-status-bahaya-fg"
-          >
-            <AlertCircle
-              className="mt-0.5 h-4 w-4 shrink-0"
-              strokeWidth={2}
-              aria-hidden="true"
-            />
-            <span>{pesan}</span>
-          </div>
-        )}
-
-        <form action={aksi} className="space-y-4">
-          <FormField label="Email" htmlFor="masuk-email" required>
-            <Input
-              id="masuk-email"
-              name="email"
-              type="email"
-              inputMode="email"
-              autoComplete="email"
-              placeholder="nama@semarangkota.go.id"
-              required
-            />
-          </FormField>
-
-          <FormField label="Kata sandi" htmlFor="masuk-password" required>
-            <div className="relative">
-              <Input
-                id="masuk-password"
-                name="password"
-                type={tampilSandi ? "text" : "password"}
-                autoComplete="current-password"
-                placeholder="Masukkan kata sandi"
-                required
-                className="pr-11"
-              />
-              <button
-                type="button"
-                onClick={() => setTampilSandi((v) => !v)}
-                aria-label={
-                  tampilSandi ? "Sembunyikan kata sandi" : "Tampilkan kata sandi"
-                }
-                className="absolute right-1 top-1/2 inline-flex h-9 w-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-control text-fg-muted hover:bg-subtle hover:text-fg"
-              >
-                {tampilSandi ? (
-                  <EyeOff className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
-                ) : (
-                  <Eye className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
-                )}
-              </button>
-            </div>
-          </FormField>
-
-          <Button
-            type="submit"
-            variant="utama"
-            loading={pending}
-            disabled={pending || pendingCepat}
-            className="w-full"
-          >
-            <LogIn className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
-            <span>{pending ? "Memproses…" : "Masuk"}</span>
-          </Button>
-        </form>
-
-        <p className="mt-5 border-t border-border pt-4 text-center text-[13px] text-fg-muted">
-          Warga baru?{" "}
-          <Link
-            href="/daftar"
-            className="font-semibold text-brand hover:underline"
-          >
-            Daftar akun warga
-          </Link>
-        </p>
-      </Card>
-
-      {demo && (
-        <Card variant="subtle" className="p-4 sm:p-5">
-          <div className="mb-3 flex items-center gap-2">
-            <ShieldCheck
-              className="h-4 w-4 text-brand"
-              strokeWidth={2}
-              aria-hidden="true"
-            />
-            <h2 className="text-[13px] font-semibold text-fg">
-              Masuk Cepat Akun Demo (Untuk Juri)
-            </h2>
-          </div>
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-            {TOMBOL_CEPAT.map((t) => {
-              const Ikon = t.ikon;
-              const sedangIni = pendingCepat && roleAktif === t.role;
-              return (
-                <button
-                  key={t.role}
-                  type="button"
-                  disabled={pending || pendingCepat}
-                  onClick={() => {
-                    setRoleAktif(t.role);
-                    startTransition(() => aksiCepat(t.role));
-                  }}
-                  className="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-control border border-border-control bg-card px-3 py-2 text-left transition-colors duration-[var(--duration-cepat)] hover:border-brand hover:bg-selection-bg/50 disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-control bg-brand-soft text-brand">
-                    <Ikon className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
-                  </span>
-                  <span className="min-w-0">
-                    <span className="block truncate text-[13px] font-semibold text-fg">
-                      {sedangIni ? "Membuka…" : t.label}
-                    </span>
-                    <span className="block truncate text-[11px] text-fg-muted">
-                      {t.keterangan}
-                    </span>
-                  </span>
+      <KartuAuth>
+        <GantiLayar kunci={layar} arah={arah}>
+          {layar === "hp" && (
+            <>
+              <Judul judul="Masuk" sub="Masukkan nomor HP yang terdaftar. Kami kirim kode OTP untuk masuk." />
+              {/* TODO(hamim): Supabase signInWithOAuth({ provider: "google" }). */}
+              <TombolGoogle label="Masuk dengan Google" onClick={() => {}} />
+              <div className="my-5">
+                <Pemisah teks="atau pakai nomor HP" />
+              </div>
+              <form onSubmit={kirimKode} noValidate className="space-y-4">
+                <div>
+                  <label htmlFor="masuk-hp" className={LABEL}>
+                    Nomor HP
+                  </label>
+                  <div key={getar} className={cn(galat && "animate-shake")}>
+                    <InputHp id="masuk-hp" value={hp} onChange={setHp} invalid={!!galat} describedBy="masuk-hp-ket" />
+                  </div>
+                  <p id="masuk-hp-ket" className={KETERANGAN}>
+                    Gunakan nomor yang dipakai saat mendaftar.
+                  </p>
+                </div>
+                {pesan && <PesanGalat pesan={pesan} />}
+                <Button type="submit" className={TOMBOL_UTAMA} disabled={sibuk}>
+                  Kirim kode OTP
+                </Button>
+              </form>
+              <p className="mt-5 text-center text-[14px] text-fg-muted-strong">
+                Admin atau dinas?{" "}
+                <button type="button" onClick={() => pindah("email")} className={kelasTautan}>
+                  Masuk dengan email
                 </button>
-              );
-            })}
-          </div>
-        </Card>
-      )}
+              </p>
+              <div className="my-5">
+                <Pemisah teks="Belum punya akun?" />
+              </div>
+              <Link
+                href="/daftar"
+                className={TOMBOL_GARIS}
+              >
+                Daftar sebagai warga
+              </Link>
+              <p className="mt-5 text-center text-[12.5px] leading-relaxed text-fg-muted">
+                Dengan masuk, Anda menyetujui Ketentuan Layanan dan Kebijakan Privasi ADUHAI.
+              </p>
+            </>
+          )}
+
+          {layar === "otp" && (
+            <form onSubmit={masukOtp} noValidate>
+              <Judul
+                judul="Masukkan kode OTP"
+                sub={<>Kode 6 digit sudah dikirim lewat SMS ke nomor {samarkanHp(hp)}.</>}
+              />
+              <p id="label-otp" className="sr-only">
+                Kode OTP
+              </p>
+              <div key={getar}>
+                <InputOtp value={otp} onChange={setOtp} invalid={!!galat} idAwal="masuk-otp" labelledBy="label-otp" />
+              </div>
+              <p className="mt-3 text-[13.5px] text-fg-muted">
+                Belum menerima kode?{" "}
+                {mundur.sisa > 0 ? (
+                  <span className="tabular-nums">Kirim ulang dalam {mundur.teks}</span>
+                ) : (
+                  <button type="button" onClick={mundur.ulang} className={kelasTautan}>
+                    Kirim ulang
+                  </button>
+                )}
+              </p>
+              <label className="mt-4 flex cursor-pointer items-start gap-2.5">
+                <input type="checkbox" className="mt-0.5 h-[18px] w-[18px] cursor-pointer accent-brand" />
+                <span>
+                  <span className="block text-[14px] text-fg">Ingat perangkat ini selama 30 hari</span>
+                  <span className="block text-[12.5px] text-fg-muted">
+                    Jangan centang di HP atau komputer milik orang lain.
+                  </span>
+                </span>
+              </label>
+              {pesan && (
+                <div className="mt-4">
+                  <PesanGalat pesan={pesan} />
+                </div>
+              )}
+              <Button type="submit" className={cn(TOMBOL_UTAMA, "mt-5")} loading={prosesCepat}>
+                Masuk
+              </Button>
+              <div className="mt-4 flex items-center justify-between text-[14px]">
+                {/* TODO(hamim): kirim OTP lewat WhatsApp. */}
+                <button
+                  type="button"
+                  onClick={mundur.ulang}
+                  className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 font-semibold text-status-sukses-fg hover:underline"
+                >
+                  <MessageCircle className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+                  Kirim lewat WhatsApp
+                </button>
+                <button type="button" onClick={() => pindah("hp", -1)} className={cn(kelasTautan, "min-h-11 text-fg")}>
+                  Ganti nomor
+                </button>
+              </div>
+              <div className="mt-4">
+                <CatatanKeamanan />
+              </div>
+            </form>
+          )}
+
+          {layar === "email" && (
+            <>
+              <Judul
+                judul="Masuk admin & dinas"
+                sub="Gunakan email akun dinas. Setelah kata sandi, kami kirim kode OTP ke HP akun."
+              />
+              <form action={kirimEmail} className="space-y-4">
+                <div>
+                  <label htmlFor="masuk-email" className={LABEL}>
+                    Email
+                  </label>
+                  <input
+                    id="masuk-email"
+                    name="email"
+                    type="email"
+                    inputMode="email"
+                    autoComplete="email"
+                    required
+                    placeholder="nama@semarangkota.go.id"
+                    className={INPUT_AUTH}
+                  />
+                </div>
+                <div>
+                  <label htmlFor="masuk-sandi" className={LABEL}>
+                    Kata sandi
+                  </label>
+                  <div className="relative">
+                    <input
+                      id="masuk-sandi"
+                      name="password"
+                      type={tampilSandi ? "text" : "password"}
+                      autoComplete="current-password"
+                      required
+                      className={cn(INPUT_AUTH, "pr-12")}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setTampilSandi((v) => !v)}
+                      aria-label={tampilSandi ? "Sembunyikan kata sandi" : "Tampilkan kata sandi"}
+                      className="absolute right-1 top-1/2 inline-flex h-10 w-10 -translate-y-1/2 cursor-pointer items-center justify-center rounded-control text-fg-muted transition-colors hover:bg-subtle hover:text-fg"
+                    >
+                      {tampilSandi ? (
+                        <EyeOff className="h-[18px] w-[18px]" strokeWidth={2} aria-hidden="true" />
+                      ) : (
+                        <Eye className="h-[18px] w-[18px]" strokeWidth={2} aria-hidden="true" />
+                      )}
+                    </button>
+                  </div>
+                  {/* TODO(hamim): alur lupa kata sandi (reset lewat email). */}
+                  <button type="button" className={cn(kelasTautan, "mt-2 text-[14px]")}>
+                    Lupa kata sandi?
+                  </button>
+                </div>
+                {pesan && <PesanGalat pesan={pesan} />}
+                <Button type="submit" className={TOMBOL_UTAMA} loading={prosesEmail} disabled={sibuk}>
+                  Lanjut
+                </Button>
+              </form>
+              <p className="mt-5 text-center text-[14px] text-fg-muted-strong">
+                Warga atau petugas lapangan?{" "}
+                <button type="button" onClick={() => pindah("hp", -1)} className={kelasTautan}>
+                  Masuk dengan nomor HP
+                </button>
+              </p>
+              <p className="mt-4 text-center text-[12.5px] leading-relaxed text-fg-muted">
+                Akun admin dan operator dibuat oleh Admin Kota. Tidak ada pendaftaran mandiri.
+              </p>
+            </>
+          )}
+        </GantiLayar>
+      </KartuAuth>
+
     </div>
   );
 }
