@@ -32,6 +32,7 @@ import {
   useToast,
 } from "@/components/ui";
 import { cn } from "@/lib/cn";
+import { Thumbnail } from "./thumbnail";
 
 const PetaTitik = dynamic(() => import("./peta-titik").then((m) => m.PetaTitik), {
   ssr: false,
@@ -75,7 +76,7 @@ function bacaAi(x: unknown) {
 
 /* ───────────────────────── Antrean ───────────────────────── */
 
-function KartuAntrean({ a, terpilih, onPilih }: { a: AduanMasuk; terpilih: boolean; onPilih: () => void }) {
+function KartuAntrean({ a, foto, terpilih, onPilih }: { a: AduanMasuk; foto: string | null; terpilih: boolean; onPilih: () => void }) {
   return (
     <li>
       <button
@@ -83,34 +84,37 @@ function KartuAntrean({ a, terpilih, onPilih }: { a: AduanMasuk; terpilih: boole
         onClick={onPilih}
         aria-current={terpilih ? "true" : undefined}
         className={cn(
-          "group w-full cursor-pointer rounded-card border p-3.5 text-left transition-[background-color,border-color,box-shadow,transform] duration-[var(--duration-cepat)]",
+          "group flex w-full cursor-pointer items-center gap-3 rounded-card border p-2.5 text-left transition-[background-color,border-color,box-shadow,transform] duration-[var(--duration-cepat)]",
           terpilih
             ? "border-selection-border bg-selection-bg shadow-[inset_0_0_0_0.5px_var(--color-selection-border)]"
             : "border-transparent hover:border-border hover:bg-subtle active:scale-[0.99]",
         )}
       >
-        <div className="flex items-start justify-between gap-2">
-          <p className={cn("text-[14.5px] font-semibold leading-snug", terpilih ? "text-brand" : "text-fg group-hover:text-brand")}>
+        <Thumbnail url={foto} ukuran="sedang" />
+        <span className="min-w-0 flex-1">
+        <div className="flex items-center justify-between gap-2">
+          <p className={cn("min-w-0 truncate text-[13.5px] font-semibold leading-snug", terpilih ? "text-brand" : "text-fg group-hover:text-brand")}>
             {a.kategoriNama}
           </p>
-          <PrioritasBadge skor={a.skorPrioritas} className="shrink-0" />
+          <PrioritasBadge skor={a.skorPrioritas} className="h-5 shrink-0 px-2 text-[11px]" />
         </div>
-        <p className="mt-1 truncate text-[13px] text-fg-muted">
+        <p className="mt-0.5 truncate text-[12.5px] text-fg-muted">
           {a.alamat ?? "Lokasi belum terisi"}
           {a.kecamatanNama ? `, Kec. ${a.kecamatanNama}` : ""}
         </p>
-        <div className="mt-2.5 flex flex-wrap items-center gap-1.5 text-[12px]">
-          <span className="rounded-full border border-border bg-card px-2 py-0.5 font-medium text-fg-muted-strong">
+        <div className="mt-2 flex items-center gap-1 text-[11.5px]">
+          <span className="shrink-0 rounded-full border border-border bg-card px-1.5 py-px font-medium text-fg-muted-strong">
             Keparahan {a.keparahan}/5
           </span>
-          <span className="rounded-full border border-border bg-card px-2 py-0.5 font-medium text-fg-muted-strong">
+          <span className="shrink-0 rounded-full border border-border bg-card px-1.5 py-px font-medium text-fg-muted-strong">
             {a.jumlahPelapor} pelapor
           </span>
           {a.kemungkinanDuplikat && (
-            <span className="rounded-full bg-attention-bg px-2 py-0.5 font-medium text-attention-fg">Ada serupa</span>
+            <span className="shrink-0 rounded-full bg-attention-bg px-1.5 py-px font-medium text-attention-fg">Serupa</span>
           )}
-          <span className="ml-auto text-fg-muted">{waktuRelatif(a.dibuatPada)}</span>
+          <span className="ml-auto shrink-0 whitespace-nowrap pl-1 text-fg-muted">{waktuRelatif(a.dibuatPada).replace(" yang lalu", " lalu")}</span>
         </div>
+        </span>
       </button>
     </li>
   );
@@ -512,10 +516,12 @@ function DetailLaporan({
 
 export function LaporanMasuk({
   antrean,
+  fotoAduan,
   detail,
   opdAktif,
 }: {
   antrean: AduanMasuk[];
+  fotoAduan: Record<string, string | null>;
   detail: DetailAduan | null;
   opdAktif: OpdRingkas[];
 }) {
@@ -624,7 +630,7 @@ export function LaporanMasuk({
             ) : (
               <ul className="flex flex-col gap-1">
                 {daftar.map((a) => (
-                  <KartuAntrean key={a.id} a={a} terpilih={a.id === dipilih} onPilih={() => pilih(a.id)} />
+                  <KartuAntrean key={a.id} a={a} foto={fotoAduan[a.id] ?? null} terpilih={a.id === dipilih} onPilih={() => pilih(a.id)} />
                 ))}
               </ul>
             )}
