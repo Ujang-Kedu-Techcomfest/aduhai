@@ -1,4 +1,6 @@
+import Link from "next/link";
 import {
+  ArrowRight,
   Bus,
   Construction,
   Droplets,
@@ -20,6 +22,8 @@ export interface KartuAduanProps {
   status: StatusAduan;
   dibuatPada: Date;
   alamat: string | null;
+  deskripsi?: string;
+  href?: string;
   className?: string;
 }
 
@@ -48,10 +52,19 @@ function IkonKategori({ kategori }: { kategori: string }) {
 }
 
 /**
- * Satu aduan publik. Bukan tautan: halaman detail publik belum ada (antislop R-26).
+ * Satu aduan publik/warga. Mendukung tautan opsional ke halaman detail laporan.
  * Garis tahap di bawah = motif jalur penanganan dari hero.
  */
-export function KartuAduan({ kode, kategori, status, dibuatPada, alamat, className }: KartuAduanProps) {
+export function KartuAduan({
+  kode,
+  kategori,
+  status,
+  dibuatPada,
+  alamat,
+  deskripsi,
+  href,
+  className,
+}: KartuAduanProps) {
   const tahap = tahapWarga(status);
 
   return (
@@ -66,6 +79,9 @@ export function KartuAduan({ kode, kategori, status, dibuatPada, alamat, classNa
         {kategori}
       </h3>
       <p className="mt-1.5 line-clamp-2 text-[14px] text-fg-muted-strong">{alamat ?? "Kota Semarang"}</p>
+      {deskripsi && (
+        <p className="mt-1.5 line-clamp-2 text-[13px] leading-relaxed text-fg-muted">{deskripsi}</p>
+      )}
       <p className="mt-1 text-[13px] text-fg-muted">
         Masuk <time dateTime={dibuatPada.toISOString()}>{FORMAT_TANGGAL.format(dibuatPada)} WIB</time>
       </p>
@@ -80,6 +96,18 @@ export function KartuAduan({ kode, kategori, status, dibuatPada, alamat, classNa
               Tahap {tahap} dari {TAHAP_WARGA.length}: <span className="font-medium text-fg">{TAHAP_WARGA[tahap - 1]}</span>
             </p>
           </>
+        )}
+
+        {href && (
+          <div className="mt-4 border-t border-border pt-3">
+            <Link
+              href={href}
+              className="group/link inline-flex items-center gap-1.5 text-[13.5px] font-semibold text-brand transition-colors hover:text-brand-hover"
+            >
+              <span>Lihat selengkapnya</span>
+              <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover/link:translate-x-0.5" aria-hidden="true" />
+            </Link>
+          </div>
         )}
       </div>
     </article>
