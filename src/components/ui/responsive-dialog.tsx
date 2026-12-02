@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { createPortal } from "react-dom";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { X } from "lucide-react";
 import { cn } from "@/lib/cn";
@@ -22,6 +23,8 @@ const MAX_W_CLASSES = {
   md: "md:max-w-lg",
   lg: "md:max-w-2xl",
 };
+
+const berlanggananKosong = () => () => {};
 
 /**
  * Dialog responsif (RESPONSIF.md #4 & MOTION.md):
@@ -66,11 +69,16 @@ export function ResponsiveDialog({
     };
   }, [terbuka, onTutup]);
 
-  return (
+  // Portal ke <body>: dialog selalu menutup seluruh layar dan berada di tengah, tidak terkurung
+  // elemen induk yang beranimasi transform (mis. blok halaman admin yang muncul bertahap).
+  const diBrowser = React.useSyncExternalStore(berlanggananKosong, () => true, () => false);
+  if (!diBrowser) return null;
+
+  return createPortal(
     <AnimatePresence>
       {terbuka && (
         <div
-          className="fixed inset-0 z-50 flex items-end justify-center md:items-center md:p-4"
+          className="fixed inset-0 z-[100] flex items-end justify-center md:items-center md:p-4"
           role="presentation"
         >
           {/* Overlay */}
@@ -81,7 +89,7 @@ export function ResponsiveDialog({
             exit={{ opacity: 0 }}
             transition={{ duration: kurangiGerak ? 0 : 0.2 }}
             onClick={onTutup}
-            className="fixed inset-0 bg-black/45"
+            className="fixed inset-0 bg-[rgb(15_23_41/0.5)] backdrop-blur-[3px]"
           />
 
           {/* Panel: bottom sheet di HP, dialog tengah di >= md */}
@@ -162,7 +170,8 @@ export function ResponsiveDialog({
           </motion.div>
         </div>
       )}
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body,
   );
 }
 
