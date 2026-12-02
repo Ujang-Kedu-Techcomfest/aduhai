@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { and, eq, sql } from "drizzle-orm";
 import { drizzle, type PostgresJsDatabase } from "drizzle-orm/postgres-js";
@@ -17,6 +18,11 @@ import {
   OPD,
   PERAN_PELAKU,
 } from "./data/semarang";
+
+/** Batas 16 kecamatan Kota Semarang (GeoJSON MultiPolygon). Sumber: © kontributor OpenStreetMap (ODbL). */
+const BATAS_KECAMATAN: Record<string, unknown> = JSON.parse(
+  readFileSync(new URL("./data/batas-kecamatan.json", import.meta.url), "utf8"),
+);
 
 type Db = PostgresJsDatabase<typeof schema>;
 export type AuthAdmin = SupabaseClient["auth"]["admin"];
@@ -63,6 +69,9 @@ export async function seed(db: Db, authAdmin: AuthAdmin): Promise<void> {
     let r = (await db.select().from(kecamatan).where(cond))[0];
     if (!r) r = (await db.insert(kecamatan).values({ kabupatenKotaId: kota.id, nama }).returning())[0];
     kecId.set(nama, r.id);
+    // Batas wilayah dari OpenStreetMap (disederhanakan), dipakai peta Wilayah & "lokasi di kecamatan mana".
+    const g = BATAS_KECAMATAN[nama];
+    if (g) await db.execute(sql`update kecamatan set batas = ST_SetSRID(ST_GeomFromGeoJSON(${JSON.stringify(g)}), 4326) where id = ${r.id}`);
   }
 
   // Kategori
