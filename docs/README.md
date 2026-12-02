@@ -9,6 +9,7 @@ ADUHAI (Aduan & Hasil Analisis Infrastruktur) adalah aplikasi web untuk melapork
 | [database.md](database.md) | ERD dan penjelasan tiap tabel |
 | [api.md](api.md) | Kontrak server action, fungsi akses data, dan route handler untuk tim frontend |
 | [aturan-coding.md](aturan-coding.md) | Aturan penulisan kode, test, dan commit |
+| [status-admin.md](status-admin.md) | Status role admin: yang sudah selesai dan yang masih tersisa |
 | [performa.md](performa.md) | Aturan performa dan cara mengukurnya |
 | [panduan-setup.md](panduan-setup.md) | Menjalankan project di laptop dan deploy |
 
