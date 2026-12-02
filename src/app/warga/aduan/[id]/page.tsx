@@ -50,7 +50,10 @@ async function KontenDetailAduan({
       if (cocokDb) {
         const contoh = cariDetailContohAduan(cocokDb.kode);
         detail = petakanDetailDariDb(cocokDb, []);
-        if (contoh) {
+        if (
+          contoh &&
+          contoh.kategori.toLowerCase() === cocokDb.kategoriNama.toLowerCase()
+        ) {
           detail = {
             ...detail,
             judul: contoh.judul,

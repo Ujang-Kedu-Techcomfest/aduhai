@@ -63,7 +63,7 @@ const STATUS_AKHIR: StatusAduan[] = [
   "selesai_terverifikasi",
 ];
 
-function petakanOpdDariKategori(kategoriNama: string): {
+export function petakanOpdDariKategori(kategoriNama: string): {
   nama: string;
   singkatan: string;
 } {
@@ -83,7 +83,7 @@ function petakanOpdDariKategori(kategoriNama: string): {
   return { nama: "Dinas Pekerjaan Umum Kota Semarang", singkatan: "DPU" };
 }
 
-function petakanJenisKerusakan(kategoriNama: string, deskripsi: string): string {
+export function petakanJenisKerusakan(kategoriNama: string, deskripsi: string): string {
   const d = deskripsi.toLowerCase();
   const k = kategoriNama.toLowerCase();
 
@@ -120,7 +120,7 @@ function petakanJenisKerusakan(kategoriNama: string, deskripsi: string): string 
   return "Kerusakan Fasilitas Umum";
 }
 
-function ekstrakKecamatan(alamat: string): string {
+export function ekstrakKecamatan(alamat: string): string {
   const bagian = alamat.split(",");
   if (bagian.length > 1) {
     return bagian[bagian.length - 1].trim();
@@ -128,7 +128,7 @@ function ekstrakKecamatan(alamat: string): string {
   return "Semarang Tengah";
 }
 
-function koordinatUntukId(idStr: string, kecamatan: string): {
+export function koordinatUntukId(idStr: string, kecamatan: string): {
   lat: number;
   lng: number;
 } {
@@ -347,7 +347,7 @@ export function cariDetailContohAduan(idAtauKode: string): DetailAduanData | nul
   return {
     id: item.id,
     kode: item.kode,
-    judul: jenisKerusakan,
+    judul: item.kategori,
     kategori: item.kategori,
     jenisKerusakan,
     status,
@@ -446,7 +446,7 @@ export function petakanDetailDariDb(
   return {
     id: aduanDb.id ?? aduanDb.kode,
     kode: aduanDb.kode,
-    judul: jenisKerusakan,
+    judul: aduanDb.kategoriNama,
     kategori: aduanDb.kategoriNama,
     jenisKerusakan,
     status: aduanDb.status,

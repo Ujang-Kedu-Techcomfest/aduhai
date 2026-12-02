@@ -1,78 +1,74 @@
 import { Suspense } from "react";
-import Link from "next/link";
 import { connection } from "next/server";
 import { requireRole } from "@/server/auth";
-import { Skeleton, EmptyState } from "@/components/ui";
-import { NavbarWarga, FooterWarga } from "@/components/warga";
-import { PlusCircle, FileText } from "lucide-react";
+import { getAduan } from "@/server/dal/aduan";
+import { getTimelineAduan, listLaporanSaya } from "@/server/dal/laporan";
+import { Skeleton } from "@/components/ui";
+import { FooterWarga, NavbarWarga } from "@/components/warga";
+import {
+  buatContohLaporanku,
+  petakanLaporanSayaKeItem,
+  type ItemLaporanku,
+} from "@/components/warga/laporanku-helper";
+import { LaporankuClient } from "./laporanku-client";
 
 export const metadata = {
-  title: "Laporanku - ADUHAI",
-  description: "Riwayat dan status laporan aduan yang telah Anda kirimkan.",
+  title: "Laporanku — ADUHAI",
+  description:
+    "Pantau setiap tahap penanganan laporan Anda, dari pemeriksaan AI sampai Anda menilai hasil perbaikannya.",
 };
 
-async function KontenLaporanku() {
+async function KontenLaporanku({
+  searchParams,
+}: {
+  searchParams: Promise<{ q?: string }>;
+}) {
   await connection();
-  const sesi = await requireRole("warga");
+  const [sesi, sp] = await Promise.all([requireRole("warga"), searchParams]);
+  const kueriAwal = typeof sp.q === "string" ? sp.q : "";
 
-  // TODO (Poin 4 Roadmap): Ambil data riwayat aduan milik akun warga yang sedang login
-  const riwayatAduanWarga: Array<{
-    id: string;
-    kode: string;
-    kategori: string;
-    status: string;
-    tanggal: string;
-    deskripsi: string;
-  }> = [];
+  let daftarLaporan: ItemLaporanku[];
+
+  try {
+    const laporanSaya = await listLaporanSaya(sesi);
+    if (laporanSaya.length > 0) {
+      // Ambil detail & timeline secara berurutan hanya untuk item pertama agar tidak memicu lonjakan koneksi N+1 ke Postgres.
+      const pertama = laporanSaya[0];
+      let aduanPertama: Awaited<ReturnType<typeof getAduan>> = null;
+      let timelinePertama: Awaited<ReturnType<typeof getTimelineAduan>> = null;
+      if (pertama.aduan?.id) {
+        try {
+          aduanPertama = await getAduan(sesi, pertama.aduan.id);
+          timelinePertama = await getTimelineAduan(sesi, pertama.aduan.id);
+        } catch (errDetail) {
+          console.warn("Gagal memuat detail tambahan laporan pertama", errDetail);
+        }
+      }
+
+      daftarLaporan = laporanSaya.map((lap, idx) =>
+        petakanLaporanSayaKeItem(
+          lap,
+          idx === 0 ? aduanPertama : null,
+          idx === 0 ? (timelinePertama ?? []) : [],
+        ),
+      );
+    } else {
+      daftarLaporan = [];
+    }
+  } catch (e) {
+    console.warn("Gagal memuat daftar laporan warga, memakai data contoh", e);
+    daftarLaporan = buatContohLaporanku();
+  }
 
   return (
     <div className="flex min-h-screen flex-col bg-page">
       <NavbarWarga namaWarga={sesi.nama} />
 
-      <main className="flex-1 pb-16">
-        <div className="wadah pt-8">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
-            <div>
-              <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#1E293B]">
-                Laporanku
-              </h1>
-              <p className="mt-1 text-sm text-[#1E293B]/70">
-                Pantau status dan perkembangan laporan kerusakan yang telah Anda buat.
-              </p>
-            </div>
-
-            <Link
-              href="/warga/lapor"
-              className="inline-flex items-center gap-2 rounded-lg bg-[#0F2C59] px-4 py-2.5 text-sm font-semibold text-white shadow-xs hover:bg-[#14386f] transition-colors self-start sm:self-auto"
-            >
-              <PlusCircle className="h-4 w-4" />
-              <span>Buat Laporan Baru</span>
-            </Link>
-          </div>
-
-          {riwayatAduanWarga.length === 0 ? (
-            <div className="rounded-2xl border border-slate-200 bg-white p-8 sm:p-12 shadow-xs">
-              <EmptyState
-                ikon={<FileText className="h-5 w-5" />}
-                judul="Belum Ada Laporan"
-                deskripsi="Anda belum pernah membuat laporan kerusakan infrastruktur. Jika melihat jalan berlubang atau pohon tumbang di sekitarmu, laporkan sekarang."
-                aksi={
-                  <Link
-                    href="/warga/lapor"
-                    className="inline-flex items-center gap-2 rounded-lg bg-[#0F2C59] px-4 py-2 text-sm font-medium text-white shadow-xs hover:bg-[#14386f] transition-colors"
-                  >
-                    <PlusCircle className="h-4 w-4" />
-                    <span>Lapor Sekarang</span>
-                  </Link>
-                }
-              />
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-              {/* Tempat render kartu aduan milik pengguna */}
-            </div>
-          )}
-        </div>
+      <main className="flex-1 pb-12">
+        <LaporankuClient
+          daftarLaporan={daftarLaporan}
+          kueriAwal={kueriAwal}
+        />
       </main>
 
       <FooterWarga />
@@ -80,7 +76,11 @@ async function KontenLaporanku() {
   );
 }
 
-export default function HalamanLaporanku() {
+export default function HalamanLaporanku({
+  searchParams,
+}: {
+  searchParams: Promise<{ q?: string }>;
+}) {
   return (
     <Suspense
       fallback={
@@ -88,15 +88,15 @@ export default function HalamanLaporanku() {
           <div className="h-[72px] w-full border-b border-border bg-card px-6 py-4">
             <Skeleton className="h-8 w-48" />
           </div>
-          <main className="wadah py-8">
-            <Skeleton className="h-8 w-48 mb-3" />
-            <Skeleton className="h-5 w-80 mb-8" />
-            <Skeleton className="h-64 w-full rounded-2xl" />
+          <main className="wadah space-y-6 py-8">
+            <Skeleton className="h-14 w-full rounded-large" />
+            <Skeleton className="h-9 w-48" />
+            <Skeleton className="h-[600px] w-full rounded-large" />
           </main>
         </div>
       }
     >
-      <KontenLaporanku />
+      <KontenLaporanku searchParams={searchParams} />
     </Suspense>
   );
 }
