@@ -1,7 +1,17 @@
 "use server";
 
 import { revalidateTag } from "next/cache";
-import type { ZodType } from "zod";
+import { z, type ZodType } from "zod";
+import {
+  aturAktifAkunDinas,
+  aturTangguhWarga,
+  hapusLokasiPenting,
+  simpanPengaturan,
+  tambahLokasiPenting,
+  ubahKategoriAdmin,
+  type JenisLokasi,
+  type PengaturanLengkap,
+} from "@/server/dal/admin-kelola";
 import { requireRole } from "@/server/auth";
 import { type HasilAksi, jalankanAksi } from "@/server/aksi";
 import {
@@ -165,4 +175,92 @@ export async function tambahOperator(input: {
   const h = await jalankanAksi(() => tambahOperatorOpd(sesi, opdId, akun));
   if (!h.ok) return h;
   return h.data;
+}
+
+// ── Administrasi: akun dinas, warga, pengaturan (tidak memengaruhi data publik) ──
+
+async function jalankanAdmin<T>(
+  skema: ZodType<T>,
+  input: unknown,
+  fn: (sesi: Awaited<ReturnType<typeof requireRole>>, v: T) => Promise<HasilDal>,
+): Promise<HasilAksi> {
+  const sesi = await requireRole("admin");
+  const p = skema.safeParse(input);
+  if (!p.success) return { ok: false, pesan: p.error.issues[0].message };
+  const h = await jalankanAksi(() => fn(sesi, p.data));
+  if (!h.ok) return h;
+  return h.data;
+}
+
+const uuidSah = z.string().uuid("Data tidak valid.");
+const alasanWajib = z.string().trim().min(10, "Alasan 10–300 karakter.").max(300, "Alasan 10–300 karakter.");
+
+export async function aturAktifAkunAksi(input: { akunId: string; aktif: boolean }): Promise<HasilAksi> {
+  return jalankanAdmin(z.object({ akunId: uuidSah, aktif: z.boolean() }), input, (s, v) =>
+    aturAktifAkunDinas(s, v.akunId, v.aktif),
+  );
+}
+
+export async function aturTangguhWargaAksi(input: { wargaId: string; aktif: boolean; alasan: string }): Promise<HasilAksi> {
+  return jalankanAdmin(z.object({ wargaId: uuidSah, aktif: z.boolean(), alasan: alasanWajib }), input, (s, v) =>
+    aturTangguhWarga(s, v.wargaId, v.aktif, v.alasan),
+  );
+}
+
+const persen = z.number().int().min(0, "Bobot 0–100.").max(100, "Bobot 0–100.");
+const skemaPengaturan = z
+  .object({
+    bobotKeparahan: persen,
+    bobotLokasiPenting: persen,
+    bobotPelapor: persen,
+    bobotUmur: persen,
+    ambangKeyakinanAi: z.number().min(0.5, "Ambang AI 50–95%.").max(0.95, "Ambang AI 50–95%."),
+    radiusDuplikatM: z.number().int().min(5, "Radius laporan serupa 5–200 m.").max(200, "Radius laporan serupa 5–200 m."),
+    radiusBuktiM: z.number().int().min(10, "Radius bukti 10–200 m.").max(200, "Radius bukti 10–200 m."),
+    radiusVerifikasiWargaM: z.number().int().min(50, "Radius warga 50–5000 m.").max(5000, "Radius warga 50–5000 m."),
+    masaTanggapanHari: z.number().int().min(3, "Masa tanggapan 3–60 hari.").max(60, "Masa tanggapan 3–60 hari."),
+    ambangBelumBeres: z.number().int().min(1, "Ambang 1–10 warga.").max(10, "Ambang 1–10 warga."),
+    akurasiGpsMaksM: z.number().int().min(10, "Akurasi GPS 10–200 m.").max(200, "Akurasi GPS 10–200 m."),
+    batasFotoUlangHari: z.number().int().min(1, "Batas foto ulang 1–14 hari.").max(14, "Batas foto ulang 1–14 hari."),
+  })
+  .partial();
+
+export async function simpanPengaturanAksi(input: Partial<PengaturanLengkap>): Promise<HasilAksi> {
+  return jalankanAdmin(skemaPengaturan, input, (s, v) => simpanPengaturan(s, v));
+}
+
+export async function ubahKategoriAksi(input: { id: string; batasWaktuHari?: number; aktif?: boolean }): Promise<HasilAksi> {
+  return jalankanAdmin(
+    z.object({
+      id: uuidSah,
+      batasWaktuHari: z.number().int().min(1, "Batas waktu 1–90 hari.").max(90, "Batas waktu 1–90 hari.").optional(),
+      aktif: z.boolean().optional(),
+    }),
+    input,
+    (s, { id, ...ubah }) => ubahKategoriAdmin(s, id, ubah),
+  );
+}
+
+export async function tambahLokasiAksi(input: {
+  nama: string;
+  jenis: JenisLokasi;
+  lat: number;
+  lng: number;
+  radiusM: number;
+}): Promise<HasilAksi> {
+  return jalankanAdmin(
+    z.object({
+      nama: z.string().trim().min(3, "Nama lokasi 3–120 karakter.").max(120, "Nama lokasi 3–120 karakter."),
+      jenis: z.enum(["sekolah", "rumah_sakit", "jalan_utama", "lainnya"], { message: "Jenis lokasi tidak valid." }),
+      lat: z.number().min(-90).max(90),
+      lng: z.number().min(-180).max(180),
+      radiusM: z.number().int().min(10, "Radius 10–1000 m.").max(1000, "Radius 10–1000 m."),
+    }),
+    input,
+    (s, v) => tambahLokasiPenting(s, v),
+  );
+}
+
+export async function hapusLokasiAksi(input: { id: string }): Promise<HasilAksi> {
+  return jalankanAdmin(z.object({ id: uuidSah }), input, (s, v) => hapusLokasiPenting(s, v.id));
 }

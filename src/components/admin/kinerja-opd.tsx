@@ -20,6 +20,7 @@ import {
   type FaktaKinerja,
 } from "@/domain/kinerja-opd";
 import { cn } from "@/lib/cn";
+import { KELAS_BARIS, KELAS_HALAMAN_ADMIN, gayaBarisMasuk } from "./halaman-admin";
 import { EmptyState, LencanaOpd, Select, type ArahSort } from "@/components/ui";
 import {
   PilihPeriode,
@@ -138,7 +139,7 @@ export function KinerjaOpd({
   );
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className={KELAS_HALAMAN_ADMIN}>
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-[28px] font-bold leading-tight tracking-tight text-fg">
@@ -264,7 +265,8 @@ export function KinerjaOpd({
                 {baris.map((b, i) => (
                   <tr
                     key={b.opdId}
-                    className="transition-colors hover:bg-subtle/60"
+                    className={KELAS_BARIS}
+                    style={gayaBarisMasuk(i)}
                   >
                     <td className="px-4 py-3.5 tabular-nums text-fg-muted-strong">
                       {i + 1}

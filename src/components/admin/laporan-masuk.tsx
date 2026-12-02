@@ -33,6 +33,7 @@ import {
 } from "@/components/ui";
 import { cn } from "@/lib/cn";
 import { Thumbnail } from "./thumbnail";
+import { KELAS_HALAMAN_ADMIN } from "./halaman-admin";
 
 const PetaTitik = dynamic(() => import("./peta-titik").then((m) => m.PetaTitik), {
   ssr: false,
@@ -571,7 +572,7 @@ export function LaporanMasuk({
   ];
 
   return (
-    <div className="flex flex-col gap-6 [&>*]:animate-[aduhai-muncul_420ms_var(--ease-out)_both] [&>*:nth-child(2)]:[animation-delay:60ms] [&>*:nth-child(3)]:[animation-delay:120ms]">
+    <div className={KELAS_HALAMAN_ADMIN}>
       <div>
         <h1 className="text-[28px] font-bold leading-tight tracking-tight text-fg">Laporan Masuk</h1>
         <p className="mt-1.5 text-[15px] text-fg-muted-strong">

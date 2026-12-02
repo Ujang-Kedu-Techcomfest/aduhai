@@ -67,7 +67,13 @@ export function AvatarInisial({
   varian?: "terang" | "brand";
   className?: string;
 }) {
-  const bagian = nama.trim().split(/\s+/).filter(Boolean);
+  // Hanya kata yang diawali huruf/angka (abaikan "(Demo …)", tanda baca, dsb.).
+  const bagian = nama
+    .replace(/\([^)]*\)/g, " ")
+    .trim()
+    .split(/\s+/)
+    .map((k) => k.replace(/^[^\p{L}\p{N}]+/u, ""))
+    .filter(Boolean);
   const inisial =
     bagian.length >= 2
       ? `${bagian[0][0]}${bagian[1][0]}`.toUpperCase()

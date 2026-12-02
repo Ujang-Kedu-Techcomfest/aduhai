@@ -7,6 +7,7 @@ import type { DetailVerifikasiBukti, ItemVerifikasiBukti } from "@/server/dal/ve
 import { putuskanVerifikasiBuktiAksi } from "@/app/admin/actions";
 import { Badge, Button, EmptyState, Textarea, useToast } from "@/components/ui";
 import { cn } from "@/lib/cn";
+import { KELAS_HALAMAN_ADMIN } from "./halaman-admin";
 
 type Tab = "terbuka" | "diputuskan";
 
@@ -220,7 +221,7 @@ export function VerifikasiBukti({
   }
 
   return (
-    <div className="flex flex-col gap-6 [&>*]:animate-[aduhai-muncul_420ms_var(--ease-out)_both] [&>*:nth-child(2)]:[animation-delay:60ms] [&>*:nth-child(3)]:[animation-delay:120ms] [&>*:nth-child(4)]:[animation-delay:180ms]">
+    <div className={KELAS_HALAMAN_ADMIN}>
       <div>
         <h1 className="text-[28px] font-bold leading-tight tracking-tight text-fg">Verifikasi Bukti</h1>
         <p className="mt-1.5 text-[15px] text-fg-muted-strong">Bukti perbaikan dari petugas yang diragukan AI. Periksa fotonya, lalu sahkan atau minta foto ulang.</p>

@@ -14,6 +14,7 @@ import { cn } from "@/lib/cn";
 import { Thumbnail } from "./thumbnail";
 import { PilihPeriode, dalamPeriode, labelPeriode, type Periode } from "./pilih-periode";
 import { WARNA_VARIAN } from "./peta-aduan";
+import { KELAS_HALAMAN_ADMIN } from "./halaman-admin";
 
 const PetaAduan = dynamic(() => import("./peta-aduan").then((m) => m.PetaAduan), {
   ssr: false,
@@ -210,7 +211,7 @@ export function DaftarAduan({
   const aduanDipilih = aduanTersaring.find((a) => a.id === dipilih) ?? null;
 
   return (
-    <div className="flex flex-col gap-6 [&>*]:relative [&>*:nth-child(1)]:z-[3] [&>*:nth-child(2)]:z-[2] [&>*:nth-child(3)]:z-[1] [&>*]:animate-[aduhai-muncul_420ms_var(--ease-out)_both] [&>*:nth-child(2)]:[animation-delay:60ms] [&>*:nth-child(3)]:[animation-delay:120ms]">
+    <div className={KELAS_HALAMAN_ADMIN}>
       {/* Judul + Per aduan/Per laporan + Unduh */}
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>

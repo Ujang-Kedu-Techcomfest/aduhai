@@ -11,6 +11,7 @@ import {
 } from "@/domain/log-aktivitas";
 import type { BarisLog, FilterLog } from "@/server/dal/log-aktivitas";
 import { cn } from "@/lib/cn";
+import { KELAS_BARIS, KELAS_HALAMAN_ADMIN, gayaBarisMasuk } from "./halaman-admin";
 import { EmptyState, Pagination, Select } from "@/components/ui";
 
 const WAKTU = new Intl.DateTimeFormat("id-ID", {
@@ -85,7 +86,7 @@ export function LogAktivitas({
   const hrefCsv = `/admin/log/csv?${params.toString()}`;
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className={KELAS_HALAMAN_ADMIN}>
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-[28px] font-bold leading-tight tracking-tight text-fg">
@@ -254,10 +255,11 @@ export function LogAktivitas({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
-                  {baris.map((b) => (
+                  {baris.map((b, i) => (
                     <tr
                       key={b.id}
-                      className="align-top transition-colors hover:bg-subtle/60"
+                      className={cn("align-top", KELAS_BARIS)}
+                      style={gayaBarisMasuk(i)}
                     >
                       <td className="px-4 py-3 whitespace-nowrap tabular-nums text-fg">
                         <time dateTime={b.waktu}>

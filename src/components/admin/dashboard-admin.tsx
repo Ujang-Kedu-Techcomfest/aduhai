@@ -25,6 +25,7 @@ import { PilihPeriode, dalamPeriode, labelPeriode, type Periode } from "./pilih-
 import { tingkatPrioritas, type TingkatPrioritas } from "@/domain/prioritas";
 import { cn } from "@/lib/cn";
 import type { AduanRingkas } from "@/server/dal/aduan";
+import { KELAS_HALAMAN_ADMIN } from "./halaman-admin";
 
 const LABEL_PRIORITAS: Record<
   TingkatPrioritas,
@@ -412,7 +413,7 @@ export function DashboardAdmin({
   ];
 
   return (
-    <div className="flex w-full flex-col gap-6 [&>*]:relative [&>*:nth-child(1)]:z-[5] [&>*:nth-child(2)]:z-[4] [&>*:nth-child(3)]:z-[3] [&>*:nth-child(4)]:z-[2] [&>*:nth-child(5)]:z-[1] [&>*]:animate-[aduhai-muncul_480ms_var(--ease-out)_both] [&>*:nth-child(2)]:[animation-delay:60ms] [&>*:nth-child(3)]:[animation-delay:120ms] [&>*:nth-child(4)]:[animation-delay:180ms] [&>*:nth-child(5)]:[animation-delay:240ms]">
+    <div className={KELAS_HALAMAN_ADMIN}>
       {/* Row 1: Page Header */}
       <div className="flex flex-col justify-between gap-2.5 sm:flex-row sm:items-end">
         <h1 className="text-[28px] font-bold leading-tight tracking-tight text-fg">
