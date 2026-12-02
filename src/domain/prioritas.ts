@@ -45,7 +45,18 @@ export function hitungSkorPrioritas(
 export type AmbangTingkat = { kritis: number; tinggi: number; sedang: number };
 export const AMBANG_BAWAAN: AmbangTingkat = { kritis: 80, tinggi: 60, sedang: 40 };
 
-export function tingkatPrioritas(skor: number, ambang: AmbangTingkat = AMBANG_BAWAAN): TingkatPrioritas {
+let ambangAktif: AmbangTingkat = AMBANG_BAWAAN;
+
+/** Ambang dari Pengaturan › Prioritas; diisi layout akar (server & klien) agar seluruh aplikasi seragam. */
+export function aturAmbangAktif(a: AmbangTingkat) {
+  if (a.kritis > a.tinggi && a.tinggi > a.sedang && a.sedang > 0) ambangAktif = a;
+}
+
+export function ambangPrioritasAktif(): AmbangTingkat {
+  return ambangAktif;
+}
+
+export function tingkatPrioritas(skor: number, ambang: AmbangTingkat = ambangAktif): TingkatPrioritas {
   if (skor >= ambang.kritis) return "kritis";
   if (skor >= ambang.tinggi) return "tinggi";
   if (skor >= ambang.sedang) return "sedang";

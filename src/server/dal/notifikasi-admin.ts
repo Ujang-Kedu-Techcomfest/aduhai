@@ -2,6 +2,8 @@ import "server-only";
 import { and, eq, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { notifikasi } from "@/db/schema";
+import { statusTanpaLewatBatas } from "@/domain/status";
+import { bacaPengaturan } from "@/server/dal/pengaturan";
 import type { SesiPengguna } from "@/server/auth";
 import { AksesDitolakError } from "@/server/dal/aduan";
 import { listPerpanjangan, type ItemPerpanjangan } from "@/server/dal/perpanjangan";
@@ -31,6 +33,7 @@ export type DataNotifikasiAdmin = {
  */
 export async function muatNotifikasiAdmin(sesi: SesiPengguna): Promise<DataNotifikasiAdmin> {
   hanyaAdmin(sesi);
+  const beku = sql.join(statusTanpaLewatBatas((await bacaPengaturan()).jamBerhentiSaatCek).map((s) => sql`${s}`), sql`, `);
   const [perpanjangan, bukti, masuk, lewat, ulang, tersimpan] = await Promise.all([
     listPerpanjangan(sesi, { status: "diajukan" }),
     listVerifikasiBukti(sesi, { status: "terbuka" }),
@@ -49,7 +52,7 @@ export async function muatNotifikasiAdmin(sesi: SesiPengguna): Promise<DataNotif
       with l as (
         select a.* from aduan a
         where a.target_selesai is not null and a.target_selesai < (now() at time zone 'Asia/Jakarta')::date
-          and a.status not in ('ditolak', 'selesai', 'selesai_terverifikasi')
+          and a.status::text not in (${beku})
       )
       select (select count(*)::int from l) as jumlah, t.kode, t.kategori, t.opd, t.hari,
              (select max(target_selesai)::text from l) as terbaru

@@ -1,4 +1,5 @@
 import "server-only";
+import { notifikasiAduanBaru } from "@/server/notifikasi";
 import { and, asc, count, countDistinct, desc, eq, gte, inArray, isNotNull, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { aduan, kategori, laporan, profil, riwayatStatus } from "@/db/schema";
@@ -132,6 +133,7 @@ async function buatAduanBaru(
     .values({ aduanId: a.id, dari: null, ke: "menunggu_verifikasi", oleh: null });
   await tautkanLaporan(a.id);
   await hitungUlangSkor(tx, a.id);
+  await notifikasiAduanBaru(tx, a.id);
   return { id: a.id, kode };
 }
 
@@ -547,7 +549,8 @@ export async function jadikanAduanDariLaporan(
       throw new Error(`Laporan ${laporanId} berstatus ${l.statusLaporan} tanpa aduan`);
     }
 
-    if (!hasil.relevan) {
+    // Saklar "Tolak otomatis foto tidak relevan" mati: tetap jadi aduan, admin memutuskan di Laporan Masuk.
+    if (!hasil.relevan && (await bacaPengaturan(tx)).tolakOtomatisTidakRelevan) {
       await tx
         .update(laporan)
         .set({ statusLaporan: "ditolak", alasanTolak: hasil.alasanTolak ?? ALASAN_TOLAK_BAWAAN, hasilAi: hasil })

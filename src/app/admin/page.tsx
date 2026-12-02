@@ -1,7 +1,9 @@
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { requireRole } from "@/server/auth";
-import { STATUS_NONAKTIF, listAduan } from "@/server/dal/aduan";
+import { listAduan } from "@/server/dal/aduan";
+import { statusTanpaLewatBatas } from "@/domain/status";
+import { bacaPengaturan } from "@/server/dal/pengaturan";
 import { listLaporanMasuk } from "@/server/dal/admin-aduan";
 import { listAduanAdmin } from "@/server/dal/admin-daftar";
 import { listPerpanjangan } from "@/server/dal/perpanjangan";
@@ -41,13 +43,14 @@ async function IsiDashboard() {
   const sesi = await requireRole("admin");
   const sekarang = new Date();
 
-  const [semuaAduan, duplikat, verifikasiBukti, perpanjangan, petaAduan] = await Promise.all([
+  const [semuaAduan, duplikat, verifikasiBukti, perpanjangan, petaAduan, atur] = await Promise.all([
     listAduan(sesi, { limit: 200 }).catch(() => []),
     listLaporanMasuk(sesi, { tab: "kemungkinan_duplikat", limit: 100 }).catch(() => []),
     listVerifikasiBukti(sesi, { status: "terbuka" }).catch(() => []),
     listPerpanjangan(sesi, { status: "diajukan" }).catch(() => []),
     // Peta hanya butuh titik & status: lewati pembuatan signed URL foto (~0,7 dtk).
     listAduanAdmin(sesi, { limit: 200 }, { urlFoto: async () => ({}) }).catch(() => []),
+    bacaPengaturan(),
   ]);
 
   const menungguVerifikasi = semuaAduan.filter(
@@ -66,25 +69,18 @@ async function IsiDashboard() {
     (a) => a.status === "perlu_tinjau_bukti",
   );
 
-  const batasMs = 7 * 24 * 60 * 60 * 1000;
+  // Lewat batas = target_selesai terlewati (sama dengan Notifikasi & Kinerja), mengikuti saklar jam berhenti.
+  const tanpaLewat = statusTanpaLewatBatas(atur.jamBerhentiSaatCek);
+  const hariIni = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta" }).format(sekarang);
+  const hariMs = 24 * 60 * 60 * 1000;
   const aduanTerlambat = semuaAduan.filter(
-    (a) =>
-      !STATUS_NONAKTIF.includes(a.status) &&
-      sekarang.getTime() - new Date(a.dibuatPada).getTime() > batasMs,
+    (a) => !!a.targetSelesai && a.targetSelesai < hariIni && !tanpaLewat.includes(a.status),
   );
   const hariTerlambatTerlama =
     aduanTerlambat.length > 0
       ? Math.max(
           ...aduanTerlambat.map((a) =>
-            Math.max(
-              1,
-              Math.floor(
-                (sekarang.getTime() -
-                  new Date(a.dibuatPada).getTime() -
-                  batasMs) /
-                  (24 * 60 * 60 * 1000),
-              ),
-            ),
+            Math.round((Date.parse(`${hariIni}T00:00:00Z`) - Date.parse(`${a.targetSelesai}T00:00:00Z`)) / hariMs),
           ),
         )
       : null;

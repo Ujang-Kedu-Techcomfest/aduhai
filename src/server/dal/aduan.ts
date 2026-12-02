@@ -1,4 +1,5 @@
 import "server-only";
+import { notifikasiStatusAduan } from "@/server/notifikasi";
 import { and, asc, desc, eq, exists, inArray, sql, type SQL } from "drizzle-orm";
 import { db } from "@/db";
 import { aduan, kategori, laporan, riwayatStatus } from "@/db/schema";
@@ -20,6 +21,8 @@ export type AduanRingkas = {
   opdId: string | null;
   petugasId: string | null;
   dibuatPada: Date;
+  /** Hanya diisi `listAduan`. */
+  targetSelesai?: string | null;
 };
 
 /** Aduan di luar cakupan role aktor. */
@@ -83,6 +86,7 @@ const kolomRingkas = {
   opdId: aduan.opdId,
   petugasId: aduan.petugasId,
   dibuatPada: aduan.dibuatPada,
+  targetSelesai: aduan.targetSelesai,
 };
 
 export async function listAduan(
@@ -225,4 +229,5 @@ export async function ubahStatusAduanTx(
     catatan: catatan ?? null,
   });
   if (efek) await efek(tx);
+  await notifikasiStatusAduan(tx, aduanId, a.status, ke, catatan);
 }

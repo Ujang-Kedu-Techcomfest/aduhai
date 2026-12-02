@@ -273,7 +273,10 @@ export async function simpanPengaturanAksi(input: {
   ubah: Partial<PengaturanLengkap>;
 }): Promise<HasilAksi> {
   return jalankanAdmin(z.object({ bagian: bagianPengaturan, ubah: skemaPengaturan }), input, (s, v) =>
-    simpanPengaturan(s, v.bagian, v.ubah),
+    simpanPengaturan(s, v.bagian, v.ubah).then((r) => {
+      revalidateTag("pengaturan", "max");
+      return r;
+    }),
   );
 }
 

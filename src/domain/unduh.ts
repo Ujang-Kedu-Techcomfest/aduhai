@@ -1,3 +1,4 @@
+import { ambangPrioritasAktif } from "@/domain/prioritas";
 import { STATUS_ADUAN, type StatusAduan } from "./status";
 import type { TingkatPrioritas } from "./prioritas";
 
@@ -40,10 +41,11 @@ export type FilterAduanUnduh = {
 
 /** Rentang skor tiap tingkat; sama dengan `tingkatPrioritas`. */
 export function rentangSkor(t: TingkatPrioritas): { min: number | null; max: number | null } {
-  if (t === "kritis") return { min: 80, max: null };
-  if (t === "tinggi") return { min: 60, max: 79 };
-  if (t === "sedang") return { min: 40, max: 59 };
-  return { min: null, max: 39 };
+  const a = ambangPrioritasAktif();
+  if (t === "kritis") return { min: a.kritis, max: null };
+  if (t === "tinggi") return { min: a.tinggi, max: a.kritis - 1 };
+  if (t === "sedang") return { min: a.sedang, max: a.tinggi - 1 };
+  return { min: null, max: a.sedang - 1 };
 }
 
 /** Tanggal `YYYY-MM-DD` nyata, atau undefined bila kosong. */

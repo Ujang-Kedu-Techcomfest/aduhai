@@ -8,6 +8,7 @@ import { requireRole } from "@/server/auth";
 import { hapusFotoLaporan, simpanFotoLaporan, unduhFotoLaporan, urlFotoLaporan, validasiFoto } from "@/server/foto";
 import { type HasilCekDuplikat, prosesCekDuplikat } from "@/server/lapor/cek-duplikat";
 import { prosesKirimLaporan, type HasilKirimLaporan } from "@/server/lapor/kirim";
+import { bacaPengaturan } from "@/server/dal/pengaturan";
 
 export type HasilAnalisisFoto =
   | {
@@ -22,6 +23,12 @@ const angka = (v: FormDataEntryValue | null) => (typeof v === "string" && v.trim
 
 const PESAN_AI_MATI = "Analisis otomatis sedang tidak tersedia. Silakan isi data laporan secara manual.";
 
+/** Pengaturan › Laporan warga untuk form lapor: boleh unggah dari galeri atau wajib kamera. */
+export async function aturanLaporWarga(): Promise<{ izinGaleri: boolean }> {
+  await requireRole("warga");
+  return { izinGaleri: (await bacaPengaturan()).izinGaleriWarga };
+}
+
 /** Analisis foto untuk mengisi form. Foto tidak disimpan di langkah ini. */
 export async function analisisFoto(formData: FormData): Promise<HasilAnalisisFoto> {
   await requireRole("warga");
@@ -30,7 +37,8 @@ export async function analisisFoto(formData: FormData): Promise<HasilAnalisisFot
   if (!v.ok) return { ok: false, pesan: v.pesan };
   const a = await analisisFotoLaporan(v.foto);
   if (a.status === "tidak_tersedia") return { ok: true, ai: null, pesanAi: PESAN_AI_MATI };
-  if (!a.hasil.relevan) return { ok: false, pesan: a.hasil.alasanTolak ?? ALASAN_TOLAK_BAWAAN };
+  if (!a.hasil.relevan && (await bacaPengaturan()).tolakOtomatisTidakRelevan)
+    return { ok: false, pesan: a.hasil.alasanTolak ?? ALASAN_TOLAK_BAWAAN };
   const { kategoriKode, jenisKerusakan, keparahan, deskripsi } = a.hasil;
   return { ok: true, ai: { kategoriKode, jenisKerusakan, keparahan, deskripsi }, pesanAi: null };
 }

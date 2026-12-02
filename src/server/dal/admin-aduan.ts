@@ -30,7 +30,6 @@ export type AduanMasuk = AduanRingkas & {
 export type TabLaporanMasuk = "semua" | "prioritas_tinggi" | "kemungkinan_duplikat";
 
 const LIMIT_BAWAAN = 50;
-const AMBANG_PRIORITAS_TINGGI = 60;
 
 /**
  * Cabang "ada aduan aktif lain sekategori dalam radius". Nama tabel luar ditulis manual
@@ -78,12 +77,12 @@ export async function listLaporanMasuk(
   filter: { tab?: TabLaporanMasuk; limit?: number } = {},
 ): Promise<AduanMasuk[]> {
   if (sesi.role !== "admin") return [];
-  const { radiusDuplikatM } = await bacaPengaturan();
+  const { radiusDuplikatM, ambang } = await bacaPengaturan();
   const duplikat = kondisiDuplikat(radiusDuplikatM);
   const tab = filter.tab ?? "semua";
   const where = and(
     eq(aduan.status, "menunggu_verifikasi"),
-    tab === "prioritas_tinggi" ? gte(aduan.skorPrioritas, AMBANG_PRIORITAS_TINGGI) : undefined,
+    tab === "prioritas_tinggi" ? gte(aduan.skorPrioritas, ambang.tinggi) : undefined,
     tab === "kemungkinan_duplikat" ? duplikat : undefined,
   );
   const baris = await db

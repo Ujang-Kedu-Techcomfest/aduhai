@@ -1,7 +1,7 @@
 import "server-only";
 import { db } from "@/db";
 import { pengaturan } from "@/db/schema";
-import { BOBOT_BAWAAN, type BobotPrioritas } from "@/domain/prioritas";
+import { AMBANG_BAWAAN, BOBOT_BAWAAN, type AmbangTingkat, type BobotPrioritas } from "@/domain/prioritas";
 
 export type PengaturanSistem = {
   radiusDuplikatM: number;
@@ -11,6 +11,24 @@ export type PengaturanSistem = {
   masaTanggapanHari: number;
   batasFotoUlangHari: number;
   bobot: BobotPrioritas;
+  ambang: AmbangTingkat;
+  maksPerpanjangan: number;
+  maksTambahanHari: number;
+  jamBerhentiSaatCek: boolean;
+  pengingatHari: number;
+  izinGaleriWarga: boolean;
+  tolakOtomatisTidakRelevan: boolean;
+  notifPelaporSelesai: boolean;
+};
+
+const SAKLAR_BAWAAN = {
+  maksPerpanjangan: 1,
+  maksTambahanHari: 7,
+  jamBerhentiSaatCek: true,
+  pengingatHari: 1,
+  izinGaleriWarga: true,
+  tolakOtomatisTidakRelevan: true,
+  notifPelaporSelesai: true,
 };
 
 const RADIUS_DUPLIKAT_BAWAAN_M = 20;
@@ -37,6 +55,8 @@ export async function bacaPengaturan(
       masaTanggapanHari: MASA_TANGGAPAN_BAWAAN_HARI,
       batasFotoUlangHari: BATAS_FOTO_ULANG_BAWAAN_HARI,
       bobot: { ...BOBOT_BAWAAN },
+      ambang: { ...AMBANG_BAWAAN },
+      ...SAKLAR_BAWAAN,
     };
   return {
     radiusDuplikatM: p.radiusDuplikatM,
@@ -51,5 +71,13 @@ export async function bacaPengaturan(
       pelapor: p.bobotPelapor,
       umur: p.bobotUmur,
     },
+    ambang: { kritis: p.ambangKritis, tinggi: p.ambangTinggi, sedang: p.ambangSedang },
+    maksPerpanjangan: p.maksPerpanjangan,
+    maksTambahanHari: p.maksTambahanHari,
+    jamBerhentiSaatCek: p.jamBerhentiSaatCek,
+    pengingatHari: p.pengingatHari,
+    izinGaleriWarga: p.izinGaleriWarga,
+    tolakOtomatisTidakRelevan: p.tolakOtomatisTidakRelevan,
+    notifPelaporSelesai: p.notifPelaporSelesai,
   };
 }

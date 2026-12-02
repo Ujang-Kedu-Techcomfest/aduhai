@@ -4,6 +4,8 @@ import { db } from "@/db";
 import { aduan, kategori, opd, perpanjangan } from "@/db/schema";
 import type { SesiPengguna } from "@/server/auth";
 import { AksesDitolakError, cakupan } from "@/server/dal/aduan";
+import { bacaPengaturan, type DbAtauTx } from "@/server/dal/pengaturan";
+import { notifikasiPerpanjangan } from "@/server/notifikasi";
 
 export type StatusPerpanjangan = "diajukan" | "disetujui" | "ditolak";
 export type HasilAjukanPerpanjangan = { ok: true; id: string } | { ok: false; pesan: string };
@@ -14,6 +16,22 @@ const PESAN_STATUS = "Perpanjangan hanya untuk aduan yang sedang dikerjakan.";
 const PESAN_SUDAH = "Pengajuan ini sudah diputuskan.";
 const PESAN_TIDAK_ADA = "Pengajuan tidak ditemukan.";
 const PESAN_TIDAK_DIKERJAKAN = "Aduan sudah tidak dalam pengerjaan; pengajuan tidak dapat disetujui.";
+/** Batas Pengaturan › Perpanjangan: jumlah pengajuan disetujui & total tambahan hari per aduan. */
+async function cekBatasPerpanjangan(tx: DbAtauTx, aduanId: string, tambahanHari: number): Promise<string | null> {
+  const [atur, [r]] = await Promise.all([
+    bacaPengaturan(tx),
+    tx
+      .select({ n: sql<number>`count(*)::int`, hari: sql<number>`coalesce(sum(${perpanjangan.tambahanHari}), 0)::int` })
+      .from(perpanjangan)
+      .where(and(eq(perpanjangan.aduanId, aduanId), eq(perpanjangan.status, "disetujui"))),
+  ]);
+  if (r.n >= atur.maksPerpanjangan)
+    return `Aduan ini sudah mencapai batas ${atur.maksPerpanjangan} kali perpanjangan.`;
+  if (r.hari + tambahanHari > atur.maksTambahanHari)
+    return `Total tambahan waktu maksimal ${atur.maksTambahanHari} hari; sisa ${Math.max(atur.maksTambahanHari - r.hari, 0)} hari.`;
+  return null;
+}
+
 const STATUS_BOLEH = ["dikerjakan", "foto_ulang", "dibuka_kembali"];
 const LIMIT = 200;
 
@@ -53,6 +71,8 @@ export async function ajukanPerpanjangan(
       .from(perpanjangan)
       .where(and(eq(perpanjangan.aduanId, aduanId), eq(perpanjangan.status, "diajukan")));
     if (ada) return { ok: false, pesan: PESAN_MENUNGGU };
+    const batas = await cekBatasPerpanjangan(tx, aduanId, input.tambahanHari);
+    if (batas) return { ok: false, pesan: batas };
     const [baru] = await tx
       .insert(perpanjangan)
       .values({
@@ -63,6 +83,7 @@ export async function ajukanPerpanjangan(
         diajukanOleh: sesi.id,
       })
       .returning({ id: perpanjangan.id });
+    await notifikasiPerpanjangan(tx, aduanId, input.tambahanHari, input.alasan.trim());
     return { ok: true, id: baru.id };
   });
 }
@@ -130,6 +151,8 @@ export async function putuskanPerpanjangan(
       // (membersihkan pengajuan basi setelah aduan selesai/dikembalikan).
       const [a] = await tx.select({ status: aduan.status }).from(aduan).where(eq(aduan.id, p.aduanId)).for("update");
       if (!a || !STATUS_BOLEH.includes(a.status)) return { ok: false, pesan: PESAN_TIDAK_DIKERJAKAN };
+      const batas = await cekBatasPerpanjangan(tx, p.aduanId, p.tambahanHari);
+      if (batas) return { ok: false, pesan: batas };
     }
     await tx
       .update(perpanjangan)

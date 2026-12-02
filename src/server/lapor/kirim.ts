@@ -11,6 +11,7 @@ import { catatKandidatDuplikat } from "@/server/dal/duplikat";
 import { buatLaporanBaru, dukungAduan, hitungLaporanSejak } from "@/server/dal/laporan";
 import { type FotoValid, validasiFoto } from "@/server/foto";
 import { sha256Foto } from "@/server/lapor/cek-duplikat";
+import { bacaPengaturan } from "@/server/dal/pengaturan";
 
 export const BATAS_LAPORAN_PER_JAM = 10;
 
@@ -35,6 +36,8 @@ export type DepsKirimLaporan = {
   simpanFoto: (foto: FotoValid) => Promise<string>;
   hapusFoto: (path: string) => Promise<void>;
   sekarang?: () => Date;
+  /** Pengaturan › Verifikasi: tolak otomatis foto yang dinilai AI tidak relevan. Bawaan: dibaca dari DB. */
+  tolakTidakRelevan?: () => Promise<boolean>;
 };
 
 const skema = z.object({
@@ -87,12 +90,13 @@ export async function prosesKirimLaporan(
   }
   const titik = { lat: data.lat, lng: data.lng };
   const alamat = data.alamat === "" ? null : data.alamat;
+  const tolakTidakRelevan = await (deps.tolakTidakRelevan ?? (async () => (await bacaPengaturan()).tolakOtomatisTidakRelevan))();
   try {
     if (data.dukungAduanId) {
       // Hasil AI dari klien tidak dipercaya; jalur dukung hanya memeriksa relevansi di server.
       if (input.dariAi) {
         const a = await deps.analisis(fv.foto);
-        if (a.status === "ok" && !a.hasil.relevan) {
+        if (a.status === "ok" && !a.hasil.relevan && tolakTidakRelevan) {
           await hapusFotoAman(deps, fotoPath);
           return { ok: false, pesan: a.hasil.alasanTolak ?? ALASAN_TOLAK_BAWAAN };
         }
@@ -116,7 +120,8 @@ export async function prosesKirimLaporan(
     if (input.dariAi) {
       const a = await deps.analisis(fv.foto);
       if (a.status === "ok") {
-        if (!a.hasil.relevan) {
+        // Saklar tolak otomatis mati: laporan tetap masuk, admin yang memutuskan di Laporan Masuk.
+        if (!a.hasil.relevan && tolakTidakRelevan) {
           await hapusFotoAman(deps, fotoPath);
           return { ok: false, pesan: a.hasil.alasanTolak ?? ALASAN_TOLAK_BAWAAN };
         }

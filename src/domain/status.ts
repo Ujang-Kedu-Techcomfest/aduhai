@@ -103,3 +103,12 @@ export const STATUS_TANPA_SISA: readonly StatusAduan[] = [
   "selesai",
   "selesai_terverifikasi",
 ];
+
+/**
+ * Status yang tidak dihitung "lewat batas waktu" (Dashboard, Kinerja, Notifikasi). Saklar Pengaturan
+ * "Jam berhenti saat bukti diperiksa" mati: aduan yang buktinya sedang dicek tetap bisa lewat batas.
+ */
+export function statusTanpaLewatBatas(jamBerhentiSaatCek: boolean): StatusAduan[] {
+  const s: StatusAduan[] = ["ditolak", "selesai", "selesai_terverifikasi"];
+  return jamBerhentiSaatCek ? [...s, "menunggu_cek_bukti", "perlu_tinjau_bukti"] : s;
+}
