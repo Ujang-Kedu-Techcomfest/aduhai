@@ -72,6 +72,11 @@ function PilihanPil<T extends string>({ nilai, opsi, onUbah, label }: { nilai: T
   );
 }
 
+/** Aduan menunggu verifikasi dibuka di Laporan Masuk (tempat aksinya); selain itu di Detail Aduan. */
+function hrefAduan(id: string, status: StatusAduan) {
+  return status === "menunggu_verifikasi" ? `/admin/laporan-masuk?id=${id}` : `/admin/aduan/${id}`;
+}
+
 const kelasSel = "px-3 py-3 align-middle";
 const kelasBaris =
   "group border-b border-border transition-colors duration-[var(--duration-cepat)] last:border-b-0 hover:bg-selection-bg/60 animate-[aduhai-muncul_320ms_var(--ease-out)_both]";
@@ -389,14 +394,12 @@ export function DaftarAduan({
                 <p className="mt-2 text-[12.5px] text-fg-muted-strong">
                   {aduanDipilih.kode} · {aduanDipilih.opdId ? (namaOpd.get(aduanDipilih.opdId) ?? "-") : "Belum didisposisikan"} · umur {umurHari(aduanDipilih.dibuatPada, sekarang)} hari
                 </p>
-                {aduanDipilih.status === "menunggu_verifikasi" && (
-                  <Link
-                    href={`/admin/laporan-masuk?id=${aduanDipilih.id}`}
-                    className="mt-3 flex h-9 items-center justify-center rounded-control bg-brand text-[13.5px] font-semibold text-fg-inverse transition-[background-color,transform] hover:bg-brand-hover active:scale-[0.98]"
-                  >
-                    Verifikasi sekarang
-                  </Link>
-                )}
+                <Link
+                  href={hrefAduan(aduanDipilih.id, aduanDipilih.status)}
+                  className="mt-3 flex h-9 items-center justify-center rounded-control bg-brand text-[13.5px] font-semibold text-fg-inverse transition-[background-color,transform] hover:bg-brand-hover active:scale-[0.98]"
+                >
+                  {aduanDipilih.status === "menunggu_verifikasi" ? "Verifikasi sekarang" : "Buka detail"}
+                </Link>
               </div>
             )}
           </div>
@@ -470,15 +473,13 @@ export function DaftarAduan({
                             {a.jumlahLaporan > 1 ? `${a.jumlahLaporan} (1+${a.jumlahLaporan - 1})` : a.jumlahLaporan}
                           </td>
                           <td className="px-2 py-3">
-                            {a.status === "menunggu_verifikasi" && (
-                              <Link
-                                href={`/admin/laporan-masuk?id=${a.id}`}
-                                aria-label={`Verifikasi ${a.kode}`}
-                                className="inline-flex h-8 w-8 items-center justify-center rounded-control text-fg-muted transition-[background-color,color,transform] hover:bg-brand-soft hover:text-brand group-hover:translate-x-0.5"
-                              >
-                                <ChevronRight className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
-                              </Link>
-                            )}
+                            <Link
+                              href={hrefAduan(a.id, a.status)}
+                              aria-label={a.status === "menunggu_verifikasi" ? `Verifikasi ${a.kode}` : `Detail ${a.kode}`}
+                              className="inline-flex h-8 w-8 items-center justify-center rounded-control text-fg-muted transition-[background-color,color,transform] hover:bg-brand-soft hover:text-brand group-hover:translate-x-0.5"
+                            >
+                              <ChevronRight className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+                            </Link>
                           </td>
                         </tr>
                       ))}
@@ -521,13 +522,9 @@ export function DaftarAduan({
                             </td>
                             <td className={cn(kelasSel, "whitespace-nowrap")}>
                               {l.aduan ? (
-                                l.aduan.status === "menunggu_verifikasi" ? (
-                                  <Link href={`/admin/laporan-masuk?id=${l.aduan.id}`} className="font-semibold text-brand underline-offset-4 hover:underline">
-                                    {l.aduan.kode}
-                                  </Link>
-                                ) : (
-                                  <span className="font-semibold text-brand">{l.aduan.kode}</span>
-                                )
+                                <Link href={hrefAduan(l.aduan.id, l.aduan.status)} className="font-semibold text-brand underline-offset-4 hover:underline">
+                                  {l.aduan.kode}
+                                </Link>
                               ) : (
                                 <span className="text-fg-muted">-</span>
                               )}

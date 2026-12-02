@@ -285,7 +285,7 @@ export function LogAktivitas({
                       </td>
                       <td className={KELAS_TD}>
                         <Link
-                          href={`/admin/laporan-masuk?id=${b.aduan.id}`}
+                          href={`/admin/aduan/${b.aduan.id}`}
                           className="font-medium tabular-nums text-brand hover:underline"
                         >
                           {b.aduan.kode}

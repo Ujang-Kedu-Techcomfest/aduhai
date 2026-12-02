@@ -394,7 +394,7 @@ export function KinerjaOpd({
                 return (
                   <li key={f.id}>
                     <Link
-                      href={`/admin/laporan-masuk?id=${f.id}`}
+                      href={`/admin/aduan/${f.id}`}
                       className="-mx-2 flex items-center gap-3 rounded-control px-2 py-3 transition-colors hover:bg-subtle"
                     >
                       {o && <LencanaOpd singkatan={o.singkatan} ukuran="sm" />}

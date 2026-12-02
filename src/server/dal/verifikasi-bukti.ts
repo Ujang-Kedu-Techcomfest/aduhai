@@ -306,3 +306,58 @@ export async function putuskanVerifikasiBukti(
     return { ok: true };
   });
 }
+
+export type BuktiAduan = {
+  fotoUrl: string | null;
+  fotoSebelumUrl: string | null;
+  petugasNama: string | null;
+  jarakM: number | null;
+  diambilPada: Date;
+  catatan: string | null;
+  keputusan: string | null;
+  cek: CekBukti[];
+  ai: HasilBukti | null;
+};
+
+/** Bukti perbaikan terbaru suatu aduan + foto sebelum, untuk halaman Detail Aduan admin. `null` bila belum ada bukti. */
+export async function getBuktiTerbaruAduan(
+  sesi: SesiPengguna,
+  aduanId: string,
+  deps: { urlFoto?: typeof urlFoto } = {},
+): Promise<BuktiAduan | null> {
+  pastikanAdmin(sesi);
+  if (!UUID.test(aduanId)) return null;
+  const [bkt] = await db
+    .select({
+      fotoPath: bukti.fotoPath,
+      jarakM: bukti.jarakM,
+      diambilPada: bukti.diambilPada,
+      catatan: bukti.catatan,
+      hasilCek: bukti.hasilCek,
+      keputusan: bukti.keputusan,
+      petugasNama: profil.nama,
+    })
+    .from(bukti)
+    .leftJoin(profil, eq(profil.id, bukti.petugasId))
+    .where(eq(bukti.aduanId, aduanId))
+    .orderBy(desc(bukti.diambilPada), desc(bukti.id))
+    .limit(1);
+  if (!bkt) return null;
+  const fn = deps.urlFoto ?? urlFoto;
+  const [fotoUrl, fotoSebelumUrl] = await Promise.all([
+    urlAman("bukti", bkt.fotoPath, fn),
+    urlAman("laporan", await pathFotoSebelumAduan(aduanId), fn),
+  ]);
+  const { cek, ai } = parseHasilCek(bkt.hasilCek);
+  return {
+    fotoUrl,
+    fotoSebelumUrl,
+    petugasNama: bkt.petugasNama,
+    jarakM: bkt.jarakM,
+    diambilPada: bkt.diambilPada,
+    catatan: bkt.catatan,
+    keputusan: bkt.keputusan ? String(bkt.keputusan) : null,
+    cek,
+    ai,
+  };
+}

@@ -1,0 +1,43 @@
+import type { Metadata } from "next";
+import { Suspense } from "react";
+import { notFound } from "next/navigation";
+import { connection } from "next/server";
+import { z } from "zod";
+import { requireRole } from "@/server/auth";
+import { getDetailAduan } from "@/server/dal/admin-aduan";
+import { getBuktiTerbaruAduan } from "@/server/dal/verifikasi-bukti";
+import { DetailAduan } from "@/components/admin/detail-aduan";
+import { Skeleton } from "@/components/ui";
+
+export const metadata: Metadata = { title: "Detail Aduan | ADUHAI" };
+
+async function Isi({ params }: { params: Promise<{ id: string }> }) {
+  await connection();
+  const sesi = await requireRole("admin");
+  const { id } = await params;
+  if (!z.string().uuid().safeParse(id).success) notFound();
+  const [d, bukti] = await Promise.all([getDetailAduan(sesi, id), getBuktiTerbaruAduan(sesi, id).catch(() => null)]);
+  if (!d) notFound();
+  return <DetailAduan d={d} bukti={bukti} />;
+}
+
+export default function HalamanDetailAduan(props: { params: Promise<{ id: string }> }) {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex flex-col gap-6">
+          <Skeleton className="h-20 w-[520px] max-w-full" />
+          <div className="grid gap-6 xl:grid-cols-[1fr_400px]">
+            <div className="flex flex-col gap-6">
+              <Skeleton className="h-80 rounded-card" />
+              <Skeleton className="h-48 rounded-card" />
+            </div>
+            <Skeleton className="h-[560px] rounded-card" />
+          </div>
+        </div>
+      }
+    >
+      <Isi params={props.params} />
+    </Suspense>
+  );
+}
