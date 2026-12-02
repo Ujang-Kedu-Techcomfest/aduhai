@@ -73,6 +73,8 @@ Bentuk respons berubah dari sub-rencana 04: ringkasan laporan kini di `laporan`,
 
 `gagal` menghitung laporan yang gagal dianalisis (`format`/`error` Gemini atau error tak terduga; lihat log server). Tiap kegagalan menambah `percobaan_ai`; di percobaan ke-3 laporan ditolak otomatis (dihitung `ditolak`). Laporan dengan foto hilang atau rusak ditolak otomatis dengan alasan "Foto laporan tidak dapat dibaca.", dihitung di `ditolak`.
 
+Setelah menutup masa tanggapan, route juga mengirim notifikasi terjadwal (idempoten, aman dipanggil berkali-kali): aduan lewat batas waktu ke admin & operator OPD, pengingat ke OPD & petugas N hari sebelum batas (Pengaturan › Prioritas), dan ringkasan harian admin sekali sehari mulai 07.00 WIB. Makin sering cron dipanggil, makin cepat notifikasi ini muncul (disarankan tiap 10–15 menit).
+
 Penjadwalan dipasang saat deploy (lihat bagian Deploy: Vercel Hobby hanya sekali sehari, pakai penjadwal eksternal). Panggilan yang tumpang tindih aman: run kedua dilewati.
 
 ## Mengubah skema database

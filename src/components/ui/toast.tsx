@@ -64,20 +64,20 @@ function KartuToast({
     <motion.div
       layout
       role={sukses ? "status" : "alert"}
-      initial={kurangiGerak ? { opacity: 1 } : { opacity: 0, y: 16, scale: 0.97 }}
+      initial={kurangiGerak ? { opacity: 1 } : { opacity: 0, y: -16, scale: 0.97 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}
-      exit={kurangiGerak ? { opacity: 0 } : { opacity: 0, y: 12, scale: 0.97 }}
+      exit={kurangiGerak ? { opacity: 0 } : { opacity: 0, y: -12, scale: 0.97 }}
       transition={{ duration: kurangiGerak ? 0 : 0.22, ease: [0.22, 1, 0.36, 1] }}
       onMouseEnter={() => setDijeda(true)}
       onMouseLeave={() => setDijeda(false)}
       onFocus={() => setDijeda(true)}
       onBlur={() => setDijeda(false)}
       className={cn(
-        "pointer-events-auto relative w-full max-w-md overflow-hidden rounded-card border bg-card shadow-card",
+        "pointer-events-auto relative w-full max-w-xl overflow-hidden rounded-card border bg-card shadow-card sm:min-w-[440px] sm:w-auto",
         sukses ? "border-border" : "border-status-bahaya-fg/40",
       )}
     >
-      <div className="flex items-center gap-3 px-4 py-3">
+      <div className="flex items-center gap-3 px-5 py-3.5">
         {sukses ? (
           <CheckCircle2
             className="h-5 w-5 shrink-0 text-status-sukses-fg"
@@ -92,7 +92,7 @@ function KartuToast({
           />
         )}
 
-        <p className="flex-1 text-[13px] font-medium text-fg">{item.pesan}</p>
+        <p className="flex-1 text-[14px] font-medium leading-snug text-fg">{item.pesan}</p>
 
         {item.urungkan && (
           <button
@@ -142,7 +142,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
       {children}
       <div
         aria-live="polite"
-        className="pointer-events-none fixed inset-x-0 bottom-5 z-[60] flex flex-col items-center gap-2 px-4 pb-[env(safe-area-inset-bottom)]"
+        className="pointer-events-none fixed inset-x-0 top-4 z-[110] flex flex-col items-center gap-2 px-4 pt-[env(safe-area-inset-top)]"
       >
         <AnimatePresence mode="popLayout">
           {daftar.map((item) => (
