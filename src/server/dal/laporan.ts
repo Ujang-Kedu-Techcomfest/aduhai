@@ -109,9 +109,7 @@ async function buatAduanBaru(
     lokasi: { x: number; y: number };
     alamat: string | null;
     kecamatanId?: string | null;
-    aduanAsalId?: string;
-    jenisUlang?: "belum_beres" | "otomatis";
-  },
+  } & TautanUlang,
   tautkanLaporan: (aduanId: string) => Promise<void>,
 ): Promise<{ id: string; kode: string }> {
   const kode = formatKodeAduan(await nextval(tx, "kode_aduan_seq"));
@@ -137,6 +135,11 @@ async function buatAduanBaru(
   return { id: a.id, kode };
 }
 
+/** Aduan asal dan jenis ulang selalu bersama (constraint `aduan_jenis_ulang_asal`). */
+export type TautanUlang =
+  | { aduanAsalId?: undefined; jenisUlang?: undefined }
+  | { aduanAsalId: string; jenisUlang: "belum_beres" | "otomatis" };
+
 export type DataLaporanAduan = {
   pelaporId: string;
   kategoriId: string;
@@ -148,10 +151,7 @@ export type DataLaporanAduan = {
   hasilAi: HasilAi | null;
   /** Hanya laporan ulang: disalin dari / menunjuk aduan asal. */
   kecamatanId?: string | null;
-  aduanAsalId?: string;
-  /** Wajib bersama `aduanAsalId`; bawaan `belum_beres` (penilaian warga). `buatLaporanBaru` mengisi `otomatis`. */
-  jenisUlang?: "belum_beres" | "otomatis";
-};
+} & TautanUlang;
 
 /**
  * Laporan utama (`jadi_aduan`) + aduan baru `menunggu_verifikasi`, riwayat sistem, dan skor, di transaksi
@@ -162,6 +162,7 @@ export async function buatAduanDenganLaporanTx(
   data: DataLaporanAduan,
 ): Promise<{ laporan: { id: string; kode: string }; aduan: { id: string; kode: string } }> {
   const { kecamatanId, aduanAsalId, jenisUlang, ...dasar } = data;
+  const ulang: TautanUlang = aduanAsalId ? { aduanAsalId, jenisUlang: jenisUlang ?? "belum_beres" } : {};
   const kode = await kodeLaporanBaru(tx);
   let laporanId = "";
   const a = await buatAduanBaru(
@@ -172,8 +173,7 @@ export async function buatAduanDenganLaporanTx(
       lokasi: data.lokasi,
       alamat: data.alamat,
       kecamatanId,
-      aduanAsalId,
-      jenisUlang,
+      ...ulang,
     },
     async (aduanId) => {
       const [l] = await tx
@@ -561,15 +561,10 @@ export async function jadikanAduanDariLaporan(
       kategoriId,
       titik: { lat: l.lokasi.y, lng: l.lokasi.x },
     });
+    const dasarAduan = { kategoriId, keparahan: l.keparahan ?? hasil.keparahan, lokasi: l.lokasi, alamat: l.alamat };
     const a = await buatAduanBaru(
       tx,
-      {
-        kategoriId,
-        keparahan: l.keparahan ?? hasil.keparahan,
-        lokasi: l.lokasi,
-        alamat: l.alamat,
-        ...(asalOtomatis ? { aduanAsalId: asalOtomatis, jenisUlang: "otomatis" as const } : {}),
-      },
+      asalOtomatis ? { ...dasarAduan, aduanAsalId: asalOtomatis, jenisUlang: "otomatis" } : dasarAduan,
       async (aduanId) => {
         await tx
           .update(laporan)

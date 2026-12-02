@@ -13,8 +13,11 @@ export const JENDELA_ULANG_HARI = 180;
  * (`selesaiPadaSql`: riwayat `ke='selesai'` terakhir, jam DB) tidak lebih dari 180 hari lalu. Aduan tanpa
  * riwayat selesai tidak pernah cocok. Beberapa kandidat: selesai terbaru, lalu terdekat, lalu id. `null` bila tidak ada.
  *
- * Prefilter `&&` (kotak ST_Expand, konservatif di lintang < 84 derajat) memakai indeks GiST `aduan_lokasi_gist`
- * (kolom geometry); `ST_DWithin(geography)` memberi jarak meter yang tepat. Nama tabel luar ditulis manual
+ * Prefilter `&&` (kotak ST_Expand, lebar derajat = radius x 1,01 / (111.320 m x cos lintang), cos dibatasi >= 0,1) memakai
+ * indeks GiST `aduan_lokasi_gist` (kolom geometry). Satu derajat lintang bisa sedikit lebih pendek dari 111.320 m
+ * (110.574 m di ekuator, selisih sampai 0,7%), jadi margin 1% menjaga kotak tidak lebih kecil dari lingkaran radius;
+ * `ST_DWithin(geography)` memberi jarak meter yang tepat. Kotak hanya dijamin cukup di lintang < sekitar 84 derajat
+ * (Indonesia jauh di dalamnya). Nama tabel luar ditulis manual
  * (`a.`) karena Drizzle membuang nama tabel pada select satu tabel.
  *
  * Hanya untuk aduan baru dari laporan biasa (`buatLaporanBaru`, cron AI). Penilaian "belum beres"
@@ -27,7 +30,7 @@ export async function cariAduanAsalOtomatis(
 ): Promise<string | null> {
   const { radiusDuplikatM } = await bacaPengaturan(tx);
   const pusat = sql`ST_SetSRID(ST_MakePoint(${o.titik.lng}, ${o.titik.lat}), 4326)`;
-  const derajat = sql`(${radiusDuplikatM}::float8 / (111320 * greatest(cos(radians(${o.titik.lat}::float8)), 0.1)))`;
+  const derajat = sql`(${radiusDuplikatM}::float8 * 1.01 / (111320 * greatest(cos(radians(${o.titik.lat}::float8)), 0.1)))`;
   const [r] = await tx.execute<{ id: string }>(sql`
     select c.id from (
       select a.id, a.lokasi, ${selesaiPadaSql(sql`a.id`)} as selesai_pada

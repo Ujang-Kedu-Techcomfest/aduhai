@@ -55,9 +55,29 @@ async function cariPath(kode: string, jenis: JenisFotoPublik): Promise<{ bucket:
   return b ? { bucket: "bukti", path: b.foto_path } : null;
 }
 
+const QUERY_VERCEL = ["nxtPkode", "nxtPjenis"] as const;
+
+/**
+ * Query string yang boleh ada: hanya `nxtPkode`/`nxtPjenis` (disisipkan Vercel untuk route dinamis; nama persis,
+ * tiap kunci paling banyak sekali, nilai harus sama dengan parameter route). Selain itu (termasuk `?` kosong) = terlarang.
+ */
+export function queryFotoTerlarang(search: string, kode: string, jenis: string): boolean {
+  if (search === "") return false;
+  if (!search.startsWith("?") || search === "?") return true;
+  const nilai: Record<string, string> = { nxtPkode: kode, nxtPjenis: jenis };
+  const dilihat = new Set<string>();
+  for (const bagian of search.slice(1).split("&")) {
+    if (!bagian.includes("=")) return true;
+    const [[k, v]] = [...new URLSearchParams(bagian)];
+    if (!(QUERY_VERCEL as readonly string[]).includes(k) || dilihat.has(k) || v !== nilai[k]) return true;
+    dilihat.add(k);
+  }
+  return false;
+}
+
 /**
  * Penyaji untuk route `GET`/`HEAD /api/foto-publik/[kode]/[jenis]`. Semua kegagalan data = 404 `no-store`.
- * Query string apa pun (`?x=1`) ditolak 404 sebelum menyentuh DB atau storage, supaya tidak bisa dipakai
+ * Query string selain `nxtPkode`/`nxtPjenis` Vercel (`?x=1`) ditolak 404 sebelum menyentuh DB atau storage, supaya tidak bisa dipakai
  * melewati cache CDN. HEAD hanya memeriksa DB (foto terdaftar), tanpa unduh dan tanpa sharp.
  */
 export async function sajikanFotoPublik(

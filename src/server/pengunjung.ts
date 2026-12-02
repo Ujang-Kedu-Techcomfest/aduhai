@@ -29,7 +29,7 @@ export type DepsPengunjung = {
 };
 
 const skemaRespons = z.object({
-  data: z.object({ pageviews: z.number().int().nonnegative() }),
+  data: z.object({ visitors: z.number().int().nonnegative() }),
 });
 
 /** Awal hari/bulan/tahun Asia/Jakarta sebagai epoch milidetik UTC, dan `sampai` (= sekarang). */
@@ -89,7 +89,7 @@ export async function ambilStatistikPengunjung(deps: DepsPengunjung = {}): Promi
     }
     const p = skemaRespons.safeParse(json);
     if (!p.success) throw new GagalAnalitik("bentuk respons tidak dikenali");
-    return p.data.data.pageviews;
+    return p.data.data.visitors;
   };
 
   try {

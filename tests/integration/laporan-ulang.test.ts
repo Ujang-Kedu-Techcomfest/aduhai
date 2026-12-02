@@ -140,6 +140,14 @@ describe("laporan ulang otomatis: kirim langsung", () => {
     expect((await baca((await lapor(input(geser(5)))).aduan!.id)).aduanAsalId).toBeNull();
   });
 
+  it("kotak prefilter tidak menyingkirkan aduan sedikit di dalam radius (ekuator, arah lintang)", async () => {
+    const a = await fixture(KODE[0], { hariLalu: 5 });
+    // 19,9 m ke utara dari titik pencarian (lat 0): satu derajat lintang di ekuator hanya sekitar 110.574 m, kurang dari 111.320 m.
+    await testDb.execute(sql`update aduan set lokasi = ST_Project(ST_SetSRID(ST_MakePoint(112.4, 0), 4326)::geography, 19.9, 0)::geometry where id = ${a}`);
+    const hasil = await testDb.transaction((tx) => cariAduanAsalOtomatis(tx, { kategoriId: kJalan, titik: { lat: 0, lng: 112.4 } }));
+    expect(hasil).toBe(a);
+  });
+
   it("kandidat ganda: selesai terbaru menang; waktu sama, yang terdekat menang", async () => {
     await fixture(KODE[0], { hariLalu: 30, m: 2 });
     await fixture(KODE[1], { hariLalu: 3, m: 15 });

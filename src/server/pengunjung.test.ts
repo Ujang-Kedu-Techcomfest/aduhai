@@ -6,8 +6,9 @@ const env = { token: TOKEN, projectId: "prj_abc", teamId: "team_xyz" };
 // 2026-12-15 03:30 UTC = 10:30 WIB (pertengahan bulan: since hari, bulan, tahun semuanya berbeda)
 const now = new Date("2026-12-15T03:30:00Z");
 
-function respons(pageviews: number, status = 200) {
-  return new Response(JSON.stringify({ data: { pageviews, visitors: 1 }, query: { since: "x", until: "y" }, version: 1 }), { status });
+function respons(visitors: number, status = 200) {
+  // pageviews sengaja berbeda: yang dipakai harus visitors.
+  return new Response(JSON.stringify({ data: { pageviews: visitors * 10 + 3, visitors }, query: { since: "x", until: "y" }, version: 1 }), { status });
 }
 
 describe("batasWaktuPengunjung (Asia/Jakarta)", () => {
@@ -127,7 +128,7 @@ describe("ambilStatistikPengunjung", () => {
     expect(JSON.stringify(warn.mock.calls)).not.toContain(TOKEN);
   });
   it("bentuk respons salah -> null", async () => {
-    for (const body of [{ data: { pageviews: "10" } }, { data: {} }, { foo: 1 }, { data: { pageviews: -1 } }]) {
+    for (const body of [{ data: { visitors: "10" } }, { data: { pageviews: 10 } }, { data: {} }, { foo: 1 }, { data: { visitors: -1 } }, { data: { visitors: 1.5 } }]) {
       const f = vi.fn(async () => new Response(JSON.stringify(body), { status: 200 }));
       expect(await ambilStatistikPengunjung({ env, fetch: f as unknown as typeof fetch, warn: vi.fn(), now })).toBeNull();
     }

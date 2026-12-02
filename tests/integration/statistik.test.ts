@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { eq, inArray, sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { aduan, kategori, kecamatan, laporan, profil, riwayatStatus } from "@/db/schema";
 import type { StatusAduan } from "@/domain/status";
 import {
@@ -265,8 +265,7 @@ describe("listTitikRawanTanpaCache", () => {
 
   it("kategori berbeda di titik yang sama membentuk klaster terpisah; kecamatan terbanyak yang non-null", async () => {
     const L = -7.77, G = 111.15;
-    for (const [kat, n] of [[katA, 0], [katB, 1]] as const) {
-      void n;
+    for (const kat of [katA, katB]) {
       await buat("didisposisikan", { kategoriId: kat.id, lat: L, lng: G, kecamatanId: kecA.id });
       await buat("didisposisikan", { kategoriId: kat.id, lat: L + 40 * M, lng: G, kecamatanId: kecA.id });
       await buat("didisposisikan", { kategoriId: kat.id, lat: L + 80 * M, lng: G, kecamatanId: kecB.id });
@@ -307,4 +306,3 @@ describe("listPeringkatWilayahTanpaCache", () => {
   });
 });
 
-void inArray;

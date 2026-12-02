@@ -49,7 +49,7 @@ async function userBaru(nama: string): Promise<SesiPengguna> {
 /** Aduan berstatus `selesai` (atau lain) yang selesai `hariLalu` hari yang lalu (null = tanpa riwayat selesai). */
 async function buat(
   kode: string,
-  o: { status?: "selesai" | "selesai_terverifikasi" | "dikerjakan"; hariLalu?: number | null; offsetDetik?: number; asalId?: string; dibuat?: Date } = {},
+  o: { status?: "selesai" | "selesai_terverifikasi" | "dikerjakan" | "ditolak"; hariLalu?: number | null; offsetDetik?: number; asalId?: string; dibuat?: Date } = {},
 ) {
   const [a] = await testDb
     .insert(aduan)
@@ -239,6 +239,16 @@ describe("listVerifikasiPerbaikan", () => {
     const anak = (await getDetailAduan(admin, id[KODE[2]]))!;
     expect(anak.aduanAsal).toEqual({ id: id[KODE[0]], kode: KODE[0], jenisUlang: "belum_beres" });
     expect(anak.laporanUlang).toEqual([]);
+  });
+
+  it("anak yang ditolak admin tidak tampil sebagai laporan ulang bagi warga (anak sah lebih lama dipilih)", async () => {
+    await buat(KODE[0]);
+    await lap(KODE[0], warga.id, "utama");
+    await buat(KODE[1], { status: "dikerjakan", asalId: id[KODE[0]], dibuat: new Date(Date.now() - 3 * HARI) });
+    await buat(KODE[2], { status: "ditolak", asalId: id[KODE[0]], dibuat: new Date(Date.now() - 1 * HARI) });
+    expect((await milikUji(warga))[0].laporanUlang).toEqual({ id: id[KODE[1]], kode: KODE[1], status: "dikerjakan" });
+    await testDb.update(aduan).set({ status: "ditolak" }).where(eq(aduan.id, id[KODE[1]]));
+    expect((await milikUji(warga))[0].laporanUlang).toBeNull();
   });
 
   it("warga yang bukan warga ditolak", async () => {

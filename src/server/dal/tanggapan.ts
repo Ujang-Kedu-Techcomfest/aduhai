@@ -147,7 +147,7 @@ async function ambil(
     left join tanggapan t on t.aduan_id = d.id and t.warga_id = ${sesi.id}
     left join lateral (
       select c.id, c.kode, c.status from aduan c
-      where c.aduan_asal_id = d.id
+      where c.aduan_asal_id = d.id and c.status <> 'ditolak'
       order by c.dibuat_pada desc, c.id desc limit 1
     ) u on true
     ${o.tab === "perlu_dinilai" ? sql`where ${boleh}` : sql``}
