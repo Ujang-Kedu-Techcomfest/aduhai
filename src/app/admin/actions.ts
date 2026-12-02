@@ -1,6 +1,8 @@
 "use server";
 
 import { revalidateTag } from "next/cache";
+import { redirect } from "next/navigation";
+import { createClient } from "@/lib/supabase/server";
 import { z, type ZodType } from "zod";
 import {
   aturAktifAkunDinas,
@@ -32,6 +34,7 @@ import { aturAktifOpd, buatOpd, tambahOperatorOpd, ubahOpd } from "@/server/dal/
 import { type DashboardAdmin, getDashboardAdmin } from "@/server/dal/dashboard-admin";
 import { putuskanVerifikasiBukti } from "@/server/dal/verifikasi-bukti";
 import { putuskanPerpanjangan } from "@/server/dal/perpanjangan";
+import { tandaiSemuaDibaca } from "@/server/dal/notifikasi-admin";
 import { abaikanKandidatDuplikat, gabungkanAduan } from "@/server/dal/duplikat";
 import {
   skemaAbaikanDuplikat,
@@ -350,4 +353,37 @@ export async function daftarkanWargaAdminAksi(input: InputDataWarga & { otp: str
   const { otp: _otp, ...data } = input;
   void _otp;
   return daftar(data);
+}
+
+export async function tandaiSemuaDibacaAksi(): Promise<HasilAksi> {
+  return jalankanAdmin(z.object({}), {}, async (s) => {
+    const n = await tandaiSemuaDibaca(s);
+    return { ok: true, jumlah: n };
+  });
+}
+
+export async function ubahKataSandiAksi(input: { lama: string; baru: string }): Promise<HasilAksi> {
+  const sesi = await requireRole("admin");
+  const p = z
+    .object({ lama: z.string().min(1, "Isi kata sandi saat ini"), baru: z.string().min(8, "Kata sandi baru minimal 8 karakter").max(72) })
+    .refine((v) => v.lama !== v.baru, { message: "Kata sandi baru harus berbeda" })
+    .safeParse(input);
+  if (!p.success) return { ok: false, pesan: p.error.issues[0].message };
+  const supabase = await createClient();
+  const { data } = await supabase.auth.getUser();
+  const email = data.user?.email;
+  if (!email || data.user?.id !== sesi.id) return { ok: false, pesan: "Sesi tidak valid, silakan masuk ulang." };
+  const cek = await supabase.auth.signInWithPassword({ email, password: p.data.lama });
+  if (cek.error) return { ok: false, pesan: "Kata sandi saat ini salah." };
+  const { error } = await supabase.auth.updateUser({ password: p.data.baru });
+  if (error) return { ok: false, pesan: "Gagal mengubah kata sandi. Coba lagi." };
+  return { ok: true };
+}
+
+/** Keluar dari semua perangkat (mencabut semua sesi), lalu kembali ke halaman masuk. */
+export async function keluarSemuaAksi(): Promise<void> {
+  await requireRole("admin");
+  const supabase = await createClient();
+  await supabase.auth.signOut({ scope: "global" });
+  redirect("/masuk");
 }
