@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
 import {
   Bell,
@@ -30,6 +30,8 @@ export interface ShellPanelProps {
   hrefProfil: string;
   hrefNotifikasi: string;
   jumlahNotifikasi?: number;
+  /** Halaman Bantuan & Panduan; tanpa ini tombol menampilkan ringkasan singkat. */
+  hrefBantuan?: string;
   singkatanOpd?: string | null;
   tampilkanPapanPublik?: boolean;
   tampilkanBottomNavHp?: boolean;
@@ -306,6 +308,7 @@ export function ShellPanel({
   hrefProfil,
   hrefNotifikasi,
   jumlahNotifikasi = 0,
+  hrefBantuan,
   singkatanOpd,
   tampilkanPapanPublik = false,
   tampilkanBottomNavHp = false,
@@ -317,8 +320,10 @@ export function ShellPanel({
   const [drawerTerbuka, setDrawerTerbuka] = React.useState(false);
   const drawerRef = React.useRef<HTMLDivElement>(null);
 
+  const router = useRouter();
   function bukaPanduan() {
     setDrawerTerbuka(false);
+    if (hrefBantuan) return router.push(hrefBantuan);
     tampilkanToast({
       jenis: "sukses",
       pesan:

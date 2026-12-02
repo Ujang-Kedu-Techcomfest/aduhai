@@ -43,6 +43,7 @@ export function AdminShell({
       subjudulPengguna="Admin · Diskominfo"
       hrefProfil="/admin/profil"
       hrefNotifikasi="/admin/notifikasi"
+      hrefBantuan="/admin/bantuan"
       jumlahNotifikasi={jumlahNotifikasi}
       tampilkanPapanPublik
     >
