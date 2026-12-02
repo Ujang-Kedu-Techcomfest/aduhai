@@ -1920,8 +1920,18 @@ Operator: aduan OPD sendiri. Petugas: aduan yang bukti lolos TERAKHIR-nya milikn
 - `laporanUlangHari`: hari utuh dari `selesaiPada` ke anak bukan `ditolak` pertama, `null` bila tidak ada.
 - `petugasNama`: pemilik bukti lolos terakhir untuk operator; `null` untuk petugas. Tanpa identitas pelapor.
 - Filter di SQL: `hasil`; `cari` (kode atau alamat, `ILIKE` dengan `%`, `_`, `\` di-escape, maks 100 karakter; kosong diabaikan); `dari`/`sampai` `YYYY-MM-DD` tanggal Jakarta INKLUSIF pada `selesaiPada`. Tanggal tidak berformat/tidak ada di kalender, `dari > sampai`, atau `hasil` di luar enum melempar `RiwayatFilterTidakSahError`. `halaman` 1..1000, `ukuran` 10/25/50/100 (selain itu 10).
-- `bacaRiwayatPekerjaan(sesi, filter, { limit, offset })` = inti yang sama (limit maks `LIMIT_CSV_RIWAYAT` = 10.000) untuk ekspor CSV Task 8.
+- `bacaRiwayatPekerjaan(sesi, filter, { limit, offset })` = inti yang sama (limit maks `LIMIT_CSV_RIWAYAT` = 10.000) untuk ekspor CSV (lihat "Unduh CSV").
 - Performa: dua query paralel (halaman, total) dari CTE yang sama; tanggapan hanya dihitung untuk baris halaman. Belum ada `explain analyze` pada data besar.
+
+## Unduh CSV (route handler)
+
+`GET /api/unduh/aduan` (admin) dan `GET /api/unduh/riwayat` (operator, petugas). Dipakai sebagai tautan unduh biasa (`<a href>`; cookie sesi ikut terkirim). Tanpa signed URL, tanpa identitas pelapor, dan tanpa foto.
+- Tanpa sesi: **401**, role salah (atau operator tanpa OPD): **403**; keduanya JSON `{ "pesan": "..." }` polos, bukan redirect. Filter tidak sah: **400** `{ pesan }`. Galat lain: 500 dengan pesan umum.
+- Respons: `text/csv; charset=utf-8` dengan BOM UTF-8 dan baris CRLF, `Content-Disposition: attachment; filename="aduan-YYYY-MM-DD.csv"` (atau `riwayat-pekerjaan-YYYY-MM-DD.csv`; tanggal Jakarta), `Cache-Control: no-store`, `X-Content-Type-Options: nosniff`, `X-Baris-Total` (jumlah yang cocok) dan `X-Dipotong: ya` bila lebih dari 10.000 baris (hanya 10.000 pertama yang dikirim).
+- Sel teks selalu dikutip; teks yang diawali `= + - @`, tab, CR (juga setelah spasi/kontrol di depan, dan varian lebar penuh) diberi awalan `'`. Angka tetap angka.
+- `/api/unduh/aduan` query (semua opsional, nilai kosong = semua): `status` (enum status aduan), `opd` (id OPD atau `belum`), `kategori` dan `kecamatan` (nama persis seperti pilihan di halaman), `prioritas` (`kritis` >= 80, `tinggi` 60..79, `sedang` 40..59, `rendah` < 40), `dari`/`sampai` (`YYYY-MM-DD` Jakarta, inklusif, pada waktu masuk), `cari` (kode, kategori, atau alamat; maks 100 karakter). Kolom: No. aduan, Kategori, Alamat, Kecamatan, OPD, Status, Skor prioritas, Tingkat, Jumlah laporan, Masuk. Urut skor menurun lalu tertua; filter dan batas di SQL (`bacaAduanCsv`).
+- `/api/unduh/riwayat` query: `cari`, `hasil`, `dari`, `sampai` (sama dengan `listRiwayatPekerjaan`, cakupan operator/petugas sama; lewat `bacaRiwayatPekerjaan`). Kolom: No. aduan, Kategori, Alamat, Selesai, Pengerjaan (hari), Hasil, Penilaian beres, Penilaian belum beres, Rata-rata bintang, Petugas (kosong untuk petugas), Laporan ulang (hari).
+- Frontend: tombol "Unduh CSV" cukup tautan ke route ini dengan query filter yang sedang aktif. Tombol CSV lama di Daftar Aduan (di browser, tanpa neutralisasi rumus) sebaiknya diganti.
 
 ## Catatan untuk frontend: sub-rencana 05 (verifikasi dan penilaian)
 
@@ -1937,5 +1947,4 @@ Fungsi berikut belum dibuat. Kontraknya ditulis di sini saat sub-rencananya dike
 
 | Fitur | Sub-rencana |
 |---|---|
-| Unduh CSV riwayat pekerjaan | 06 (Task 8) |
 | Notifikasi realtime, pengaturan admin | 07 |
