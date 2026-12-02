@@ -95,6 +95,8 @@ export const kategori = pgTable("kategori", {
   nama: text("nama").notNull(),
   batasWaktuHari: integer("batas_waktu_hari").notNull(),
   aktif: boolean("aktif").notNull().default(true),
+  /** Contoh jenis kerusakan, dipakai AI & ditampilkan di Pengaturan. */
+  deskripsi: text("deskripsi"),
 }).enableRLS();
 
 export const opd = pgTable(
@@ -139,6 +141,8 @@ export const profil = pgTable("profil", {
   /** Format 62 + nomor tanpa "+", lihat `normalisasiHp` di `@/domain/data-warga`. */
   noHp: text("no_hp"),
   kelurahan: text("kelurahan"),
+  /** Preferensi notifikasi akun admin/dinas (Pengaturan › Notifikasi); null = bawaan. */
+  prefNotifikasi: jsonb("pref_notifikasi"),
 }, (t) => [
   uniqueIndex("profil_nik_unik").on(t.nik),
   uniqueIndex("profil_no_hp_unik").on(t.noHp),
@@ -152,6 +156,7 @@ export const lokasiPenting = pgTable(
     jenis: jenisLokasiPenting("jenis").notNull(),
     lokasi: titik().notNull(),
     radiusM: integer("radius_m").notNull(),
+    tambahanSkor: smallint("tambahan_skor").notNull().default(10),
   },
   (t) => [index("lokasi_penting_lokasi_gist").using("gist", t.lokasi)],
 ).enableRLS();
@@ -173,8 +178,31 @@ export const pengaturan = pgTable(
     ambangBelumBeres: integer("ambang_belum_beres").notNull().default(2),
     akurasiGpsMaksM: integer("akurasi_gps_maks_m").notNull().default(50),
     batasFotoUlangHari: integer("batas_foto_ulang_hari").notNull().default(3),
+    ambangKritis: smallint("ambang_kritis").notNull().default(80),
+    ambangTinggi: smallint("ambang_tinggi").notNull().default(60),
+    ambangSedang: smallint("ambang_sedang").notNull().default(40),
+    maksPerpanjangan: smallint("maks_perpanjangan").notNull().default(1),
+    maksTambahanHari: smallint("maks_tambahan_hari").notNull().default(7),
+    jamBerhentiSaatCek: boolean("jam_berhenti_saat_cek").notNull().default(true),
+    pengingatHari: smallint("pengingat_hari").notNull().default(1),
+    izinGaleriWarga: boolean("izin_galeri_warga").notNull().default(true),
+    tolakOtomatisTidakRelevan: boolean("tolak_otomatis_tidak_relevan").notNull().default(true),
+    notifPelaporSelesai: boolean("notif_pelapor_selesai").notNull().default(true),
   },
   (t) => [check("pengaturan_satu_baris", sql`${t.id}`)],
+).enableRLS();
+
+// Jejak perubahan Pengaturan (hanya ditambah). Ditampilkan sebagai "Terakhir diubah" dan di Log Aktivitas.
+export const riwayatPengaturan = pgTable(
+  "riwayat_pengaturan",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    bagian: text("bagian").notNull(),
+    ringkasan: text("ringkasan").notNull(),
+    oleh: uuid("oleh").references(() => profil.id),
+    dibuatPada: waktu("dibuat_pada"),
+  },
+  (t) => [index("riwayat_pengaturan_bagian_idx").on(t.bagian, t.dibuatPada)],
 ).enableRLS();
 
 export const aduan = pgTable(
