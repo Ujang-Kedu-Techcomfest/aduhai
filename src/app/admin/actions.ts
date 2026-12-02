@@ -7,12 +7,21 @@ import {
   aturTangguhWarga,
   hapusLokasiPenting,
   simpanPengaturan,
+  simpanPrefNotifikasi,
+  tambahKategoriAdmin,
   tambahLokasiPenting,
   ubahKategoriAdmin,
-  type JenisLokasi,
+  ubahLokasiPenting,
+  type BagianPengaturan,
+  type InputKategori,
+  type InputLokasi,
   type PengaturanLengkap,
+  type PrefNotifikasi,
 } from "@/server/dal/admin-kelola";
 import { requireRole } from "@/server/auth";
+import { daftar, periksaDataWargaAksi } from "@/app/daftar/actions";
+import type { InputDataWarga } from "@/domain/data-warga";
+import type { HasilDaftar } from "@/server/lapor/daftar";
 import { type HasilAksi, jalankanAksi } from "@/server/aksi";
 import {
   disposisikanAduan,
@@ -225,60 +234,120 @@ export async function aturTangguhWargaAksi(input: { wargaId: string; aktif: bool
   );
 }
 
-const persen = z.number().int().min(0, "Bobot 0–100.").max(100, "Bobot 0–100.");
+const bulat = (min: number, max: number, pesan: string) => z.number().int(pesan).min(min, pesan).max(max, pesan);
+const persen = bulat(0, 100, "Bobot 0–100.");
 const skemaPengaturan = z
   .object({
     bobotKeparahan: persen,
     bobotLokasiPenting: persen,
     bobotPelapor: persen,
     bobotUmur: persen,
+    ambangKritis: bulat(2, 100, "Ambang Kritis 2–100."),
+    ambangTinggi: bulat(2, 99, "Ambang Tinggi 2–99."),
+    ambangSedang: bulat(1, 98, "Ambang Sedang 1–98."),
+    maksPerpanjangan: bulat(0, 5, "Maksimal perpanjangan 0–5 kali."),
+    maksTambahanHari: bulat(1, 30, "Tambahan waktu 1–30 hari."),
+    jamBerhentiSaatCek: z.boolean(),
+    pengingatHari: bulat(0, 7, "Pengingat 0–7 hari."),
     ambangKeyakinanAi: z.number().min(0.5, "Ambang AI 50–95%.").max(0.95, "Ambang AI 50–95%."),
-    radiusDuplikatM: z.number().int().min(5, "Radius laporan serupa 5–200 m.").max(200, "Radius laporan serupa 5–200 m."),
-    radiusBuktiM: z.number().int().min(10, "Radius bukti 10–200 m.").max(200, "Radius bukti 10–200 m."),
-    radiusVerifikasiWargaM: z.number().int().min(50, "Radius warga 50–5000 m.").max(5000, "Radius warga 50–5000 m."),
-    masaTanggapanHari: z.number().int().min(3, "Masa tanggapan 3–60 hari.").max(60, "Masa tanggapan 3–60 hari."),
-    ambangBelumBeres: z.number().int().min(1, "Ambang 1–10 warga.").max(10, "Ambang 1–10 warga."),
-    akurasiGpsMaksM: z.number().int().min(10, "Akurasi GPS 10–200 m.").max(200, "Akurasi GPS 10–200 m."),
-    batasFotoUlangHari: z.number().int().min(1, "Batas foto ulang 1–14 hari.").max(14, "Batas foto ulang 1–14 hari."),
+    radiusDuplikatM: bulat(5, 200, "Radius laporan ganda 5–200 m."),
+    radiusBuktiM: bulat(10, 200, "Radius bukti 10–200 m."),
+    radiusVerifikasiWargaM: bulat(50, 5000, "Radius warga 50–5000 m."),
+    masaTanggapanHari: bulat(3, 60, "Masa tanggapan 3–60 hari."),
+    ambangBelumBeres: bulat(1, 10, "Ambang 1–10 warga."),
+    akurasiGpsMaksM: bulat(10, 200, "Akurasi GPS 10–200 m."),
+    batasFotoUlangHari: bulat(1, 14, "Batas foto ulang 1–14 hari."),
+    izinGaleriWarga: z.boolean(),
+    tolakOtomatisTidakRelevan: z.boolean(),
+    notifPelaporSelesai: z.boolean(),
   })
   .partial();
 
-export async function simpanPengaturanAksi(input: Partial<PengaturanLengkap>): Promise<HasilAksi> {
-  return jalankanAdmin(skemaPengaturan, input, (s, v) => simpanPengaturan(s, v));
+const bagianPengaturan = z.enum(["prioritas", "kategori", "wilayah", "lokasi", "verifikasi", "notifikasi"]);
+
+export async function simpanPengaturanAksi(input: {
+  bagian: BagianPengaturan;
+  ubah: Partial<PengaturanLengkap>;
+}): Promise<HasilAksi> {
+  return jalankanAdmin(z.object({ bagian: bagianPengaturan, ubah: skemaPengaturan }), input, (s, v) =>
+    simpanPengaturan(s, v.bagian, v.ubah),
+  );
 }
 
-export async function ubahKategoriAksi(input: { id: string; batasWaktuHari?: number; aktif?: boolean }): Promise<HasilAksi> {
+const batasHari = bulat(1, 90, "Batas waktu 1–90 hari.");
+const skemaKategori = z.object({
+  nama: z.string().trim().min(3, "Nama kategori 3–60 karakter.").max(60, "Nama kategori 3–60 karakter."),
+  deskripsi: z.string().trim().max(160, "Jenis kerusakan maks. 160 karakter.").nullable(),
+  batasWaktuHari: batasHari,
+  opdId: uuidSah.nullable(),
+});
+
+export async function tambahKategoriAksi(input: InputKategori): Promise<HasilAksi> {
+  return jalankanAdmin(skemaKategori, input, (s, v) => tambahKategoriAdmin(s, v));
+}
+
+export async function ubahKategoriAksi(
+  input: { id: string; aktif?: boolean } & Partial<InputKategori>,
+): Promise<HasilAksi> {
   return jalankanAdmin(
-    z.object({
-      id: uuidSah,
-      batasWaktuHari: z.number().int().min(1, "Batas waktu 1–90 hari.").max(90, "Batas waktu 1–90 hari.").optional(),
-      aktif: z.boolean().optional(),
-    }),
+    skemaKategori.partial().extend({ id: uuidSah, aktif: z.boolean().optional() }),
     input,
     (s, { id, ...ubah }) => ubahKategoriAdmin(s, id, ubah),
   );
 }
 
-export async function tambahLokasiAksi(input: {
-  nama: string;
-  jenis: JenisLokasi;
-  lat: number;
-  lng: number;
-  radiusM: number;
-}): Promise<HasilAksi> {
+const skemaLokasi = z.object({
+  nama: z.string().trim().min(3, "Nama lokasi 3–120 karakter.").max(120, "Nama lokasi 3–120 karakter."),
+  jenis: z.enum(["sekolah", "rumah_sakit", "jalan_utama", "lainnya"], { message: "Jenis lokasi tidak valid." }),
+  lat: z.number().min(-7.2, "Lokasi di luar Kota Semarang.").max(-6.8, "Lokasi di luar Kota Semarang."),
+  lng: z.number().min(110.2, "Lokasi di luar Kota Semarang.").max(110.6, "Lokasi di luar Kota Semarang."),
+  radiusM: bulat(10, 1000, "Radius 10–1000 m."),
+  tambahanSkor: bulat(0, 30, "Tambahan skor 0–30."),
+});
+
+/** Satu lokasi (form) atau banyak (impor CSV, maks. 500 baris). */
+export async function tambahLokasiAksi(input: { daftar: InputLokasi[] }): Promise<HasilAksi> {
   return jalankanAdmin(
-    z.object({
-      nama: z.string().trim().min(3, "Nama lokasi 3–120 karakter.").max(120, "Nama lokasi 3–120 karakter."),
-      jenis: z.enum(["sekolah", "rumah_sakit", "jalan_utama", "lainnya"], { message: "Jenis lokasi tidak valid." }),
-      lat: z.number().min(-90).max(90),
-      lng: z.number().min(-180).max(180),
-      radiusM: z.number().int().min(10, "Radius 10–1000 m.").max(1000, "Radius 10–1000 m."),
-    }),
+    z.object({ daftar: z.array(skemaLokasi).min(1, "Tidak ada lokasi.").max(500, "Maksimal 500 lokasi sekali impor.") }),
     input,
-    (s, v) => tambahLokasiPenting(s, v),
+    (s, v) => tambahLokasiPenting(s, v.daftar),
   );
+}
+
+export async function ubahLokasiAksi(input: { id: string } & InputLokasi): Promise<HasilAksi> {
+  return jalankanAdmin(skemaLokasi.extend({ id: uuidSah }), input, (s, { id, ...v }) => ubahLokasiPenting(s, id, v));
 }
 
 export async function hapusLokasiAksi(input: { id: string }): Promise<HasilAksi> {
   return jalankanAdmin(z.object({ id: uuidSah }), input, (s, v) => hapusLokasiPenting(s, v.id));
+}
+
+export async function simpanPrefNotifikasiAksi(input: PrefNotifikasi): Promise<HasilAksi> {
+  const b = z.boolean();
+  return jalankanAdmin(
+    z.object({
+      laporanBaru: b, laporanKritis: b, buktiDitinjau: b, perpanjangan: b, lewatBatas: b,
+      ringkasanHarian: b, browser: b, email: b, whatsapp: b,
+    }),
+    input,
+    (s, v) => simpanPrefNotifikasi(s, v),
+  );
+}
+
+/** 10b Daftarkan Warga, langkah 1: cek format & keunikan data (sama dengan pendaftaran mandiri). */
+export async function periksaWargaAdminAksi(input: InputDataWarga): Promise<HasilDaftar> {
+  await requireRole("admin");
+  return periksaDataWargaAksi(input);
+}
+
+/**
+ * 10b Daftarkan Warga, langkah 2: buat akun warga biasa atas permintaan warga.
+ * TODO(hamim): verifikasi kode OTP yang dibacakan warga sebelum akun dibuat (sama seperti /daftar).
+ */
+export async function daftarkanWargaAdminAksi(input: InputDataWarga & { otp: string }): Promise<HasilDaftar> {
+  await requireRole("admin");
+  if (!/^\d{6}$/.test(input.otp)) return { ok: false, pesan: "Masukkan 6 digit kode OTP." };
+  const { otp: _otp, ...data } = input;
+  void _otp;
+  return daftar(data);
 }

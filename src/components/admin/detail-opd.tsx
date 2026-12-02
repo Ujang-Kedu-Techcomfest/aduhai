@@ -3,8 +3,8 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Pencil, Power, UserPlus, Users } from "lucide-react";
-import { aturAktifAkunAksi, aturAktifOpdAksi, tambahOperator, ubahOpdAksi } from "@/app/admin/actions";
+import { ArrowLeft, Pencil, UserPlus, Users } from "lucide-react";
+import { aturAktifAkunAksi, aturAktifOpdAksi, tambahOperator } from "@/app/admin/actions";
 import { cn } from "@/lib/cn";
 import {
   AvatarInisial,
@@ -19,10 +19,8 @@ import {
   useToast,
 } from "@/components/ui";
 import type { AkunDinas, DetailOpd as Detail } from "@/server/dal/admin-kelola";
-import { PilihKategori } from "./daftar-opd";
-import { HalamanAdmin, KELAS_BARIS, KELAS_KARTU, KELAS_TOMBOL_SEKUNDER, KepalaHalaman, gayaBarisMasuk } from "./halaman-admin";
+import { HalamanAdmin, KELAS_BARIS, KELAS_KARTU, KELAS_TOMBOL_SEKUNDER, gayaBarisMasuk } from "./halaman-admin";
 
-type KategoriOpsi = { kode: string; nama: string };
 
 const WAKTU = new Intl.DateTimeFormat("id-ID", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Jakarta" });
 
@@ -31,11 +29,10 @@ type Konfirmasi =
   | { jenis: "akun"; akun: AkunDinas; peran: "operator" | "petugas"; aktif: boolean }
   | null;
 
-export function DetailOpd({ opd, kategori }: { opd: Detail; kategori: KategoriOpsi[] }) {
+export function DetailOpd({ opd }: { opd: Detail }) {
   const router = useRouter();
   const { tampilkanToast } = useToast();
   const [memproses, mulai] = React.useTransition();
-  const [editTerbuka, setEditTerbuka] = React.useState(false);
   const [operatorTerbuka, setOperatorTerbuka] = React.useState(false);
   const [konfirmasi, setKonfirmasi] = React.useState<Konfirmasi>(null);
 
@@ -57,38 +54,37 @@ export function DetailOpd({ opd, kategori }: { opd: Detail; kategori: KategoriOp
 
   return (
     <HalamanAdmin>
-      <KepalaHalaman
-        sebelumJudul={
-          <Link href="/admin/opd" className="group mb-2 inline-flex items-center gap-1 text-[13px] text-fg-muted transition-colors hover:text-brand">
-            <ArrowLeft className="h-3.5 w-3.5 transition-transform duration-[var(--duration-cepat)] group-hover:-translate-x-0.5" strokeWidth={2} aria-hidden="true" />
-            OPD & Petugas
+      <header className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex min-w-0 items-center gap-4">
+          <LencanaOpd singkatan={opd.singkatan} ukuran="lg" className={cn("h-14 w-14 shrink-0 text-[15px]", !opd.aktif && "grayscale")} />
+          <div className="min-w-0">
+            <Link href="/admin/opd" className="group inline-flex items-center gap-1 text-[12.5px] text-fg-muted transition-colors hover:text-brand">
+              <ArrowLeft className="h-3.5 w-3.5 transition-transform duration-[var(--duration-cepat)] group-hover:-translate-x-0.5" strokeWidth={2} aria-hidden="true" />
+              OPD & Petugas
+            </Link>
+            <h1 className="text-[28px] font-bold leading-9 tracking-tight text-fg">{opd.nama}</h1>
+            <p className="text-[13.5px] text-fg-muted">
+              {`${opd.singkatan} · ${opd.operator.length} akun operator · ${opd.petugas.length} petugas lapangan · ${opd.aduanAktif} aduan aktif`}
+            </p>
+          </div>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Link href={`/admin/opd/${opd.id}/edit`} className={KELAS_TOMBOL_SEKUNDER}>
+            <Pencil className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+            Edit Data OPD
           </Link>
-        }
-        judul={
-          <span className="flex items-center gap-3">
-            <LencanaOpd singkatan={opd.singkatan} ukuran="lg" className={cn("h-12 w-12 text-[14px]", !opd.aktif && "grayscale")} />
-            {opd.nama}
-          </span>
-        }
-        deskripsi={`${opd.singkatan} · ${opd.operator.length} akun operator · ${opd.petugas.length} petugas lapangan · ${opd.aduanAktif} aduan aktif`}
-        aksi={
-          <>
-            <button type="button" className={KELAS_TOMBOL_SEKUNDER} onClick={() => setKonfirmasi({ jenis: "opd", aktif: !opd.aktif })}>
-              <Power className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
-              {opd.aktif ? "Nonaktifkan OPD" : "Aktifkan OPD"}
-            </button>
-            <button type="button" className={KELAS_TOMBOL_SEKUNDER} onClick={() => setEditTerbuka(true)}>
-              <Pencil className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
-              Edit Data OPD
-            </button>
-          </>
-        }
-      />
+        </div>
+      </header>
 
       <section className={cn(KELAS_KARTU, "p-5")}>
         <h2 className="text-[16px] font-semibold text-fg">Informasi OPD</h2>
         <dl className="mt-3 divide-y divide-border">
-          <Baris label="Nama OPD">{opd.nama}</Baris>
+          <Baris label="Nama OPD">
+            <span className="flex items-center gap-3">
+              <LencanaOpd singkatan={opd.singkatan} ukuran="sm" className={cn(!opd.aktif && "grayscale")} />
+              <span className="font-semibold">{opd.nama}</span>
+            </span>
+          </Baris>
           <Baris label="Singkatan">{opd.singkatan}</Baris>
           <Baris label="Kategori aduan ditangani">
             <span className="flex flex-wrap gap-1.5">
@@ -160,8 +156,6 @@ export function DetailOpd({ opd, kategori }: { opd: Detail; kategori: KategoriOp
         Operator {opd.singkatan} menerima dan menugaskan aduan; petugas lapangan mengambil foto bukti dari HP masing-masing. Admin dapat
         menonaktifkan akun bila diperlukan. Riwayat akun tetap tersimpan.
       </p>
-
-      <DialogEditOpd key={`${editTerbuka}-${opd.nama}-${opd.singkatan}-${opd.kategori.length}`} terbuka={editTerbuka} onTutup={() => setEditTerbuka(false)} opd={opd} kategori={kategori} />
       <DialogTambahOperator terbuka={operatorTerbuka} onTutup={() => setOperatorTerbuka(false)} opdId={opd.id} singkatan={opd.singkatan} />
 
       <ModalKonfirmasi
@@ -270,63 +264,6 @@ function TabelAkun({
         </tbody>
       </table>
     </div>
-  );
-}
-
-function DialogEditOpd({ terbuka, onTutup, opd, kategori }: { terbuka: boolean; onTutup: () => void; opd: Detail; kategori: KategoriOpsi[] }) {
-  const router = useRouter();
-  const { tampilkanToast } = useToast();
-  const [memproses, mulai] = React.useTransition();
-  const [nama, setNama] = React.useState(opd.nama);
-  const [singkatan, setSingkatan] = React.useState(opd.singkatan);
-  const [kode, setKode] = React.useState(opd.kategori.map((k) => k.kode));
-  const [galat, setGalat] = React.useState<string | null>(null);
-
-
-  function simpan(e: React.FormEvent) {
-    e.preventDefault();
-    mulai(async () => {
-      const h = await ubahOpdAksi({ opdId: opd.id, nama, singkatan: singkatan.toUpperCase(), kategoriKode: kode });
-      if (!h.ok) return setGalat(h.pesan);
-      tampilkanToast({ jenis: "sukses", pesan: "Data OPD disimpan." });
-      onTutup();
-      router.refresh();
-    });
-  }
-
-  return (
-    <ResponsiveDialog
-      terbuka={terbuka}
-      onTutup={onTutup}
-      judul="Edit Data OPD"
-      ukuran="lg"
-      footer={
-        <>
-          <Button variant="sekunder" onClick={onTutup} disabled={memproses}>Batal</Button>
-          <Button type="submit" form="form-edit-opd" loading={memproses}>Simpan</Button>
-        </>
-      }
-    >
-      <form id="form-edit-opd" onSubmit={simpan} className="flex flex-col gap-5">
-        <div className="grid gap-4 sm:grid-cols-[1fr_160px]">
-          <FormField label="Nama OPD" htmlFor="edit-nama" required>
-            <Input id="edit-nama" value={nama} onChange={(e) => setNama(e.target.value)} required minLength={3} maxLength={120} />
-          </FormField>
-          <FormField label="Singkatan" htmlFor="edit-singkatan" required>
-            <Input id="edit-singkatan" value={singkatan} onChange={(e) => setSingkatan(e.target.value)} className="uppercase" required minLength={2} maxLength={20} />
-          </FormField>
-        </div>
-        <div className="flex flex-col gap-2">
-          <span className="text-[13px] font-medium text-fg">Kategori aduan ditangani</span>
-          <PilihKategori kategori={kategori} terpilih={kode} onUbah={setKode} />
-        </div>
-        {galat && (
-          <p role="alert" className="rounded-control bg-status-bahaya-bg px-3 py-2 text-[13.5px] text-status-bahaya-fg animate-[aduhai-muncul_220ms_var(--ease-out)_both]">
-            {galat}
-          </p>
-        )}
-      </form>
-    </ResponsiveDialog>
   );
 }
 

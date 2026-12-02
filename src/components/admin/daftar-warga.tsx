@@ -1,14 +1,15 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion } from "motion/react";
-import { Search, SearchX, ShieldCheck, Users } from "lucide-react";
+import { Plus, Search, SearchX, Users } from "lucide-react";
 import { aturTangguhWargaAksi } from "@/app/admin/actions";
 import { cn } from "@/lib/cn";
-import { AvatarInisial, Badge, EmptyState, ModalKonfirmasi, Pagination, ResponsiveDialog, Select, useToast } from "@/components/ui";
+import { AvatarInisial, Badge, EmptyState, ModalKonfirmasi, Pagination, Select, useToast } from "@/components/ui";
 import type { WargaAdmin } from "@/server/dal/admin-kelola";
-import { HalamanAdmin, KELAS_BARIS, KELAS_KARTU, KepalaHalaman, gayaBarisMasuk } from "./halaman-admin";
+import { HalamanAdmin, KELAS_BARIS, KELAS_KARTU, KELAS_TOMBOL_UTAMA, KepalaHalaman, gayaBarisMasuk } from "./halaman-admin";
 
 type Status = "semua" | "aktif" | "ditangguhkan";
 type Kolom = "nama" | "kecamatanNama" | "aktif" | "laporan" | "ditolak" | "bergabung";
@@ -25,7 +26,6 @@ export function DaftarWarga({ warga }: { warga: WargaAdmin[] }) {
   const [per, setPer] = React.useState(10);
   const [hal, setHal] = React.useState(1);
   const [urut, setUrut] = React.useState<{ kolom: Kolom; arah: "asc" | "desc" }>({ kolom: "bergabung", arah: "desc" });
-  const [dilihat, setDilihat] = React.useState<WargaAdmin | null>(null);
   const [tangguh, setTangguh] = React.useState<WargaAdmin | null>(null);
 
   const daftarKecamatan = React.useMemo(
@@ -67,7 +67,16 @@ export function DaftarWarga({ warga }: { warga: WargaAdmin[] }) {
 
   return (
     <HalamanAdmin>
-      <KepalaHalaman judul="Warga" deskripsi="Pantau akun warga pelapor. Data pribadi disamarkan dan tidak dapat diubah oleh admin." />
+      <KepalaHalaman
+        judul="Warga"
+        deskripsi="Pantau akun warga pelapor. Data pribadi disamarkan dan tidak dapat diubah oleh admin."
+        aksi={
+          <Link href="/admin/warga/daftar" className={KELAS_TOMBOL_UTAMA}>
+            <Plus className="h-4 w-4" strokeWidth={2.25} aria-hidden="true" />
+            Daftarkan Warga
+          </Link>
+        }
+      />
 
       <div className="flex flex-wrap items-center gap-3">
         <div className="relative w-full sm:w-80">
@@ -157,7 +166,7 @@ export function DaftarWarga({ warga }: { warga: WargaAdmin[] }) {
                         </button>
                       </th>
                     ))}
-                    <th scope="col" className="px-4 py-3 font-semibold"><span className="sr-only">Aksi</span></th>
+                    <th scope="col" className="px-4 py-3 font-semibold">Aksi</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
@@ -179,16 +188,16 @@ export function DaftarWarga({ warga }: { warga: WargaAdmin[] }) {
                       <td className="px-4 py-3 tabular-nums">{w.laporan}</td>
                       <td className={cn("px-4 py-3 tabular-nums", w.ditolak >= 3 && "font-semibold text-status-bahaya-fg")}>{w.ditolak}</td>
                       <td className="px-4 py-3 tabular-nums text-fg-muted-strong">{TANGGAL.format(new Date(w.bergabung))}</td>
-                      <td className="px-4 py-3 text-right whitespace-nowrap">
-                        <button type="button" onClick={() => setDilihat(w)} className="cursor-pointer rounded-control px-2 py-1 font-semibold text-brand transition-[background-color,transform] duration-[var(--duration-cepat)] hover:bg-brand-soft active:scale-[0.96]">
+                      <td className="px-4 py-3 whitespace-nowrap">
+                        <Link href={`/admin/warga/${w.id}`} className="inline-block rounded-control px-2 py-1 font-semibold text-fg transition-[background-color,transform] duration-[var(--duration-cepat)] hover:bg-subtle active:scale-[0.96]">
                           Lihat
-                        </button>
+                        </Link>
                         <button
                           type="button"
                           onClick={() => setTangguh(w)}
                           className={cn(
                             "ml-1 cursor-pointer rounded-control px-2 py-1 font-semibold transition-[background-color,transform] duration-[var(--duration-cepat)] active:scale-[0.96]",
-                            w.aktif ? "text-status-bahaya-fg hover:bg-status-bahaya-bg" : "text-status-sukses-fg hover:bg-status-sukses-bg",
+                            w.aktif ? "text-fg hover:bg-status-bahaya-bg hover:text-status-bahaya-fg" : "text-fg hover:bg-status-sukses-bg hover:text-status-sukses-fg",
                           )}
                         >
                           {w.aktif ? "Tangguhkan" : "Pulihkan"}
@@ -204,33 +213,6 @@ export function DaftarWarga({ warga }: { warga: WargaAdmin[] }) {
         )}
       </section>
 
-      <ResponsiveDialog terbuka={dilihat !== null} onTutup={() => setDilihat(null)} judul={dilihat?.nama ?? ""} deskripsi="Data pribadi disamarkan sesuai kebijakan privasi.">
-        {dilihat && (
-          <dl className="divide-y divide-border text-[14px]">
-            {(
-              [
-                ["Status akun", <Badge key="s" tone={dilihat.aktif ? "sukses" : "bahaya"}>{dilihat.aktif ? "Terverifikasi" : "Ditangguhkan"}</Badge>],
-                ["NIK", dilihat.nik ?? "–"],
-                ["Nomor HP", dilihat.hp ?? "–"],
-                ["Email", dilihat.email ?? "–"],
-                ["Kelurahan", dilihat.kelurahan ?? "–"],
-                ["Kecamatan", dilihat.kecamatanNama ?? "–"],
-                ["Laporan dikirim", `${dilihat.laporan} laporan (${dilihat.ditolak} ditolak)`],
-                ["Bergabung", TANGGAL.format(new Date(dilihat.bergabung))],
-              ] as const
-            ).map(([k, v]) => (
-              <div key={k} className="grid grid-cols-[140px_1fr] gap-3 py-2.5">
-                <dt className="text-fg-muted">{k}</dt>
-                <dd className="font-medium tabular-nums text-fg">{v}</dd>
-              </div>
-            ))}
-            <p className="flex items-center gap-2 pt-3 text-[12.5px] text-fg-muted">
-              <ShieldCheck className="h-4 w-4 text-status-sukses-fg" strokeWidth={2} aria-hidden="true" />
-              Admin tidak dapat mengubah data pribadi warga.
-            </p>
-          </dl>
-        )}
-      </ResponsiveDialog>
 
       <ModalKonfirmasi
         terbuka={tangguh !== null}

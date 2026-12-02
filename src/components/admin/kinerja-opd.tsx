@@ -257,7 +257,7 @@ export function KinerjaOpd({
                     scope="col"
                     className="px-4 py-3 font-semibold print:hidden"
                   >
-                    <span className="sr-only">Aksi</span>
+                    Aksi
                   </th>
                 </tr>
               </thead>
@@ -321,10 +321,10 @@ export function KinerjaOpd({
                     >
                       {b.lewatBatas}
                     </td>
-                    <td className="px-4 py-3.5 text-right print:hidden">
+                    <td className="px-4 py-3.5 print:hidden">
                       <Link
                         href={`/admin/aduan?opd=${b.opdId}`}
-                        className="rounded-control px-2 py-1 font-semibold text-brand hover:bg-brand-soft"
+                        className="inline-block rounded-control px-2 py-1 font-semibold text-fg transition-[background-color,transform] duration-[var(--duration-cepat)] hover:bg-subtle active:scale-[0.96]"
                         aria-label={`Lihat aduan ${b.opd.nama}`}
                       >
                         Detail

@@ -108,7 +108,7 @@ export function LogAktivitas({
       </header>
 
       <div className="flex flex-wrap items-center gap-3">
-        <div className="relative w-full sm:w-72">
+        <div className="relative w-full sm:w-52">
           <Search
             className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-fg-muted"
             strokeWidth={2}
@@ -123,7 +123,7 @@ export function LogAktivitas({
             className="h-10 w-full rounded-control border border-border-control bg-card pl-9 pr-3 text-[14px] text-fg placeholder:text-fg-muted transition-colors hover:border-fg-muted focus:border-brand focus:shadow-[inset_0_0_0_0.5px_var(--color-brand)] focus:outline-none"
           />
         </div>
-        <div className="w-48">
+        <div className="w-40">
           <Select
             cari
             value={filter.pengguna ?? ""}
@@ -136,7 +136,7 @@ export function LogAktivitas({
             ]}
           />
         </div>
-        <div className="w-44">
+        <div className="w-36">
           <Select
             value={filter.peran ?? ""}
             onValueChange={(v) => ubah({ peran: v })}
@@ -149,7 +149,7 @@ export function LogAktivitas({
             ]}
           />
         </div>
-        <div className="w-52">
+        <div className="w-48">
           <Select
             value={filter.jenis ?? ""}
             onValueChange={(v) => ubah({ jenis: v })}
@@ -163,7 +163,7 @@ export function LogAktivitas({
             ]}
           />
         </div>
-        <div className="w-44">
+        <div className="w-36">
           <Select
             value={filter.hari === null ? "semua" : String(filter.hari ?? 7)}
             onValueChange={(v) => ubah({ hari: v === "7" ? null : v })}
@@ -243,7 +243,7 @@ export function LogAktivitas({
                         ↓
                       </span>
                     </th>
-                    <th scope="col" className="w-56 px-4 py-3 font-semibold">
+                    <th scope="col" className="w-60 px-4 py-3 font-semibold">
                       Pengguna
                     </th>
                     <th scope="col" className="px-4 py-3 font-semibold">
@@ -267,7 +267,7 @@ export function LogAktivitas({
                         </time>
                       </td>
                       <td className="px-4 py-3">
-                        <span className="block font-medium text-fg">
+                        <span className="block whitespace-nowrap font-medium text-fg">
                           {b.pelaku.nama}
                         </span>
                         {b.pelaku.peran !== "sistem" && (

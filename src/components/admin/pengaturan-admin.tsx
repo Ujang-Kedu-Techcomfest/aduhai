@@ -3,40 +3,113 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
-import { Gauge, Layers, MapPin, Map as IkonPeta, Plus, ShieldCheck, Trash2 } from "lucide-react";
+import {
+  Bell,
+  Info,
+  Lock,
+  MapPin,
+  Map as IkonPeta,
+  Plus,
+  Search,
+  ShieldCheck,
+  SlidersHorizontal,
+  Tag,
+  Trash2,
+  Upload,
+} from "lucide-react";
 import {
   hapusLokasiAksi,
   simpanPengaturanAksi,
+  simpanPrefNotifikasiAksi,
+  tambahKategoriAksi,
   tambahLokasiAksi,
   ubahKategoriAksi,
+  ubahLokasiAksi,
 } from "@/app/admin/actions";
 import { cn } from "@/lib/cn";
-import { Badge, Button, EmptyState, FormField, Input, ModalKonfirmasi, Select, useToast } from "@/components/ui";
+import {
+  Button,
+  EmptyState,
+  FormField,
+  Input,
+  ModalKonfirmasi,
+  Pagination,
+  ResponsiveDialog,
+  Select,
+  useToast,
+} from "@/components/ui";
 import type {
+  BagianPengaturan,
+  InputLokasi,
   JenisLokasi,
   KategoriAdmin,
   KecamatanAdmin,
   LokasiPentingAdmin,
   PengaturanLengkap,
+  PrefNotifikasi,
+  TerakhirDiubah,
 } from "@/server/dal/admin-kelola";
 import { HalamanAdmin, KELAS_BARIS, KELAS_KARTU, KepalaHalaman, gayaBarisMasuk } from "./halaman-admin";
+import { PetaPengaturan, type TitikPeta, type WilayahPeta } from "./peta-pengaturan";
 
-export type TabPengaturan = "prioritas" | "kategori" | "wilayah" | "lokasi" | "verifikasi";
+export type TabPengaturan = BagianPengaturan;
+export type OpsiOpd = { id: string; singkatan: string; nama: string };
+export type DataNotifikasi = { pref: PrefNotifikasi; email: string | null; hp: string | null };
+type Terakhir = { nama: string; waktu: string } | undefined;
 
-const MENU: { id: TabPengaturan; label: string; ket: string; ikon: typeof Gauge }[] = [
-  { id: "prioritas", label: "Prioritas & Batas Waktu", ket: "Bobot skor dan target selesai", ikon: Gauge },
-  { id: "kategori", label: "Kategori Aduan", ket: "Kategori yang bisa dipilih warga", ikon: Layers },
-  { id: "wilayah", label: "Wilayah", ket: "Kecamatan dan batas wilayah", ikon: IkonPeta },
-  { id: "lokasi", label: "Lokasi Penting", ket: "Sekolah, rumah sakit, jalan utama", ikon: MapPin },
-  { id: "verifikasi", label: "Verifikasi & Tanggapan", ket: "Ambang AI, GPS, masa tanggapan", ikon: ShieldCheck },
+const MENU: { id: TabPengaturan; label: string; ket: string; ikon: typeof Tag; deskripsi: string }[] = [
+  {
+    id: "prioritas",
+    label: "Prioritas & Batas Waktu",
+    ket: "Bobot skor, tingkat, batas waktu",
+    ikon: SlidersHorizontal,
+    deskripsi: "Atur cara sistem menghitung skor prioritas dan batas waktu penanganan aduan.",
+  },
+  {
+    id: "kategori",
+    label: "Kategori Aduan",
+    ket: "Jenis kerusakan & OPD default",
+    ikon: Tag,
+    deskripsi: "Atur kategori aduan, jenis kerusakan yang dikenali AI, dan OPD yang menanganinya.",
+  },
+  {
+    id: "wilayah",
+    label: "Wilayah",
+    ket: "Kecamatan & OPD",
+    ikon: IkonPeta,
+    deskripsi: "Pantau cakupan kecamatan dan kelurahan oleh petugas OPD.",
+  },
+  {
+    id: "lokasi",
+    label: "Lokasi Penting",
+    ket: "Sekolah, rumah sakit, jalan utama",
+    ikon: MapPin,
+    deskripsi: "Atur lokasi penting yang menaikkan skor prioritas aduan di sekitarnya.",
+  },
+  {
+    id: "verifikasi",
+    label: "Verifikasi & Tanggapan",
+    ket: "Bukti OPD & tanggapan warga",
+    ikon: ShieldCheck,
+    deskripsi: "Atur aturan pemeriksaan bukti perbaikan OPD, laporan warga, dan tanggapan warga.",
+  },
+  {
+    id: "notifikasi",
+    label: "Notifikasi",
+    ket: "Jenis dan saluran pemberitahuan",
+    ikon: Bell,
+    deskripsi: "Atur pemberitahuan yang Anda terima dan saluran pengirimannya.",
+  },
 ];
 
-const LABEL_JENIS: Record<JenisLokasi, string> = {
-  sekolah: "Sekolah",
-  rumah_sakit: "Rumah sakit",
-  jalan_utama: "Jalan utama",
-  lainnya: "Lainnya",
+const JENIS_LOKASI: Record<JenisLokasi, { label: string; kelas: string; warna: string }> = {
+  sekolah: { label: "Sekolah", kelas: "bg-status-info-bg text-status-info-fg", warna: "#2563EB" },
+  rumah_sakit: { label: "Rumah sakit", kelas: "bg-status-bahaya-bg text-status-bahaya-fg", warna: "#DC2626" },
+  jalan_utama: { label: "Jalan utama", kelas: "bg-prioritas-sedang-bg text-prioritas-sedang-fg", warna: "#D97706" },
+  lainnya: { label: "Lainnya", kelas: "bg-subtle text-fg-muted-strong", warna: "#64748B" },
 };
+
+const FORMAT_TGL = new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Jakarta" });
 
 type Hasil = { ok: true } | { ok: false; pesan: string };
 
@@ -48,7 +121,10 @@ function useAksi() {
     (fn: () => Promise<Hasil>, sukses: string, lalu?: () => void) =>
       mulai(async () => {
         const h = await fn();
-        if (!h.ok) return tampilkanToast({ jenis: "gagal", pesan: h.pesan });
+        if (!h.ok) {
+          tampilkanToast({ jenis: "gagal", pesan: h.pesan });
+          return;
+        }
         tampilkanToast({ jenis: "sukses", pesan: sukses });
         lalu?.();
         router.refresh();
@@ -58,20 +134,29 @@ function useAksi() {
   return { memproses, jalankan };
 }
 
+// ── Kerangka ───────────────────────────────────────────────────────────
+
 export function PengaturanAdmin({
   tabAwal,
   pengaturan,
   kategori,
   kecamatan,
   lokasi,
+  opd,
+  terakhir,
+  notifikasi,
 }: {
   tabAwal: TabPengaturan;
   pengaturan: PengaturanLengkap;
   kategori: KategoriAdmin[];
   kecamatan: KecamatanAdmin[];
   lokasi: LokasiPentingAdmin[];
+  opd: OpsiOpd[];
+  terakhir: TerakhirDiubah;
+  notifikasi: DataNotifikasi;
 }) {
   const [tab, setTab] = React.useState<TabPengaturan>(tabAwal);
+  const menu = MENU.find((m) => m.id === tab) ?? MENU[0];
   const pilih = (t: TabPengaturan) => {
     setTab(t);
     window.history.replaceState(null, "", `?tab=${t}`);
@@ -79,21 +164,21 @@ export function PengaturanAdmin({
 
   return (
     <HalamanAdmin>
-      <KepalaHalaman judul="Pengaturan" deskripsi="Atur aturan sistem: prioritas, kategori, wilayah, lokasi penting, dan ambang verifikasi." />
+      <KepalaHalaman judul="Pengaturan" deskripsi={menu.deskripsi} />
 
-      <div className="grid items-start gap-6 lg:grid-cols-[280px_1fr]">
+      <div className="grid items-start gap-6 lg:grid-cols-[272px_1fr]">
         <nav aria-label="Bagian pengaturan" className={cn(KELAS_KARTU, "p-2 lg:sticky lg:top-6")}>
-          <ul className="flex flex-col gap-1">
+          <ul className="flex gap-1 overflow-x-auto lg:flex-col lg:overflow-visible">
             {MENU.map((m) => {
               const aktif = tab === m.id;
               const Ikon = m.ikon;
               return (
-                <li key={m.id}>
+                <li key={m.id} className="shrink-0">
                   <button
                     type="button"
                     onClick={() => pilih(m.id)}
                     aria-current={aktif ? "page" : undefined}
-                    className="group relative flex w-full cursor-pointer items-start gap-3 rounded-control px-3 py-2.5 text-left transition-colors hover:bg-subtle"
+                    className="group relative flex w-full cursor-pointer items-start gap-3 rounded-control px-3 py-2.5 text-left transition-colors duration-[var(--duration-cepat)] hover:bg-subtle active:scale-[0.99]"
                   >
                     {aktif && (
                       <motion.span
@@ -103,10 +188,19 @@ export function PengaturanAdmin({
                         aria-hidden="true"
                       />
                     )}
-                    <Ikon className={cn("relative mt-0.5 h-[18px] w-[18px] shrink-0 transition-colors", aktif ? "text-brand" : "text-fg-muted group-hover:text-brand")} strokeWidth={2} aria-hidden="true" />
+                    <Ikon
+                      className={cn(
+                        "relative mt-0.5 h-5 w-5 shrink-0 transition-colors",
+                        aktif ? "text-brand" : "text-fg-muted group-hover:text-brand",
+                      )}
+                      strokeWidth={1.75}
+                      aria-hidden="true"
+                    />
                     <span className="relative min-w-0">
-                      <span className={cn("block text-[14px] font-medium", aktif ? "text-brand" : "text-fg")}>{m.label}</span>
-                      <span className="block text-[12.5px] text-fg-muted">{m.ket}</span>
+                      <span className={cn("block whitespace-nowrap text-[14px] leading-5", aktif ? "font-semibold text-brand" : "font-medium text-fg")}>
+                        {m.label}
+                      </span>
+                      <span className="block whitespace-nowrap text-[12px] leading-4 text-fg-muted">{m.ket}</span>
                     </span>
                   </button>
                 </li>
@@ -122,15 +216,23 @@ export function PengaturanAdmin({
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -4 }}
             transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
-            className="min-w-0"
+            className="flex min-w-0 flex-col gap-4"
           >
             {tab === "prioritas" && (
-              <PanelPrioritas key={JSON.stringify([pengaturan, kategori.map((k) => k.batasWaktuHari)])} pengaturan={pengaturan} kategori={kategori} />
+              <PanelPrioritas
+                key={JSON.stringify([pengaturan, kategori.map((k) => k.batasWaktuHari)])}
+                pengaturan={pengaturan}
+                kategori={kategori}
+                terakhir={terakhir.prioritas}
+              />
             )}
-            {tab === "kategori" && <PanelKategori kategori={kategori} />}
-            {tab === "wilayah" && <PanelWilayah kecamatan={kecamatan} />}
-            {tab === "lokasi" && <PanelLokasi lokasi={lokasi} />}
-            {tab === "verifikasi" && <PanelVerifikasi key={JSON.stringify(pengaturan)} pengaturan={pengaturan} />}
+            {tab === "kategori" && <PanelKategori kategori={kategori} opd={opd} terakhir={terakhir.kategori} />}
+            {tab === "wilayah" && <PanelWilayah kecamatan={kecamatan} terakhir={terakhir.wilayah} />}
+            {tab === "lokasi" && <PanelLokasi lokasi={lokasi} terakhir={terakhir.lokasi} />}
+            {tab === "verifikasi" && (
+              <PanelVerifikasi key={JSON.stringify(pengaturan)} pengaturan={pengaturan} terakhir={terakhir.verifikasi} />
+            )}
+            {tab === "notifikasi" && <PanelNotifikasi key={JSON.stringify(notifikasi.pref)} data={notifikasi} />}
           </motion.div>
         </AnimatePresence>
       </div>
@@ -138,180 +240,116 @@ export function PengaturanAdmin({
   );
 }
 
-function KepalaPanel({ judul, ket }: { judul: string; ket: string }) {
+// ── Komponen bersama ───────────────────────────────────────────────────
+
+function KepalaBagian({ judul, terakhir, aksi }: { judul: string; terakhir: Terakhir; aksi?: React.ReactNode }) {
   return (
-    <div className="border-b border-border px-5 py-4">
-      <h2 className="text-[16px] font-semibold text-fg">{judul}</h2>
-      <p className="mt-0.5 text-[13px] text-fg-muted">{ket}</p>
+    <div className="flex flex-wrap items-end justify-between gap-3">
+      <div className="min-w-0">
+        <h2 className="text-[20px] font-bold leading-7 text-fg">{judul}</h2>
+        <p className="mt-0.5 text-[12.5px] text-fg-muted">
+          {terakhir
+            ? `Terakhir diubah oleh ${terakhir.nama} · ${FORMAT_TGL.format(new Date(terakhir.waktu))}`
+            : "Belum pernah diubah · memakai nilai bawaan"}
+        </p>
+      </div>
+      {aksi && <div className="flex flex-wrap gap-2">{aksi}</div>}
     </div>
   );
 }
 
-/** Bilah Batal/Simpan yang meluncur masuk hanya saat ada perubahan. */
-function BilahSimpan({ tampil, memproses, onBatal, onSimpan, galat }: { tampil: boolean; memproses: boolean; onBatal: () => void; onSimpan: () => void; galat?: string | null }) {
+function Kartu({
+  judul,
+  ket,
+  kanan,
+  children,
+  className,
+}: {
+  judul?: string;
+  ket?: string;
+  kanan?: React.ReactNode;
+  children: React.ReactNode;
+  className?: string;
+}) {
   return (
-    <AnimatePresence>
-      {tampil && (
-        <motion.div
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: 12 }}
-          transition={{ type: "spring", stiffness: 420, damping: 34 }}
-          className="sticky bottom-4 z-10 mt-4 flex flex-wrap items-center justify-between gap-3 rounded-card border border-border bg-card px-4 py-3 shadow-[0_16px_32px_-12px_rgb(15_44_89/0.3)]"
-        >
-          <span className={cn("text-[13.5px]", galat ? "font-medium text-status-bahaya-fg" : "text-fg-muted-strong")}>{galat ?? "Ada perubahan yang belum disimpan."}</span>
-          <span className="flex gap-2">
-            <Button variant="sekunder" onClick={onBatal} disabled={memproses}>Batal</Button>
-            <Button onClick={onSimpan} loading={memproses} disabled={!!galat}>Simpan perubahan</Button>
-          </span>
-        </motion.div>
+    <section className={cn(KELAS_KARTU, "px-6 py-5", className)}>
+      {judul && (
+        <div className="flex items-start justify-between gap-3 border-b border-border pb-3">
+          <div>
+            <h3 className="text-[16px] font-semibold leading-6 text-fg">{judul}</h3>
+            {ket && <p className="text-[13px] text-fg-muted">{ket}</p>}
+          </div>
+          {kanan}
+        </div>
       )}
-    </AnimatePresence>
+      {children}
+    </section>
   );
 }
 
-function InputAngka({
+/** Baris pengaturan: label + keterangan di kiri, kontrol di kanan. */
+function Baris({ label, ket, children, htmlFor }: { label: string; ket?: string; children: React.ReactNode; htmlFor?: string }) {
+  return (
+    <div className="flex items-center justify-between gap-4 border-b border-border py-3.5 last:border-b-0 last:pb-0">
+      <div className="min-w-0">
+        <label htmlFor={htmlFor} className="block text-[14px] font-medium leading-5 text-fg">
+          {label}
+        </label>
+        {ket && <p className="text-[12px] leading-4 text-fg-muted">{ket}</p>}
+      </div>
+      <div className="shrink-0">{children}</div>
+    </div>
+  );
+}
+
+/** Kotak angka dengan satuan di dalamnya ("30   meter"). */
+function InputSatuan({
   id,
   nilai,
   onUbah,
+  satuan,
   min,
   max,
-  satuan,
-  langkah = 1,
+  lebar = "w-[120px]",
+  label,
+  galat,
 }: {
-  id: string;
+  id?: string;
   nilai: number;
   onUbah: (n: number) => void;
+  satuan?: string;
   min: number;
   max: number;
-  satuan: string;
-  langkah?: number;
+  lebar?: string;
+  label?: string;
+  galat?: boolean;
 }) {
   return (
-    <div className="relative w-36">
-      <Input
+    <div
+      className={cn(
+        "flex h-10 items-center rounded-control border bg-card px-3 transition-colors focus-within:border-brand focus-within:ring-2 focus-within:ring-brand/15",
+        galat ? "border-status-bahaya-fg" : "border-border-control",
+        lebar,
+      )}
+    >
+      <input
         id={id}
         type="number"
         inputMode="numeric"
         min={min}
         max={max}
-        step={langkah}
         value={Number.isFinite(nilai) ? nilai : ""}
-        onChange={(e) => onUbah(e.target.valueAsNumber)}
-        className="pr-14 tabular-nums"
+        aria-label={label}
+        aria-invalid={galat || undefined}
+        onChange={(e) => onUbah(e.target.value === "" ? NaN : Number(e.target.value))}
+        className="w-full min-w-0 bg-transparent text-[14px] tabular-nums text-fg outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none"
       />
-      <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[13px] text-fg-muted">{satuan}</span>
+      {satuan && <span className="ml-2 shrink-0 text-[13px] text-fg-muted">{satuan}</span>}
     </div>
   );
 }
 
-const BOBOT: { k: keyof PengaturanLengkap; label: string; ket: string; warna: string }[] = [
-  { k: "bobotKeparahan", label: "Keparahan kerusakan", ket: "Dinilai AI dari foto (1–5)", warna: "bg-brand" },
-  { k: "bobotLokasiPenting", label: "Dekat lokasi penting", ket: "Sekolah, rumah sakit, jalan utama", warna: "bg-accent-gold" },
-  { k: "bobotPelapor", label: "Jumlah pelapor", ket: "Makin banyak warga melapor, makin tinggi", warna: "bg-kinerja-sedang-bar" },
-  { k: "bobotUmur", label: "Umur laporan", ket: "Penuh setelah 14 hari", warna: "bg-kinerja-rendah-bar" },
-];
-
-function PanelPrioritas({ pengaturan, kategori }: { pengaturan: PengaturanLengkap; kategori: KategoriAdmin[] }) {
-  const { memproses, jalankan } = useAksi();
-  const [bobot, setBobot] = React.useState(pengaturan);
-  const [batas, setBatas] = React.useState<Record<string, number>>(() => Object.fromEntries(kategori.map((k) => [k.id, k.batasWaktuHari])));
-
-  const total = BOBOT.reduce((s, b) => s + (Number(bobot[b.k]) || 0), 0);
-  const ubahBobot = BOBOT.some((b) => bobot[b.k] !== pengaturan[b.k]);
-  const ubahBatas = kategori.filter((k) => batas[k.id] !== k.batasWaktuHari);
-  const galat =
-    total !== 100
-      ? `Jumlah bobot ${total}% — harus tepat 100%.`
-      : ubahBatas.some((k) => !(batas[k.id] >= 1 && batas[k.id] <= 90))
-        ? "Batas waktu 1–90 hari."
-        : null;
-
-  function simpan() {
-    jalankan(async () => {
-      if (ubahBobot) {
-        const h = await simpanPengaturanAksi(Object.fromEntries(BOBOT.map((b) => [b.k, bobot[b.k]])));
-        if (!h.ok) return h;
-      }
-      for (const k of ubahBatas) {
-        const h = await ubahKategoriAksi({ id: k.id, batasWaktuHari: batas[k.id] });
-        if (!h.ok) return h;
-      }
-      return { ok: true };
-    }, "Pengaturan prioritas disimpan. Skor aduan baru memakai bobot ini.");
-  }
-
-  return (
-    <div className="flex flex-col gap-6">
-      <section className={KELAS_KARTU}>
-        <KepalaPanel judul="Bobot skor prioritas" ket="Skor 0–100 menentukan urutan antrean Laporan Masuk. Jumlah keempat bobot harus 100%." />
-        <div className="flex flex-col gap-5 p-5">
-          <div>
-            <div className="flex h-3 overflow-hidden rounded-full bg-subtle" aria-hidden="true">
-              {BOBOT.map((b) => (
-                <motion.span key={b.k} className={cn("h-full", b.warna)} animate={{ width: `${Math.min(100, Number(bobot[b.k]) || 0)}%` }} transition={{ type: "spring", stiffness: 300, damping: 32 }} />
-              ))}
-            </div>
-            <p className={cn("mt-2 text-right text-[13px] font-semibold tabular-nums transition-colors", total === 100 ? "text-status-sukses-fg" : "text-status-bahaya-fg")}>
-              Total {total}%
-            </p>
-          </div>
-          {BOBOT.map((b) => (
-            <div key={b.k} className="grid items-center gap-3 sm:grid-cols-[1fr_220px_80px]">
-              <label htmlFor={`bobot-${b.k}`} className="flex items-start gap-2.5">
-                <span className={cn("mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full", b.warna)} aria-hidden="true" />
-                <span>
-                  <span className="block text-[14px] font-medium text-fg">{b.label}</span>
-                  <span className="block text-[12.5px] text-fg-muted">{b.ket}</span>
-                </span>
-              </label>
-              <input
-                id={`bobot-${b.k}`}
-                type="range"
-                min={0}
-                max={100}
-                step={5}
-                value={Number(bobot[b.k]) || 0}
-                onChange={(e) => setBobot((s) => ({ ...s, [b.k]: e.target.valueAsNumber }))}
-                className="w-full cursor-pointer accent-brand"
-              />
-              <span className="text-right text-[15px] font-semibold tabular-nums text-fg">{bobot[b.k]}%</span>
-            </div>
-          ))}
-          <p className="text-[12.5px] text-fg-muted">Tingkat: Kritis ≥ 80 · Tinggi 60–79 · Sedang 40–59 · Rendah &lt; 40.</p>
-        </div>
-      </section>
-
-      <section className={KELAS_KARTU}>
-        <KepalaPanel judul="Batas waktu penyelesaian" ket="Target hari sejak disposisi, per kategori. Dipakai untuk menghitung aduan lewat batas waktu." />
-        <ul className="divide-y divide-border">
-          {kategori.map((k, i) => (
-            <li key={k.id} className={cn("flex flex-wrap items-center justify-between gap-3 px-5 py-3", KELAS_BARIS)} style={gayaBarisMasuk(i)}>
-              <label htmlFor={`batas-${k.id}`} className="min-w-0">
-                <span className="block text-[14px] font-medium text-fg">{k.nama}</span>
-                <span className="block text-[12.5px] text-fg-muted">{k.opd ? `Ditangani ${k.opd}` : "Belum ada OPD"}</span>
-              </label>
-              <InputAngka id={`batas-${k.id}`} nilai={batas[k.id]} onUbah={(n) => setBatas((s) => ({ ...s, [k.id]: n }))} min={1} max={90} satuan="hari" />
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      <BilahSimpan
-        tampil={ubahBobot || ubahBatas.length > 0}
-        memproses={memproses}
-        galat={galat}
-        onBatal={() => {
-          setBobot(pengaturan);
-          setBatas(Object.fromEntries(kategori.map((k) => [k.id, k.batasWaktuHari])));
-        }}
-        onSimpan={simpan}
-      />
-    </div>
-  );
-}
-
-function Saklar({ aktif, onUbah, label, disabled }: { aktif: boolean; onUbah: () => void; label: string; disabled?: boolean }) {
+function Saklar({ aktif, onUbah, label, disabled }: { aktif: boolean; onUbah?: () => void; label: string; disabled?: boolean }) {
   return (
     <button
       type="button"
@@ -321,8 +359,8 @@ function Saklar({ aktif, onUbah, label, disabled }: { aktif: boolean; onUbah: ()
       disabled={disabled}
       onClick={onUbah}
       className={cn(
-        "relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-colors duration-[var(--duration-cepat)] disabled:cursor-wait disabled:opacity-60",
-        aktif ? "bg-brand" : "bg-border-control",
+        "relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-colors duration-[var(--duration-cepat)] active:scale-95 disabled:cursor-not-allowed",
+        aktif ? (disabled ? "bg-fg-muted" : "bg-brand") : "bg-border-control",
       )}
     >
       <motion.span
@@ -334,254 +372,1200 @@ function Saklar({ aktif, onUbah, label, disabled }: { aktif: boolean; onUbah: ()
   );
 }
 
-function PanelKategori({ kategori }: { kategori: KategoriAdmin[] }) {
-  const { memproses, jalankan } = useAksi();
+function KotakInfo({ children }: { children: React.ReactNode }) {
+  return <div className="rounded-control bg-status-info-bg px-3 py-2.5 text-[13px] leading-5 text-status-info-fg">{children}</div>;
+}
+
+/** Bilah bawah: catatan audit + Batal / Simpan Perubahan. */
+function BilahSimpan({
+  catatan,
+  berubah,
+  memproses,
+  galat,
+  onBatal,
+  onSimpan,
+}: {
+  catatan: string;
+  berubah: boolean;
+  memproses: boolean;
+  galat?: string | null;
+  onBatal: () => void;
+  onSimpan: () => void;
+}) {
   return (
-    <section className={KELAS_KARTU}>
-      <KepalaPanel judul="Kategori aduan" ket="Kategori nonaktif tidak bisa dipilih warga saat melapor. Aduan lama tetap tersimpan." />
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[640px] text-left text-[14px]">
-          <thead className="border-b border-border bg-subtle/60 text-[12.5px] text-fg-muted-strong">
-            <tr>
-              <th scope="col" className="px-5 py-3 font-semibold">Kategori</th>
-              <th scope="col" className="px-4 py-3 font-semibold">OPD penanggung jawab</th>
-              <th scope="col" className="px-4 py-3 font-semibold">Batas waktu</th>
-              <th scope="col" className="px-4 py-3 font-semibold">Total aduan</th>
-              <th scope="col" className="px-5 py-3 font-semibold">Aktif</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-border">
-            {kategori.map((k, i) => (
-              <tr key={k.id} className={KELAS_BARIS} style={gayaBarisMasuk(i)}>
-                <td className="px-5 py-3">
-                  <span className={cn("block font-medium", k.aktif ? "text-fg" : "text-fg-muted")}>{k.nama}</span>
-                  <span className="block font-mono text-[12px] text-fg-muted">{k.kode}</span>
-                </td>
-                <td className="px-4 py-3 text-fg-muted-strong">{k.opd ?? <span className="text-status-bahaya-fg">Belum ada OPD</span>}</td>
-                <td className="px-4 py-3 tabular-nums">{k.batasWaktuHari} hari</td>
-                <td className="px-4 py-3 tabular-nums">{k.jumlahAduan}</td>
-                <td className="px-5 py-3">
-                  <Saklar
-                    aktif={k.aktif}
-                    disabled={memproses}
-                    label={`${k.aktif ? "Nonaktifkan" : "Aktifkan"} ${k.nama}`}
-                    onUbah={() => jalankan(() => ubahKategoriAksi({ id: k.id, aktif: !k.aktif }), `${k.nama} ${k.aktif ? "dinonaktifkan" : "diaktifkan"}.`)}
-                  />
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </section>
+    <div
+      className={cn(
+        KELAS_KARTU,
+        "sticky bottom-4 z-10 flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 transition-shadow duration-300",
+        berubah && "shadow-[0_16px_32px_-12px_rgb(15_44_89/0.28)]",
+      )}
+    >
+      <p className={cn("flex items-center gap-2 text-[13px]", galat ? "font-medium text-status-bahaya-fg" : "text-fg-muted-strong")}>
+        <Info className="h-4 w-4 shrink-0" strokeWidth={2} aria-hidden="true" />
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.span
+            key={galat ?? catatan}
+            initial={{ opacity: 0, y: 3 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -3 }}
+            transition={{ duration: 0.15 }}
+          >
+            {galat ?? catatan}
+          </motion.span>
+        </AnimatePresence>
+      </p>
+      <span className="flex gap-2">
+        <Button variant="sekunder" onClick={onBatal} disabled={!berubah || memproses}>
+          Batal
+        </Button>
+        <Button onClick={onSimpan} loading={memproses} disabled={!berubah || !!galat}>
+          Simpan Perubahan
+        </Button>
+      </span>
+    </div>
   );
 }
 
-function PanelWilayah({ kecamatan }: { kecamatan: KecamatanAdmin[] }) {
-  const lengkap = kecamatan.filter((k) => k.adaBatas).length;
+const CATATAN_AUDIT = "Perubahan tercatat di Log Aktivitas atas nama Anda dan berlaku untuk aduan baru.";
+
+function Pil({ aktif, onClick, children }: { aktif: boolean; onClick: () => void; children: React.ReactNode }) {
   return (
-    <section className={KELAS_KARTU}>
-      <KepalaPanel
-        judul={`Wilayah kerja · ${kecamatan.length} kecamatan`}
-        ket={`Batas kecamatan dipakai untuk menentukan kecamatan setiap laporan dan lapisan peta. ${lengkap}/${kecamatan.length} sudah memiliki batas wilayah.`}
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={aktif}
+      className={cn(
+        "relative h-8 shrink-0 cursor-pointer whitespace-nowrap rounded-full px-3 text-[13px] font-medium transition-colors duration-[var(--duration-cepat)] active:scale-[0.97]",
+        aktif ? "text-white" : "text-fg-muted-strong hover:bg-subtle",
+      )}
+    >
+      {aktif && (
+        <motion.span
+          layoutId="pil-pengaturan"
+          className="absolute inset-0 rounded-full bg-brand"
+          transition={{ type: "spring", stiffness: 500, damping: 40 }}
+          aria-hidden="true"
+        />
+      )}
+      <span className="relative">{children}</span>
+    </button>
+  );
+}
+
+function KotakCari({ nilai, onUbah, placeholder }: { nilai: string; onUbah: (v: string) => void; placeholder: string }) {
+  return (
+    <label className="flex h-10 w-full items-center gap-2 rounded-control border border-border-control bg-card px-3 transition-colors focus-within:border-brand focus-within:ring-2 focus-within:ring-brand/15 sm:w-[300px]">
+      <Search className="h-4 w-4 shrink-0 text-fg-muted" aria-hidden="true" />
+      <input
+        type="search"
+        value={nilai}
+        onChange={(e) => onUbah(e.target.value)}
+        placeholder={placeholder}
+        aria-label={placeholder}
+        className="w-full bg-transparent text-[14px] text-fg outline-none placeholder:text-fg-muted"
       />
-      {kecamatan.length === 0 ? (
-        <EmptyState ikon={<IkonPeta className="h-6 w-6" strokeWidth={1.75} aria-hidden="true" />} judul="Belum ada data kecamatan" deskripsi="Jalankan seed data wilayah." />
-      ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[640px] text-left text-[14px]">
-            <thead className="border-b border-border bg-subtle/60 text-[12.5px] text-fg-muted-strong">
-              <tr>
-                <th scope="col" className="px-5 py-3 font-semibold">Kecamatan</th>
-                <th scope="col" className="px-4 py-3 font-semibold">Batas wilayah</th>
-                <th scope="col" className="px-4 py-3 font-semibold">Aduan aktif</th>
-                <th scope="col" className="px-4 py-3 font-semibold">Warga</th>
-                <th scope="col" className="px-5 py-3 font-semibold">Petugas</th>
+    </label>
+  );
+}
+
+const KELAS_TH = "px-4 py-3 text-left text-[12px] font-semibold uppercase tracking-wide text-fg-muted";
+const KELAS_TD = "px-4 py-3.5 align-middle";
+
+function usePaging<T>(daftar: T[], per = 8) {
+  const [hal, setHal] = React.useState(1);
+  const total = Math.max(1, Math.ceil(daftar.length / per));
+  const halAman = Math.min(hal, total);
+  const mulai = (halAman - 1) * per;
+  return {
+    isi: daftar.slice(mulai, mulai + per),
+    props: {
+      halaman: halAman,
+      totalHalaman: total,
+      mulai: daftar.length ? mulai + 1 : 0,
+      selesai: Math.min(mulai + per, daftar.length),
+      totalItem: daftar.length,
+      onPindah: setHal,
+    },
+    reset: () => setHal(1),
+  };
+}
+
+function ubahanDari(awal: PengaturanLengkap, isian: PengaturanLengkap) {
+  const kunci = (Object.keys(isian) as (keyof PengaturanLengkap)[]).filter((k) => isian[k] !== awal[k]);
+  return { kunci, ubah: Object.fromEntries(kunci.map((k) => [k, isian[k]])) as Partial<PengaturanLengkap> };
+}
+
+// ── 07a Prioritas & Batas Waktu ────────────────────────────────────────
+
+type KunciAngka = { [K in keyof PengaturanLengkap]: PengaturanLengkap[K] extends number ? K : never }[keyof PengaturanLengkap];
+
+const BOBOT: { k: KunciAngka; label: string; ket: string }[] = [
+  { k: "bobotKeparahan", label: "Tingkat keparahan", ket: "Dari analisis AI, 1–5" },
+  { k: "bobotLokasiPenting", label: "Lokasi penting", ket: "Dekat sekolah, RS, jalan utama" },
+  { k: "bobotPelapor", label: "Jumlah pelapor", ket: "Laporan yang digabung" },
+  { k: "bobotUmur", label: "Umur laporan", ket: "Bertambah setiap hari" },
+];
+
+function PanelPrioritas({ pengaturan, kategori, terakhir }: { pengaturan: PengaturanLengkap; kategori: KategoriAdmin[]; terakhir: Terakhir }) {
+  const { memproses, jalankan } = useAksi();
+  const [isian, setIsian] = React.useState(pengaturan);
+  const batasAwal = React.useMemo(() => Object.fromEntries(kategori.map((k) => [k.id, k.batasWaktuHari])), [kategori]);
+  const [batas, setBatas] = React.useState<Record<string, number>>(batasAwal);
+  const setAngka = (k: KunciAngka) => (v: number) => setIsian((s) => ({ ...s, [k]: v }));
+
+  const total = BOBOT.reduce((n, b) => n + (Number.isFinite(isian[b.k]) ? isian[b.k] : 0), 0);
+  const { kunci, ubah } = ubahanDari(pengaturan, isian);
+  const ubahBatas = kategori.filter((k) => batas[k.id] !== batasAwal[k.id]);
+  const berubah = kunci.length > 0 || ubahBatas.length > 0;
+
+  const angkaTidakSah =
+    ([...BOBOT.map((b) => b.k), "ambangKritis", "ambangTinggi", "ambangSedang", "maksPerpanjangan", "maksTambahanHari", "pengingatHari"] as KunciAngka[]).some(
+      (k) => !Number.isFinite(isian[k]),
+    ) || ubahBatas.some((k) => !Number.isInteger(batas[k.id]) || batas[k.id] < 1 || batas[k.id] > 90);
+  const galat = angkaTidakSah
+    ? "Lengkapi semua angka dengan nilai yang sah."
+    : total !== 100
+      ? `Jumlah bobot harus 100% (sekarang ${total}%).`
+      : !(isian.ambangKritis > isian.ambangTinggi && isian.ambangTinggi > isian.ambangSedang && isian.ambangSedang > 0)
+        ? "Ambang harus berurutan: Kritis > Tinggi > Sedang."
+        : null;
+
+  const simpan = () =>
+    jalankan(async () => {
+      if (kunci.length) {
+        const h = await simpanPengaturanAksi({ bagian: "prioritas", ubah });
+        if (!h.ok) return h;
+      }
+      for (const k of ubahBatas) {
+        const h = await ubahKategoriAksi({ id: k.id, batasWaktuHari: batas[k.id] });
+        if (!h.ok) return { ok: false, pesan: `${k.nama}: ${h.pesan}` };
+      }
+      return { ok: true };
+    }, "Pengaturan prioritas disimpan.");
+
+  const TINGKAT: { k: KunciAngka; label: string; kelas: string; rentang: string }[] = [
+    { k: "ambangKritis", label: "Kritis", kelas: "bg-prioritas-kritis-bg text-prioritas-kritis-fg", rentang: `≥ ${isian.ambangKritis}` },
+    { k: "ambangTinggi", label: "Tinggi", kelas: "bg-prioritas-tinggi-bg text-prioritas-tinggi-fg", rentang: `${isian.ambangTinggi}–${isian.ambangKritis - 1}` },
+    { k: "ambangSedang", label: "Sedang", kelas: "bg-prioritas-sedang-bg text-prioritas-sedang-fg", rentang: `${isian.ambangSedang}–${isian.ambangTinggi - 1}` },
+  ];
+
+  return (
+    <>
+      <KepalaBagian judul="Prioritas & Batas Waktu" terakhir={terakhir} />
+
+      <Kartu
+        judul="Bobot skor prioritas"
+        ket="Seberapa besar tiap faktor memengaruhi skor 0–100."
+        kanan={
+          <motion.span
+            key={total === 100 ? "ok" : "x"}
+            initial={{ scale: 0.9 }}
+            animate={{ scale: 1 }}
+            className={cn(
+              "inline-flex h-6 shrink-0 items-center rounded-full px-2.5 text-[12px] font-semibold tabular-nums",
+              total === 100 ? "bg-status-sukses-bg text-status-sukses-fg" : "bg-status-bahaya-bg text-status-bahaya-fg",
+            )}
+          >
+            Total {total}%
+          </motion.span>
+        }
+      >
+        {BOBOT.map((b) => {
+          const v = isian[b.k];
+          return (
+            <div key={b.k} className="flex flex-wrap items-center gap-x-6 gap-y-2 border-b border-border py-3.5 last:border-b-0 last:pb-0">
+              <div className="w-full sm:w-[200px]">
+                <label htmlFor={`bobot-${b.k}`} className="block text-[14px] font-medium leading-5 text-fg">
+                  {b.label}
+                </label>
+                <p className="text-[12px] leading-4 text-fg-muted">{b.ket}</p>
+              </div>
+              <input
+                type="range"
+                min={0}
+                max={100}
+                step={5}
+                value={Number.isFinite(v) ? v : 0}
+                onChange={(e) => setAngka(b.k)(Number(e.target.value))}
+                aria-label={`Bobot ${b.label}`}
+                className="h-1.5 min-w-[160px] flex-1 cursor-pointer accent-brand"
+              />
+              <InputSatuan id={`bobot-${b.k}`} nilai={v} onUbah={setAngka(b.k)} satuan="%" min={0} max={100} lebar="w-[96px]" />
+            </div>
+          );
+        })}
+      </Kartu>
+
+      <Kartu judul="Tingkat prioritas" ket="Batas skor tiap tingkat. Tingkat menentukan urutan antrean dan warna penanda.">
+        <div className="grid gap-3 pt-4 sm:grid-cols-2 xl:grid-cols-4">
+          {TINGKAT.map((t) => (
+            <div key={t.k} className="rounded-control border border-border p-3.5 transition-colors focus-within:border-brand/40">
+              <div className="flex items-center justify-between gap-2">
+                <span className={cn("inline-flex h-6 items-center rounded-full px-2.5 text-[12px] font-semibold", t.kelas)}>{t.label}</span>
+                <span className="text-[12px] tabular-nums text-fg-muted">{Number.isFinite(isian[t.k]) ? t.rentang : "–"}</span>
+              </div>
+              <div className="mt-3 flex items-center gap-2 text-[13px] text-fg-muted-strong">
+                <span className="shrink-0">Skor min.</span>
+                <InputSatuan nilai={isian[t.k]} onUbah={setAngka(t.k)} min={1} max={100} lebar="w-full" label={`Skor minimum ${t.label}`} />
+              </div>
+            </div>
+          ))}
+          <div className="rounded-control border border-border bg-subtle/60 p-3.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="inline-flex h-6 items-center rounded-full bg-prioritas-rendah-bg px-2.5 text-[12px] font-semibold text-prioritas-rendah-fg">
+                Rendah
+              </span>
+              <span className="text-[12px] tabular-nums text-fg-muted">{`< ${isian.ambangSedang}`}</span>
+            </div>
+            <p className="mt-3 flex h-10 items-center text-[13px] text-fg-muted">Skor di bawah Sedang</p>
+          </div>
+        </div>
+      </Kartu>
+
+      <Kartu judul="Batas waktu penanganan" ket="Dihitung sejak aduan didisposisikan ke OPD.">
+        <div className="-mx-6 mt-1 overflow-x-auto">
+          <table className="w-full min-w-[560px] text-[14px]">
+            <thead>
+              <tr className="border-b border-border">
+                <th className={cn(KELAS_TH, "pl-6")}>Kategori</th>
+                <th className={KELAS_TH}>OPD default</th>
+                <th className={KELAS_TH}>Batas waktu</th>
+                <th className={cn(KELAS_TH, "pr-6")}>
+                  Aduan Kritis
+                  <span className="block text-[11px] font-normal normal-case tracking-normal">Kritis: setengahnya</span>
+                </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-border">
-              {kecamatan.map((k, i) => (
-                <tr key={k.id} className={KELAS_BARIS} style={gayaBarisMasuk(i)}>
-                  <td className="px-5 py-3 font-medium text-fg">Kec. {k.nama}</td>
-                  <td className="px-4 py-3">
-                    <Badge tone={k.adaBatas ? "sukses" : "menunggu"}>{k.adaBatas ? "Tersedia" : "Belum ada"}</Badge>
-                  </td>
-                  <td className="px-4 py-3 tabular-nums">{k.aduanAktif}</td>
-                  <td className="px-4 py-3 tabular-nums">{k.warga}</td>
-                  <td className={cn("px-5 py-3 tabular-nums", k.petugas === 0 && k.aduanAktif > 0 && "font-semibold text-status-bahaya-fg")}>{k.petugas}</td>
-                </tr>
-              ))}
+            <tbody>
+              {kategori.map((k) => {
+                const v = batas[k.id];
+                const sah = Number.isInteger(v) && v >= 1 && v <= 90;
+                return (
+                  <tr key={k.id} className={cn("border-b border-border last:border-b-0", !k.aktif && "opacity-60")}>
+                    <td className={cn(KELAS_TD, "pl-6 font-medium text-fg")}>{k.nama}</td>
+                    <td className={cn(KELAS_TD, "text-fg-muted-strong")}>{k.opd ?? "—"}</td>
+                    <td className={KELAS_TD}>
+                      <InputSatuan
+                        nilai={v}
+                        onUbah={(n) => setBatas((s) => ({ ...s, [k.id]: n }))}
+                        satuan="hari"
+                        min={1}
+                        max={90}
+                        lebar="w-[110px]"
+                        label={`Batas waktu ${k.nama}`}
+                        galat={!sah}
+                      />
+                    </td>
+                    <td className={cn(KELAS_TD, "pr-6 tabular-nums text-fg-muted-strong")}>{sah ? `${Math.max(1, Math.ceil(v / 2))} hari` : "–"}</td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>
-      )}
-    </section>
-  );
-}
+      </Kartu>
 
-function PanelLokasi({ lokasi }: { lokasi: LokasiPentingAdmin[] }) {
-  const { memproses, jalankan } = useAksi();
-  const kosong = { nama: "", jenis: "sekolah" as JenisLokasi, lat: "", lng: "", radiusM: "100" };
-  const [isian, setIsian] = React.useState(kosong);
-  const [hapus, setHapus] = React.useState<LokasiPentingAdmin | null>(null);
-  const [formTerbuka, setFormTerbuka] = React.useState(false);
+      <Kartu judul="Perpanjangan & jam batas waktu" ket="Aturan saat OPD meminta tambahan waktu.">
+        <Baris label="Maksimal perpanjangan per aduan" ket="Permintaan berikutnya otomatis ditolak." htmlFor="maks-perpanjangan">
+          <InputSatuan id="maks-perpanjangan" nilai={isian.maksPerpanjangan} onUbah={setAngka("maksPerpanjangan")} satuan="kali" min={0} max={5} />
+        </Baris>
+        <Baris label="Tambahan waktu maksimal" ket="Per satu kali perpanjangan." htmlFor="maks-tambahan">
+          <InputSatuan id="maks-tambahan" nilai={isian.maksTambahanHari} onUbah={setAngka("maksTambahanHari")} satuan="hari" min={1} max={30} />
+        </Baris>
+        <Baris label="Jam berhenti saat bukti diperiksa atau ditinjau admin" ket="Waktu tunggu pemeriksaan tidak dihitung sebagai keterlambatan OPD.">
+          <Saklar
+            aktif={isian.jamBerhentiSaatCek}
+            onUbah={() => setIsian((s) => ({ ...s, jamBerhentiSaatCek: !s.jamBerhentiSaatCek }))}
+            label="Jam berhenti saat bukti diperiksa"
+          />
+        </Baris>
+        <Baris label="Pengingat ke OPD sebelum batas waktu" ket="0 berarti tanpa pengingat." htmlFor="pengingat">
+          <InputSatuan id="pengingat" nilai={isian.pengingatHari} onUbah={setAngka("pengingatHari")} satuan="hari" min={0} max={7} />
+        </Baris>
+      </Kartu>
 
-  function tambah(e: React.FormEvent) {
-    e.preventDefault();
-    jalankan(
-      () => tambahLokasiAksi({ nama: isian.nama, jenis: isian.jenis, lat: Number(isian.lat), lng: Number(isian.lng), radiusM: Number(isian.radiusM) }),
-      `${isian.nama} ditambahkan.`,
-      () => {
-        setIsian(kosong);
-        setFormTerbuka(false);
-      },
-    );
-  }
-
-  return (
-    <section className={KELAS_KARTU}>
-      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border px-5 py-4">
-        <div>
-          <h2 className="text-[16px] font-semibold text-fg">Lokasi penting · {lokasi.length}</h2>
-          <p className="mt-0.5 text-[13px] text-fg-muted">Aduan dalam radius lokasi ini mendapat tambahan skor prioritas.</p>
-        </div>
-        <Button size="sm" variant={formTerbuka ? "sekunder" : "utama"} onClick={() => setFormTerbuka((v) => !v)}>
-          <Plus className={cn("h-4 w-4 transition-transform duration-[var(--duration-cepat)]", formTerbuka && "rotate-45")} strokeWidth={2.25} aria-hidden="true" />
-          {formTerbuka ? "Tutup" : "Tambah lokasi"}
-        </Button>
-      </div>
-
-      <AnimatePresence initial={false}>
-        {formTerbuka && (
-          <motion.form
-            onSubmit={tambah}
-            initial={{ height: 0, opacity: 0 }}
-            animate={{ height: "auto", opacity: 1 }}
-            exit={{ height: 0, opacity: 0 }}
-            transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-            className="overflow-hidden border-b border-border bg-subtle/50"
-          >
-            <div className="grid gap-4 p-5 sm:grid-cols-2 lg:grid-cols-[1.5fr_1fr_1fr_1fr_120px]">
-              <FormField label="Nama lokasi" htmlFor="lok-nama" required>
-                <Input id="lok-nama" value={isian.nama} onChange={(e) => setIsian((s) => ({ ...s, nama: e.target.value }))} placeholder="SDN Pedurungan 01" required minLength={3} maxLength={120} />
-              </FormField>
-              <FormField label="Jenis" htmlFor="lok-jenis" required>
-                <Select id="lok-jenis" value={isian.jenis} onValueChange={(v) => setIsian((s) => ({ ...s, jenis: v as JenisLokasi }))} options={Object.entries(LABEL_JENIS).map(([value, label]) => ({ value, label }))} />
-              </FormField>
-              <FormField label="Lintang (lat)" htmlFor="lok-lat" required>
-                <Input id="lok-lat" type="number" step="any" min={-90} max={90} value={isian.lat} onChange={(e) => setIsian((s) => ({ ...s, lat: e.target.value }))} placeholder="-6.99" required />
-              </FormField>
-              <FormField label="Bujur (lng)" htmlFor="lok-lng" required>
-                <Input id="lok-lng" type="number" step="any" min={-180} max={180} value={isian.lng} onChange={(e) => setIsian((s) => ({ ...s, lng: e.target.value }))} placeholder="110.42" required />
-              </FormField>
-              <FormField label="Radius (m)" htmlFor="lok-radius" required>
-                <Input id="lok-radius" type="number" min={10} max={1000} value={isian.radiusM} onChange={(e) => setIsian((s) => ({ ...s, radiusM: e.target.value }))} required />
-              </FormField>
-            </div>
-            <div className="flex justify-end px-5 pb-5">
-              <Button type="submit" loading={memproses}>Simpan lokasi</Button>
-            </div>
-          </motion.form>
-        )}
-      </AnimatePresence>
-
-      {lokasi.length === 0 ? (
-        <EmptyState ikon={<MapPin className="h-6 w-6" strokeWidth={1.75} aria-hidden="true" />} judul="Belum ada lokasi penting" deskripsi="Tambahkan sekolah, rumah sakit, atau jalan utama agar aduan di sekitarnya diprioritaskan." />
-      ) : (
-        <ul className="divide-y divide-border">
-          {lokasi.map((l, i) => (
-            <li key={l.id} className={cn("group flex items-center gap-3 px-5 py-3", KELAS_BARIS)} style={gayaBarisMasuk(i)}>
-              <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-control bg-brand-soft text-brand">
-                <MapPin className="h-[18px] w-[18px]" strokeWidth={2} aria-hidden="true" />
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-[14px] font-medium text-fg">{l.nama}</span>
-                <span className="block text-[12.5px] tabular-nums text-fg-muted">
-                  {LABEL_JENIS[l.jenis]} · radius {l.radiusM} m · {l.lat.toFixed(5)}, {l.lng.toFixed(5)}
-                </span>
-              </span>
-              <button
-                type="button"
-                onClick={() => setHapus(l)}
-                aria-label={`Hapus ${l.nama}`}
-                className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-control text-fg-muted opacity-70 transition-[background-color,color,opacity,transform] duration-[var(--duration-cepat)] hover:bg-status-bahaya-bg hover:text-status-bahaya-fg group-hover:opacity-100 active:scale-[0.92]"
-              >
-                <Trash2 className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-
-      <ModalKonfirmasi
-        terbuka={hapus !== null}
-        onTutup={() => setHapus(null)}
-        catatanWajib={false}
-        sedangMemproses={memproses}
-        judul={hapus ? `Hapus ${hapus.nama}?` : ""}
-        konsekuensi="Aduan baru di sekitar lokasi ini tidak lagi mendapat tambahan skor. Skor aduan lama tidak berubah."
-        labelKonfirmasi="Hapus"
-        onKonfirmasi={() => {
-          if (hapus) jalankan(() => hapusLokasiAksi({ id: hapus.id }), `${hapus.nama} dihapus.`, () => setHapus(null));
-        }}
-      />
-    </section>
-  );
-}
-
-const ATURAN: { k: keyof PengaturanLengkap; label: string; ket: string; min: number; max: number; satuan: string; persen?: boolean }[] = [
-  { k: "ambangKeyakinanAi", label: "Ambang keyakinan AI", ket: "Di bawah ambang ini bukti masuk Verifikasi Bukti admin.", min: 50, max: 95, satuan: "%", persen: true },
-  { k: "radiusBuktiM", label: "Radius lokasi bukti", ket: "[Sistem] Foto bukti harus diambil sedekat ini dari titik laporan.", min: 10, max: 200, satuan: "m" },
-  { k: "akurasiGpsMaksM", label: "Akurasi GPS maksimum", ket: "[Sistem] Foto ditolak bila akurasi GPS HP lebih buruk dari ini.", min: 10, max: 200, satuan: "m" },
-  { k: "batasFotoUlangHari", label: "Batas foto ulang", ket: "Waktu petugas mengirim foto ulang setelah diminta admin.", min: 1, max: 14, satuan: "hari" },
-  { k: "radiusDuplikatM", label: "Radius laporan serupa", ket: "Laporan dalam radius ini ditandai kemungkinan duplikat.", min: 5, max: 200, satuan: "m" },
-  { k: "masaTanggapanHari", label: "Masa tanggapan warga", ket: "Setelah Selesai, warga dapat menilai hasil selama periode ini.", min: 3, max: 60, satuan: "hari" },
-  { k: "ambangBelumBeres", label: "Ambang 'Belum beres'", ket: "Jumlah tanggapan tanpa foto yang otomatis membuka kembali aduan.", min: 1, max: 10, satuan: "warga" },
-  { k: "radiusVerifikasiWargaM", label: "Radius tanggapan warga", ket: "Warga yang menilai harus berada dalam radius ini.", min: 50, max: 5000, satuan: "m" },
-];
-
-function PanelVerifikasi({ pengaturan }: { pengaturan: PengaturanLengkap }) {
-  const { memproses, jalankan } = useAksi();
-  const keTampil = React.useCallback(
-    (p: PengaturanLengkap) => Object.fromEntries(ATURAN.map((a) => [a.k, a.persen ? Math.round(Number(p[a.k]) * 100) : Number(p[a.k])])) as Record<string, number>,
-    [],
-  );
-  const [nilai, setNilai] = React.useState(() => keTampil(pengaturan));
-  const awal = keTampil(pengaturan);
-  const berubah = ATURAN.filter((a) => nilai[a.k] !== awal[a.k]);
-  const salah = ATURAN.find((a) => !(nilai[a.k] >= a.min && nilai[a.k] <= a.max));
-
-  return (
-    <div className="flex flex-col gap-6">
-      <section className={KELAS_KARTU}>
-        <KepalaPanel judul="Verifikasi bukti & tanggapan warga" ket="AI menilai apakah perbaikan terlihat, bukan menjamin keaslian foto. Keaslian dijaga sistem (kamera langsung, GPS, jam server)." />
-        <ul className="divide-y divide-border">
-          {ATURAN.map((a, i) => (
-            <li key={a.k} className={cn("flex flex-wrap items-center justify-between gap-3 px-5 py-3.5", KELAS_BARIS)} style={gayaBarisMasuk(i)}>
-              <label htmlFor={`atur-${a.k}`} className="min-w-0 flex-1">
-                <span className="flex items-center gap-2 text-[14px] font-medium text-fg">
-                  {a.label}
-                  {nilai[a.k] !== awal[a.k] && <span className="h-1.5 w-1.5 rounded-full bg-accent-gold animate-[aduhai-muncul_200ms_var(--ease-out)_both]" aria-label="diubah" />}
-                </span>
-                <span className="block text-[12.5px] text-fg-muted">{a.ket}</span>
-              </label>
-              <InputAngka id={`atur-${a.k}`} nilai={nilai[a.k]} onUbah={(n) => setNilai((s) => ({ ...s, [a.k]: n }))} min={a.min} max={a.max} satuan={a.satuan} />
-            </li>
-          ))}
-        </ul>
-      </section>
       <BilahSimpan
-        tampil={berubah.length > 0}
+        catatan={CATATAN_AUDIT}
+        berubah={berubah}
         memproses={memproses}
-        galat={salah ? `${salah.label}: ${salah.min}–${salah.max} ${salah.satuan}.` : null}
-        onBatal={() => setNilai(awal)}
-        onSimpan={() =>
-          jalankan(
-            () => simpanPengaturanAksi(Object.fromEntries(berubah.map((a) => [a.k, a.persen ? nilai[a.k] / 100 : nilai[a.k]]))),
-            "Aturan verifikasi disimpan.",
-          )
+        galat={berubah ? galat : null}
+        onBatal={() => {
+          setIsian(pengaturan);
+          setBatas(batasAwal);
+        }}
+        onSimpan={simpan}
+      />
+    </>
+  );
+}
+
+// ── 07b Kategori Aduan ─────────────────────────────────────────────────
+
+type IsianKategori = { nama: string; deskripsi: string; batasWaktuHari: number; opdId: string };
+
+function PanelKategori({ kategori, opd, terakhir }: { kategori: KategoriAdmin[]; opd: OpsiOpd[]; terakhir: Terakhir }) {
+  const { memproses, jalankan } = useAksi();
+  const [cari, setCari] = React.useState("");
+  const [status, setStatus] = React.useState<"semua" | "aktif" | "nonaktif">("semua");
+  const [sedang, setSedang] = React.useState<string | null>(null);
+  const [dialog, setDialog] = React.useState<{ id: string | null; isian: IsianKategori } | null>(null);
+  const [konfirmasi, setKonfirmasi] = React.useState<KategoriAdmin | null>(null);
+
+  const q = cari.trim().toLowerCase();
+  const hitung = { semua: kategori.length, aktif: kategori.filter((k) => k.aktif).length, nonaktif: kategori.filter((k) => !k.aktif).length };
+  const tampil = kategori.filter(
+    (k) =>
+      (status === "semua" || (status === "aktif") === k.aktif) &&
+      (!q || k.nama.toLowerCase().includes(q) || (k.deskripsi ?? "").toLowerCase().includes(q) || (k.opd ?? "").toLowerCase().includes(q)),
+  );
+
+  const saklar = (k: KategoriAdmin) => {
+    setSedang(k.id);
+    jalankan(() => ubahKategoriAksi({ id: k.id, aktif: !k.aktif }), k.aktif ? `${k.nama} dinonaktifkan.` : `${k.nama} diaktifkan.`, () =>
+      setKonfirmasi(null),
+    );
+  };
+
+  const isi = (ubah: Partial<IsianKategori>) => dialog && setDialog({ ...dialog, isian: { ...dialog.isian, ...ubah } });
+
+  const simpanDialog = () => {
+    if (!dialog) return;
+    const v = {
+      nama: dialog.isian.nama,
+      deskripsi: dialog.isian.deskripsi.trim() || null,
+      batasWaktuHari: dialog.isian.batasWaktuHari,
+      opdId: dialog.isian.opdId || null,
+    };
+    jalankan(
+      () => (dialog.id ? ubahKategoriAksi({ id: dialog.id, ...v }) : tambahKategoriAksi(v)),
+      dialog.id ? "Kategori diperbarui." : "Kategori ditambahkan.",
+      () => setDialog(null),
+    );
+  };
+
+  const opsiOpd = [{ value: "", label: "Belum ada OPD" }, ...opd.map((o) => ({ value: o.id, label: `${o.singkatan} · ${o.nama}` }))];
+
+  return (
+    <>
+      <KepalaBagian
+        judul="Kategori Aduan"
+        terakhir={terakhir}
+        aksi={
+          <Button onClick={() => setDialog({ id: null, isian: { nama: "", deskripsi: "", batasWaktuHari: 7, opdId: "" } })}>
+            <Plus className="h-4 w-4" aria-hidden="true" /> Tambah Kategori
+          </Button>
         }
       />
-    </div>
+
+      <section className={cn(KELAS_KARTU, "overflow-hidden")}>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4">
+          <KotakCari nilai={cari} onUbah={setCari} placeholder="Cari kategori atau jenis kerusakan…" />
+          <div className="flex gap-1" role="group" aria-label="Filter status">
+            {(["semua", "aktif", "nonaktif"] as const).map((s) => (
+              <Pil key={s} aktif={status === s} onClick={() => setStatus(s)}>
+                {s === "semua" ? "Semua" : s === "aktif" ? "Aktif" : "Nonaktif"} ({hitung[s]})
+              </Pil>
+            ))}
+          </div>
+        </div>
+        {tampil.length === 0 ? (
+          <EmptyState ikon={<Tag className="h-6 w-6" aria-hidden="true" />} judul="Kategori tidak ditemukan" deskripsi="Ubah kata kunci atau filter status." />
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[720px] text-[14px]">
+              <thead className="bg-subtle/60">
+                <tr className="border-b border-border">
+                  <th className={cn(KELAS_TH, "pl-5")}>Kategori</th>
+                  <th className={KELAS_TH}>OPD default</th>
+                  <th className={KELAS_TH}>Batas waktu</th>
+                  <th className={cn(KELAS_TH, "text-right")}>Aduan</th>
+                  <th className={KELAS_TH}>Aktif</th>
+                  <th className={cn(KELAS_TH, "pr-5 text-right")}>Aksi</th>
+                </tr>
+              </thead>
+              <tbody>
+                {tampil.map((k, i) => (
+                  <tr key={k.id} className={cn(KELAS_BARIS, "border-b border-border last:border-b-0")} style={gayaBarisMasuk(i)}>
+                    <td className={cn(KELAS_TD, "pl-5")}>
+                      <span className={cn("block font-medium", k.aktif ? "text-fg" : "text-fg-muted")}>{k.nama}</span>
+                      <span className="block max-w-[280px] truncate text-[12px] text-fg-muted">{k.deskripsi ?? "Jenis kerusakan belum diisi"}</span>
+                    </td>
+                    <td className={cn(KELAS_TD, "text-fg-muted-strong")}>{k.opd ?? <span className="text-status-bahaya-fg">Belum ada</span>}</td>
+                    <td className={cn(KELAS_TD, "tabular-nums text-fg-muted-strong")}>{k.batasWaktuHari} hari</td>
+                    <td className={cn(KELAS_TD, "text-right tabular-nums text-fg")}>{k.jumlahAduan.toLocaleString("id-ID")}</td>
+                    <td className={KELAS_TD}>
+                      <Saklar
+                        aktif={k.aktif}
+                        disabled={memproses && sedang === k.id}
+                        onUbah={() => (k.aktif ? setKonfirmasi(k) : saklar(k))}
+                        label={`${k.aktif ? "Nonaktifkan" : "Aktifkan"} ${k.nama}`}
+                      />
+                    </td>
+                    <td className={cn(KELAS_TD, "pr-5 text-right")}>
+                      <Button
+                        variant="sekunder"
+                        size="sm"
+                        onClick={() =>
+                          setDialog({
+                            id: k.id,
+                            isian: { nama: k.nama, deskripsi: k.deskripsi ?? "", batasWaktuHari: k.batasWaktuHari, opdId: k.opdId ?? "" },
+                          })
+                        }
+                      >
+                        Edit
+                      </Button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
+      <KotakInfo>
+        Jenis kerusakan dipakai AI untuk mengenali kategori dari foto laporan warga. Menonaktifkan kategori tidak menghapus aduan lama; warga
+        hanya tidak bisa memilihnya lagi.
+      </KotakInfo>
+
+      <ResponsiveDialog
+        terbuka={!!dialog}
+        onTutup={() => setDialog(null)}
+        judul={dialog?.id ? "Edit Kategori" : "Tambah Kategori"}
+        deskripsi="Perubahan berlaku untuk aduan baru dan tercatat di Log Aktivitas."
+        footer={
+          <>
+            <Button variant="sekunder" onClick={() => setDialog(null)} disabled={memproses}>
+              Batal
+            </Button>
+            <Button
+              onClick={simpanDialog}
+              loading={memproses}
+              disabled={!dialog || dialog.isian.nama.trim().length < 3 || !Number.isInteger(dialog.isian.batasWaktuHari)}
+            >
+              {dialog?.id ? "Simpan Perubahan" : "Tambah Kategori"}
+            </Button>
+          </>
+        }
+      >
+        {dialog && (
+          <div className="flex flex-col gap-4">
+            <FormField label="Nama kategori" htmlFor="kat-nama" required>
+              <Input id="kat-nama" value={dialog.isian.nama} maxLength={60} onChange={(e) => isi({ nama: e.target.value })} placeholder="Jalan & Jembatan" />
+            </FormField>
+            <FormField label="Jenis kerusakan" htmlFor="kat-desk" hint="Pisahkan dengan koma. Dipakai AI saat mengenali foto.">
+              <Input
+                id="kat-desk"
+                value={dialog.isian.deskripsi}
+                maxLength={160}
+                onChange={(e) => isi({ deskripsi: e.target.value })}
+                placeholder="Lubang, retak, amblas"
+              />
+            </FormField>
+            <div className="grid gap-4 sm:grid-cols-[1fr_140px]">
+              <FormField label="OPD default" htmlFor="kat-opd">
+                <Select id="kat-opd" cari value={dialog.isian.opdId} onValueChange={(v) => isi({ opdId: v })} options={opsiOpd} />
+              </FormField>
+              <FormField label="Batas waktu" htmlFor="kat-batas" required>
+                <InputSatuan
+                  id="kat-batas"
+                  nilai={dialog.isian.batasWaktuHari}
+                  onUbah={(n) => isi({ batasWaktuHari: n })}
+                  satuan="hari"
+                  min={1}
+                  max={90}
+                  lebar="w-full"
+                />
+              </FormField>
+            </div>
+          </div>
+        )}
+      </ResponsiveDialog>
+
+      <ModalKonfirmasi
+        terbuka={!!konfirmasi}
+        onTutup={() => setKonfirmasi(null)}
+        judul={`Nonaktifkan ${konfirmasi?.nama ?? "kategori"}?`}
+        konsekuensi="Warga tidak bisa memilih kategori ini lagi. Aduan lama tetap tersimpan dan bisa diproses."
+        labelKonfirmasi="Nonaktifkan"
+        varian="bahaya"
+        sedangMemproses={memproses}
+        onKonfirmasi={() => {
+          if (konfirmasi) saklar(konfirmasi);
+        }}
+      />
+    </>
+  );
+}
+
+// ── 07c Wilayah ────────────────────────────────────────────────────────
+
+function PanelWilayah({ kecamatan, terakhir }: { kecamatan: KecamatanAdmin[]; terakhir: Terakhir }) {
+  const router = useRouter();
+  const [cari, setCari] = React.useState("");
+  const [dipilih, setDipilih] = React.useState<string | null>(null);
+  const [detail, setDetail] = React.useState<KecamatanAdmin | null>(null);
+  const q = cari.trim().toLowerCase();
+  const tampil = kecamatan.filter((k) => !q || k.nama.toLowerCase().includes(q) || k.kelurahan.some((l) => l.toLowerCase().includes(q)));
+  const paging = usePaging(tampil, 8);
+
+  const wilayahPeta = React.useMemo<WilayahPeta[]>(
+    () => kecamatan.map((k) => ({ id: k.id, nama: k.nama, geojson: k.geojson, tercakup: k.opd.length > 0 })),
+    [kecamatan],
+  );
+  const totalKelurahan = kecamatan.reduce((n, k) => n + k.kelurahan.length, 0);
+  const opdAktif = new Set(kecamatan.flatMap((k) => k.opd)).size;
+  const tanpaOpd = kecamatan.filter((k) => k.opd.length === 0).length;
+
+  return (
+    <>
+      <KepalaBagian judul="Wilayah" terakhir={terakhir} />
+
+      <div className="grid gap-4 xl:grid-cols-[1fr_260px]">
+        <Kartu judul="Peta kecamatan" ket="Hijau: tercakup petugas OPD · Merah: belum ada OPD">
+          <PetaPengaturan
+            wilayah={wilayahPeta}
+            dipilih={dipilih}
+            onPilih={(id) => {
+              const k = kecamatan.find((x) => x.id === id);
+              setDipilih(id);
+              if (k) {
+                setCari(k.nama);
+                paging.reset();
+              }
+            }}
+            className="mt-4 h-[280px]"
+          />
+        </Kartu>
+        <Kartu judul="Ringkasan">
+          <dl className="flex flex-col">
+            {[
+              { l: "Kecamatan", v: kecamatan.length },
+              { l: "Kelurahan", v: totalKelurahan },
+              { l: "OPD aktif", v: opdAktif },
+              { l: "Kecamatan tanpa OPD", v: tanpaOpd, bahaya: tanpaOpd > 0 },
+            ].map((r) => (
+              <div key={r.l} className="flex items-center justify-between border-b border-border py-3 last:border-b-0 last:pb-0">
+                <dt className="text-[13.5px] text-fg-muted-strong">{r.l}</dt>
+                <dd className={cn("text-[18px] font-bold tabular-nums", r.bahaya ? "text-status-bahaya-fg" : "text-fg")}>{r.v}</dd>
+              </div>
+            ))}
+          </dl>
+        </Kartu>
+      </div>
+
+      <section className={cn(KELAS_KARTU, "overflow-hidden")}>
+        <div className="border-b border-border px-5 py-4">
+          <KotakCari
+            nilai={cari}
+            onUbah={(v) => {
+              setCari(v);
+              setDipilih(null);
+              paging.reset();
+            }}
+            placeholder="Cari kecamatan atau kelurahan…"
+          />
+        </div>
+        {tampil.length === 0 ? (
+          <EmptyState ikon={<IkonPeta className="h-6 w-6" aria-hidden="true" />} judul="Wilayah tidak ditemukan" deskripsi="Coba nama kecamatan atau kelurahan lain." />
+        ) : (
+          <>
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[680px] text-[14px]">
+                <thead className="bg-subtle/60">
+                  <tr className="border-b border-border">
+                    <th className={cn(KELAS_TH, "pl-5")}>Kecamatan</th>
+                    <th className={cn(KELAS_TH, "text-right")}>Kelurahan</th>
+                    <th className={KELAS_TH}>OPD</th>
+                    <th className={cn(KELAS_TH, "text-right")}>Aduan aktif</th>
+                    <th className={KELAS_TH}>Status</th>
+                    <th className={cn(KELAS_TH, "pr-5 text-right")}>Aksi</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {paging.isi.map((k, i) => (
+                    <tr
+                      key={k.id}
+                      className={cn(KELAS_BARIS, "border-b border-border last:border-b-0", dipilih === k.id && "bg-selection-bg")}
+                      style={gayaBarisMasuk(i)}
+                      onMouseEnter={() => setDipilih(k.id)}
+                    >
+                      <td className={cn(KELAS_TD, "pl-5 font-medium text-fg")}>{k.nama}</td>
+                      <td className={cn(KELAS_TD, "text-right tabular-nums text-fg-muted-strong")}>{k.kelurahan.length}</td>
+                      <td className={cn(KELAS_TD, "text-fg-muted-strong")}>{k.opd.length ? k.opd.join(", ") : "—"}</td>
+                      <td className={cn(KELAS_TD, "text-right tabular-nums text-fg")}>{k.aduanAktif}</td>
+                      <td className={KELAS_TD}>
+                        <span
+                          className={cn(
+                            "inline-flex h-6 items-center rounded-full px-2.5 text-[12px] font-semibold",
+                            k.opd.length ? "bg-status-sukses-bg text-status-sukses-fg" : "bg-status-bahaya-bg text-status-bahaya-fg",
+                          )}
+                        >
+                          {k.opd.length ? "Tercakup" : "Belum ada OPD"}
+                        </span>
+                      </td>
+                      <td className={cn(KELAS_TD, "pr-5 text-right")}>
+                        <Button variant="sekunder" size="sm" onClick={() => setDetail(k)}>
+                          Atur
+                        </Button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <div className="border-t border-border px-5 py-3">
+              <Pagination {...paging.props} />
+            </div>
+          </>
+        )}
+      </section>
+
+      <ResponsiveDialog
+        terbuka={!!detail}
+        onTutup={() => setDetail(null)}
+        judul={detail ? `Kecamatan ${detail.nama}` : ""}
+        deskripsi="Cakupan wilayah mengikuti kecamatan tugas petugas lapangan tiap OPD."
+        footer={
+          <>
+            <Button variant="sekunder" onClick={() => setDetail(null)}>
+              Tutup
+            </Button>
+            <Button onClick={() => router.push("/admin/opd")}>Kelola Petugas OPD</Button>
+          </>
+        }
+      >
+        {detail && (
+          <div className="flex flex-col gap-4">
+            <div className="grid grid-cols-3 gap-3">
+              {[
+                { l: "Kelurahan", v: detail.kelurahan.length },
+                { l: "Petugas aktif", v: detail.petugas },
+                { l: "Aduan aktif", v: detail.aduanAktif },
+              ].map((r) => (
+                <div key={r.l} className="rounded-control border border-border px-3 py-2.5">
+                  <p className="text-[12px] text-fg-muted">{r.l}</p>
+                  <p className="text-[18px] font-bold tabular-nums text-fg">{r.v}</p>
+                </div>
+              ))}
+            </div>
+            <div>
+              <p className="mb-2 text-[13px] font-medium text-fg">OPD yang mencakup</p>
+              {detail.opd.length ? (
+                <div className="flex flex-wrap gap-1.5">
+                  {detail.opd.map((o) => (
+                    <span key={o} className="rounded-full bg-status-info-bg px-2.5 py-1 text-[12px] font-semibold text-status-info-fg">
+                      {o}
+                    </span>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-[13px] text-status-bahaya-fg">Belum ada petugas OPD yang bertugas di kecamatan ini.</p>
+              )}
+            </div>
+            <div>
+              <p className="mb-2 text-[13px] font-medium text-fg">Kelurahan</p>
+              <div className="flex flex-wrap gap-1.5">
+                {detail.kelurahan.map((l) => (
+                  <span key={l} className="rounded-full bg-subtle px-2.5 py-1 text-[12px] text-fg-muted-strong">
+                    {l}
+                  </span>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+      </ResponsiveDialog>
+    </>
+  );
+}
+
+// ── 07d Lokasi Penting ─────────────────────────────────────────────────
+
+type FilterLokasi = "semua" | "sekolah" | "rumah_sakit" | "jalan_utama";
+type IsianLokasi = { nama: string; jenis: JenisLokasi; lat: string; lng: string; radiusM: number; tambahanSkor: number };
+
+function keInput(v: IsianLokasi): InputLokasi {
+  return { nama: v.nama.trim(), jenis: v.jenis, lat: Number(v.lat), lng: Number(v.lng), radiusM: v.radiusM, tambahanSkor: v.tambahanSkor };
+}
+
+/** CSV: nama,jenis,lat,lng,radius_m,tambahan_skor (baris judul opsional). */
+function bacaCsvLokasi(teks: string): { daftar: InputLokasi[]; galat: string | null } {
+  const jenisSah = new Set<string>(["sekolah", "rumah_sakit", "jalan_utama", "lainnya"]);
+  const baris = teks
+    .split(/\r?\n/)
+    .map((b) => b.trim())
+    .filter(Boolean);
+  if (baris[0]?.toLowerCase().startsWith("nama")) baris.shift();
+  const daftar: InputLokasi[] = [];
+  for (const [i, b] of baris.entries()) {
+    const kolom = b.split(/[;,](?=(?:[^"]*"[^"]*")*[^"]*$)/).map((s) => s.trim().replace(/^"|"$/g, ""));
+    const [nama, jenis, lat, lng, radius, skor] = kolom;
+    const j = (jenis ?? "").toLowerCase().replace(/\s+/g, "_");
+    const v = { nama, jenis: j as JenisLokasi, lat: Number(lat), lng: Number(lng), radiusM: Number(radius || 200), tambahanSkor: Number(skor || 10) };
+    if (!nama || !jenisSah.has(j) || ![v.lat, v.lng, v.radiusM, v.tambahanSkor].every(Number.isFinite)) {
+      return { daftar: [], galat: `Baris ${i + 1} tidak sah. Format: nama,jenis,lat,lng,radius_m,tambahan_skor` };
+    }
+    daftar.push(v);
+  }
+  return { daftar, galat: daftar.length ? null : "File tidak berisi lokasi." };
+}
+
+function PanelLokasi({ lokasi, terakhir }: { lokasi: LokasiPentingAdmin[]; terakhir: Terakhir }) {
+  const { memproses, jalankan } = useAksi();
+  const [cari, setCari] = React.useState("");
+  const [filter, setFilter] = React.useState<FilterLokasi>("semua");
+  const [dialog, setDialog] = React.useState<{ id: string | null; isian: IsianLokasi } | null>(null);
+  const [hapus, setHapus] = React.useState<LokasiPentingAdmin | null>(null);
+  const [impor, setImpor] = React.useState<{ nama: string; daftar: InputLokasi[]; galat: string | null } | null>(null);
+  const berkas = React.useRef<HTMLInputElement>(null);
+
+  const q = cari.trim().toLowerCase();
+  const tampil = React.useMemo(
+    () =>
+      lokasi.filter(
+        (l) => (filter === "semua" || l.jenis === filter) && (!q || l.nama.toLowerCase().includes(q) || (l.kecamatanNama ?? "").toLowerCase().includes(q)),
+      ),
+    [lokasi, filter, q],
+  );
+  const paging = usePaging(tampil, 8);
+  const hitung = (j: FilterLokasi) => (j === "semua" ? lokasi.length : lokasi.filter((l) => l.jenis === j).length);
+  const titikPeta = React.useMemo<TitikPeta[]>(
+    () => tampil.map((l) => ({ id: l.id, nama: l.nama, lat: l.lat, lng: l.lng, radiusM: l.radiusM, warna: JENIS_LOKASI[l.jenis].warna })),
+    [tampil],
+  );
+
+  const isian = dialog?.isian;
+  const galatIsian = !isian
+    ? null
+    : isian.nama.trim().length < 3
+      ? "Nama minimal 3 karakter."
+      : isian.lat === "" || isian.lng === "" || !Number.isFinite(Number(isian.lat)) || !Number.isFinite(Number(isian.lng))
+        ? "Isi koordinat lintang dan bujur."
+        : !Number.isFinite(isian.radiusM) || !Number.isFinite(isian.tambahanSkor)
+          ? "Isi radius dan tambahan skor."
+          : null;
+  const setIsi = (ubah: Partial<IsianLokasi>) => dialog && setDialog({ ...dialog, isian: { ...dialog.isian, ...ubah } });
+
+  const simpan = () => {
+    if (!dialog) return;
+    const v = keInput(dialog.isian);
+    jalankan(
+      () => (dialog.id ? ubahLokasiAksi({ id: dialog.id, ...v }) : tambahLokasiAksi({ daftar: [v] })),
+      dialog.id ? "Lokasi diperbarui." : "Lokasi ditambahkan.",
+      () => setDialog(null),
+    );
+  };
+
+  const pilihBerkas = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const f = e.target.files?.[0];
+    e.target.value = "";
+    if (!f) return;
+    if (f.size > 512_000) {
+      setImpor({ nama: f.name, daftar: [], galat: "Ukuran file maksimal 500 KB." });
+      return;
+    }
+    setImpor({ nama: f.name, ...bacaCsvLokasi(await f.text()) });
+  };
+
+  return (
+    <>
+      <KepalaBagian
+        judul="Lokasi Penting"
+        terakhir={terakhir}
+        aksi={
+          <>
+            <input ref={berkas} type="file" accept=".csv,text/csv" className="hidden" onChange={pilihBerkas} />
+            <Button variant="sekunder" onClick={() => berkas.current?.click()}>
+              <Upload className="h-4 w-4" aria-hidden="true" /> Impor CSV
+            </Button>
+            <Button onClick={() => setDialog({ id: null, isian: { nama: "", jenis: "sekolah", lat: "", lng: "", radiusM: 200, tambahanSkor: 10 } })}>
+              <Plus className="h-4 w-4" aria-hidden="true" /> Tambah Lokasi
+            </Button>
+          </>
+        }
+      />
+
+      <Kartu
+        judul="Peta lokasi penting"
+        ket="Lingkaran menunjukkan radius pengaruh. Aduan di dalamnya mendapat tambahan skor."
+        kanan={
+          <div className="hidden flex-wrap gap-3 text-[12px] text-fg-muted-strong md:flex">
+            {(["sekolah", "rumah_sakit", "jalan_utama"] as const).map((j) => (
+              <span key={j} className="inline-flex items-center gap-1.5">
+                <span className="h-2.5 w-2.5 rounded-full" style={{ background: JENIS_LOKASI[j].warna }} aria-hidden="true" />
+                {JENIS_LOKASI[j].label}
+              </span>
+            ))}
+          </div>
+        }
+      >
+        <PetaPengaturan
+          titik={titikPeta}
+          onPilih={(id) => {
+            const l = lokasi.find((x) => x.id === id);
+            if (l) {
+              setCari(l.nama);
+              paging.reset();
+            }
+          }}
+          className="mt-4 h-[300px]"
+        />
+      </Kartu>
+
+      <section className={cn(KELAS_KARTU, "overflow-hidden")}>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4">
+          <KotakCari
+            nilai={cari}
+            onUbah={(v) => {
+              setCari(v);
+              paging.reset();
+            }}
+            placeholder="Cari nama lokasi atau kecamatan…"
+          />
+          <div className="flex gap-1 overflow-x-auto" role="group" aria-label="Filter jenis">
+            {(
+              [
+                ["semua", "Semua"],
+                ["sekolah", "Sekolah"],
+                ["rumah_sakit", "Rumah sakit & puskesmas"],
+                ["jalan_utama", "Jalan utama"],
+              ] as const
+            ).map(([j, l]) => (
+              <Pil
+                key={j}
+                aktif={filter === j}
+                onClick={() => {
+                  setFilter(j);
+                  paging.reset();
+                }}
+              >
+                {l} ({hitung(j)})
+              </Pil>
+            ))}
+          </div>
+        </div>
+        {tampil.length === 0 ? (
+          <EmptyState
+            ikon={<MapPin className="h-6 w-6" aria-hidden="true" />}
+            judul={lokasi.length ? "Lokasi tidak ditemukan" : "Belum ada lokasi penting"}
+            deskripsi={lokasi.length ? "Ubah kata kunci atau filter jenis." : "Tambahkan sekolah, rumah sakit, atau jalan utama."}
+          />
+        ) : (
+          <>
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[680px] text-[14px]">
+                <thead className="bg-subtle/60">
+                  <tr className="border-b border-border">
+                    <th className={cn(KELAS_TH, "pl-5")}>Nama lokasi</th>
+                    <th className={KELAS_TH}>Jenis</th>
+                    <th className={cn(KELAS_TH, "text-right")}>Radius pengaruh</th>
+                    <th className={cn(KELAS_TH, "text-right")}>Tambahan skor</th>
+                    <th className={cn(KELAS_TH, "pr-5 text-right")}>Aksi</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {paging.isi.map((l, i) => (
+                    <tr key={l.id} className={cn(KELAS_BARIS, "border-b border-border last:border-b-0")} style={gayaBarisMasuk(i)}>
+                      <td className={cn(KELAS_TD, "pl-5")}>
+                        <span className="block font-medium text-fg">{l.nama}</span>
+                        <span className="block text-[12px] text-fg-muted">{l.kecamatanNama ? `Kec. ${l.kecamatanNama}` : "Di luar batas kecamatan"}</span>
+                      </td>
+                      <td className={KELAS_TD}>
+                        <span className={cn("inline-flex h-6 items-center rounded-full px-2.5 text-[12px] font-semibold", JENIS_LOKASI[l.jenis].kelas)}>
+                          {JENIS_LOKASI[l.jenis].label}
+                        </span>
+                      </td>
+                      <td className={cn(KELAS_TD, "text-right tabular-nums text-fg-muted-strong")}>{l.radiusM} m</td>
+                      <td className={cn(KELAS_TD, "text-right font-semibold tabular-nums text-fg")}>+{l.tambahanSkor}</td>
+                      <td className={cn(KELAS_TD, "pr-5 text-right")}>
+                        <Button
+                          variant="sekunder"
+                          size="sm"
+                          onClick={() =>
+                            setDialog({
+                              id: l.id,
+                              isian: {
+                                nama: l.nama,
+                                jenis: l.jenis,
+                                lat: l.lat.toFixed(6),
+                                lng: l.lng.toFixed(6),
+                                radiusM: l.radiusM,
+                                tambahanSkor: l.tambahanSkor,
+                              },
+                            })
+                          }
+                        >
+                          Edit
+                        </Button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <div className="border-t border-border px-5 py-3">
+              <Pagination {...paging.props} />
+            </div>
+          </>
+        )}
+      </section>
+
+      <ResponsiveDialog
+        terbuka={!!dialog}
+        onTutup={() => setDialog(null)}
+        judul={dialog?.id ? "Edit Lokasi" : "Tambah Lokasi"}
+        deskripsi="Aduan dalam radius pengaruh mendapat tambahan skor prioritas."
+        footer={
+          <div className="flex w-full flex-wrap items-center justify-between gap-2">
+            {dialog?.id ? (
+              <Button
+                variant="ghost"
+                className="text-status-bahaya-fg"
+                onClick={() => {
+                  const l = lokasi.find((x) => x.id === dialog.id) ?? null;
+                  setDialog(null);
+                  setHapus(l);
+                }}
+              >
+                <Trash2 className="h-4 w-4" aria-hidden="true" /> Hapus
+              </Button>
+            ) : (
+              <span />
+            )}
+            <span className="flex gap-2">
+              <Button variant="sekunder" onClick={() => setDialog(null)} disabled={memproses}>
+                Batal
+              </Button>
+              <Button onClick={simpan} loading={memproses} disabled={!!galatIsian}>
+                {dialog?.id ? "Simpan Perubahan" : "Tambah Lokasi"}
+              </Button>
+            </span>
+          </div>
+        }
+      >
+        {isian && (
+          <div className="flex flex-col gap-4">
+            <FormField label="Nama lokasi" htmlFor="lok-nama" required>
+              <Input id="lok-nama" value={isian.nama} maxLength={120} onChange={(e) => setIsi({ nama: e.target.value })} placeholder="SDN Pleburan 01" />
+            </FormField>
+            <FormField label="Jenis" htmlFor="lok-jenis" required>
+              <Select
+                id="lok-jenis"
+                value={isian.jenis}
+                onValueChange={(v) => setIsi({ jenis: v as JenisLokasi })}
+                options={(Object.keys(JENIS_LOKASI) as JenisLokasi[]).map((j) => ({ value: j, label: JENIS_LOKASI[j].label }))}
+              />
+            </FormField>
+            <div className="grid grid-cols-2 gap-4">
+              <FormField label="Lintang (lat)" htmlFor="lok-lat" required>
+                <Input id="lok-lat" inputMode="decimal" value={isian.lat} onChange={(e) => setIsi({ lat: e.target.value })} placeholder="-6.99" />
+              </FormField>
+              <FormField label="Bujur (lng)" htmlFor="lok-lng" required>
+                <Input id="lok-lng" inputMode="decimal" value={isian.lng} onChange={(e) => setIsi({ lng: e.target.value })} placeholder="110.42" />
+              </FormField>
+              <FormField label="Radius pengaruh" htmlFor="lok-radius" required>
+                <InputSatuan id="lok-radius" nilai={isian.radiusM} onUbah={(n) => setIsi({ radiusM: n })} satuan="meter" min={10} max={1000} lebar="w-full" />
+              </FormField>
+              <FormField label="Tambahan skor" htmlFor="lok-skor" required>
+                <InputSatuan id="lok-skor" nilai={isian.tambahanSkor} onUbah={(n) => setIsi({ tambahanSkor: n })} satuan="poin" min={0} max={30} lebar="w-full" />
+              </FormField>
+            </div>
+            {galatIsian && <p className="text-[12.5px] text-fg-muted">{galatIsian}</p>}
+          </div>
+        )}
+      </ResponsiveDialog>
+
+      <ResponsiveDialog
+        terbuka={!!impor}
+        onTutup={() => setImpor(null)}
+        judul="Impor lokasi dari CSV"
+        deskripsi="Kolom: nama, jenis (sekolah / rumah_sakit / jalan_utama / lainnya), lat, lng, radius_m, tambahan_skor."
+        ukuran="sm"
+        footer={
+          <>
+            <Button variant="sekunder" onClick={() => setImpor(null)} disabled={memproses}>
+              Batal
+            </Button>
+            <Button
+              loading={memproses}
+              disabled={!impor || !!impor.galat}
+              onClick={() =>
+                impor && jalankan(() => tambahLokasiAksi({ daftar: impor.daftar }), `${impor.daftar.length} lokasi diimpor.`, () => setImpor(null))
+              }
+            >
+              {impor && !impor.galat ? `Impor ${impor.daftar.length} lokasi` : "Impor"}
+            </Button>
+          </>
+        }
+      >
+        {impor && (
+          <div className="flex flex-col gap-2 text-[13.5px]">
+            <p className="font-medium text-fg">{impor.nama}</p>
+            {impor.galat ? (
+              <p className="text-status-bahaya-fg">{impor.galat}</p>
+            ) : (
+              <ul className="max-h-48 overflow-y-auto rounded-control border border-border">
+                {impor.daftar.slice(0, 50).map((l, i) => (
+                  <li key={i} className="flex justify-between gap-2 border-b border-border px-3 py-2 last:border-b-0">
+                    <span className="truncate">{l.nama}</span>
+                    <span className="shrink-0 text-fg-muted">{JENIS_LOKASI[l.jenis].label}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
+      </ResponsiveDialog>
+
+      <ModalKonfirmasi
+        terbuka={!!hapus}
+        onTutup={() => setHapus(null)}
+        judul={`Hapus ${hapus?.nama ?? "lokasi"}?`}
+        konsekuensi="Aduan baru di sekitar lokasi ini tidak lagi mendapat tambahan skor. Skor aduan lama tidak berubah."
+        labelKonfirmasi="Hapus lokasi"
+        varian="bahaya"
+        sedangMemproses={memproses}
+        onKonfirmasi={() => {
+          if (hapus) jalankan(() => hapusLokasiAksi({ id: hapus.id }), "Lokasi dihapus.", () => setHapus(null));
+        }}
+      />
+    </>
+  );
+}
+
+// ── 07e Verifikasi & Tanggapan ─────────────────────────────────────────
+
+const OPSI_AI = [
+  { value: "0.6", label: "Rendah" },
+  { value: "0.7", label: "Sedang" },
+  { value: "0.8", label: "Tinggi" },
+  { value: "0.9", label: "Sangat tinggi" },
+];
+
+function PanelVerifikasi({ pengaturan, terakhir }: { pengaturan: PengaturanLengkap; terakhir: Terakhir }) {
+  const { memproses, jalankan } = useAksi();
+  const [isian, setIsian] = React.useState(pengaturan);
+  const setAngka = (k: KunciAngka) => (v: number) => setIsian((s) => ({ ...s, [k]: v }));
+  const balik = (k: "notifPelaporSelesai" | "izinGaleriWarga" | "tolakOtomatisTidakRelevan") => setIsian((s) => ({ ...s, [k]: !s[k] }));
+  const { kunci, ubah } = ubahanDari(pengaturan, isian);
+  const opsiAi = OPSI_AI.some((o) => Number(o.value) === isian.ambangKeyakinanAi)
+    ? OPSI_AI
+    : [...OPSI_AI, { value: String(isian.ambangKeyakinanAi), label: `Khusus (${Math.round(isian.ambangKeyakinanAi * 100)}%)` }].sort(
+        (a, b) => Number(a.value) - Number(b.value),
+      );
+  const galat = [isian.radiusBuktiM, isian.radiusDuplikatM, isian.masaTanggapanHari].some((n) => !Number.isFinite(n))
+    ? "Lengkapi semua angka dengan nilai yang sah."
+    : null;
+
+  return (
+    <>
+      <KepalaBagian judul="Verifikasi & Tanggapan" terakhir={terakhir} />
+
+      <Kartu judul="Verifikasi bukti perbaikan" ket="Menentukan kapan bukti dari petugas lapangan lolos otomatis dan aduan berstatus Selesai.">
+        <Baris label="Foto wajib langsung dari kamera" ket="Unggah dari galeri dinonaktifkan untuk petugas. Aturan inti, tidak dapat diubah.">
+          <span className="flex items-center gap-3">
+            <Lock className="h-4 w-4 text-fg-muted" aria-hidden="true" />
+            <Saklar aktif disabled label="Foto wajib dari kamera (terkunci)" />
+          </span>
+        </Baris>
+        <Baris label="Radius lokasi cocok" ket="Jarak maksimal foto bukti dari titik laporan." htmlFor="radius-bukti">
+          <InputSatuan id="radius-bukti" nilai={isian.radiusBuktiM} onUbah={setAngka("radiusBuktiM")} satuan="meter" min={10} max={200} />
+        </Baris>
+        <Baris label="Keyakinan AI minimal untuk lolos otomatis" ket={'Di bawah ini, bukti masuk antrean "Perlu ditinjau admin".'} htmlFor="ambang-ai">
+          <div className="w-[160px]">
+            <Select id="ambang-ai" value={String(isian.ambangKeyakinanAi)} onValueChange={(v) => setAngka("ambangKeyakinanAi")(Number(v))} options={opsiAi} />
+          </div>
+        </Baris>
+        <Baris label="Kirim notifikasi ke pelapor saat Selesai" ket="Notifikasi berisi tautan ke Detail Laporan.">
+          <Saklar aktif={isian.notifPelaporSelesai} onUbah={() => balik("notifPelaporSelesai")} label="Kirim notifikasi ke pelapor" />
+        </Baris>
+      </Kartu>
+
+      <Kartu judul="Laporan warga" ket="Aturan saat warga membuat laporan baru.">
+        <Baris label="Izinkan unggah foto dari galeri" ket="Lokasi diambil dari data foto atau ditandai manual di peta.">
+          <Saklar aktif={isian.izinGaleriWarga} onUbah={() => balik("izinGaleriWarga")} label="Izinkan unggah foto dari galeri" />
+        </Baris>
+        <Baris label="Radius penggabungan laporan ganda" ket="Laporan dalam radius ini diusulkan untuk digabung." htmlFor="radius-ganda">
+          <InputSatuan id="radius-ganda" nilai={isian.radiusDuplikatM} onUbah={setAngka("radiusDuplikatM")} satuan="meter" min={5} max={200} />
+        </Baris>
+        <Baris label="Tolak otomatis foto tidak relevan" ket="AI menolak foto yang bukan fasilitas umum. Warga tetap bisa mengisi manual.">
+          <Saklar aktif={isian.tolakOtomatisTidakRelevan} onUbah={() => balik("tolakOtomatisTidakRelevan")} label="Tolak otomatis foto tidak relevan" />
+        </Baris>
+      </Kartu>
+
+      <Kartu judul="Tanggapan warga" ket="Setelah aduan Selesai, pelapor dapat menilai hasilnya di Timeline Detail Laporan.">
+        <Baris label="Masa tanggapan" ket="Batas waktu pelapor memberi tanggapan setelah Selesai." htmlFor="masa-tanggapan">
+          <InputSatuan id="masa-tanggapan" nilai={isian.masaTanggapanHari} onUbah={setAngka("masaTanggapanHari")} satuan="hari" min={3} max={60} />
+        </Baris>
+        <div className="pt-3">
+          <KotakInfo>
+            Warga yang menilai &quot;Belum beres&quot; diarahkan ke tombol &quot;Laporkan lagi&quot; untuk membuat laporan baru yang tertaut ke aduan
+            ini. Aduan lama tetap Selesai.
+          </KotakInfo>
+        </div>
+      </Kartu>
+
+      <BilahSimpan
+        catatan={CATATAN_AUDIT}
+        berubah={kunci.length > 0}
+        memproses={memproses}
+        galat={kunci.length ? galat : null}
+        onBatal={() => setIsian(pengaturan)}
+        onSimpan={() => jalankan(() => simpanPengaturanAksi({ bagian: "verifikasi", ubah }), "Pengaturan verifikasi disimpan.")}
+      />
+    </>
+  );
+}
+
+// ── 07f Notifikasi ─────────────────────────────────────────────────────
+
+const JENIS_NOTIF: { k: keyof PrefNotifikasi; label: string; ket: string }[] = [
+  { k: "laporanBaru", label: "Laporan baru masuk", ket: "Termasuk laporan yang diinput admin lain." },
+  { k: "laporanKritis", label: "Laporan Kritis", ket: "Dikirim segera, tidak menunggu ringkasan." },
+  { k: "buktiDitinjau", label: "Bukti perlu ditinjau", ket: "Masuk ke antrean Verifikasi Bukti." },
+  { k: "perpanjangan", label: "Permintaan perpanjangan dari OPD", ket: "Bisa disetujui atau ditolak langsung dari notifikasi." },
+  { k: "lewatBatas", label: "Aduan lewat batas waktu", ket: "Dikirim sekali saat batas terlewati." },
+  { k: "ringkasanHarian", label: "Ringkasan harian", ket: "Rekap jam 07.00 setiap hari." },
+];
+
+function PanelNotifikasi({ data }: { data: DataNotifikasi }) {
+  const { memproses, jalankan } = useAksi();
+  const [pref, setPref] = React.useState(data.pref);
+  const berubah = (Object.keys(pref) as (keyof PrefNotifikasi)[]).some((k) => pref[k] !== data.pref[k]);
+  const balik = (k: keyof PrefNotifikasi) => setPref((p) => ({ ...p, [k]: !p[k] }));
+
+  const SALURAN: { k: keyof PrefNotifikasi; label: string; ket: string; nonaktif?: boolean }[] = [
+    { k: "browser", label: "Notifikasi browser", ket: "Aktif di perangkat ini." },
+    { k: "email", label: "Email", ket: data.email ?? "Email akun belum tersedia", nonaktif: !data.email },
+    { k: "whatsapp", label: "WhatsApp", ket: data.hp ?? "Nomor HP belum diisi di Profil", nonaktif: !data.hp },
+  ];
+
+  return (
+    <>
+      <Kartu judul="Kirim notifikasi saat" ket="Pemberitahuan untuk akun admin ini.">
+        {JENIS_NOTIF.map((n) => (
+          <Baris key={n.k} label={n.label} ket={n.ket}>
+            <Saklar aktif={pref[n.k]} onUbah={() => balik(n.k)} label={n.label} />
+          </Baris>
+        ))}
+      </Kartu>
+
+      <Kartu judul="Saluran" ket="Ke mana notifikasi dikirim selain di aplikasi.">
+        {SALURAN.map((s) => (
+          <Baris key={s.k} label={s.label} ket={s.ket}>
+            <Saklar aktif={pref[s.k] && !s.nonaktif} disabled={s.nonaktif} onUbah={() => balik(s.k)} label={s.label} />
+          </Baris>
+        ))}
+      </Kartu>
+
+      <BilahSimpan
+        catatan="Pengaturan ini hanya berlaku untuk akun Anda."
+        berubah={berubah}
+        memproses={memproses}
+        onBatal={() => setPref(data.pref)}
+        onSimpan={() => jalankan(() => simpanPrefNotifikasiAksi(pref), "Preferensi notifikasi disimpan.")}
+      />
+    </>
   );
 }

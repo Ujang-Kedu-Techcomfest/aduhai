@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { z } from "zod";
 import { requireRole } from "@/server/auth";
-import { getDetailOpd, listKategoriAdmin } from "@/server/dal/admin-kelola";
+import { getDetailOpd } from "@/server/dal/admin-kelola";
 import { DetailOpd } from "@/components/admin/detail-opd";
 import { Skeleton } from "@/components/ui";
 
@@ -15,9 +15,9 @@ async function Isi({ params }: { params: Promise<{ id: string }> }) {
   const sesi = await requireRole("admin");
   const { id } = await params;
   if (!z.string().uuid().safeParse(id).success) notFound();
-  const [opd, kategori] = await Promise.all([getDetailOpd(sesi, id), listKategoriAdmin(sesi)]);
+  const opd = await getDetailOpd(sesi, id);
   if (!opd) notFound();
-  return <DetailOpd opd={opd} kategori={kategori.filter((k) => k.aktif).map((k) => ({ kode: k.kode, nama: k.nama }))} />;
+  return <DetailOpd opd={opd} />;
 }
 
 export default function HalamanDetailOpd(props: { params: Promise<{ id: string }> }) {

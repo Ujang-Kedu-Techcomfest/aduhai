@@ -41,9 +41,13 @@ export function hitungSkorPrioritas(
   return Math.round((100 * jumlah) / total);
 }
 
-export function tingkatPrioritas(skor: number): TingkatPrioritas {
-  if (skor >= 80) return "kritis";
-  if (skor >= 60) return "tinggi";
-  if (skor >= 40) return "sedang";
+/** Skor minimum tiap tingkat (Pengaturan › Prioritas). */
+export type AmbangTingkat = { kritis: number; tinggi: number; sedang: number };
+export const AMBANG_BAWAAN: AmbangTingkat = { kritis: 80, tinggi: 60, sedang: 40 };
+
+export function tingkatPrioritas(skor: number, ambang: AmbangTingkat = AMBANG_BAWAAN): TingkatPrioritas {
+  if (skor >= ambang.kritis) return "kritis";
+  if (skor >= ambang.tinggi) return "tinggi";
+  if (skor >= ambang.sedang) return "sedang";
   return "rendah";
 }

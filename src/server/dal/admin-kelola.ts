@@ -1,7 +1,8 @@
 import "server-only";
 import { and, asc, eq, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { kategori, kecamatan, lokasiPenting, notifikasi, opd, pengaturan, profil } from "@/db/schema";
+import { kategori, kecamatan, lokasiPenting, notifikasi, opd, opdKategori, pengaturan, profil, riwayatPengaturan } from "@/db/schema";
+import { KELURAHAN_SEMARANG } from "@/lib/wilayah-semarang";
 import type { SesiPengguna } from "@/server/auth";
 import { AksesDitolakError, STATUS_NONAKTIF } from "./aduan";
 import { aturAktifPetugas } from "./akun-dinas";
@@ -107,26 +108,6 @@ export async function aturAktifAkunDinas(sesi: SesiPengguna, akunId: string, akt
   return { ok: true };
 }
 
-export async function listKategoriAdmin(sesi: SesiPengguna) {
-  hanyaAdmin(sesi);
-  const baris = await db
-    .select({
-      id: kategori.id,
-      kode: kategori.kode,
-      nama: kategori.nama,
-      batasWaktuHari: kategori.batasWaktuHari,
-      aktif: kategori.aktif,
-      jumlahAduan: sql<number>`(select count(*)::int from aduan a where a.kategori_id = "kategori"."id")`,
-      opd: sql<string | null>`(
-        select string_agg(o.singkatan, ', ' order by o.singkatan) from opd_kategori ok
-        join opd o on o.id = ok.opd_id where ok.kategori_id = "kategori"."id")`,
-    })
-    .from(kategori)
-    .orderBy(asc(kategori.nama));
-  return baris.map((b) => ({ ...b, jumlahAduan: Number(b.jumlahAduan) }));
-}
-export type KategoriAdmin = Awaited<ReturnType<typeof listKategoriAdmin>>[number];
-
 // ── Warga ──────────────────────────────────────────────────────────────
 
 export type WargaAdmin = {
@@ -184,6 +165,73 @@ export async function listWargaAdmin(sesi: SesiPengguna): Promise<WargaAdmin[]> 
  * Tangguhkan/pulihkan akun warga. Alasan wajib dan dikirim ke warga sebagai notifikasi
  * (jejak tertulis). Akun tertangguh tidak bisa masuk (`getSesi` menolak profil nonaktif).
  */
+export type DetailWarga = {
+  id: string;
+  nama: string;
+  nik: string | null;
+  hp: string | null;
+  email: string | null;
+  kecamatanNama: string | null;
+  kelurahan: string | null;
+  aktif: boolean;
+  bergabung: string;
+  laporanUtama: number;
+  laporanPendukung: number;
+  selesai: number;
+  ditolak: number;
+  beres: number;
+  belumBeres: number;
+  rataBintang: number | null;
+  laporanTerakhir: string | null;
+};
+
+/** Profil warga (data pribadi disamarkan) + ringkasan aktivitas laporannya. */
+export async function getDetailWarga(sesi: SesiPengguna, wargaId: string): Promise<DetailWarga | null> {
+  hanyaAdmin(sesi);
+  const rows = await db.execute<{
+    id: string; nama: string; nik: string | null; no_hp: string | null; email: string | null;
+    kecamatan: string | null; kelurahan: string | null; aktif: boolean; bergabung: string | null;
+    utama: number; pendukung: number; selesai: number; ditolak: number; beres: number; belum: number;
+    bintang: string | null; terakhir: string | null;
+  }>(sql`
+    select p.id, p.nama, p.nik, p.no_hp, u.email, k.nama as kecamatan, p.kelurahan, p.aktif, u.created_at::text as bergabung,
+      (select count(*)::int from laporan l where l.pelapor_id = p.id and l.peran = 'utama') as utama,
+      (select count(*)::int from laporan l where l.pelapor_id = p.id and l.peran = 'pendukung') as pendukung,
+      (select count(distinct a.id)::int from laporan l join aduan a on a.id = l.aduan_id
+         where l.pelapor_id = p.id and a.status::text in ('selesai', 'selesai_terverifikasi')) as selesai,
+      (select count(*)::int from laporan l where l.pelapor_id = p.id and l.status_laporan = 'ditolak') as ditolak,
+      (select count(*)::int from tanggapan t where t.warga_id = p.id and t.nilai = 'beres') as beres,
+      (select count(*)::int from tanggapan t where t.warga_id = p.id and t.nilai = 'belum_beres') as belum,
+      (select avg(t.bintang)::text from tanggapan t where t.warga_id = p.id and t.bintang is not null) as bintang,
+      (select max(l.dibuat_pada)::text from laporan l where l.pelapor_id = p.id) as terakhir
+    from profil p
+    left join auth.users u on u.id = p.id
+    left join kecamatan k on k.id = p.kecamatan_id
+    where p.id = ${wargaId} and p.role = 'warga'
+    limit 1`);
+  const r = rows[0];
+  if (!r) return null;
+  return {
+    id: r.id,
+    nama: r.nama,
+    nik: samarkanNik(r.nik),
+    hp: samarkanHp(r.no_hp),
+    email: samarkanEmail(r.email),
+    kecamatanNama: r.kecamatan,
+    kelurahan: r.kelurahan,
+    aktif: r.aktif,
+    bergabung: new Date(r.bergabung ?? Date.now()).toISOString(),
+    laporanUtama: Number(r.utama),
+    laporanPendukung: Number(r.pendukung),
+    selesai: Number(r.selesai),
+    ditolak: Number(r.ditolak),
+    beres: Number(r.beres),
+    belumBeres: Number(r.belum),
+    rataBintang: r.bintang === null ? null : Math.round(Number(r.bintang) * 10) / 10,
+    laporanTerakhir: r.terakhir ? new Date(r.terakhir).toISOString() : null,
+  };
+}
+
 export async function aturTangguhWarga(sesi: SesiPengguna, wargaId: string, aktif: boolean, alasan: string): Promise<Hasil> {
   hanyaAdmin(sesi);
   return db.transaction(async (tx): Promise<Hasil> => {
@@ -211,6 +259,13 @@ export type PengaturanLengkap = {
   bobotLokasiPenting: number;
   bobotPelapor: number;
   bobotUmur: number;
+  ambangKritis: number;
+  ambangTinggi: number;
+  ambangSedang: number;
+  maksPerpanjangan: number;
+  maksTambahanHari: number;
+  jamBerhentiSaatCek: boolean;
+  pengingatHari: number;
   ambangKeyakinanAi: number;
   radiusDuplikatM: number;
   radiusBuktiM: number;
@@ -219,13 +274,32 @@ export type PengaturanLengkap = {
   ambangBelumBeres: number;
   akurasiGpsMaksM: number;
   batasFotoUlangHari: number;
+  izinGaleriWarga: boolean;
+  tolakOtomatisTidakRelevan: boolean;
+  notifPelaporSelesai: boolean;
 };
+
+const KUNCI: (keyof PengaturanLengkap)[] = [
+  "bobotKeparahan", "bobotLokasiPenting", "bobotPelapor", "bobotUmur",
+  "ambangKritis", "ambangTinggi", "ambangSedang",
+  "maksPerpanjangan", "maksTambahanHari", "jamBerhentiSaatCek", "pengingatHari",
+  "ambangKeyakinanAi", "radiusDuplikatM", "radiusBuktiM", "radiusVerifikasiWargaM",
+  "masaTanggapanHari", "ambangBelumBeres", "akurasiGpsMaksM", "batasFotoUlangHari",
+  "izinGaleriWarga", "tolakOtomatisTidakRelevan", "notifPelaporSelesai",
+];
 
 const BAWAAN: PengaturanLengkap = {
   bobotKeparahan: 40,
   bobotLokasiPenting: 20,
   bobotPelapor: 20,
   bobotUmur: 20,
+  ambangKritis: 80,
+  ambangTinggi: 60,
+  ambangSedang: 40,
+  maksPerpanjangan: 1,
+  maksTambahanHari: 7,
+  jamBerhentiSaatCek: true,
+  pengingatHari: 1,
   ambangKeyakinanAi: 0.75,
   radiusDuplikatM: 20,
   radiusBuktiM: 30,
@@ -234,51 +308,165 @@ const BAWAAN: PengaturanLengkap = {
   ambangBelumBeres: 2,
   akurasiGpsMaksM: 50,
   batasFotoUlangHari: 3,
+  izinGaleriWarga: true,
+  tolakOtomatisTidakRelevan: true,
+  notifPelaporSelesai: true,
 };
+
+/** Pengaturan tanpa cek peran (untuk kebutuhan server lain, mis. ambang tingkat). */
+export async function bacaPengaturanMentah(): Promise<PengaturanLengkap> {
+  const [p] = await db.select().from(pengaturan).limit(1);
+  if (!p) return { ...BAWAAN };
+  return Object.fromEntries(KUNCI.map((k) => [k, p[k]])) as PengaturanLengkap;
+}
 
 export async function bacaPengaturanLengkap(sesi: SesiPengguna): Promise<PengaturanLengkap> {
   hanyaAdmin(sesi);
-  const [p] = await db.select().from(pengaturan).limit(1);
-  if (!p) return { ...BAWAAN };
-  return {
-    bobotKeparahan: p.bobotKeparahan,
-    bobotLokasiPenting: p.bobotLokasiPenting,
-    bobotPelapor: p.bobotPelapor,
-    bobotUmur: p.bobotUmur,
-    ambangKeyakinanAi: p.ambangKeyakinanAi,
-    radiusDuplikatM: p.radiusDuplikatM,
-    radiusBuktiM: p.radiusBuktiM,
-    radiusVerifikasiWargaM: p.radiusVerifikasiWargaM,
-    masaTanggapanHari: p.masaTanggapanHari,
-    ambangBelumBeres: p.ambangBelumBeres,
-    akurasiGpsMaksM: p.akurasiGpsMaksM,
-    batasFotoUlangHari: p.batasFotoUlangHari,
-  };
+  return bacaPengaturanMentah();
 }
 
-export async function simpanPengaturan(sesi: SesiPengguna, ubah: Partial<PengaturanLengkap>): Promise<Hasil> {
+export type BagianPengaturan = "prioritas" | "kategori" | "wilayah" | "lokasi" | "verifikasi" | "notifikasi";
+export type TerakhirDiubah = Partial<Record<BagianPengaturan, { nama: string; waktu: string }>>;
+
+/** Perubahan terakhir per bagian Pengaturan (nama pengubah + waktu). */
+export async function listTerakhirDiubah(sesi: SesiPengguna): Promise<TerakhirDiubah> {
   hanyaAdmin(sesi);
-  const kini = await bacaPengaturanLengkap(sesi);
+  const rows = await db.execute<{ bagian: BagianPengaturan; nama: string | null; dibuat_pada: Date | string }>(sql`
+    select distinct on (r.bagian) r.bagian, p.nama, r.dibuat_pada
+    from riwayat_pengaturan r left join profil p on p.id = r.oleh
+    order by r.bagian, r.dibuat_pada desc`);
+  return Object.fromEntries(
+    rows.map((r) => [r.bagian, { nama: r.nama ?? "Sistem", waktu: new Date(r.dibuat_pada).toISOString() }]),
+  );
+}
+
+const LABEL_KUNCI: Record<keyof PengaturanLengkap, string> = {
+  bobotKeparahan: "bobot keparahan",
+  bobotLokasiPenting: "bobot lokasi penting",
+  bobotPelapor: "bobot jumlah pelapor",
+  bobotUmur: "bobot umur laporan",
+  ambangKritis: "ambang Kritis",
+  ambangTinggi: "ambang Tinggi",
+  ambangSedang: "ambang Sedang",
+  maksPerpanjangan: "maks. perpanjangan",
+  maksTambahanHari: "tambahan waktu maks.",
+  jamBerhentiSaatCek: "jam berhenti saat cek",
+  pengingatHari: "pengingat batas waktu",
+  ambangKeyakinanAi: "keyakinan AI",
+  radiusDuplikatM: "radius laporan ganda",
+  radiusBuktiM: "radius bukti",
+  radiusVerifikasiWargaM: "radius verifikasi warga",
+  masaTanggapanHari: "masa tanggapan",
+  ambangBelumBeres: "ambang belum beres",
+  akurasiGpsMaksM: "akurasi GPS",
+  batasFotoUlangHari: "batas foto ulang",
+  izinGaleriWarga: "unggah galeri warga",
+  tolakOtomatisTidakRelevan: "tolak otomatis",
+  notifPelaporSelesai: "notifikasi pelapor",
+};
+
+export async function simpanPengaturan(
+  sesi: SesiPengguna,
+  bagian: BagianPengaturan,
+  ubah: Partial<PengaturanLengkap>,
+): Promise<Hasil> {
+  hanyaAdmin(sesi);
+  const kini = await bacaPengaturanMentah();
   const baru = { ...kini, ...ubah };
   if (baru.bobotKeparahan + baru.bobotLokasiPenting + baru.bobotPelapor + baru.bobotUmur !== 100) {
     return { ok: false, pesan: "Jumlah bobot prioritas harus 100%." };
   }
-  await db
-    .insert(pengaturan)
-    .values({ id: true, ...baru })
-    .onConflictDoUpdate({ target: pengaturan.id, set: baru });
+  if (!(baru.ambangKritis > baru.ambangTinggi && baru.ambangTinggi > baru.ambangSedang && baru.ambangSedang > 0)) {
+    return { ok: false, pesan: "Ambang harus berurutan: Kritis > Tinggi > Sedang > 0." };
+  }
+  const berubah = KUNCI.filter((k) => ubah[k] !== undefined && ubah[k] !== kini[k]);
+  if (berubah.length === 0) return { ok: true };
+  const ringkasan = `Mengubah ${berubah.map((k) => `${LABEL_KUNCI[k]} ${String(kini[k])} → ${String(baru[k])}`).join(", ")}`;
+  await db.transaction(async (tx) => {
+    await tx.insert(pengaturan).values({ id: true, ...baru }).onConflictDoUpdate({ target: pengaturan.id, set: baru });
+    await tx.insert(riwayatPengaturan).values({ bagian, oleh: sesi.id, ringkasan: ringkasan.slice(0, 300) });
+  });
   return { ok: true };
+}
+
+// ── Kategori ───────────────────────────────────────────────────────────
+
+export async function listKategoriAdmin(sesi: SesiPengguna) {
+  hanyaAdmin(sesi);
+  const baris = await db
+    .select({
+      id: kategori.id,
+      kode: kategori.kode,
+      nama: kategori.nama,
+      deskripsi: kategori.deskripsi,
+      batasWaktuHari: kategori.batasWaktuHari,
+      aktif: kategori.aktif,
+      jumlahAduan: sql<number>`(select count(*)::int from aduan a where a.kategori_id = "kategori"."id")`,
+      opdId: sql<string | null>`(select ok.opd_id::text from opd_kategori ok join opd o on o.id = ok.opd_id
+        where ok.kategori_id = "kategori"."id" order by o.singkatan limit 1)`,
+      opd: sql<string | null>`(
+        select string_agg(o.singkatan, ', ' order by o.singkatan) from opd_kategori ok
+        join opd o on o.id = ok.opd_id where ok.kategori_id = "kategori"."id")`,
+    })
+    .from(kategori)
+    .orderBy(asc(kategori.nama));
+  return baris.map((b) => ({ ...b, jumlahAduan: Number(b.jumlahAduan) }));
+}
+export type KategoriAdmin = Awaited<ReturnType<typeof listKategoriAdmin>>[number];
+
+export type InputKategori = { nama: string; deskripsi: string | null; batasWaktuHari: number; opdId: string | null };
+
+function kodeDariNama(nama: string) {
+  return nama.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "").slice(0, 40);
+}
+
+export async function tambahKategoriAdmin(sesi: SesiPengguna, v: InputKategori): Promise<Hasil> {
+  hanyaAdmin(sesi);
+  const kode = kodeDariNama(v.nama);
+  if (!kode) return { ok: false, pesan: "Nama kategori tidak sah." };
+  return db.transaction(async (tx): Promise<Hasil> => {
+    const [ada] = await tx.select({ id: kategori.id }).from(kategori).where(eq(kategori.kode, kode)).limit(1);
+    if (ada) return { ok: false, pesan: "Kategori dengan nama ini sudah ada." };
+    const [k] = await tx
+      .insert(kategori)
+      .values({ kode, nama: v.nama, deskripsi: v.deskripsi, batasWaktuHari: v.batasWaktuHari })
+      .returning({ id: kategori.id });
+    if (v.opdId) await tx.insert(opdKategori).values({ opdId: v.opdId, kategoriId: k.id });
+    await tx.insert(riwayatPengaturan).values({ bagian: "kategori", oleh: sesi.id, ringkasan: `Menambah kategori ${v.nama}` });
+    return { ok: true };
+  });
 }
 
 export async function ubahKategoriAdmin(
   sesi: SesiPengguna,
   id: string,
-  ubah: { batasWaktuHari?: number; aktif?: boolean },
+  ubah: Partial<Omit<InputKategori, "opdId">> & { aktif?: boolean; opdId?: string | null },
 ): Promise<Hasil> {
   hanyaAdmin(sesi);
-  const hasil = await db.update(kategori).set(ubah).where(eq(kategori.id, id)).returning({ id: kategori.id });
-  return hasil.length ? { ok: true } : { ok: false, pesan: "Kategori tidak ditemukan." };
+  const { opdId, ...kolom } = ubah;
+  return db.transaction(async (tx): Promise<Hasil> => {
+    const [k] = await tx.select({ nama: kategori.nama }).from(kategori).where(eq(kategori.id, id)).limit(1);
+    if (!k) return { ok: false, pesan: "Kategori tidak ditemukan." };
+    if (Object.keys(kolom).length) await tx.update(kategori).set(kolom).where(eq(kategori.id, id));
+    if (opdId !== undefined) {
+      await tx.delete(opdKategori).where(eq(opdKategori.kategoriId, id));
+      if (opdId) await tx.insert(opdKategori).values({ opdId, kategoriId: id });
+    }
+    const bagian: string[] = [];
+    if (kolom.aktif !== undefined) bagian.push(kolom.aktif ? "diaktifkan" : "dinonaktifkan");
+    if (kolom.batasWaktuHari !== undefined) bagian.push(`batas waktu ${kolom.batasWaktuHari} hari`);
+    if (kolom.nama !== undefined || kolom.deskripsi !== undefined) bagian.push("nama/jenis kerusakan diubah");
+    if (opdId !== undefined) bagian.push("OPD default diubah");
+    await tx.insert(riwayatPengaturan).values({
+      bagian: "kategori",
+      oleh: sesi.id,
+      ringkasan: `Kategori ${kolom.nama ?? k.nama}: ${bagian.join(", ") || "disimpan"}`.slice(0, 300),
+    });
+    return { ok: true };
+  });
 }
+
+// ── Wilayah ────────────────────────────────────────────────────────────
 
 export async function listKecamatanAdmin(sesi: SesiPengguna) {
   hanyaAdmin(sesi);
@@ -286,16 +474,28 @@ export async function listKecamatanAdmin(sesi: SesiPengguna) {
     .select({
       id: kecamatan.id,
       nama: kecamatan.nama,
-      adaBatas: sql<boolean>`${kecamatan.batas} is not null`,
+      geojson: sql<string | null>`ST_AsGeoJSON(ST_SimplifyPreserveTopology(${kecamatan.batas}, 0.0004), 5)`,
       aduanAktif: sql<number>`(select count(*)::int from aduan a where a.kecamatan_id = "kecamatan"."id" and a.status::text not in (${daftarNonaktif}))`,
-      warga: sql<number>`(select count(*)::int from profil p where p.kecamatan_id = "kecamatan"."id" and p.role = 'warga')`,
-      petugas: sql<number>`(select count(*)::int from profil p where p.kecamatan_id = "kecamatan"."id" and p.role = 'petugas')`,
+      opd: sql<string[] | null>`(
+        select array_agg(distinct o.singkatan) from profil p join opd o on o.id = p.opd_id
+        where p.kecamatan_id = "kecamatan"."id" and p.role = 'petugas' and p.aktif and o.aktif)`,
+      petugas: sql<number>`(select count(*)::int from profil p where p.kecamatan_id = "kecamatan"."id" and p.role = 'petugas' and p.aktif)`,
     })
     .from(kecamatan)
     .orderBy(asc(kecamatan.nama));
-  return baris.map((b) => ({ ...b, aduanAktif: Number(b.aduanAktif), warga: Number(b.warga), petugas: Number(b.petugas) }));
+  return baris.map((b) => ({
+    id: b.id,
+    nama: b.nama,
+    geojson: b.geojson,
+    aduanAktif: Number(b.aduanAktif),
+    opd: (b.opd ?? []).sort(),
+    petugas: Number(b.petugas),
+    kelurahan: (KELURAHAN_SEMARANG as Record<string, string[]>)[b.nama] ?? [],
+  }));
 }
 export type KecamatanAdmin = Awaited<ReturnType<typeof listKecamatanAdmin>>[number];
+
+// ── Lokasi penting ─────────────────────────────────────────────────────
 
 export type JenisLokasi = "sekolah" | "rumah_sakit" | "jalan_utama" | "lainnya";
 
@@ -307,8 +507,10 @@ export async function listLokasiPenting(sesi: SesiPengguna) {
       nama: lokasiPenting.nama,
       jenis: lokasiPenting.jenis,
       radiusM: lokasiPenting.radiusM,
+      tambahanSkor: lokasiPenting.tambahanSkor,
       lat: sql<number>`ST_Y(${lokasiPenting.lokasi})`,
       lng: sql<number>`ST_X(${lokasiPenting.lokasi})`,
+      kecamatanNama: sql<string | null>`(select k.nama from kecamatan k where k.batas is not null and ST_Contains(k.batas, ${lokasiPenting.lokasi}) limit 1)`,
     })
     .from(lokasiPenting)
     .orderBy(asc(lokasiPenting.nama));
@@ -316,22 +518,99 @@ export async function listLokasiPenting(sesi: SesiPengguna) {
 }
 export type LokasiPentingAdmin = Awaited<ReturnType<typeof listLokasiPenting>>[number];
 
-export async function tambahLokasiPenting(
-  sesi: SesiPengguna,
-  v: { nama: string; jenis: JenisLokasi; lat: number; lng: number; radiusM: number },
-): Promise<Hasil> {
+export type InputLokasi = { nama: string; jenis: JenisLokasi; lat: number; lng: number; radiusM: number; tambahanSkor: number };
+
+export async function tambahLokasiPenting(sesi: SesiPengguna, daftar: InputLokasi[]): Promise<Hasil> {
   hanyaAdmin(sesi);
-  await db.insert(lokasiPenting).values({
-    nama: v.nama,
-    jenis: v.jenis,
-    radiusM: v.radiusM,
-    lokasi: { x: v.lng, y: v.lat },
+  if (daftar.length === 0) return { ok: false, pesan: "Tidak ada lokasi untuk ditambahkan." };
+  await db.transaction(async (tx) => {
+    await tx.insert(lokasiPenting).values(
+      daftar.map((v) => ({
+        nama: v.nama, jenis: v.jenis, radiusM: v.radiusM, tambahanSkor: v.tambahanSkor, lokasi: { x: v.lng, y: v.lat },
+      })),
+    );
+    await tx.insert(riwayatPengaturan).values({
+      bagian: "lokasi",
+      oleh: sesi.id,
+      ringkasan: daftar.length === 1 ? `Menambah lokasi ${daftar[0].nama}` : `Mengimpor ${daftar.length} lokasi penting`,
+    });
   });
   return { ok: true };
 }
 
+export async function ubahLokasiPenting(sesi: SesiPengguna, id: string, v: InputLokasi): Promise<Hasil> {
+  hanyaAdmin(sesi);
+  return db.transaction(async (tx): Promise<Hasil> => {
+    const r = await tx
+      .update(lokasiPenting)
+      .set({ nama: v.nama, jenis: v.jenis, radiusM: v.radiusM, tambahanSkor: v.tambahanSkor, lokasi: { x: v.lng, y: v.lat } })
+      .where(eq(lokasiPenting.id, id))
+      .returning({ id: lokasiPenting.id });
+    if (!r.length) return { ok: false, pesan: "Lokasi tidak ditemukan." };
+    await tx.insert(riwayatPengaturan).values({ bagian: "lokasi", oleh: sesi.id, ringkasan: `Mengubah lokasi ${v.nama}` });
+    return { ok: true };
+  });
+}
+
 export async function hapusLokasiPenting(sesi: SesiPengguna, id: string): Promise<Hasil> {
   hanyaAdmin(sesi);
-  const r = await db.delete(lokasiPenting).where(eq(lokasiPenting.id, id)).returning({ id: lokasiPenting.id });
-  return r.length ? { ok: true } : { ok: false, pesan: "Lokasi tidak ditemukan." };
+  return db.transaction(async (tx): Promise<Hasil> => {
+    const r = await tx.delete(lokasiPenting).where(eq(lokasiPenting.id, id)).returning({ nama: lokasiPenting.nama });
+    if (!r.length) return { ok: false, pesan: "Lokasi tidak ditemukan." };
+    await tx.insert(riwayatPengaturan).values({ bagian: "lokasi", oleh: sesi.id, ringkasan: `Menghapus lokasi ${r[0].nama}` });
+    return { ok: true };
+  });
+}
+
+// ── Notifikasi (per akun) ──────────────────────────────────────────────
+
+export type PrefNotifikasi = {
+  laporanBaru: boolean;
+  laporanKritis: boolean;
+  buktiDitinjau: boolean;
+  perpanjangan: boolean;
+  lewatBatas: boolean;
+  ringkasanHarian: boolean;
+  browser: boolean;
+  email: boolean;
+  whatsapp: boolean;
+};
+
+const PREF_BAWAAN: PrefNotifikasi = {
+  laporanBaru: true,
+  laporanKritis: true,
+  buktiDitinjau: true,
+  perpanjangan: true,
+  lewatBatas: true,
+  ringkasanHarian: false,
+  browser: true,
+  email: true,
+  whatsapp: false,
+};
+
+export async function bacaPrefNotifikasi(sesi: SesiPengguna) {
+  hanyaAdmin(sesi);
+  const [p] = await db
+    .select({
+      pref: profil.prefNotifikasi,
+      noHp: profil.noHp,
+      email: sql<string | null>`(select u.email from auth.users u where u.id = "profil"."id")`,
+    })
+    .from(profil)
+    .where(eq(profil.id, sesi.id))
+    .limit(1);
+  return {
+    pref: { ...PREF_BAWAAN, ...((p?.pref as Partial<PrefNotifikasi> | null) ?? {}) },
+    email: p?.email ?? null,
+    hp: p?.noHp ? samarkanHp(p.noHp) : null,
+  };
+}
+
+export async function simpanPrefNotifikasi(sesi: SesiPengguna, pref: PrefNotifikasi): Promise<Hasil> {
+  hanyaAdmin(sesi);
+  await db.transaction(async (tx) => {
+    await tx.update(profil).set({ prefNotifikasi: pref }).where(eq(profil.id, sesi.id));
+    await tx.insert(riwayatPengaturan).values({ bagian: "notifikasi", oleh: sesi.id, ringkasan: "Mengubah preferensi notifikasi akun" });
+  });
+  return { ok: true };
 }
