@@ -1,18 +1,27 @@
 import "server-only";
+import { sql } from "drizzle-orm";
+import { db } from "@/db";
 import type { SesiPengguna } from "@/server/auth";
-import { listLaporanMasuk } from "@/server/dal/admin-aduan";
-import { listPerpanjangan } from "@/server/dal/perpanjangan";
-import { listVerifikasiBukti } from "@/server/dal/verifikasi-bukti";
 
-/** Angka badge sidebar & lonceng admin, dipakai semua halaman admin. Gagal baca = 0 (tidak memblokir halaman). */
+/**
+ * Angka badge sidebar & lonceng admin, dipakai semua halaman admin lewat layout.
+ * Satu query COUNT ringan (filter sama dengan Laporan Masuk, Verifikasi Bukti, dan Perpanjangan),
+ * tanpa mengambil daftar. Gagal baca = 0 agar tidak memblokir halaman.
+ */
 export async function ambilBadgeAdmin(sesi: SesiPengguna) {
-  const [masuk, bukti, perpanjangan] = await Promise.all([
-    listLaporanMasuk(sesi, { limit: 200 }).catch(() => []),
-    listVerifikasiBukti(sesi, { status: "terbuka" }).catch(() => []),
-    listPerpanjangan(sesi, { status: "diajukan" }).catch(() => []),
-  ]);
-  return {
-    badge: { laporanMasuk: masuk.length, verifikasiBukti: bukti.length },
-    jumlahNotifikasi: masuk.length + bukti.length + perpanjangan.length,
-  };
+  if (sesi.role !== "admin") return { badge: { laporanMasuk: 0, verifikasiBukti: 0 }, jumlahNotifikasi: 0 };
+  try {
+    const [r] = await db.execute<{ masuk: number; bukti: number; perpanjangan: number }>(sql`
+      select
+        (select count(*)::int from aduan where status = 'menunggu_verifikasi') as masuk,
+        (select count(*)::int from sengketa where jenis = 'bukti_ragu' and status = 'terbuka') as bukti,
+        (select count(*)::int from perpanjangan where status = 'diajukan') as perpanjangan`);
+    const masuk = Number(r?.masuk ?? 0);
+    const bukti = Number(r?.bukti ?? 0);
+    const perpanjangan = Number(r?.perpanjangan ?? 0);
+    return { badge: { laporanMasuk: masuk, verifikasiBukti: bukti }, jumlahNotifikasi: masuk + bukti + perpanjangan };
+  } catch (e) {
+    console.error("[badge-admin] gagal menghitung", e);
+    return { badge: { laporanMasuk: 0, verifikasiBukti: 0 }, jumlahNotifikasi: 0 };
+  }
 }
