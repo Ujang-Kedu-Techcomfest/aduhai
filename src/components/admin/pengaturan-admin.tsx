@@ -49,7 +49,7 @@ import type {
   PrefNotifikasi,
   TerakhirDiubah,
 } from "@/server/dal/admin-kelola";
-import { HalamanAdmin, KELAS_BARIS, KELAS_KARTU, KepalaHalaman, gayaBarisMasuk } from "./halaman-admin";
+import { HalamanAdmin, KELAS_BARIS, KELAS_KARTU, KELAS_KEPALA_TABEL, KELAS_TABEL, KepalaHalaman, KepalaUrut, gayaBarisMasuk, useUrutan } from "./halaman-admin";
 import { PetaPengaturan, type TitikPeta, type WilayahPeta } from "./peta-pengaturan";
 
 export type TabPengaturan = BagianPengaturan;
@@ -468,8 +468,9 @@ function KotakCari({ nilai, onUbah, placeholder }: { nilai: string; onUbah: (v: 
   );
 }
 
-const KELAS_TH = "px-4 py-3 text-left text-[12px] font-semibold uppercase tracking-wide text-fg-muted";
-const KELAS_TD = "px-4 py-3.5 align-middle";
+const KELAS_TH = "px-3 py-3 text-left font-semibold";
+const KELAS_TD = "px-3 py-3 align-middle";
+const KELAS_NO = "w-12 px-3 py-3 tabular-nums text-fg-muted";
 
 function usePaging<T>(daftar: T[], per = 8) {
   const [hal, setHal] = React.useState(1);
@@ -478,6 +479,7 @@ function usePaging<T>(daftar: T[], per = 8) {
   const mulai = (halAman - 1) * per;
   return {
     isi: daftar.slice(mulai, mulai + per),
+    awal: mulai,
     props: {
       halaman: halAman,
       totalHalaman: total,
@@ -511,6 +513,7 @@ function PanelPrioritas({ pengaturan, kategori, terakhir }: { pengaturan: Pengat
   const [isian, setIsian] = React.useState(pengaturan);
   const batasAwal = React.useMemo(() => Object.fromEntries(kategori.map((k) => [k.id, k.batasWaktuHari])), [kategori]);
   const [batas, setBatas] = React.useState<Record<string, number>>(batasAwal);
+  const urutBatas = useUrutan(kategori, { kolom: "nama", arah: "naik" }, { nama: (k) => k.nama, opd: (k) => k.opd, batas: (k) => k.batasWaktuHari }, ["batas"]);
   const setAngka = (k: KunciAngka) => (v: number) => setIsian((s) => ({ ...s, [k]: v }));
 
   const total = BOBOT.reduce((n, b) => n + (Number.isFinite(isian[b.k]) ? isian[b.k] : 0), 0);
@@ -623,13 +626,14 @@ function PanelPrioritas({ pengaturan, kategori, terakhir }: { pengaturan: Pengat
       </Kartu>
 
       <Kartu judul="Batas waktu penanganan" ket="Dihitung sejak aduan didisposisikan ke OPD.">
-        <div className="-mx-6 mt-1 overflow-x-auto">
-          <table className="w-full min-w-[560px] text-[14px]">
-            <thead>
-              <tr className="border-b border-border">
-                <th className={cn(KELAS_TH, "pl-6")}>Kategori</th>
-                <th className={KELAS_TH}>OPD default</th>
-                <th className={KELAS_TH}>Batas waktu</th>
+        <div className="-mx-6 mt-1">
+          <table className={KELAS_TABEL}>
+            <thead className={KELAS_KEPALA_TABEL}>
+              <tr>
+                <KepalaUrut label="No." kolom="no" urut={urutBatas.urut} onUrut={urutBatas.ubah} className="w-16 pl-6" />
+                <KepalaUrut label="Kategori" kolom="nama" urut={urutBatas.urut} onUrut={urutBatas.ubah} />
+                <KepalaUrut label="OPD default" kolom="opd" urut={urutBatas.urut} onUrut={urutBatas.ubah} />
+                <KepalaUrut label="Batas waktu" kolom="batas" urut={urutBatas.urut} onUrut={urutBatas.ubah} />
                 <th className={cn(KELAS_TH, "pr-6")}>
                   Aduan Kritis
                   <span className="block text-[11px] font-normal normal-case tracking-normal">Kritis: setengahnya</span>
@@ -637,12 +641,13 @@ function PanelPrioritas({ pengaturan, kategori, terakhir }: { pengaturan: Pengat
               </tr>
             </thead>
             <tbody>
-              {kategori.map((k) => {
+              {urutBatas.terurut.map((k) => {
                 const v = batas[k.id];
                 const sah = Number.isInteger(v) && v >= 1 && v <= 90;
                 return (
                   <tr key={k.id} className={cn("border-b border-border last:border-b-0", !k.aktif && "opacity-60")}>
-                    <td className={cn(KELAS_TD, "pl-6 font-medium text-fg")}>{k.nama}</td>
+                    <td className={cn(KELAS_NO, "pl-6")}>{urutBatas.nomor(k)}</td>
+                    <td className={cn(KELAS_TD, "font-medium text-fg")}>{k.nama}</td>
                     <td className={cn(KELAS_TD, "text-fg-muted-strong")}>{k.opd ?? "—"}</td>
                     <td className={KELAS_TD}>
                       <InputSatuan
@@ -713,10 +718,17 @@ function PanelKategori({ kategori, opd, terakhir }: { kategori: KategoriAdmin[];
 
   const q = cari.trim().toLowerCase();
   const hitung = { semua: kategori.length, aktif: kategori.filter((k) => k.aktif).length, nonaktif: kategori.filter((k) => !k.aktif).length };
-  const tampil = kategori.filter(
+  const saring = kategori.filter(
     (k) =>
       (status === "semua" || (status === "aktif") === k.aktif) &&
       (!q || k.nama.toLowerCase().includes(q) || (k.deskripsi ?? "").toLowerCase().includes(q) || (k.opd ?? "").toLowerCase().includes(q)),
+  );
+  const { urut, ubah: ubahUrut, terurut: tampil, nomor } = useUrutan(
+    saring,
+    { kolom: "nama", arah: "naik" },
+    { nama: (k) => k.nama, opd: (k) => k.opd, batas: (k) => k.batasWaktuHari, aduan: (k) => k.jumlahAduan, aktif: (k) => (k.aktif ? 0 : 1) },
+    ["batas", "aduan"],
+    kategori,
   );
 
   const saklar = (k: KategoriAdmin) => {
@@ -771,24 +783,26 @@ function PanelKategori({ kategori, opd, terakhir }: { kategori: KategoriAdmin[];
         {tampil.length === 0 ? (
           <EmptyState ikon={<Tag className="h-6 w-6" aria-hidden="true" />} judul="Kategori tidak ditemukan" deskripsi="Ubah kata kunci atau filter status." />
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[720px] text-[14px]">
-              <thead className="bg-subtle/60">
-                <tr className="border-b border-border">
-                  <th className={cn(KELAS_TH, "pl-5")}>Kategori</th>
-                  <th className={KELAS_TH}>OPD default</th>
-                  <th className={KELAS_TH}>Batas waktu</th>
-                  <th className={cn(KELAS_TH, "text-right")}>Aduan</th>
-                  <th className={KELAS_TH}>Aktif</th>
+          <div>
+            <table className={KELAS_TABEL}>
+              <thead className={KELAS_KEPALA_TABEL}>
+                <tr>
+                  <KepalaUrut label="No." kolom="no" urut={urut} onUrut={ubahUrut} className="w-16 pl-5" />
+                  <KepalaUrut label="Kategori" kolom="nama" urut={urut} onUrut={ubahUrut} />
+                  <KepalaUrut label="OPD default" kolom="opd" urut={urut} onUrut={ubahUrut} />
+                  <KepalaUrut label="Batas waktu" kolom="batas" urut={urut} onUrut={ubahUrut} />
+                  <KepalaUrut label="Aduan" kolom="aduan" urut={urut} onUrut={ubahUrut} rataKanan />
+                  <KepalaUrut label="Aktif" kolom="aktif" urut={urut} onUrut={ubahUrut} />
                   <th className={cn(KELAS_TH, "pr-5 text-right")}>Aksi</th>
                 </tr>
               </thead>
               <tbody>
                 {tampil.map((k, i) => (
                   <tr key={k.id} className={cn(KELAS_BARIS, "border-b border-border last:border-b-0")} style={gayaBarisMasuk(i)}>
-                    <td className={cn(KELAS_TD, "pl-5")}>
+                    <td className={cn(KELAS_NO, "pl-5")}>{nomor(k)}</td>
+                    <td className={KELAS_TD}>
                       <span className={cn("block font-medium", k.aktif ? "text-fg" : "text-fg-muted")}>{k.nama}</span>
-                      <span className="block max-w-[280px] truncate text-[12px] text-fg-muted">{k.deskripsi ?? "Jenis kerusakan belum diisi"}</span>
+                      <span className="line-clamp-2 block text-[12px] text-fg-muted">{k.deskripsi ?? "Jenis kerusakan belum diisi"}</span>
                     </td>
                     <td className={cn(KELAS_TD, "text-fg-muted-strong")}>{k.opd ?? <span className="text-status-bahaya-fg">Belum ada</span>}</td>
                     <td className={cn(KELAS_TD, "tabular-nums text-fg-muted-strong")}>{k.batasWaktuHari} hari</td>
@@ -906,7 +920,14 @@ function PanelWilayah({ kecamatan, terakhir }: { kecamatan: KecamatanAdmin[]; te
   const [dipilih, setDipilih] = React.useState<string | null>(null);
   const [detail, setDetail] = React.useState<KecamatanAdmin | null>(null);
   const q = cari.trim().toLowerCase();
-  const tampil = kecamatan.filter((k) => !q || k.nama.toLowerCase().includes(q) || k.kelurahan.some((l) => l.toLowerCase().includes(q)));
+  const saring = kecamatan.filter((k) => !q || k.nama.toLowerCase().includes(q) || k.kelurahan.some((l) => l.toLowerCase().includes(q)));
+  const { urut, ubah: ubahUrut, terurut: tampil, nomor } = useUrutan(
+    saring,
+    { kolom: "nama", arah: "naik" },
+    { nama: (k) => k.nama, kelurahan: (k) => k.kelurahan.length, opd: (k) => k.opd.join(", ") || null, aduan: (k) => k.aduanAktif, status: (k) => (k.opd.length ? 0 : 1) },
+    ["kelurahan", "aduan"],
+    kecamatan,
+  );
   const paging = usePaging(tampil, 8);
 
   const wilayahPeta = React.useMemo<WilayahPeta[]>(
@@ -970,15 +991,16 @@ function PanelWilayah({ kecamatan, terakhir }: { kecamatan: KecamatanAdmin[]; te
           <EmptyState ikon={<IkonPeta className="h-6 w-6" aria-hidden="true" />} judul="Wilayah tidak ditemukan" deskripsi="Coba nama kecamatan atau kelurahan lain." />
         ) : (
           <>
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[680px] text-[14px]">
-                <thead className="bg-subtle/60">
-                  <tr className="border-b border-border">
-                    <th className={cn(KELAS_TH, "pl-5")}>Kecamatan</th>
-                    <th className={cn(KELAS_TH, "text-right")}>Kelurahan</th>
-                    <th className={KELAS_TH}>OPD</th>
-                    <th className={cn(KELAS_TH, "text-right")}>Aduan aktif</th>
-                    <th className={KELAS_TH}>Status</th>
+            <div>
+              <table className={KELAS_TABEL}>
+                <thead className={KELAS_KEPALA_TABEL}>
+                  <tr>
+                    <KepalaUrut label="No." kolom="no" urut={urut} onUrut={ubahUrut} className="w-16 pl-5" />
+                    <KepalaUrut label="Kecamatan" kolom="nama" urut={urut} onUrut={ubahUrut} />
+                    <KepalaUrut label="Kelurahan" kolom="kelurahan" urut={urut} onUrut={ubahUrut} rataKanan />
+                    <KepalaUrut label="OPD" kolom="opd" urut={urut} onUrut={ubahUrut} />
+                    <KepalaUrut label="Aduan aktif" kolom="aduan" urut={urut} onUrut={ubahUrut} rataKanan />
+                    <KepalaUrut label="Status" kolom="status" urut={urut} onUrut={ubahUrut} />
                     <th className={cn(KELAS_TH, "pr-5 text-right")}>Aksi</th>
                   </tr>
                 </thead>
@@ -990,7 +1012,8 @@ function PanelWilayah({ kecamatan, terakhir }: { kecamatan: KecamatanAdmin[]; te
                       style={gayaBarisMasuk(i)}
                       onMouseEnter={() => setDipilih(k.id)}
                     >
-                      <td className={cn(KELAS_TD, "pl-5 font-medium text-fg")}>{k.nama}</td>
+                      <td className={cn(KELAS_NO, "pl-5")}>{nomor(k)}</td>
+                      <td className={cn(KELAS_TD, "font-medium text-fg")}>{k.nama}</td>
                       <td className={cn(KELAS_TD, "text-right tabular-nums text-fg-muted-strong")}>{k.kelurahan.length}</td>
                       <td className={cn(KELAS_TD, "text-fg-muted-strong")}>{k.opd.length ? k.opd.join(", ") : "—"}</td>
                       <td className={cn(KELAS_TD, "text-right tabular-nums text-fg")}>{k.aduanAktif}</td>
@@ -1121,12 +1144,19 @@ function PanelLokasi({ lokasi, terakhir }: { lokasi: LokasiPentingAdmin[]; terak
   const berkas = React.useRef<HTMLInputElement>(null);
 
   const q = cari.trim().toLowerCase();
-  const tampil = React.useMemo(
+  const saring = React.useMemo(
     () =>
       lokasi.filter(
         (l) => (filter === "semua" || l.jenis === filter) && (!q || l.nama.toLowerCase().includes(q) || (l.kecamatanNama ?? "").toLowerCase().includes(q)),
       ),
     [lokasi, filter, q],
+  );
+  const { urut, ubah: ubahUrut, terurut: tampil, nomor } = useUrutan(
+    saring,
+    { kolom: "nama", arah: "naik" },
+    { nama: (l) => l.nama, jenis: (l) => JENIS_LOKASI[l.jenis].label, radius: (l) => l.radiusM, skor: (l) => l.tambahanSkor },
+    ["radius", "skor"],
+    lokasi,
   );
   const paging = usePaging(tampil, 8);
   const hitung = (j: FilterLokasi) => (j === "semua" ? lokasi.length : lokasi.filter((l) => l.jenis === j).length);
@@ -1253,21 +1283,23 @@ function PanelLokasi({ lokasi, terakhir }: { lokasi: LokasiPentingAdmin[]; terak
           />
         ) : (
           <>
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[680px] text-[14px]">
-                <thead className="bg-subtle/60">
-                  <tr className="border-b border-border">
-                    <th className={cn(KELAS_TH, "pl-5")}>Nama lokasi</th>
-                    <th className={KELAS_TH}>Jenis</th>
-                    <th className={cn(KELAS_TH, "text-right")}>Radius pengaruh</th>
-                    <th className={cn(KELAS_TH, "text-right")}>Tambahan skor</th>
+            <div>
+              <table className={KELAS_TABEL}>
+                <thead className={KELAS_KEPALA_TABEL}>
+                  <tr>
+                    <KepalaUrut label="No." kolom="no" urut={urut} onUrut={ubahUrut} className="w-16 pl-5" />
+                    <KepalaUrut label="Nama lokasi" kolom="nama" urut={urut} onUrut={ubahUrut} />
+                    <KepalaUrut label="Jenis" kolom="jenis" urut={urut} onUrut={ubahUrut} />
+                    <KepalaUrut label="Radius pengaruh" kolom="radius" urut={urut} onUrut={ubahUrut} rataKanan />
+                    <KepalaUrut label="Tambahan skor" kolom="skor" urut={urut} onUrut={ubahUrut} rataKanan />
                     <th className={cn(KELAS_TH, "pr-5 text-right")}>Aksi</th>
                   </tr>
                 </thead>
                 <tbody>
                   {paging.isi.map((l, i) => (
                     <tr key={l.id} className={cn(KELAS_BARIS, "border-b border-border last:border-b-0")} style={gayaBarisMasuk(i)}>
-                      <td className={cn(KELAS_TD, "pl-5")}>
+                      <td className={cn(KELAS_NO, "pl-5")}>{nomor(l)}</td>
+                      <td className={KELAS_TD}>
                         <span className="block font-medium text-fg">{l.nama}</span>
                         <span className="block text-[12px] text-fg-muted">{l.kecamatanNama ? `Kec. ${l.kecamatanNama}` : "Di luar batas kecamatan"}</span>
                       </td>

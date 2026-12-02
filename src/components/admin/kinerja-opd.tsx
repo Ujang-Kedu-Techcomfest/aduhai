@@ -20,7 +20,7 @@ import {
   type FaktaKinerja,
 } from "@/domain/kinerja-opd";
 import { cn } from "@/lib/cn";
-import { KELAS_BARIS, KELAS_HALAMAN_ADMIN, gayaBarisMasuk } from "./halaman-admin";
+import { KELAS_BARIS, KELAS_HALAMAN_ADMIN, KELAS_KEPALA_TABEL, KELAS_TABEL, KepalaUrut, gayaBarisMasuk } from "./halaman-admin";
 import { EmptyState, LencanaOpd, Select, type ArahSort } from "@/components/ui";
 import {
   PilihPeriode,
@@ -221,11 +221,11 @@ export function KinerjaOpd({
             deskripsi={`Tidak ada aduan yang didisposisikan ke OPD pada periode ${labelPeriode(periode).toLowerCase()}.`}
           />
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[960px] text-left text-[14px]">
-              <thead className="border-b border-border bg-subtle/60 text-[12.5px] text-fg-muted-strong">
+          <div>
+            <table className={KELAS_TABEL}>
+              <thead className={KELAS_KEPALA_TABEL}>
                 <tr>
-                  <th scope="col" className="w-12 px-4 py-3 font-semibold">
+                  <th scope="col" className="w-12 px-3 py-3 font-semibold">
                     #
                   </th>
                   <KepalaSort kolom="nama" sort={sort} onSort={ubahSort}>
@@ -268,10 +268,10 @@ export function KinerjaOpd({
                     className={KELAS_BARIS}
                     style={gayaBarisMasuk(i)}
                   >
-                    <td className="px-4 py-3.5 tabular-nums text-fg-muted-strong">
+                    <td className="px-3 py-3 tabular-nums text-fg-muted-strong">
                       {i + 1}
                     </td>
-                    <td className="px-4 py-3.5">
+                    <td className="px-3 py-3">
                       <span className="flex items-center gap-3">
                         <LencanaOpd singkatan={b.opd.singkatan} />
                         <span className="whitespace-nowrap font-medium text-fg">
@@ -279,11 +279,11 @@ export function KinerjaOpd({
                         </span>
                       </span>
                     </td>
-                    <td className="px-4 py-3.5 tabular-nums">{b.ditangani}</td>
-                    <td className="px-4 py-3.5 tabular-nums">
+                    <td className="px-3 py-3 tabular-nums">{b.ditangani}</td>
+                    <td className="px-3 py-3 tabular-nums">
                       {hari(b.rataRespons)}
                     </td>
-                    <td className="px-4 py-3.5">
+                    <td className="px-3 py-3">
                       {b.persenLolos === null ? (
                         <span className="text-fg-muted">–</span>
                       ) : (
@@ -297,10 +297,10 @@ export function KinerjaOpd({
                         </span>
                       )}
                     </td>
-                    <td className="px-4 py-3.5 tabular-nums">
+                    <td className="px-3 py-3 tabular-nums">
                       {b.laporanUlang}
                     </td>
-                    <td className="px-4 py-3.5 tabular-nums">
+                    <td className="px-3 py-3 tabular-nums">
                       {b.kepuasan === null ? (
                         <span className="text-fg-muted">–</span>
                       ) : (
@@ -314,14 +314,14 @@ export function KinerjaOpd({
                     </td>
                     <td
                       className={cn(
-                        "px-4 py-3.5 tabular-nums",
+                        "px-3 py-3 tabular-nums",
                         b.lewatBatas > 0 &&
                           "font-semibold text-status-bahaya-fg",
                       )}
                     >
                       {b.lewatBatas}
                     </td>
-                    <td className="px-4 py-3.5 print:hidden">
+                    <td className="px-3 py-3 print:hidden">
                       <Link
                         href={`/admin/aduan?opd=${b.opdId}`}
                         className="inline-block rounded-control px-2 py-1 font-semibold text-fg transition-[background-color,transform] duration-[var(--duration-cepat)] hover:bg-subtle active:scale-[0.96]"
@@ -483,33 +483,7 @@ function KepalaSort({
   onSort: (k: KolomSort) => void;
   children: React.ReactNode;
 }) {
-  const aktif = sort.kolom === kolom;
-  return (
-    <th
-      scope="col"
-      className="px-4 py-3 font-semibold whitespace-nowrap"
-      aria-sort={
-        aktif ? (sort.arah === "asc" ? "ascending" : "descending") : "none"
-      }
-    >
-      <button
-        type="button"
-        onClick={() => onSort(kolom)}
-        className={cn(
-          "inline-flex cursor-pointer items-center gap-1 hover:text-fg",
-          aktif && "text-fg",
-        )}
-      >
-        {children}
-        <span
-          aria-hidden="true"
-          className={cn("text-[11px]", aktif ? "text-brand" : "text-fg-muted")}
-        >
-          {aktif ? (sort.arah === "asc" ? "↑" : "↓") : "↕"}
-        </span>
-      </button>
-    </th>
-  );
+  return <KepalaUrut label={children} kolom={kolom} urut={{ kolom: sort.kolom, arah: sort.arah === "asc" ? "naik" : "turun" }} onUrut={onSort} />;
 }
 
 /** Grafik garis SVG sederhana: rata-rata hari respons per bulan per OPD. */

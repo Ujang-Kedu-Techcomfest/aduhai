@@ -3,7 +3,7 @@
 import * as React from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { ArrowDown, ArrowUp, ArrowUpDown, ChevronRight, Download, MapPin, Search, SearchX } from "lucide-react";
+import { ChevronRight, Download, MapPin, Search, SearchX } from "lucide-react";
 import type { AduanAdmin, LaporanAdmin } from "@/server/dal/admin-daftar";
 import type { StatusLaporan } from "@/server/dal/laporan";
 import { STATUS_ADUAN, type StatusAduan } from "@/domain/status";
@@ -14,7 +14,7 @@ import { cn } from "@/lib/cn";
 import { Thumbnail } from "./thumbnail";
 import { PilihPeriode, dalamPeriode, labelPeriode, type Periode } from "./pilih-periode";
 import { WARNA_VARIAN } from "./peta-aduan";
-import { KELAS_HALAMAN_ADMIN } from "./halaman-admin";
+import { KELAS_HALAMAN_ADMIN, KELAS_KEPALA_TABEL, KELAS_TABEL, KepalaKolom, KepalaUrut, useUrutan } from "./halaman-admin";
 
 const PetaAduan = dynamic(() => import("./peta-aduan").then((m) => m.PetaAduan), {
   ssr: false,
@@ -24,7 +24,7 @@ const PetaAduan = dynamic(() => import("./peta-aduan").then((m) => m.PetaAduan),
 type OpdRingkas = { id: string; nama: string; singkatan: string };
 type Tampilan = "aduan" | "laporan";
 type Mode = "tabel" | "peta";
-type KolomAduan = "kode" | "kategori" | "opd" | "status" | "skor" | "umur" | "laporan";
+type KolomAduan = "no" | "kode" | "kategori" | "opd" | "status" | "skor" | "umur" | "laporan";
 
 const FORMAT_TANGGAL = new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Jakarta" });
 const FORMAT_WAKTU = new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "Asia/Jakarta" });
@@ -72,20 +72,7 @@ function PilihanPil<T extends string>({ nilai, opsi, onUbah, label }: { nilai: T
   );
 }
 
-function KepalaUrut({ label, kolom, urut, onUrut }: { label: string; kolom: KolomAduan; urut: { kolom: KolomAduan; arah: "naik" | "turun" }; onUrut: (k: KolomAduan) => void }) {
-  const ini = urut.kolom === kolom;
-  const Ikon = !ini ? ArrowUpDown : urut.arah === "naik" ? ArrowUp : ArrowDown;
-  return (
-    <th scope="col" aria-sort={ini ? (urut.arah === "naik" ? "ascending" : "descending") : "none"} className="px-4 py-3 text-left font-semibold">
-      <button type="button" onClick={() => onUrut(kolom)} className={cn("group inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap transition-colors hover:text-fg", ini ? "text-fg" : "text-fg-muted-strong")}>
-        {label}
-        <Ikon className={cn("h-3.5 w-3.5", ini ? "text-brand" : "text-fg-muted group-hover:text-fg")} strokeWidth={2} aria-hidden="true" />
-      </button>
-    </th>
-  );
-}
-
-const kelasSel = "px-4 py-3";
+const kelasSel = "px-3 py-3 align-middle";
 const kelasBaris =
   "group border-b border-border transition-colors duration-[var(--duration-cepat)] last:border-b-0 hover:bg-selection-bg/60 animate-[aduhai-muncul_320ms_var(--ease-out)_both]";
 
@@ -135,7 +122,9 @@ export function DaftarAduan({
         .filter((a) => !q || a.kode.toLowerCase().includes(q) || a.kategoriNama.toLowerCase().includes(q) || a.alamat?.toLowerCase().includes(q)),
     [aduan, status, opdId, kategori, kecamatan, prioritas, periode, q, sekarang],
   );
+  const nomorAduan = React.useMemo(() => new Map(aduan.map((a, i) => [a.id, i + 1])), [aduan]);
   const kunci: Record<KolomAduan, (a: AduanAdmin) => string | number> = {
+    no: (a) => nomorAduan.get(a.id) ?? 0,
     kode: (a) => a.kode,
     kategori: (a) => a.kategoriNama,
     opd: (a) => (a.opdId ? (namaOpd.get(a.opdId) ?? "") : "~"),
@@ -152,11 +141,26 @@ export function DaftarAduan({
   });
 
   // ─── Per laporan ───
-  const laporanTersaring = laporan
+  const laporanSaring = laporan
     .filter((l) => !status || l.statusLaporan === status)
     .filter((l) => !kategori || l.kategoriNama === kategori)
     .filter((l) => dalamPeriode(l.dibuatPada, periode, sekarang))
     .filter((l) => !q || l.kode.toLowerCase().includes(q) || l.alamat?.toLowerCase().includes(q) || l.aduan?.kode.toLowerCase().includes(q));
+
+  const { urut: urutLaporan, ubah: ubahUrutLaporan, terurut: laporanTersaring, nomor: nomorLaporan } = useUrutan(
+    laporanSaring,
+    { kolom: "masuk", arah: "turun" },
+    {
+      kode: (l) => l.kode,
+      laporan: (l) => l.kategoriNama,
+      pelapor: (l) => l.pelaporSamaran,
+      masuk: (l) => new Date(l.dibuatPada).getTime(),
+      status: (l) => tampilanStatusLaporan(l).label,
+      aduan: (l) => l.aduan?.kode,
+    },
+    ["masuk"],
+    laporan,
+  );
 
   const jumlahBaris = tampilan === "aduan" ? aduanUrut.length : laporanTersaring.length;
   const totalHalaman = Math.max(1, Math.ceil(jumlahBaris / perHalaman));
@@ -422,13 +426,14 @@ export function DaftarAduan({
             />
           ) : (
             <>
-              <div className="overflow-x-auto">
+              <div>
                 {tampilan === "aduan" ? (
-                  <table className="w-full min-w-[980px] border-collapse text-[14px]">
-                    <thead className="border-b border-border bg-page text-[13px]">
+                  <table className={KELAS_TABEL}>
+                    <thead className={KELAS_KEPALA_TABEL}>
                       <tr>
+                        <KepalaUrut label="No." kolom="no" urut={urut} onUrut={(k) => setUrut((u) => ({ kolom: k, arah: u.kolom === k && u.arah === "naik" ? "turun" : "naik" }))} className="w-16" />
                         <KepalaUrut label="No. aduan" kolom="kode" urut={urut} onUrut={(k) => setUrut((u) => ({ kolom: k, arah: u.kolom === k && u.arah === "naik" ? "turun" : "naik" }))} />
-                        <th scope="col" className="px-4 py-3 text-left font-semibold text-fg-muted-strong">Foto</th>
+                        <KepalaKolom>Foto</KepalaKolom>
                         <KepalaUrut label="Aduan & lokasi" kolom="kategori" urut={urut} onUrut={(k) => setUrut((u) => ({ kolom: k, arah: u.kolom === k && u.arah === "naik" ? "turun" : "naik" }))} />
                         <KepalaUrut label="OPD" kolom="opd" urut={urut} onUrut={(k) => setUrut((u) => ({ kolom: k, arah: u.kolom === k && u.arah === "naik" ? "turun" : "naik" }))} />
                         <KepalaUrut label="Status" kolom="status" urut={urut} onUrut={(k) => setUrut((u) => ({ kolom: k, arah: u.kolom === k && u.arah === "naik" ? "turun" : "naik" }))} />
@@ -441,13 +446,14 @@ export function DaftarAduan({
                     <tbody>
                       {aduanUrut.slice(mulai, mulai + perHalaman).map((a, i) => (
                         <tr key={a.id} style={{ animationDelay: `${Math.min(i, 10) * 25}ms` }} className={kelasBaris}>
+                          <td className={cn(kelasSel, "tabular-nums text-fg-muted")}>{nomorAduan.get(a.id)}</td>
                           <td className={cn(kelasSel, "whitespace-nowrap font-medium tabular-nums text-fg")}>{a.kode}</td>
                           <td className={cn(kelasSel, "py-2.5")}>
                             <Thumbnail url={a.fotoUrl} ukuran="kecil" />
                           </td>
                           <td className={kelasSel}>
                             <p className="font-medium text-fg">{a.kategoriNama}</p>
-                            <p className="max-w-[300px] truncate text-[13px] text-fg-muted">
+                            <p className="line-clamp-2 text-[12px] text-fg-muted">
                               {a.alamat ?? "-"}
                               {a.kecamatanNama ? `, Kec. ${a.kecamatanNama}` : ""}
                             </p>
@@ -479,14 +485,17 @@ export function DaftarAduan({
                     </tbody>
                   </table>
                 ) : (
-                  <table className="w-full min-w-[980px] border-collapse text-[14px]">
-                    <thead className="border-b border-border bg-page text-left text-[13px] text-fg-muted-strong">
+                  <table className={KELAS_TABEL}>
+                    <thead className={KELAS_KEPALA_TABEL}>
                       <tr>
-                        {["No. laporan", "Foto", "Laporan & lokasi", "Pelapor", "Masuk", "Status laporan", "Aduan"].map((h) => (
-                          <th key={h} scope="col" className="px-4 py-3 font-semibold">
-                            {h}
-                          </th>
-                        ))}
+                        <KepalaUrut label="No." kolom="no" urut={urutLaporan} onUrut={ubahUrutLaporan} className="w-16" />
+                        <KepalaUrut label="No. laporan" kolom="kode" urut={urutLaporan} onUrut={ubahUrutLaporan} />
+                        <KepalaKolom>Foto</KepalaKolom>
+                        <KepalaUrut label="Laporan & lokasi" kolom="laporan" urut={urutLaporan} onUrut={ubahUrutLaporan} />
+                        <KepalaUrut label="Pelapor" kolom="pelapor" urut={urutLaporan} onUrut={ubahUrutLaporan} />
+                        <KepalaUrut label="Masuk" kolom="masuk" urut={urutLaporan} onUrut={ubahUrutLaporan} />
+                        <KepalaUrut label="Status laporan" kolom="status" urut={urutLaporan} onUrut={ubahUrutLaporan} />
+                        <KepalaUrut label="Aduan" kolom="aduan" urut={urutLaporan} onUrut={ubahUrutLaporan} />
                       </tr>
                     </thead>
                     <tbody>
@@ -494,18 +503,19 @@ export function DaftarAduan({
                         const st = tampilanStatusLaporan(l);
                         return (
                           <tr key={l.id} style={{ animationDelay: `${Math.min(i, 10) * 25}ms` }} className={kelasBaris}>
+                            <td className={cn(kelasSel, "tabular-nums text-fg-muted")}>{nomorLaporan(l)}</td>
                             <td className={cn(kelasSel, "whitespace-nowrap font-medium tabular-nums text-fg")}>{l.kode}</td>
                             <td className={cn(kelasSel, "py-2.5")}>
                               <Thumbnail url={l.fotoUrl} ukuran="kecil" />
                             </td>
                             <td className={kelasSel}>
                               <p className="font-medium text-fg">{l.kategoriNama ?? "Belum dikategorikan"}</p>
-                              <p className="max-w-[280px] truncate text-[13px] text-fg-muted">{l.alamat ?? "-"}</p>
+                              <p className="line-clamp-2 text-[12px] text-fg-muted">{l.alamat ?? "-"}</p>
                             </td>
                             <td className={cn(kelasSel, "whitespace-nowrap text-fg-muted-strong")}>Warga #{l.pelaporSamaran}</td>
-                            <td className={cn(kelasSel, "whitespace-nowrap text-fg-muted-strong")}>{FORMAT_WAKTU.format(new Date(l.dibuatPada))}</td>
+                            <td className={cn(kelasSel, "text-fg-muted-strong")}>{FORMAT_WAKTU.format(new Date(l.dibuatPada))}</td>
                             <td className={kelasSel}>
-                              <Badge tone={st.varian} className="max-w-[260px] truncate">
+                              <Badge tone={st.varian} className="whitespace-normal text-left">
                                 {st.label}
                               </Badge>
                             </td>

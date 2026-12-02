@@ -3,6 +3,7 @@ import { connection } from "next/server";
 import { requireRole } from "@/server/auth";
 import { STATUS_NONAKTIF, listAduan } from "@/server/dal/aduan";
 import { listLaporanMasuk } from "@/server/dal/admin-aduan";
+import { listAduanAdmin } from "@/server/dal/admin-daftar";
 import { listPerpanjangan } from "@/server/dal/perpanjangan";
 import { listVerifikasiBukti } from "@/server/dal/verifikasi-bukti";
 import {
@@ -40,11 +41,12 @@ async function IsiDashboard() {
   const sesi = await requireRole("admin");
   const sekarang = new Date();
 
-  const [semuaAduan, duplikat, verifikasiBukti, perpanjangan] = await Promise.all([
+  const [semuaAduan, duplikat, verifikasiBukti, perpanjangan, petaAduan] = await Promise.all([
     listAduan(sesi, { limit: 200 }).catch(() => []),
     listLaporanMasuk(sesi, { tab: "kemungkinan_duplikat", limit: 100 }).catch(() => []),
     listVerifikasiBukti(sesi, { status: "terbuka" }).catch(() => []),
     listPerpanjangan(sesi, { status: "diajukan" }).catch(() => []),
+    listAduanAdmin(sesi, { limit: 200 }).catch(() => []),
   ]);
 
   const menungguVerifikasi = semuaAduan.filter(
@@ -117,6 +119,7 @@ async function IsiDashboard() {
         namaAdmin={sesi.nama}
         statistik={statistik}
         daftarAduan={semuaAduan}
+        petaAduan={petaAduan}
       />
   );
 }

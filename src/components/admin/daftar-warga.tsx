@@ -9,10 +9,22 @@ import { aturTangguhWargaAksi } from "@/app/admin/actions";
 import { cn } from "@/lib/cn";
 import { AvatarInisial, Badge, EmptyState, ModalKonfirmasi, Pagination, Select, useToast } from "@/components/ui";
 import type { WargaAdmin } from "@/server/dal/admin-kelola";
-import { HalamanAdmin, KELAS_BARIS, KELAS_KARTU, KELAS_TOMBOL_UTAMA, KepalaHalaman, gayaBarisMasuk } from "./halaman-admin";
+import {
+  HalamanAdmin,
+  KELAS_BARIS,
+  KELAS_KARTU,
+  KELAS_KEPALA_TABEL,
+  KELAS_TABEL,
+  KELAS_TD,
+  KELAS_TOMBOL_UTAMA,
+  KepalaHalaman,
+  KepalaKolom,
+  KepalaUrut,
+  gayaBarisMasuk,
+  useUrutan,
+} from "./halaman-admin";
 
 type Status = "semua" | "aktif" | "ditangguhkan";
-type Kolom = "nama" | "kecamatanNama" | "aktif" | "laporan" | "ditolak" | "bergabung";
 
 const TANGGAL = new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Jakarta" });
 
@@ -25,7 +37,6 @@ export function DaftarWarga({ warga }: { warga: WargaAdmin[] }) {
   const [kecamatan, setKecamatan] = React.useState("");
   const [per, setPer] = React.useState(10);
   const [hal, setHal] = React.useState(1);
-  const [urut, setUrut] = React.useState<{ kolom: Kolom; arah: "asc" | "desc" }>({ kolom: "bergabung", arah: "desc" });
   const [tangguh, setTangguh] = React.useState<WargaAdmin | null>(null);
 
   const daftarKecamatan = React.useMemo(
@@ -37,23 +48,29 @@ export function DaftarWarga({ warga }: { warga: WargaAdmin[] }) {
     [warga],
   );
 
-  const tampil = React.useMemo(() => {
+  const tersaring = React.useMemo(() => {
     const q = cari.trim().toLowerCase();
-    const hasil = warga.filter(
+    return warga.filter(
       (w) =>
         (status === "semua" || (status === "aktif") === w.aktif) &&
         (!kecamatan || w.kecamatanNama === kecamatan) &&
         (!q || [w.nama, w.email, w.hp, w.kelurahan].some((x) => x?.toLowerCase().includes(q))),
     );
-    const k = urut.arah === "asc" ? 1 : -1;
-    return hasil.sort((a, b) => {
-      const x = a[urut.kolom];
-      const y = b[urut.kolom];
-      if (typeof x === "number" && typeof y === "number") return k * (x - y);
-      if (typeof x === "boolean" && typeof y === "boolean") return k * (Number(x) - Number(y));
-      return k * String(x ?? "").localeCompare(String(y ?? ""), "id");
-    });
-  }, [warga, cari, status, kecamatan, urut]);
+  }, [warga, cari, status, kecamatan]);
+  const { urut, ubah: ubahUrut, terurut: tampil, nomor } = useUrutan(
+    tersaring,
+    { kolom: "bergabung", arah: "turun" },
+    {
+      nama: (w) => w.nama,
+      kecamatan: (w) => w.kecamatanNama,
+      status: (w) => (w.aktif ? 0 : 1),
+      laporan: (w) => w.laporan,
+      ditolak: (w) => w.ditolak,
+      bergabung: (w) => new Date(w.bergabung).getTime(),
+    },
+    ["laporan", "ditolak", "bergabung"],
+    warga,
+  );
 
   const totalHal = Math.max(1, Math.ceil(tampil.length / per));
   const halAman = Math.min(hal, totalHal);
@@ -62,8 +79,6 @@ export function DaftarWarga({ warga }: { warga: WargaAdmin[] }) {
     set(v);
     setHal(1);
   };
-  const ubahUrut = (kolom: Kolom) =>
-    setUrut((u) => (u.kolom === kolom ? { kolom, arah: u.arah === "asc" ? "desc" : "asc" } : { kolom, arah: kolom === "nama" || kolom === "kecamatanNama" ? "asc" : "desc" }));
 
   return (
     <HalamanAdmin>
@@ -143,52 +158,41 @@ export function DaftarWarga({ warga }: { warga: WargaAdmin[] }) {
           />
         ) : (
           <>
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[960px] text-left text-[14px]">
-                <thead className="border-b border-border bg-subtle/60 text-[12.5px] text-fg-muted-strong">
+            <div>
+              <table className={KELAS_TABEL}>
+                <thead className={KELAS_KEPALA_TABEL}>
                   <tr>
-                    {(
-                      [
-                        ["nama", "Warga"],
-                        ["kecamatanNama", "Kecamatan"],
-                        ["aktif", "Status akun"],
-                        ["laporan", "Laporan"],
-                        ["ditolak", "Ditolak"],
-                        ["bergabung", "Bergabung"],
-                      ] as const
-                    ).map(([k, label]) => (
-                      <th key={k} scope="col" className="px-4 py-3 font-semibold whitespace-nowrap" aria-sort={urut.kolom === k ? (urut.arah === "asc" ? "ascending" : "descending") : "none"}>
-                        <button type="button" onClick={() => ubahUrut(k)} className={cn("inline-flex cursor-pointer items-center gap-1 hover:text-fg", urut.kolom === k && "text-fg")}>
-                          {label}
-                          <span aria-hidden="true" className={cn("text-[11px]", urut.kolom === k ? "text-brand" : "text-fg-muted")}>
-                            {urut.kolom === k ? (urut.arah === "asc" ? "↑" : "↓") : "↕"}
-                          </span>
-                        </button>
-                      </th>
-                    ))}
-                    <th scope="col" className="px-4 py-3 font-semibold">Aksi</th>
+                    <KepalaUrut label="No." kolom="no" urut={urut} onUrut={ubahUrut} className="w-16" />
+                    <KepalaUrut label="Warga" kolom="nama" urut={urut} onUrut={ubahUrut} />
+                    <KepalaUrut label="Kecamatan" kolom="kecamatan" urut={urut} onUrut={ubahUrut} />
+                    <KepalaUrut label="Status akun" kolom="status" urut={urut} onUrut={ubahUrut} />
+                    <KepalaUrut label="Laporan" kolom="laporan" urut={urut} onUrut={ubahUrut} />
+                    <KepalaUrut label="Ditolak" kolom="ditolak" urut={urut} onUrut={ubahUrut} />
+                    <KepalaUrut label="Bergabung" kolom="bergabung" urut={urut} onUrut={ubahUrut} />
+                    <KepalaKolom>Aksi</KepalaKolom>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
                   {tampil.slice(mulaiIdx, mulaiIdx + per).map((w, i) => (
                     <tr key={w.id} className={KELAS_BARIS} style={gayaBarisMasuk(i)}>
-                      <td className="px-4 py-3">
+                      <td className={cn(KELAS_TD, "tabular-nums text-fg-muted")}>{nomor(w)}</td>
+                      <td className={KELAS_TD}>
                         <span className="flex items-center gap-3">
-                          <AvatarInisial nama={w.nama} />
+                          <AvatarInisial nama={w.nama} className="shrink-0" />
                           <span className="min-w-0">
                             <span className="block font-medium text-fg">{w.nama}</span>
-                            <span className="block text-[12.5px] text-fg-muted">{w.email ?? w.hp ?? "–"}</span>
+                            <span className="block break-all text-[12px] text-fg-muted">{w.email ?? w.hp ?? "–"}</span>
                           </span>
                         </span>
                       </td>
-                      <td className="px-4 py-3 text-fg-muted-strong">{w.kecamatanNama ? `Kec. ${w.kecamatanNama}` : "–"}</td>
-                      <td className="px-4 py-3">
+                      <td className={cn(KELAS_TD, "text-fg-muted-strong")}>{w.kecamatanNama ? `Kec. ${w.kecamatanNama}` : "–"}</td>
+                      <td className={KELAS_TD}>
                         <Badge tone={w.aktif ? "sukses" : "bahaya"}>{w.aktif ? "Terverifikasi" : "Ditangguhkan"}</Badge>
                       </td>
-                      <td className="px-4 py-3 tabular-nums">{w.laporan}</td>
-                      <td className={cn("px-4 py-3 tabular-nums", w.ditolak >= 3 && "font-semibold text-status-bahaya-fg")}>{w.ditolak}</td>
-                      <td className="px-4 py-3 tabular-nums text-fg-muted-strong">{TANGGAL.format(new Date(w.bergabung))}</td>
-                      <td className="px-4 py-3 whitespace-nowrap">
+                      <td className={cn(KELAS_TD, "tabular-nums")}>{w.laporan}</td>
+                      <td className={cn(KELAS_TD, "tabular-nums", w.ditolak >= 3 && "font-semibold text-status-bahaya-fg")}>{w.ditolak}</td>
+                      <td className={cn(KELAS_TD, "whitespace-nowrap tabular-nums text-fg-muted-strong")}>{TANGGAL.format(new Date(w.bergabung))}</td>
+                      <td className={cn(KELAS_TD, "whitespace-nowrap")}>
                         <Link href={`/admin/warga/${w.id}`} className="inline-block rounded-control px-2 py-1 font-semibold text-fg transition-[background-color,transform] duration-[var(--duration-cepat)] hover:bg-subtle active:scale-[0.96]">
                           Lihat
                         </Link>

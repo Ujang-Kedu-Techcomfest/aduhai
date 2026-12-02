@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { useReducedMotion } from "motion/react";
 import {
   AlertTriangle,
@@ -25,7 +26,15 @@ import { PilihPeriode, dalamPeriode, labelPeriode, type Periode } from "./pilih-
 import { tingkatPrioritas, type TingkatPrioritas } from "@/domain/prioritas";
 import { cn } from "@/lib/cn";
 import type { AduanRingkas } from "@/server/dal/aduan";
+import type { AduanAdmin } from "@/server/dal/admin-daftar";
 import { KELAS_HALAMAN_ADMIN } from "./halaman-admin";
+
+// MapLibre dimuat dinamis hanya saat dashboard dibuka (docs/performa.md).
+const PetaAduan = dynamic(() => import("./peta-aduan").then((m) => m.PetaAduan), {
+  ssr: false,
+  loading: () => <div className="h-full w-full animate-pulse bg-subtle" />,
+});
+const abaikanArea = () => {};
 
 const LABEL_PRIORITAS: Record<
   TingkatPrioritas,
@@ -199,17 +208,6 @@ function warnaBarKinerja(persen: number): string {
   return "bg-kinerja-rendah-bar";
 }
 
-const LABEL_KECAMATAN_PETA = [
-  { nama: "NGALIYAN", left: 53.6, top: 88 },
-  { nama: "SEMARANG UTARA", left: 268, top: 78 },
-  { nama: "GENUK", left: 522.6, top: 75 },
-  { nama: "SEMARANG TENGAH", left: 288.1, top: 206 },
-  { nama: "GUNUNGPATI", left: 53.6, top: 280 },
-  { nama: "BANYUMANIK", left: 301.5, top: 290 },
-  { nama: "TEMBALANG", left: 522.6, top: 290 },
-  { nama: "PEDURUNGAN", left: 576.2, top: 214 },
-];
-
 const SUMBU_X_TREN = [
   { label: "M1", left: 29 },
   { label: "M2", left: 117.36 },
@@ -233,17 +231,19 @@ export function DashboardAdmin({
   namaAdmin,
   statistik,
   daftarAduan,
+  petaAduan,
 }: {
   namaAdmin: string;
   statistik: StatistikDashboardAdmin;
   daftarAduan: AduanRingkas[];
+  petaAduan: AduanAdmin[];
 }) {
   const { tampilkanToast } = useToast();
   const [periode, setPeriode] = React.useState<Periode>({ jenis: "preset", hari: 7 });
   const [filterStatusPeta, setFilterStatusPeta] = React.useState("semua");
   const [filterOpdPeta, setFilterOpdPeta] = React.useState("semua");
   const [filterKategoriTren, setFilterKategoriTren] = React.useState("semua");
-  const [skalaPeta, setSkalaPeta] = React.useState(1);
+  const [dipilihPeta, setDipilihPeta] = React.useState<string | null>(null);
 
   const namaDepan = namaAdmin.trim().split(/\s+/)[0] || namaAdmin;
 
@@ -320,8 +320,11 @@ export function DashboardAdmin({
     });
   }, [daftarAduan, filterStatusPeta]);
 
-  const sorotanPeta = aduanTersaringPeta[0] ?? daftarAduan[0] ?? null;
-  const infoPrioritasSorotan = infoPrioritas(sorotanPeta?.skorPrioritas ?? 86);
+  const idTersaringPeta = React.useMemo(() => new Set(aduanTersaringPeta.map((a) => a.id)), [aduanTersaringPeta]);
+  const titikPeta = React.useMemo(
+    () => (filterStatusPeta === "semua" ? petaAduan : petaAduan.filter((a) => idTersaringPeta.has(a.id))),
+    [petaAduan, idTersaringPeta, filterStatusPeta],
+  );
 
   const kpi = [
     {
@@ -573,106 +576,9 @@ export function DashboardAdmin({
             </div>
           </div>
 
-          {/* Kanvas Peta Sebaran Semarang */}
-          <div className="relative flex h-[280px] w-full items-center justify-center overflow-hidden rounded-[8px] bg-[#EEF3F8] sm:h-[312px]">
-            <div
-              className="relative h-[360px] w-[670px] shrink-0 origin-center transition-transform duration-200"
-              style={{ transform: `scale(${+(skalaPeta * 1.15).toFixed(3)})` }}
-            >
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src="/assets/admin/peta-ilustrasi.svg"
-                alt="Ilustrasi peta sebaran aduan Kota Semarang"
-                width={670}
-                height={360}
-                className="block max-w-none select-none"
-              />
-
-              {/* Angka klaster */}
-              <span
-                className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 text-[12px] font-bold leading-none text-white tabular-nums"
-                style={{ left: 281.2, top: 179.8 }}
-              >
-                {statistik.menungguVerifikasi > 0 ? statistik.menungguVerifikasi : 12}
-              </span>
-              <span
-                className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 text-[12px] font-bold leading-none text-white tabular-nums"
-                style={{ left: 522.5, top: 151 }}
-              >
-                {statistik.dikerjakanOpd > 0 ? statistik.dikerjakanOpd : 8}
-              </span>
-              <span
-                className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 text-[12px] font-bold leading-none text-white tabular-nums"
-                style={{ left: 167.4, top: 223 }}
-              >
-                {statistik.selesai > 0 ? statistik.selesai : 5}
-              </span>
-
-              {/* Label kecamatan */}
-              {LABEL_KECAMATAN_PETA.map((kec) => (
-                <span
-                  key={kec.nama}
-                  className="pointer-events-none absolute text-[11px] font-semibold tracking-[0.44px] text-[#64748B] select-none"
-                  style={{ left: kec.left, top: kec.top }}
-                >
-                  {kec.nama}
-                </span>
-              ))}
-            </div>
-
-            {/* Popup sorotan aduan */}
-            <div className="absolute left-3 right-12 top-3 flex max-w-[228px] flex-col gap-1 rounded-[9px] bg-white px-2.5 py-2 shadow-[0_6px_16px_rgba(15,23,41,0.16)] sm:left-[50%] sm:right-auto sm:top-[32px] sm:-translate-x-[10%]">
-              <p className="truncate text-[12px] font-semibold leading-[15px] text-fg">
-                {sorotanPeta
-                  ? `${sorotanPeta.kategoriNama}${sorotanPeta.alamat ? ` · ${sorotanPeta.alamat}` : ""}`
-                  : "Jalan berlubang · Jl. Majapahit"}
-              </p>
-              <p className="truncate text-[10.5px] leading-[13px] text-fg-muted">
-                {sorotanPeta
-                  ? `Kode ${sorotanPeta.kode} · Kota Semarang`
-                  : "Kec. Semarang Utara · laporan ulang"}
-              </p>
-              <div className="flex flex-wrap items-center gap-1">
-                <span
-                  className={cn(
-                    "inline-flex h-[15px] items-center rounded-full px-1.5 text-[9.5px] font-semibold leading-none",
-                    infoPrioritasSorotan.kelas,
-                  )}
-                >
-                  Prioritas {infoPrioritasSorotan.label} ·{" "}
-                  {sorotanPeta?.skorPrioritas ?? 86}/100
-                </span>
-                {(!sorotanPeta || sorotanPeta.status === "dibuka_kembali") && (
-                  <span className="inline-flex h-[15px] items-center rounded-full bg-[#FEE2E2] px-1.5 text-[9.5px] font-semibold leading-none text-[#B91C1C]">
-                    Laporan ulang
-                  </span>
-                )}
-              </div>
-            </div>
-
-            {/* Kontrol Zoom + / - */}
-            <div className="absolute right-2.5 top-2.5 flex flex-col overflow-hidden rounded-[7px] border border-border bg-white">
-              <button
-                type="button"
-                aria-label="Perbesar peta"
-                onClick={() => setSkalaPeta((s) => Math.min(1.25, +(s + 0.1).toFixed(2)))}
-                className="flex h-6 w-6 cursor-pointer items-center justify-center border-b border-border text-[14px] font-medium text-fg transition-colors hover:bg-subtle"
-              >
-                +
-              </button>
-              <button
-                type="button"
-                aria-label="Perkecil peta"
-                onClick={() => setSkalaPeta((s) => Math.max(0.9, +(s - 0.1).toFixed(2)))}
-                className="flex h-6 w-6 cursor-pointer items-center justify-center text-[14px] font-medium text-fg transition-colors hover:bg-subtle"
-              >
-                −
-              </button>
-            </div>
-
-            <span className="pointer-events-none absolute bottom-1.5 left-2 text-[9.5px] leading-[12px] text-[#64748B]">
-              Ilustrasi peta · data contoh
-            </span>
+          {/* Peta sebaran Semarang: MapLibre + OpenFreeMap (docs/tech-stack.md), sama dengan Daftar Aduan */}
+          <div className="relative h-[280px] w-full overflow-hidden rounded-[8px] bg-[#EEF3F8] sm:h-[312px]">
+            <PetaAduan aduan={titikPeta} dipilih={dipilihPeta} onPilih={setDipilihPeta} onAreaBerubah={abaikanArea} />
           </div>
 
           {/* Legenda 5 status */}

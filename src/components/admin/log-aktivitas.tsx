@@ -11,7 +11,7 @@ import {
 } from "@/domain/log-aktivitas";
 import type { BarisLog, FilterLog } from "@/server/dal/log-aktivitas";
 import { cn } from "@/lib/cn";
-import { KELAS_BARIS, KELAS_HALAMAN_ADMIN, gayaBarisMasuk } from "./halaman-admin";
+import { KELAS_BARIS, KELAS_HALAMAN_ADMIN, KELAS_KEPALA_TABEL, KELAS_TABEL, KELAS_TD, KepalaUrut, gayaBarisMasuk, useUrutan } from "./halaman-admin";
 import { EmptyState, Pagination, Select } from "@/components/ui";
 
 const WAKTU = new Intl.DateTimeFormat("id-ID", {
@@ -74,6 +74,17 @@ export function LogAktivitas({
     return () => clearTimeout(t);
   }, [cari, filter.cari, ubah]);
 
+  const { urut, ubah: ubahUrut, terurut, nomor } = useUrutan(
+    baris,
+    { kolom: "waktu", arah: "turun" },
+    {
+      waktu: (b) => new Date(b.waktu).getTime(),
+      pengguna: (b) => b.pelaku.nama,
+      tindakan: (b) => b.tindakan,
+      objek: (b) => b.aduan.kode,
+    },
+    ["waktu"],
+  );
   const totalHalaman = Math.max(1, Math.ceil(total / perHalaman));
   const mulai = total === 0 ? 0 : (halaman - 1) * perHalaman + 1;
   const adaFilter = !!(
@@ -229,63 +240,50 @@ export function LogAktivitas({
           />
         ) : (
           <>
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[880px] text-left text-[14px]">
-                <thead className="border-b border-border bg-subtle/60 text-[12.5px] text-fg-muted-strong">
+            <div>
+              <table className={KELAS_TABEL}>
+                <thead className={KELAS_KEPALA_TABEL}>
                   <tr>
-                    <th
-                      scope="col"
-                      className="w-44 px-4 py-3 font-semibold"
-                      aria-sort="descending"
-                    >
-                      Waktu{" "}
-                      <span aria-hidden="true" className="text-brand">
-                        ↓
-                      </span>
-                    </th>
-                    <th scope="col" className="w-60 px-4 py-3 font-semibold">
-                      Pengguna
-                    </th>
-                    <th scope="col" className="px-4 py-3 font-semibold">
-                      Tindakan
-                    </th>
-                    <th scope="col" className="w-40 px-4 py-3 font-semibold">
-                      Objek
-                    </th>
+                    <KepalaUrut label="No." kolom="no" urut={urut} onUrut={ubahUrut} className="w-16" />
+                    <KepalaUrut label="Waktu" kolom="waktu" urut={urut} onUrut={ubahUrut} className="w-40" />
+                    <KepalaUrut label="Pengguna" kolom="pengguna" urut={urut} onUrut={ubahUrut} className="w-52" />
+                    <KepalaUrut label="Tindakan" kolom="tindakan" urut={urut} onUrut={ubahUrut} />
+                    <KepalaUrut label="Objek" kolom="objek" urut={urut} onUrut={ubahUrut} className="w-36" />
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
-                  {baris.map((b, i) => (
+                  {terurut.map((b, i) => (
                     <tr
                       key={b.id}
                       className={cn("align-top", KELAS_BARIS)}
                       style={gayaBarisMasuk(i)}
                     >
-                      <td className="px-4 py-3 whitespace-nowrap tabular-nums text-fg">
+                      <td className={cn(KELAS_TD, "tabular-nums text-fg-muted")}>{mulai - 1 + nomor(b)}</td>
+                      <td className={cn(KELAS_TD, "tabular-nums text-fg")}>
                         <time dateTime={b.waktu}>
                           {WAKTU.format(new Date(b.waktu))}
                         </time>
                       </td>
-                      <td className="px-4 py-3">
-                        <span className="block whitespace-nowrap font-medium text-fg">
+                      <td className={KELAS_TD}>
+                        <span className="block font-medium text-fg">
                           {b.pelaku.nama}
                         </span>
                         {b.pelaku.peran !== "sistem" && (
-                          <span className="block text-[12.5px] text-fg-muted">
+                          <span className="block text-[12px] text-fg-muted">
                             {LABEL_PERAN[b.pelaku.peran]}
                             {b.pelaku.opd ? ` · ${b.pelaku.opd}` : ""}
                           </span>
                         )}
                       </td>
-                      <td className="px-4 py-3">
+                      <td className={KELAS_TD}>
                         <span className="block text-fg">{b.tindakan}</span>
                         {b.catatan && (
-                          <span className="mt-0.5 block text-[12.5px] text-fg-muted">
+                          <span className="mt-0.5 block text-[12px] text-fg-muted">
                             “{b.catatan}”
                           </span>
                         )}
                       </td>
-                      <td className="px-4 py-3">
+                      <td className={KELAS_TD}>
                         <Link
                           href={`/admin/laporan-masuk?id=${b.aduan.id}`}
                           className="font-medium tabular-nums text-brand hover:underline"

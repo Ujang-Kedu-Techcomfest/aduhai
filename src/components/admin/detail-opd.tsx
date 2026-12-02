@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Pencil, UserPlus, Users } from "lucide-react";
+import { Pencil, UserPlus, Users } from "lucide-react";
 import { aturAktifAkunAksi, aturAktifOpdAksi, tambahOperator } from "@/app/admin/actions";
 import { cn } from "@/lib/cn";
 import {
@@ -19,7 +19,20 @@ import {
   useToast,
 } from "@/components/ui";
 import type { AkunDinas, DetailOpd as Detail } from "@/server/dal/admin-kelola";
-import { HalamanAdmin, KELAS_BARIS, KELAS_KARTU, KELAS_TOMBOL_SEKUNDER, gayaBarisMasuk } from "./halaman-admin";
+import {
+  HalamanAdmin,
+  KELAS_BARIS,
+  KELAS_KARTU,
+  KELAS_KEPALA_TABEL,
+  KELAS_TABEL,
+  KELAS_TD,
+  KELAS_TOMBOL_SEKUNDER,
+  KepalaHalaman,
+  KepalaKolom,
+  KepalaUrut,
+  gayaBarisMasuk,
+  useUrutan,
+} from "./halaman-admin";
 
 
 const WAKTU = new Intl.DateTimeFormat("id-ID", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Jakarta" });
@@ -54,27 +67,18 @@ export function DetailOpd({ opd }: { opd: Detail }) {
 
   return (
     <HalamanAdmin>
-      <header className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex min-w-0 items-center gap-4">
-          <LencanaOpd singkatan={opd.singkatan} ukuran="lg" className={cn("h-14 w-14 shrink-0 text-[15px]", !opd.aktif && "grayscale")} />
-          <div className="min-w-0">
-            <Link href="/admin/opd" className="group inline-flex items-center gap-1 text-[12.5px] text-fg-muted transition-colors hover:text-brand">
-              <ArrowLeft className="h-3.5 w-3.5 transition-transform duration-[var(--duration-cepat)] group-hover:-translate-x-0.5" strokeWidth={2} aria-hidden="true" />
-              OPD & Petugas
-            </Link>
-            <h1 className="text-[28px] font-bold leading-9 tracking-tight text-fg">{opd.nama}</h1>
-            <p className="text-[13.5px] text-fg-muted">
-              {`${opd.singkatan} · ${opd.operator.length} akun operator · ${opd.petugas.length} petugas lapangan · ${opd.aduanAktif} aduan aktif`}
-            </p>
-          </div>
-        </div>
-        <div className="flex flex-wrap gap-2">
+      <KepalaHalaman
+        kembali={{ href: "/admin/opd", label: "OPD & Petugas" }}
+        depan={<LencanaOpd singkatan={opd.singkatan} ukuran="lg" className={cn("h-14 w-14 text-[15px]", !opd.aktif && "grayscale")} />}
+        judul={opd.nama}
+        deskripsi={`${opd.singkatan} · ${opd.operator.length} akun operator · ${opd.petugas.length} petugas lapangan · ${opd.aduanAktif} aduan aktif`}
+        aksi={
           <Link href={`/admin/opd/${opd.id}/edit`} className={KELAS_TOMBOL_SEKUNDER}>
             <Pencil className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
             Edit Data OPD
           </Link>
-        </div>
-      </header>
+        }
+      />
 
       <section className={cn(KELAS_KARTU, "p-5")}>
         <h2 className="text-[16px] font-semibold text-fg">Informasi OPD</h2>
@@ -123,7 +127,7 @@ export function DetailOpd({ opd }: { opd: Detail }) {
         ) : (
           <TabelAkun
             akun={opd.operator}
-            kolomTambahan={{ judul: "Terakhir masuk", isi: (a) => (a.terakhirMasuk ? WAKTU.format(new Date(a.terakhirMasuk)) : "Belum pernah") }}
+            kolomTambahan={{ judul: "Terakhir masuk", isi: (a) => (a.terakhirMasuk ? WAKTU.format(new Date(a.terakhirMasuk)) : "Belum pernah"), kunci: (a) => (a.terakhirMasuk ? new Date(a.terakhirMasuk).getTime() : null) }}
             onAtur={(a) => setKonfirmasi({ jenis: "akun", akun: a, peran: "operator", aktif: !a.aktif })}
           />
         )}
@@ -215,44 +219,58 @@ function TabelAkun({
   onAtur,
 }: {
   akun: AkunDinas[];
-  kolomTambahan: { judul: string; isi: (a: AkunDinas) => React.ReactNode };
+  kolomTambahan: { judul: string; isi: (a: AkunDinas) => React.ReactNode; kunci?: (a: AkunDinas) => string | number | null };
   tampilkanTugas?: boolean;
   onAtur: (a: AkunDinas) => void;
 }) {
+  const { urut, ubah, terurut, nomor } = useUrutan(
+    akun,
+    { kolom: "nama", arah: "naik" },
+    {
+      nama: (a) => a.nama,
+      email: (a) => a.email,
+      tambahan: (a) => (kolomTambahan.kunci ? kolomTambahan.kunci(a) : String(kolomTambahan.isi(a) ?? "")),
+      tugas: (a) => a.tugasAktif,
+      status: (a) => (a.aktif ? 0 : 1),
+    },
+    ["tugas"],
+  );
   return (
-    <div className="-mx-5 mt-3 overflow-x-auto">
-      <table className="w-full min-w-[720px] text-left text-[14px]">
-        <thead className="border-y border-border bg-subtle/60 text-[12.5px] text-fg-muted-strong">
+    <div className="-mx-5 mt-3">
+      <table className={KELAS_TABEL}>
+        <thead className={cn(KELAS_KEPALA_TABEL, "border-t")}>
           <tr>
-            <th scope="col" className="px-5 py-2.5 font-semibold">Nama</th>
-            <th scope="col" className="px-4 py-2.5 font-semibold">Email</th>
-            <th scope="col" className="px-4 py-2.5 font-semibold">{kolomTambahan.judul}</th>
-            {tampilkanTugas && <th scope="col" className="px-4 py-2.5 font-semibold">Tugas aktif</th>}
-            <th scope="col" className="px-4 py-2.5 font-semibold">Status</th>
-            <th scope="col" className="px-5 py-2.5 font-semibold"><span className="sr-only">Aksi</span></th>
+            <KepalaUrut label="No." kolom="no" urut={urut} onUrut={ubah} className="w-16 pl-5" />
+            <KepalaUrut label="Nama" kolom="nama" urut={urut} onUrut={ubah} />
+            <KepalaUrut label="Email" kolom="email" urut={urut} onUrut={ubah} />
+            <KepalaUrut label={kolomTambahan.judul} kolom="tambahan" urut={urut} onUrut={ubah} />
+            {tampilkanTugas && <KepalaUrut label="Tugas aktif" kolom="tugas" urut={urut} onUrut={ubah} />}
+            <KepalaUrut label="Status" kolom="status" urut={urut} onUrut={ubah} />
+            <KepalaKolom className="pr-5 text-right">Aksi</KepalaKolom>
           </tr>
         </thead>
         <tbody className="divide-y divide-border">
-          {akun.map((a, i) => (
+          {terurut.map((a, i) => (
             <tr key={a.id} className={KELAS_BARIS} style={gayaBarisMasuk(i)}>
-              <td className="px-5 py-3">
+              <td className={cn(KELAS_TD, "pl-5 tabular-nums text-fg-muted")}>{nomor(a)}</td>
+              <td className={KELAS_TD}>
                 <span className="flex items-center gap-2.5">
-                  <AvatarInisial nama={a.nama} />
+                  <AvatarInisial nama={a.nama} className="shrink-0" />
                   <span className={cn("font-medium", a.aktif ? "text-fg" : "text-fg-muted")}>{a.nama}</span>
                 </span>
               </td>
-              <td className="px-4 py-3 text-fg-muted-strong">{a.email ?? "–"}</td>
-              <td className="px-4 py-3 text-fg-muted-strong">{kolomTambahan.isi(a)}</td>
-              {tampilkanTugas && <td className="px-4 py-3 tabular-nums">{a.tugasAktif}</td>}
-              <td className="px-4 py-3">
+              <td className={cn(KELAS_TD, "break-all text-fg-muted-strong")}>{a.email ?? "–"}</td>
+              <td className={cn(KELAS_TD, "text-fg-muted-strong")}>{kolomTambahan.isi(a)}</td>
+              {tampilkanTugas && <td className={cn(KELAS_TD, "tabular-nums")}>{a.tugasAktif}</td>}
+              <td className={KELAS_TD}>
                 <Badge tone={a.aktif ? "sukses" : "netral"}>{a.aktif ? "Aktif" : "Nonaktif"}</Badge>
               </td>
-              <td className="px-5 py-3 text-right">
+              <td className={cn(KELAS_TD, "pr-5 text-right")}>
                 <button
                   type="button"
                   onClick={() => onAtur(a)}
                   className={cn(
-                    "cursor-pointer rounded-control px-2 py-1 text-[13.5px] font-semibold transition-[background-color,transform] duration-[var(--duration-cepat)] active:scale-[0.96]",
+                    "cursor-pointer rounded-control px-2 py-1 text-[13px] font-semibold transition-[background-color,transform] duration-[var(--duration-cepat)] active:scale-[0.96]",
                     a.aktif ? "text-status-bahaya-fg hover:bg-status-bahaya-bg" : "text-brand hover:bg-brand-soft",
                   )}
                 >

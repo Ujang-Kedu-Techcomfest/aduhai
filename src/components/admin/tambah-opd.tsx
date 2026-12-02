@@ -1,14 +1,13 @@
 "use client";
 
 import * as React from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Info } from "lucide-react";
+import { Info } from "lucide-react";
 import { tambahOpd } from "@/app/admin/actions";
 import { cn } from "@/lib/cn";
 import { Button, FormField, Input, useToast } from "@/components/ui";
 import { PilihKategori } from "./daftar-opd";
-import { HalamanAdmin, KELAS_KARTU } from "./halaman-admin";
+import { HalamanAdmin, KELAS_KARTU, KepalaHalaman } from "./halaman-admin";
 
 type KategoriOpsi = { kode: string; nama: string };
 
@@ -46,14 +45,11 @@ export function TambahOpd({ kategori }: { kategori: KategoriOpsi[] }) {
 
   return (
     <HalamanAdmin>
-      <header>
-        <Link href="/admin/opd" className="group inline-flex items-center gap-1 text-[12.5px] text-fg-muted transition-colors hover:text-brand">
-          <ArrowLeft className="h-3.5 w-3.5 transition-transform duration-[var(--duration-cepat)] group-hover:-translate-x-0.5" strokeWidth={2} aria-hidden="true" />
-          OPD & Petugas
-        </Link>
-        <h1 className="text-[28px] font-bold leading-9 tracking-tight text-fg">Tambah OPD</h1>
-        <p className="text-[14px] text-fg-muted">OPD baru langsung mendapat satu akun dinas.</p>
-      </header>
+      <KepalaHalaman
+        kembali={{ href: "/admin/opd", label: "OPD & Petugas" }}
+        judul="Tambah OPD"
+        deskripsi="OPD baru langsung mendapat satu akun dinas."
+      />
 
       <form id="form-tambah-opd" onSubmit={simpan} className={cn(KELAS_KARTU, "flex flex-col gap-5 px-5 py-5")}>
         <h2 className="text-[14px] font-semibold text-brand">OPD</h2>

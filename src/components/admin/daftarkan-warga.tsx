@@ -1,17 +1,16 @@
 "use client";
 
 import * as React from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowLeft, Check, Info } from "lucide-react";
+import { Check, Info } from "lucide-react";
 import { daftarkanWargaAdminAksi, periksaWargaAdminAksi } from "@/app/admin/actions";
 import { InputOtp, useHitungMundur } from "@/components/auth/input-otp";
 import { cn } from "@/lib/cn";
 import { Button, FormField, Input, Select, useToast } from "@/components/ui";
 import type { FieldDataWarga, InputDataWarga, KecamatanSemarang } from "@/domain/data-warga";
 import { KECAMATAN_SEMARANG, KELURAHAN_SEMARANG } from "@/lib/wilayah-semarang";
-import { HalamanAdmin, KELAS_KARTU } from "./halaman-admin";
+import { HalamanAdmin, KELAS_KARTU, KepalaHalaman } from "./halaman-admin";
 
 const KOSONG: InputDataWarga = {
   nama: "",
@@ -88,16 +87,11 @@ export function DaftarkanWarga({ namaAdmin }: { namaAdmin: string }) {
 
   return (
     <HalamanAdmin>
-      <header>
-        <Link href="/admin/warga" className="group inline-flex items-center gap-1 text-[12.5px] text-fg-muted transition-colors hover:text-brand">
-          <ArrowLeft className="h-3.5 w-3.5 transition-transform duration-[var(--duration-cepat)] group-hover:-translate-x-0.5" strokeWidth={2} aria-hidden="true" />
-          Warga
-        </Link>
-        <h1 className="text-[28px] font-bold leading-9 tracking-tight text-fg">Daftarkan Warga</h1>
-        <p className="text-[14px] text-fg-muted">
-          Bantu warga yang kesulitan mendaftar sendiri. Akunnya akun warga biasa dan wajib diverifikasi dengan kode OTP.
-        </p>
-      </header>
+      <KepalaHalaman
+        kembali={{ href: "/admin/warga", label: "Warga" }}
+        judul="Daftarkan Warga"
+        deskripsi="Bantu warga yang kesulitan mendaftar sendiri. Akunnya akun warga biasa dan wajib diverifikasi dengan kode OTP."
+      />
 
       <Langkah no={1} judul="Data warga" aktif>
         <div className="flex flex-col gap-4">

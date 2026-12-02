@@ -1,14 +1,13 @@
 "use client";
 
 import * as React from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Star } from "lucide-react";
+import { Star } from "lucide-react";
 import { aturTangguhWargaAksi } from "@/app/admin/actions";
 import { cn } from "@/lib/cn";
 import { AvatarInisial, Badge, ModalKonfirmasi, useToast } from "@/components/ui";
 import type { DetailWarga as DataDetailWarga } from "@/server/dal/admin-kelola";
-import { HalamanAdmin, KELAS_KARTU } from "./halaman-admin";
+import { HalamanAdmin, KELAS_KARTU, KepalaHalaman } from "./halaman-admin";
 
 const TANGGAL = new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Jakarta" });
 
@@ -32,33 +31,26 @@ export function DetailWarga({ warga }: { warga: DataDetailWarga }) {
 
   return (
     <HalamanAdmin>
-      <header className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex min-w-0 items-center gap-4">
-          <AvatarInisial nama={warga.nama} ukuran="lg" className={cn("h-14 w-14 shrink-0 text-[17px]", !warga.aktif && "grayscale")} />
-          <div className="min-w-0">
-            <Link href="/admin/warga" className="group inline-flex items-center gap-1 text-[12.5px] text-fg-muted transition-colors hover:text-brand">
-              <ArrowLeft className="h-3.5 w-3.5 transition-transform duration-[var(--duration-cepat)] group-hover:-translate-x-0.5" strokeWidth={2} aria-hidden="true" />
-              Warga
-            </Link>
-            <h1 className="text-[28px] font-bold leading-9 tracking-tight text-fg">{warga.nama}</h1>
-            <p className="text-[13.5px] text-fg-muted">
-              Warga{warga.kecamatanNama ? ` · Kec. ${warga.kecamatanNama}` : ""} · terdaftar {TANGGAL.format(new Date(warga.bergabung))}
-            </p>
-          </div>
-        </div>
-        <button
-          type="button"
-          onClick={() => setKonfirmasi(true)}
-          className={cn(
-            "inline-flex h-10 cursor-pointer items-center rounded-control border bg-card px-4 text-[14px] font-semibold transition-[background-color,transform] duration-[var(--duration-cepat)] active:scale-[0.97]",
-            warga.aktif
-              ? "border-status-bahaya-fg/40 text-status-bahaya-fg hover:bg-status-bahaya-bg"
-              : "border-status-sukses-fg/40 text-status-sukses-fg hover:bg-status-sukses-bg",
-          )}
-        >
-          {warga.aktif ? "Tangguhkan" : "Pulihkan akun"}
-        </button>
-      </header>
+      <KepalaHalaman
+        kembali={{ href: "/admin/warga", label: "Warga" }}
+        depan={<AvatarInisial nama={warga.nama} ukuran="lg" className={cn("h-14 w-14 text-[17px]", !warga.aktif && "grayscale")} />}
+        judul={warga.nama}
+        deskripsi={`Warga${warga.kecamatanNama ? ` · Kec. ${warga.kecamatanNama}` : ""} · terdaftar ${TANGGAL.format(new Date(warga.bergabung))}`}
+        aksi={
+          <button
+            type="button"
+            onClick={() => setKonfirmasi(true)}
+            className={cn(
+              "inline-flex h-10 cursor-pointer items-center rounded-control border bg-card px-4 text-[14px] font-semibold transition-[background-color,transform] duration-[var(--duration-cepat)] active:scale-[0.97]",
+              warga.aktif
+                ? "border-status-bahaya-fg/40 text-status-bahaya-fg hover:bg-status-bahaya-bg"
+                : "border-status-sukses-fg/40 text-status-sukses-fg hover:bg-status-sukses-bg",
+            )}
+          >
+            {warga.aktif ? "Tangguhkan" : "Pulihkan akun"}
+          </button>
+        }
+      />
 
       <section className={cn(KELAS_KARTU, "px-5 py-4")}>
         <h2 className="border-b border-border pb-3 text-[16px] font-semibold text-fg">Profil warga</h2>

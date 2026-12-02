@@ -9,6 +9,12 @@ import type { OpdAdmin } from "@/server/dal/opd";
 import {
   HalamanAdmin,
   KELAS_BARIS,
+  KELAS_KEPALA_TABEL,
+  KELAS_TABEL,
+  KELAS_TD,
+  KepalaKolom,
+  KepalaUrut,
+  useUrutan,
   KELAS_KARTU,
   KELAS_TOMBOL_SEKUNDER,
   KELAS_TOMBOL_UTAMA,
@@ -17,27 +23,28 @@ import {
 } from "./halaman-admin";
 
 type KategoriOpsi = { kode: string; nama: string };
-type Urut = { kolom: "nama" | "aduanAktif"; arah: "asc" | "desc" };
 
 export function DaftarOpd({ opd }: { opd: OpdAdmin[] }) {
   const [cari, setCari] = React.useState("");
   const [status, setStatus] = React.useState("aktif");
   const [per, setPer] = React.useState(10);
   const [hal, setHal] = React.useState(1);
-  const [urut, setUrut] = React.useState<Urut>({ kolom: "nama", arah: "asc" });
 
-  const tampil = React.useMemo(() => {
+  const tersaring = React.useMemo(() => {
     const q = cari.trim().toLowerCase();
-    const hasil = opd.filter(
+    return opd.filter(
       (o) =>
         (status === "semua" || (status === "aktif") === o.aktif) &&
         (!q || o.nama.toLowerCase().includes(q) || o.singkatan.toLowerCase().includes(q)),
     );
-    const k = urut.arah === "asc" ? 1 : -1;
-    return hasil.sort((a, b) =>
-      urut.kolom === "nama" ? k * a.nama.localeCompare(b.nama, "id") : k * (a.aduanAktif - b.aduanAktif) || a.nama.localeCompare(b.nama, "id"),
-    );
-  }, [opd, cari, status, urut]);
+  }, [opd, cari, status]);
+  const { urut, ubah: ubahUrut, terurut: tampil, nomor } = useUrutan(
+    tersaring,
+    { kolom: "nama", arah: "naik" },
+    { nama: (o) => o.nama, kategori: (o) => o.kategori.length, akun: (o) => o.jumlahOperator + o.jumlahPetugas, aduanAktif: (o) => o.aduanAktif },
+    ["kategori", "akun", "aduanAktif"],
+    opd,
+  );
 
   const totalHal = Math.max(1, Math.ceil(tampil.length / per));
   const halAman = Math.min(hal, totalHal);
@@ -46,8 +53,6 @@ export function DaftarOpd({ opd }: { opd: OpdAdmin[] }) {
     set(v);
     setHal(1);
   };
-  const ubahUrut = (kolom: Urut["kolom"]) =>
-    setUrut((u) => (u.kolom === kolom ? { kolom, arah: u.arah === "asc" ? "desc" : "asc" } : { kolom, arah: kolom === "nama" ? "asc" : "desc" }));
 
   return (
     <HalamanAdmin>
@@ -109,71 +114,58 @@ export function DaftarOpd({ opd }: { opd: OpdAdmin[] }) {
           />
         ) : (
           <>
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[880px] text-left text-[14px]">
-                <thead className="border-b border-border bg-subtle/60 text-[12.5px] text-fg-muted-strong">
-                  <tr>
-                    <KepalaUrut aktif={urut.kolom === "nama"} arah={urut.arah} onKlik={() => ubahUrut("nama")}>OPD</KepalaUrut>
-                    <th scope="col" className="px-4 py-3 font-semibold">Kategori ditangani</th>
-                    <th scope="col" className="px-4 py-3 font-semibold whitespace-nowrap">Operator / Petugas</th>
-                    <KepalaUrut aktif={urut.kolom === "aduanAktif"} arah={urut.arah} onKlik={() => ubahUrut("aduanAktif")}>Aduan aktif</KepalaUrut>
-                    <th scope="col" className="px-4 py-3 font-semibold">Aksi</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border">
-                  {tampil.slice(mulai, mulai + per).map((o, i) => (
-                    <tr key={o.id} className={cn("group", KELAS_BARIS, !o.aktif && "text-fg-muted")} style={gayaBarisMasuk(i)}>
-                      <td className="px-4 py-3">
-                        <Link href={`/admin/opd/${o.id}`} className="flex items-center gap-3">
-                          <LencanaOpd singkatan={o.singkatan} className={cn("transition-transform duration-[var(--duration-cepat)] group-hover:scale-105", !o.aktif && "grayscale")} />
-                          <span className="min-w-0">
-                            <span className="block font-medium text-fg">{o.nama}</span>
-                            <span className="block text-[12.5px] text-fg-muted">
-                              {o.singkatan}
-                              {!o.aktif && " · Nonaktif"}
-                            </span>
+            <table className={KELAS_TABEL}>
+              <thead className={KELAS_KEPALA_TABEL}>
+                <tr>
+                  <KepalaUrut label="No." kolom="no" urut={urut} onUrut={ubahUrut} className="w-16" />
+                  <KepalaUrut label="OPD" kolom="nama" urut={urut} onUrut={ubahUrut} />
+                  <KepalaUrut label="Kategori ditangani" kolom="kategori" urut={urut} onUrut={ubahUrut} />
+                  <KepalaUrut label="Operator / Petugas" kolom="akun" urut={urut} onUrut={ubahUrut} />
+                  <KepalaUrut label="Aduan aktif" kolom="aduanAktif" urut={urut} onUrut={ubahUrut} />
+                  <KepalaKolom className="w-24">Aksi</KepalaKolom>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {tampil.slice(mulai, mulai + per).map((o, i) => (
+                  <tr key={o.id} className={cn("group", KELAS_BARIS, !o.aktif && "text-fg-muted")} style={gayaBarisMasuk(i)}>
+                    <td className={cn(KELAS_TD, "tabular-nums text-fg-muted")}>{nomor(o)}</td>
+                    <td className={KELAS_TD}>
+                      <Link href={`/admin/opd/${o.id}`} className="flex items-center gap-3">
+                        <LencanaOpd singkatan={o.singkatan} className={cn("shrink-0 transition-transform duration-[var(--duration-cepat)] group-hover:scale-105", !o.aktif && "grayscale")} />
+                        <span className="min-w-0">
+                          <span className="block font-medium text-fg">{o.nama}</span>
+                          <span className="block text-[12px] text-fg-muted">
+                            {o.singkatan}
+                            {!o.aktif && " · Nonaktif"}
                           </span>
-                        </Link>
-                      </td>
-                      <td className="max-w-[320px] px-4 py-3 text-fg-muted-strong">
-                        <span className="line-clamp-2">{o.kategori.map((k) => k.nama).join(", ") || "–"}</span>
-                      </td>
-                      <td className="px-4 py-3 tabular-nums">
-                        {o.jumlahOperator} / {o.jumlahPetugas}
-                      </td>
-                      <td className="px-4 py-3 tabular-nums">{o.aduanAktif}</td>
-                      <td className="px-4 py-3">
-                        <Link
-                          href={`/admin/opd/${o.id}`}
-                          className="inline-flex h-9 items-center gap-1 rounded-control border border-border-control bg-card px-3.5 text-[13.5px] font-medium text-fg transition-[background-color,transform] duration-[var(--duration-cepat)] hover:bg-subtle active:scale-[0.97]"
-                        >
-                          Kelola
-                        </Link>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                        </span>
+                      </Link>
+                    </td>
+                    <td className={cn(KELAS_TD, "text-fg-muted-strong")}>
+                      <span className="line-clamp-2">{o.kategori.map((k) => k.nama).join(", ") || "–"}</span>
+                    </td>
+                    <td className={cn(KELAS_TD, "tabular-nums")}>
+                      {o.jumlahOperator} / {o.jumlahPetugas}
+                    </td>
+                    <td className={cn(KELAS_TD, "tabular-nums")}>{o.aduanAktif}</td>
+                    <td className={KELAS_TD}>
+                      <Link
+                        href={`/admin/opd/${o.id}`}
+                        className="inline-flex h-8 items-center rounded-control border border-border-control bg-card px-3 text-[13px] font-medium text-fg transition-[background-color,transform] duration-[var(--duration-cepat)] hover:bg-subtle active:scale-[0.97]"
+                      >
+                        Kelola
+                      </Link>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
             <Pagination halaman={halAman} totalHalaman={totalHal} mulai={mulai + 1} selesai={Math.min(mulai + per, tampil.length)} totalItem={tampil.length} onPindah={setHal} />
           </>
         )}
       </section>
 
     </HalamanAdmin>
-  );
-}
-
-function KepalaUrut({ aktif, arah, onKlik, children }: { aktif: boolean; arah: "asc" | "desc"; onKlik: () => void; children: React.ReactNode }) {
-  return (
-    <th scope="col" className="px-4 py-3 font-semibold whitespace-nowrap" aria-sort={aktif ? (arah === "asc" ? "ascending" : "descending") : "none"}>
-      <button type="button" onClick={onKlik} className={cn("inline-flex cursor-pointer items-center gap-1 hover:text-fg", aktif && "text-fg")}>
-        {children}
-        <span aria-hidden="true" className={cn("text-[11px]", aktif ? "text-brand" : "text-fg-muted")}>
-          {aktif ? (arah === "asc" ? "↑" : "↓") : "↕"}
-        </span>
-      </button>
-    </th>
   );
 }
 

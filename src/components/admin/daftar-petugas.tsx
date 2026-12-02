@@ -1,14 +1,25 @@
 "use client";
 
 import * as React from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Search, SearchX, Users } from "lucide-react";
+import { Search, SearchX, Users } from "lucide-react";
 import { aturAktifAkunAksi } from "@/app/admin/actions";
 import { cn } from "@/lib/cn";
 import { AvatarInisial, EmptyState, LencanaOpd, ModalKonfirmasi, Pagination, Select, useToast } from "@/components/ui";
 import type { PetugasOpd } from "@/server/dal/akun-dinas";
-import { HalamanAdmin, KELAS_BARIS, KELAS_KARTU, KepalaHalaman, gayaBarisMasuk } from "./halaman-admin";
+import {
+  HalamanAdmin,
+  KELAS_BARIS,
+  KELAS_KARTU,
+  KELAS_KEPALA_TABEL,
+  KELAS_TABEL,
+  KELAS_TD,
+  KepalaHalaman,
+  KepalaKolom,
+  KepalaUrut,
+  gayaBarisMasuk,
+  useUrutan,
+} from "./halaman-admin";
 
 /** 08b Petugas Lapangan: semua petugas lintas OPD. Admin hanya bisa (non)aktifkan. */
 export function DaftarPetugas({ petugas }: { petugas: PetugasOpd[] }) {
@@ -26,13 +37,27 @@ export function DaftarPetugas({ petugas }: { petugas: PetugasOpd[] }) {
     [petugas],
   );
   const q = cari.trim().toLowerCase();
-  const tampil = petugas.filter(
+  const tersaring = petugas.filter(
     (p) =>
       (!opd || p.opdSingkatan === opd) &&
       (!q ||
         p.nama.toLowerCase().includes(q) ||
         (p.opdSingkatan ?? "").toLowerCase().includes(q) ||
         (p.kecamatanNama ?? "").toLowerCase().includes(q)),
+  );
+  const { urut, ubah: ubahUrut, terurut: tampil, nomor } = useUrutan(
+    tersaring,
+    { kolom: "nama", arah: "naik" },
+    {
+      nama: (p) => p.nama,
+      opd: (p) => p.opdSingkatan,
+      wilayah: (p) => p.kecamatanNama,
+      tugas: (p) => p.tugasAktif,
+      lewat: (p) => p.lewatBatas,
+      status: (p) => (p.aktif ? 0 : 1),
+    },
+    ["tugas", "lewat"],
+    petugas,
   );
   const totalHal = Math.max(1, Math.ceil(tampil.length / per));
   const halAman = Math.min(hal, totalHal);
@@ -57,12 +82,7 @@ export function DaftarPetugas({ petugas }: { petugas: PetugasOpd[] }) {
   return (
     <HalamanAdmin>
       <KepalaHalaman
-        sebelumJudul={
-          <Link href="/admin/opd" className="group inline-flex items-center gap-1.5 text-[13px] font-medium text-fg-muted transition-colors hover:text-brand">
-            <ArrowLeft className="h-4 w-4 transition-transform duration-[var(--duration-cepat)] group-hover:-translate-x-0.5" aria-hidden="true" />
-            OPD & Petugas
-          </Link>
-        }
+        kembali={{ href: "/admin/opd", label: "OPD & Petugas" }}
         judul="Petugas Lapangan"
         deskripsi="Semua petugas lapangan dari setiap dinas. Petugas ditambah oleh Operator OPD; admin dapat menonaktifkan bila diperlukan."
       />
@@ -110,30 +130,34 @@ export function DaftarPetugas({ petugas }: { petugas: PetugasOpd[] }) {
           />
         ) : (
           <>
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[880px] text-left text-[14px]">
-                <thead className="border-b border-border bg-subtle/60 text-[12.5px] text-fg-muted-strong">
+            <div>
+              <table className={KELAS_TABEL}>
+                <thead className={KELAS_KEPALA_TABEL}>
                   <tr>
-                    {["Petugas", "OPD", "Wilayah", "Tugas aktif", "Lewat batas", "Status", "Aksi"].map((h) => (
-                      <th key={h} scope="col" className="px-4 py-3 font-semibold whitespace-nowrap">
-                        {h}
-                      </th>
-                    ))}
+                    <KepalaUrut label="No." kolom="no" urut={urut} onUrut={ubahUrut} className="w-16" />
+                    <KepalaUrut label="Petugas" kolom="nama" urut={urut} onUrut={ubahUrut} />
+                    <KepalaUrut label="OPD" kolom="opd" urut={urut} onUrut={ubahUrut} />
+                    <KepalaUrut label="Wilayah" kolom="wilayah" urut={urut} onUrut={ubahUrut} />
+                    <KepalaUrut label="Tugas aktif" kolom="tugas" urut={urut} onUrut={ubahUrut} />
+                    <KepalaUrut label="Lewat batas" kolom="lewat" urut={urut} onUrut={ubahUrut} />
+                    <KepalaUrut label="Status" kolom="status" urut={urut} onUrut={ubahUrut} />
+                    <KepalaKolom>Aksi</KepalaKolom>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
                   {tampil.slice(mulaiIdx, mulaiIdx + per).map((p, i) => (
                     <tr key={p.id} className={cn(KELAS_BARIS, !p.aktif && "text-fg-muted")} style={gayaBarisMasuk(i)}>
-                      <td className="px-4 py-3">
+                      <td className={cn(KELAS_TD, "tabular-nums text-fg-muted")}>{nomor(p)}</td>
+                      <td className={KELAS_TD}>
                         <span className="flex items-center gap-3">
                           <AvatarInisial nama={p.nama} ukuran="sm" className={cn(!p.aktif && "grayscale")} />
                           <span className="min-w-0">
                             <span className="block font-semibold text-fg">{p.nama}</span>
-                            <span className="block text-[12px] text-fg-muted">{p.email ?? "—"}</span>
+                            <span className="block break-all text-[12px] text-fg-muted">{p.email ?? "—"}</span>
                           </span>
                         </span>
                       </td>
-                      <td className="px-4 py-3">
+                      <td className={KELAS_TD}>
                         {p.opdSingkatan ? (
                           <span className="inline-flex items-center gap-2">
                             <LencanaOpd singkatan={p.opdSingkatan} ukuran="sm" />
@@ -143,10 +167,10 @@ export function DaftarPetugas({ petugas }: { petugas: PetugasOpd[] }) {
                           "—"
                         )}
                       </td>
-                      <td className="px-4 py-3 font-medium text-fg">{p.kecamatanNama ?? "—"}</td>
-                      <td className="px-4 py-3 tabular-nums">{p.tugasAktif}</td>
-                      <td className={cn("px-4 py-3 tabular-nums", p.lewatBatas > 0 && "font-semibold text-status-bahaya-fg")}>{p.lewatBatas}</td>
-                      <td className="px-4 py-3">
+                      <td className={cn(KELAS_TD, "font-medium text-fg")}>{p.kecamatanNama ?? "—"}</td>
+                      <td className={cn(KELAS_TD, "tabular-nums")}>{p.tugasAktif}</td>
+                      <td className={cn(KELAS_TD, "tabular-nums", p.lewatBatas > 0 && "font-semibold text-status-bahaya-fg")}>{p.lewatBatas}</td>
+                      <td className={KELAS_TD}>
                         <span
                           className={cn(
                             "inline-flex h-6 items-center rounded-full px-2.5 text-[12px] font-semibold",
@@ -156,7 +180,7 @@ export function DaftarPetugas({ petugas }: { petugas: PetugasOpd[] }) {
                           {p.aktif ? "Aktif" : "Nonaktif"}
                         </span>
                       </td>
-                      <td className="px-4 py-3">
+                      <td className={KELAS_TD}>
                         <button
                           type="button"
                           onClick={() => (p.aktif ? setTarget(p) : ubahAktif(p))}
