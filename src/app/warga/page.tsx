@@ -19,7 +19,13 @@ async function IsiBerandaWarga() {
   const sesi = await requireRole("warga");
 
   // 2. Ambil data aduan publik terbaru
-  const aduanTerbaru = await listAduanPublikTanpaCache(6);
+  let aduanTerbaru: Awaited<ReturnType<typeof listAduanPublikTanpaCache>> | null;
+  try {
+    aduanTerbaru = await listAduanPublikTanpaCache(6);
+  } catch (e) {
+    console.error("Gagal memuat aduan publik beranda warga", e);
+    aduanTerbaru = null;
+  }
 
   return (
     <div className="min-h-screen flex flex-col bg-[#F8FAFC]">
@@ -31,8 +37,12 @@ async function IsiBerandaWarga() {
         {/* Hero: Navy #0F2C59 + ombak lengkung */}
         <HeroBeranda />
 
-        {/* Pengaduan Terbaru: Warm cream #F0E4D7 */}
-        <DaftarAduanTerbaru aduan={aduanTerbaru} />
+        {/* Pengaduan Terbaru */}
+        <DaftarAduanTerbaru
+          aduan={aduanTerbaru}
+          tautanSemua="/warga/semua-laporan"
+          denganTautanDetail
+        />
 
         <PemeriksaanBukti />
 
