@@ -59,7 +59,8 @@ async function cariPath(kode: string, jenis: JenisFotoPublik): Promise<{ bucket:
  * Periksa URL MENTAH (tanpa decode) supaya satu foto hanya punya satu URL kanonis (anti cache busting lewat
  * penulisan ulang yang setara, mis. `%48` untuk `H`). Path harus byte-exact `urlFotoPublik(kode, jenis)`. Query harus
  * kosong atau hanya `nxtPkode=<kode>` / `nxtPjenis=<jenis>` (disisipkan Vercel; byte-exact, tiap kunci paling banyak
- * sekali, urutan bebas). Selain itu, termasuk `?` kosong, `&` kosong, dan fragmen, terlarang.
+ * sekali, urutan bebas). Selain itu, termasuk `&` kosong, terlarang. `?` kosong sudah dibuang Next sebelum sampai sini (`NextURL`), jadi
+ * tidak bisa dibedakan; dampaknya paling banyak satu varian tambahan di cache CDN (diterima).
  */
 export function urlMentahFotoTerlarang(urlMentah: string, kode: string, jenis: string): boolean {
   const mulaiHost = urlMentah.indexOf("//");
