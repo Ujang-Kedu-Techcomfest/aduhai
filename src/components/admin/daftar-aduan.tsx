@@ -14,7 +14,7 @@ import { cn } from "@/lib/cn";
 import { Thumbnail } from "./thumbnail";
 import { PilihPeriode, dalamPeriode, labelPeriode, type Periode } from "./pilih-periode";
 import { WARNA_VARIAN } from "./peta-aduan";
-import { KELAS_HALAMAN_ADMIN, KELAS_KEPALA_TABEL, KELAS_TABEL, KepalaKolom, KepalaUrut, useUrutan } from "./halaman-admin";
+import { KELAS_HALAMAN_ADMIN, KELAS_KEPALA_TABEL, KELAS_TABEL, KepalaKolom, KepalaUrut, useUrutan, KELAS_WADAH_TABEL } from "./halaman-admin";
 
 const PetaAduan = dynamic(() => import("./peta-aduan").then((m) => m.PetaAduan), {
   ssr: false,
@@ -431,7 +431,7 @@ export function DaftarAduan({
             <>
               <div>
                 {tampilan === "aduan" ? (
-                  <table className={KELAS_TABEL}>
+                  <div className={KELAS_WADAH_TABEL}><table className={KELAS_TABEL}>
                     <thead className={KELAS_KEPALA_TABEL}>
                       <tr>
                         <KepalaUrut label="No." kolom="no" urut={urut} onUrut={(k) => setUrut((u) => ({ kolom: k, arah: u.kolom === k && u.arah === "naik" ? "turun" : "naik" }))} className="w-16" />
@@ -484,9 +484,9 @@ export function DaftarAduan({
                         </tr>
                       ))}
                     </tbody>
-                  </table>
+                  </table></div>
                 ) : (
-                  <table className={KELAS_TABEL}>
+                  <div className={KELAS_WADAH_TABEL}><table className={KELAS_TABEL}>
                     <thead className={KELAS_KEPALA_TABEL}>
                       <tr>
                         <KepalaUrut label="No." kolom="no" urut={urutLaporan} onUrut={ubahUrutLaporan} className="w-16" />
@@ -533,7 +533,7 @@ export function DaftarAduan({
                         );
                       })}
                     </tbody>
-                  </table>
+                  </table></div>
                 )}
               </div>
               <Pagination halaman={hal} totalHalaman={totalHalaman} mulai={mulai + 1} selesai={Math.min(mulai + perHalaman, jumlahBaris)} totalItem={jumlahBaris} onPindah={setHalaman} />

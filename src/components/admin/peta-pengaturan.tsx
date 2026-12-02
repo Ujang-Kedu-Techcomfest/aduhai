@@ -171,7 +171,7 @@ export function PetaPengaturan({
 
   return (
     <div className={className} style={{ position: "relative" }}>
-      <div ref={wadah} className="absolute inset-0 overflow-hidden rounded-control" aria-label="Peta" role="region" />
+      <div ref={wadah} className="absolute inset-0 h-full w-full overflow-hidden rounded-control" aria-label="Peta" role="region" />
       {!siap && !galat && <div className="absolute inset-0 animate-pulse rounded-control bg-subtle" aria-hidden="true" />}
       {galat && (
         <div className="absolute inset-0 grid place-items-center rounded-control bg-subtle text-[13px] text-fg-muted">

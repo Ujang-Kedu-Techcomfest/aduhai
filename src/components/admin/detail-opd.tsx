@@ -31,8 +31,7 @@ import {
   KepalaKolom,
   KepalaUrut,
   gayaBarisMasuk,
-  useUrutan,
-} from "./halaman-admin";
+  useUrutan, KELAS_WADAH_TABEL } from "./halaman-admin";
 
 
 const WAKTU = new Intl.DateTimeFormat("id-ID", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Jakarta" });
@@ -237,7 +236,7 @@ function TabelAkun({
   );
   return (
     <div className="-mx-5 mt-3">
-      <table className={KELAS_TABEL}>
+      <div className={KELAS_WADAH_TABEL}><table className={KELAS_TABEL}>
         <thead className={cn(KELAS_KEPALA_TABEL, "border-t")}>
           <tr>
             <KepalaUrut label="No." kolom="no" urut={urut} onUrut={ubah} className="w-16 pl-5" />
@@ -280,7 +279,7 @@ function TabelAkun({
             </tr>
           ))}
         </tbody>
-      </table>
+      </table></div>
     </div>
   );
 }

@@ -19,8 +19,7 @@ import {
   KELAS_TOMBOL_SEKUNDER,
   KELAS_TOMBOL_UTAMA,
   KepalaHalaman,
-  gayaBarisMasuk,
-} from "./halaman-admin";
+  gayaBarisMasuk, KELAS_WADAH_TABEL } from "./halaman-admin";
 
 type KategoriOpsi = { kode: string; nama: string };
 
@@ -114,7 +113,7 @@ export function DaftarOpd({ opd }: { opd: OpdAdmin[] }) {
           />
         ) : (
           <>
-            <table className={KELAS_TABEL}>
+            <div className={KELAS_WADAH_TABEL}><table className={KELAS_TABEL}>
               <thead className={KELAS_KEPALA_TABEL}>
                 <tr>
                   <KepalaUrut label="No." kolom="no" urut={urut} onUrut={ubahUrut} className="w-16" />
@@ -159,7 +158,7 @@ export function DaftarOpd({ opd }: { opd: OpdAdmin[] }) {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </table></div>
             <Pagination halaman={halAman} totalHalaman={totalHal} mulai={mulai + 1} selesai={Math.min(mulai + per, tampil.length)} totalItem={tampil.length} onPindah={setHal} />
           </>
         )}

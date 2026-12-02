@@ -49,7 +49,7 @@ import type {
   PrefNotifikasi,
   TerakhirDiubah,
 } from "@/server/dal/admin-kelola";
-import { HalamanAdmin, KELAS_BARIS, KELAS_KARTU, KELAS_KEPALA_TABEL, KELAS_TABEL, KepalaHalaman, KepalaUrut, gayaBarisMasuk, useUrutan } from "./halaman-admin";
+import { HalamanAdmin, KELAS_BARIS, KELAS_KARTU, KELAS_KEPALA_TABEL, KELAS_TABEL, KepalaHalaman, KepalaUrut, gayaBarisMasuk, useUrutan, KELAS_WADAH_TABEL } from "./halaman-admin";
 import { PetaPengaturan, type TitikPeta, type WilayahPeta } from "./peta-pengaturan";
 
 export type TabPengaturan = BagianPengaturan;
@@ -628,7 +628,7 @@ function PanelPrioritas({ pengaturan, kategori, terakhir }: { pengaturan: Pengat
 
       <Kartu judul="Batas waktu penanganan" ket="Dihitung sejak aduan didisposisikan ke OPD.">
         <div className="-mx-6 mt-1">
-          <table className={KELAS_TABEL}>
+          <div className={KELAS_WADAH_TABEL}><table className={KELAS_TABEL}>
             <thead className={KELAS_KEPALA_TABEL}>
               <tr>
                 <KepalaUrut label="No." kolom="no" urut={urutBatas.urut} onUrut={urutBatas.ubah} className="w-16 pl-6" />
@@ -667,7 +667,7 @@ function PanelPrioritas({ pengaturan, kategori, terakhir }: { pengaturan: Pengat
                 );
               })}
             </tbody>
-          </table>
+          </table></div>
         </div>
       </Kartu>
 
@@ -785,7 +785,7 @@ function PanelKategori({ kategori, opd, terakhir }: { kategori: KategoriAdmin[];
           <EmptyState ikon={<Tag className="h-6 w-6" aria-hidden="true" />} judul="Kategori tidak ditemukan" deskripsi="Ubah kata kunci atau filter status." />
         ) : (
           <div>
-            <table className={KELAS_TABEL}>
+            <div className={KELAS_WADAH_TABEL}><table className={KELAS_TABEL}>
               <thead className={KELAS_KEPALA_TABEL}>
                 <tr>
                   <KepalaUrut label="No." kolom="no" urut={urut} onUrut={ubahUrut} className="w-16 pl-5" />
@@ -833,7 +833,7 @@ function PanelKategori({ kategori, opd, terakhir }: { kategori: KategoriAdmin[];
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </table></div>
           </div>
         )}
       </section>
@@ -944,7 +944,7 @@ function PanelWilayah({ kecamatan, terakhir }: { kecamatan: KecamatanAdmin[]; te
       <KepalaBagian judul="Wilayah" terakhir={terakhir} />
 
       <div className="grid gap-4 xl:grid-cols-[1fr_260px]">
-        <Kartu judul="Peta kecamatan" ket="Hijau: tercakup petugas OPD · Merah: belum ada OPD">
+        <Kartu judul="Peta kecamatan" ket="Hijau: ada petugas OPD yang bertugas · Merah: belum ada petugas">
           <PetaPengaturan
             wilayah={wilayahPeta}
             dipilih={dipilih}
@@ -964,8 +964,8 @@ function PanelWilayah({ kecamatan, terakhir }: { kecamatan: KecamatanAdmin[]; te
             {[
               { l: "Kecamatan", v: kecamatan.length },
               { l: "Kelurahan", v: totalKelurahan },
-              { l: "OPD aktif", v: opdAktif },
-              { l: "Kecamatan tanpa OPD", v: tanpaOpd, bahaya: tanpaOpd > 0 },
+              { l: "OPD dengan petugas", v: opdAktif },
+              { l: "Kecamatan tanpa petugas", v: tanpaOpd, bahaya: tanpaOpd > 0 },
             ].map((r) => (
               <div key={r.l} className="flex items-center justify-between border-b border-border py-3 last:border-b-0 last:pb-0">
                 <dt className="text-[13.5px] text-fg-muted-strong">{r.l}</dt>
@@ -993,7 +993,7 @@ function PanelWilayah({ kecamatan, terakhir }: { kecamatan: KecamatanAdmin[]; te
         ) : (
           <>
             <div>
-              <table className={KELAS_TABEL}>
+              <div className={KELAS_WADAH_TABEL}><table className={KELAS_TABEL}>
                 <thead className={KELAS_KEPALA_TABEL}>
                   <tr>
                     <KepalaUrut label="No." kolom="no" urut={urut} onUrut={ubahUrut} className="w-16 pl-5" />
@@ -1025,18 +1025,18 @@ function PanelWilayah({ kecamatan, terakhir }: { kecamatan: KecamatanAdmin[]; te
                             k.opd.length ? "bg-status-sukses-bg text-status-sukses-fg" : "bg-status-bahaya-bg text-status-bahaya-fg",
                           )}
                         >
-                          {k.opd.length ? "Tercakup" : "Belum ada OPD"}
+                          {k.opd.length ? "Tercakup" : "Belum ada petugas"}
                         </span>
                       </td>
                       <td className={cn(KELAS_TD, "pr-5 text-right")}>
                         <Button variant="sekunder" size="sm" onClick={() => setDetail(k)}>
-                          Atur
+                          Lihat
                         </Button>
                       </td>
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </table></div>
             </div>
             <div className="border-t border-border px-5 py-3">
               <Pagination {...paging.props} />
@@ -1049,13 +1049,13 @@ function PanelWilayah({ kecamatan, terakhir }: { kecamatan: KecamatanAdmin[]; te
         terbuka={!!detail}
         onTutup={() => setDetail(null)}
         judul={detail ? `Kecamatan ${detail.nama}` : ""}
-        deskripsi="Cakupan wilayah mengikuti kecamatan tugas petugas lapangan tiap OPD."
+        deskripsi="Cakupan wilayah mengikuti kecamatan tugas petugas lapangan, yang diatur oleh operator masing-masing OPD."
         footer={
           <>
             <Button variant="sekunder" onClick={() => setDetail(null)}>
               Tutup
             </Button>
-            <Button onClick={() => router.push("/admin/opd")}>Kelola Petugas OPD</Button>
+            <Button onClick={() => router.push("/admin/opd/petugas")}>Lihat Petugas Lapangan</Button>
           </>
         }
       >
@@ -1286,7 +1286,7 @@ function PanelLokasi({ lokasi, terakhir }: { lokasi: LokasiPentingAdmin[]; terak
         ) : (
           <>
             <div>
-              <table className={KELAS_TABEL}>
+              <div className={KELAS_WADAH_TABEL}><table className={KELAS_TABEL}>
                 <thead className={KELAS_KEPALA_TABEL}>
                   <tr>
                     <KepalaUrut label="No." kolom="no" urut={urut} onUrut={ubahUrut} className="w-16 pl-5" />
@@ -1336,7 +1336,7 @@ function PanelLokasi({ lokasi, terakhir }: { lokasi: LokasiPentingAdmin[]; terak
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </table></div>
             </div>
             <div className="border-t border-border px-5 py-3">
               <Pagination {...paging.props} />

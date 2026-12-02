@@ -18,8 +18,7 @@ import {
   KepalaKolom,
   KepalaUrut,
   gayaBarisMasuk,
-  useUrutan,
-} from "./halaman-admin";
+  useUrutan, KELAS_WADAH_TABEL } from "./halaman-admin";
 
 /** 08b Petugas Lapangan: semua petugas lintas OPD. Admin hanya bisa (non)aktifkan. */
 export function DaftarPetugas({ petugas }: { petugas: PetugasOpd[] }) {
@@ -102,6 +101,7 @@ export function DaftarPetugas({ petugas }: { petugas: PetugasOpd[] }) {
         <div className="w-40">
           <Select
             value={opd}
+            placeholder="OPD: Semua"
             onValueChange={ubah(setOpd)}
             options={[{ value: "", label: "OPD: Semua" }, ...daftarOpd.map((s) => ({ value: s, label: `OPD: ${s}` }))]}
           />
@@ -131,7 +131,7 @@ export function DaftarPetugas({ petugas }: { petugas: PetugasOpd[] }) {
         ) : (
           <>
             <div>
-              <table className={KELAS_TABEL}>
+              <div className={KELAS_WADAH_TABEL}><table className={KELAS_TABEL}>
                 <thead className={KELAS_KEPALA_TABEL}>
                   <tr>
                     <KepalaUrut label="No." kolom="no" urut={urut} onUrut={ubahUrut} className="w-16" />
@@ -196,7 +196,7 @@ export function DaftarPetugas({ petugas }: { petugas: PetugasOpd[] }) {
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </table></div>
             </div>
             <Pagination
               halaman={halAman}

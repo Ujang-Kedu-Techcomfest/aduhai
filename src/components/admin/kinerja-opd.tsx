@@ -20,7 +20,7 @@ import {
   type FaktaKinerja,
 } from "@/domain/kinerja-opd";
 import { cn } from "@/lib/cn";
-import { KELAS_BARIS, KELAS_HALAMAN_ADMIN, KELAS_KEPALA_TABEL, KELAS_TABEL, KepalaUrut, gayaBarisMasuk } from "./halaman-admin";
+import { KELAS_BARIS, KELAS_HALAMAN_ADMIN, KELAS_KEPALA_TABEL, KELAS_TABEL, KepalaUrut, gayaBarisMasuk, KELAS_WADAH_TABEL } from "./halaman-admin";
 import { EmptyState, LencanaOpd, Select, type ArahSort } from "@/components/ui";
 import {
   PilihPeriode,
@@ -222,7 +222,7 @@ export function KinerjaOpd({
           />
         ) : (
           <div>
-            <table className={KELAS_TABEL}>
+            <div className={KELAS_WADAH_TABEL}><table className={KELAS_TABEL}>
               <thead className={KELAS_KEPALA_TABEL}>
                 <tr>
                   <th scope="col" className="w-12 px-3 py-3 font-semibold">
@@ -333,7 +333,7 @@ export function KinerjaOpd({
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </table></div>
           </div>
         )}
       </section>

@@ -91,8 +91,8 @@ export function Select({
   const kurangiGerak = useReducedMotion();
 
   const opsiTerpilih = daftarOpsi.find((o) => o.value === nilaiAktif);
-  const placeholderEfektif =
-    daftarOpsi.find((o) => o.value === "" && o.disabled)?.label ?? placeholder;
+  // Opsi bernilai "" (mis. "OPD: Semua") menjadi teks tetap filter, jadi filter tidak pernah tampil "Pilih…".
+  const placeholderEfektif = daftarOpsi.find((o) => o.value === "")?.label ?? placeholder;
   const opsiSemua = daftarOpsi.filter((o) => !(o.value === "" && o.disabled));
   const kueriBersih = kueri.trim().toLowerCase();
   const opsiTampil = kueriBersih

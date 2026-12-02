@@ -11,7 +11,7 @@ import {
 } from "@/domain/log-aktivitas";
 import type { BarisLog, FilterLog } from "@/server/dal/log-aktivitas";
 import { cn } from "@/lib/cn";
-import { KELAS_BARIS, KELAS_HALAMAN_ADMIN, KELAS_KEPALA_TABEL, KELAS_TABEL, KELAS_TD, KepalaUrut, gayaBarisMasuk, useUrutan } from "./halaman-admin";
+import { KELAS_BARIS, KELAS_HALAMAN_ADMIN, KELAS_KEPALA_TABEL, KELAS_TABEL, KELAS_TD, KepalaUrut, gayaBarisMasuk, useUrutan, KELAS_WADAH_TABEL } from "./halaman-admin";
 import { EmptyState, Pagination, Select } from "@/components/ui";
 
 const WAKTU = new Intl.DateTimeFormat("id-ID", {
@@ -241,7 +241,7 @@ export function LogAktivitas({
         ) : (
           <>
             <div>
-              <table className={KELAS_TABEL}>
+              <div className={KELAS_WADAH_TABEL}><table className={KELAS_TABEL}>
                 <thead className={KELAS_KEPALA_TABEL}>
                   <tr>
                     <KepalaUrut label="No." kolom="no" urut={urut} onUrut={ubahUrut} className="w-16" />
@@ -294,7 +294,7 @@ export function LogAktivitas({
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </table></div>
             </div>
             <Pagination
               halaman={halaman}

@@ -21,8 +21,7 @@ import {
   KepalaKolom,
   KepalaUrut,
   gayaBarisMasuk,
-  useUrutan,
-} from "./halaman-admin";
+  useUrutan, KELAS_WADAH_TABEL } from "./halaman-admin";
 
 type Status = "semua" | "aktif" | "ditangguhkan";
 
@@ -159,7 +158,7 @@ export function DaftarWarga({ warga }: { warga: WargaAdmin[] }) {
         ) : (
           <>
             <div>
-              <table className={KELAS_TABEL}>
+              <div className={KELAS_WADAH_TABEL}><table className={KELAS_TABEL}>
                 <thead className={KELAS_KEPALA_TABEL}>
                   <tr>
                     <KepalaUrut label="No." kolom="no" urut={urut} onUrut={ubahUrut} className="w-16" />
@@ -210,7 +209,7 @@ export function DaftarWarga({ warga }: { warga: WargaAdmin[] }) {
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </table></div>
             </div>
             <Pagination halaman={halAman} totalHalaman={totalHal} mulai={mulaiIdx + 1} selesai={Math.min(mulaiIdx + per, tampil.length)} totalItem={tampil.length} onPindah={setHal} />
           </>

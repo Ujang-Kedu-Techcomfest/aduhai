@@ -40,26 +40,28 @@ export function KepalaHalaman({
   depan?: React.ReactNode;
 }) {
   return (
-    <header className="flex flex-wrap items-end justify-between gap-4">
-      <div className="flex min-w-0 items-center gap-4">
-        {depan && <div className="shrink-0 self-end">{depan}</div>}
-        <div className="min-w-0">
-          {kembali && (
-            <Link
-              href={kembali.href}
-              className="group mb-1 inline-flex items-center gap-1.5 text-[13px] font-medium text-fg-muted transition-colors hover:text-brand"
-            >
-              <ArrowLeft className="h-4 w-4 transition-transform duration-[var(--duration-cepat)] group-hover:-translate-x-0.5" strokeWidth={2} aria-hidden="true" />
-              {kembali.label}
-            </Link>
-          )}
-          {sebelumJudul}
-          <h1 className="text-[28px] font-bold leading-tight tracking-tight text-fg">{judul}</h1>
-          {deskripsi && <p className="mt-1.5 text-[15px] text-fg-muted-strong">{deskripsi}</p>}
-          {children}
+    <header className="flex flex-col gap-1">
+      {kembali && (
+        <Link
+          href={kembali.href}
+          className="group inline-flex w-fit items-center gap-1.5 text-[13px] font-medium text-fg-muted transition-colors hover:text-brand"
+        >
+          <ArrowLeft className="h-4 w-4 transition-transform duration-[var(--duration-cepat)] group-hover:-translate-x-0.5" strokeWidth={2} aria-hidden="true" />
+          {kembali.label}
+        </Link>
+      )}
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div className="flex min-w-0 items-center gap-3 sm:gap-4">
+          {depan && <div className="shrink-0">{depan}</div>}
+          <div className="min-w-0">
+            {sebelumJudul}
+            <h1 className="text-[24px] font-bold leading-tight tracking-tight text-fg sm:text-[28px]">{judul}</h1>
+            {deskripsi && <p className="mt-1.5 text-[14px] text-fg-muted-strong sm:text-[15px]">{deskripsi}</p>}
+            {children}
+          </div>
         </div>
+        {aksi && <div className="flex flex-wrap items-center gap-3">{aksi}</div>}
       </div>
-      {aksi && <div className="flex flex-wrap items-center gap-3">{aksi}</div>}
     </header>
   );
 }
@@ -84,7 +86,9 @@ export const KELAS_BARIS = "transition-colors hover:bg-subtle/60 animate-[aduhai
 /* ---------- Tabel: tampil penuh tanpa geser samping, sorting seragam (konsep Daftar Aduan) ---------- */
 
 /** Tabel selebar kartu: kolom mengikuti isi dan teks boleh turun baris, jadi tidak perlu geser kanan-kiri. */
-export const KELAS_TABEL = "w-full border-collapse text-left text-[13px]";
+export const KELAS_TABEL = "w-full min-w-[720px] border-collapse text-left text-[13px] lg:min-w-0";
+/** Pembungkus tabel: di HP/tablet bisa digeser (tidak terpotong); di desktop tabel muat 100% tanpa geser. */
+export const KELAS_WADAH_TABEL = "overflow-x-auto overscroll-x-contain lg:overflow-x-visible";
 export const KELAS_KEPALA_TABEL = "border-b border-border bg-page text-[12.5px] text-fg-muted-strong";
 export const KELAS_TH = "px-3 py-3 text-left font-semibold";
 export const KELAS_TD = "px-3 py-3 align-middle";
