@@ -92,7 +92,7 @@ export function DetailAduan({ d, bukti }: { d: Data; bukti: BuktiAduan | null })
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_400px]">
         <div className="flex min-w-0 flex-col gap-6">
           <Kartu judul={bukti ? "Bukti sebelum–sesudah" : "Foto laporan"} kanan={<span className="text-[12px] text-fg-muted">Wajah & pelat nomor diburamkan otomatis</span>}>
-            <div className={cn("grid gap-4", bukti && "sm:grid-cols-2")}>
+            <div className={cn("grid gap-4", bukti ? "sm:grid-cols-2" : "max-w-xl")}>
               <Foto
                 url={bukti?.fotoSebelumUrl ?? utama?.fotoUrl ?? null}
                 label="Sebelum · foto warga"
@@ -165,14 +165,14 @@ export function DetailAduan({ d, bukti }: { d: Data; bukti: BuktiAduan | null })
           </Kartu>
 
           <Kartu judul="Informasi aduan">
-            <dl className="grid gap-x-4 gap-y-4 sm:grid-cols-3">
+            <dl className="grid grid-cols-2 gap-x-4 gap-y-4 sm:grid-cols-3">
               <Info label="Kategori">{d.kategori.nama}</Info>
               <Info label="Keparahan">{d.keparahan} dari 5</Info>
               <Info label="Skor prioritas">
                 Prioritas {LABEL_TINGKAT[tingkat] ?? tingkat} · {d.skorPrioritas}/100
               </Info>
               <Info label="OPD penanggung jawab">{d.opd?.nama ?? "Belum didisposisikan"}</Info>
-              <Info label="Diambil oleh">{d.petugas ? `${d.petugas.nama}${d.opd ? ` (petugas ${d.opd.singkatan})` : ""}` : "–"}</Info>
+              <Info label="Diambil oleh">{d.petugas?.nama ?? "–"}</Info>
               <Info label="Target selesai">{d.targetSelesai ? TGL.format(new Date(`${d.targetSelesai}T00:00:00+07:00`)) : "–"}</Info>
               <Info label="Pelapor">
                 Disamarkan · 1 utama{pendukung.length ? ` + ${pendukung.length} pendukung` : ""}

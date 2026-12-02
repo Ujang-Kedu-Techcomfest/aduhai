@@ -465,14 +465,15 @@ export function ShellPanel({
                 href="/"
                 target="_blank"
                 rel="noopener noreferrer"
-                className={cn(kontrolTopbar, "group hidden gap-2 px-4 text-[13.5px] font-medium sm:inline-flex")}
+                aria-label="Lihat Papan Publik"
+                className={cn(kontrolTopbar, "group w-11 gap-2 text-[13.5px] font-medium sm:w-auto sm:px-4")}
               >
                 <ExternalLink
                   className="h-4 w-4 shrink-0 text-fg-muted transition-[color,transform] duration-[var(--duration-cepat)] group-hover:-translate-y-px group-hover:translate-x-px group-hover:text-brand"
                   strokeWidth={2}
                   aria-hidden="true"
                 />
-                Lihat Papan Publik
+                <span className="hidden whitespace-nowrap sm:inline">Lihat Papan Publik</span>
               </Link>
             )}
 

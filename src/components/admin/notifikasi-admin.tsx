@@ -327,7 +327,7 @@ export function NotifikasiAdmin({ data, pref: prefAwal, sekarang }: { data: Data
               [
                 ["email", "Email dinas"],
                 ["whatsapp", "WhatsApp"],
-                ["ringkasanHarian", "Ringkasan harian 17:00"],
+                ["ringkasanHarian", "Ringkasan harian 07.00"],
                 ["laporanBaru", "Notifikasi laporan baru"],
               ] as const
             ).map(([k, label]) => (
