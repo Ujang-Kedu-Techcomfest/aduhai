@@ -28,7 +28,9 @@ async function KontenSemuaLaporan() {
     if (dataDb.length > 0) {
       daftarAduan = dataDb.map((a) => {
         const cocok = CONTOH_SEMUA_ADUAN.find(
-          (c) => c.kode.toLowerCase() === a.kode.toLowerCase(),
+          (c) =>
+            c.kode.toLowerCase() === a.kode.toLowerCase() &&
+            c.kategori.toLowerCase() === a.kategoriNama.toLowerCase(),
         );
         return {
           kode: a.kode,
