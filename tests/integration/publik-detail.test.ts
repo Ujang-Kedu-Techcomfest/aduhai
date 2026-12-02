@@ -166,6 +166,15 @@ describe("listAduanPublik: tambahan field", () => {
     expect(per.get(A10)).toMatchObject({ fotoUrl: null, deskripsi: null });
     expect(per.get(A8)?.fotoUrl).toBe(`/api/foto-publik/${A8}/sebelum`);
   });
+  it("fotoUrl daftar mengikuti rantai aduan asal seperti detail (asal ditolak tidak dipakai)", async () => {
+    const per = new Map((await listAduanPublikTanpaCache(2000)).map((r) => [r.kode, r]));
+    expect(per.get(A5)?.fotoUrl).toBe(`/api/foto-publik/${A5}/sebelum`);
+    expect((await getAduanPublikTanpaCache(A5))?.fotoSebelumUrl).toBe(per.get(A5)?.fotoUrl);
+    expect(per.get(A7)?.fotoUrl).toBeNull();
+    expect((await getAduanPublikTanpaCache(A7))?.fotoSebelumUrl).toBeNull();
+    const cari = await cariAduanPublikTanpaCache({ halaman: 1, ukuran: 100 } as never);
+    expect(cari.item.find((r) => r.kode === A5)?.fotoUrl).toBe(`/api/foto-publik/${A5}/sebelum`);
+  });
 });
 
 describe("listPetaPublik", () => {

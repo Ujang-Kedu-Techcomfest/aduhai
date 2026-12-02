@@ -157,7 +157,7 @@ describe("GET /api/foto-publik/[kode]/[jenis]", () => {
   it("hanya nxtPkode/nxtPjenis bawaan Vercel (nilai sama dengan params) yang ditoleransi", async () => {
     expect((await panggil(B1, "sebelum", `?nxtPkode=${B1}&nxtPjenis=sebelum`)).status).toBe(200);
     expect((await panggil(B1, "sebelum", `?nxtPkode=${B1}`, HEAD)).status).toBe(200);
-    for (const q of [`?nxtPkode=${B1}&x=1`, "?nxtPkode=ADH-999999", `?nxtPjenis=sesudah`, `?nxtPkode=${B1}&nxtPkode=${B1}`]) tolak404(await panggil(B1, "sebelum", q));
+    for (const q of ["?nxtP%6Bode=" + B1, `?nxtPkode=${B1.replace("H", "%48")}`, `?nxtPkode=${B1}&nxtPkode=${B1}`, `?nxtPkode=${B1}&x=1`, "?nxtPkode=ADH-999999", `?nxtPjenis=sesudah`, `?nxtPkode=${B1}&nxtPkode=${B1}`]) tolak404(await panggil(B1, "sebelum", q));
   });
   it("laporan ditolak pada aduan hidup tidak pernah tampil", async () => {
     tolak404(await panggil(B10, "sebelum"));

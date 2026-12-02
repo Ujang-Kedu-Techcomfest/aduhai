@@ -1,3 +1,4 @@
+import "server-only";
 import { keCsv, type SelCsv } from "@/lib/csv";
 import { hariIniJakarta } from "@/lib/tanggal";
 import { filterAduanDariQuery, KOLOM_CSV_ADUAN, KOLOM_CSV_RIWAYAT, LIMIT_CSV, type FilterAduanUnduh } from "@/domain/unduh";

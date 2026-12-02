@@ -35,6 +35,7 @@ export async function bacaAduanCsv(sesi: SesiPengguna, f: FilterAduanUnduh): Pro
     if (min !== null) w.push(sql`a.skor_prioritas >= ${min}`);
     if (max !== null) w.push(sql`a.skor_prioritas <= ${max}`);
   }
+  if (f.hari) w.push(sql`a.dibuat_pada >= now() - make_interval(secs => ${f.hari * 86_400})`);
   if (f.dari) w.push(sql`a.dibuat_pada >= ${`${f.dari}T00:00:00+07:00`}::timestamptz`);
   if (f.sampai) w.push(sql`a.dibuat_pada < ${`${tambahHari(f.sampai, 1)}T00:00:00+07:00`}::timestamptz`);
   if (f.cari) {

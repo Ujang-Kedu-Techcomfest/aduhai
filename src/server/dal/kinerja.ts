@@ -172,8 +172,10 @@ export type BarisKinerjaOpd = AngkaKinerja & {
   opd: { id: string; nama: string; singkatan: string; aktif: boolean };
 };
 
-async function bacaKinerjaMentah(periode: PeriodeBulan, sekarang: Date): Promise<KinerjaMentah[]> {
+/** `opdId` (opsional) membatasi perhitungan ke satu OPD (hasil baris itu identik dengan perhitungan penuh). */
+async function bacaKinerjaMentah(periode: PeriodeBulan, sekarang: Date, opdId?: string): Promise<KinerjaMentah[]> {
   const r = rentangPeriode(periode, sekarang);
+  const hanya = (kolom: SQL) => (opdId ? sql`${kolom} = ${opdId}::uuid` : sql`true`);
   const beku = sql.join([...STATUS_TANPA_SISA, "ditolak"].map((s) => sql`${s}`), sql`, `);
   const rows = await db.execute<{
     id: string; nama: string; singkatan: string; aktif: boolean; ditangani: number; selesai: number;
@@ -195,30 +197,31 @@ async function bacaKinerjaMentah(periode: PeriodeBulan, sekarang: Date): Promise
         where rs.ke = 'didisposisikan' and rs.dibuat_pada >= ${r.dari}::timestamptz
         group by rs.aduan_id having max(rs.dibuat_pada) < ${r.sampai}::timestamptz
       ) x join aduan a on a.id = x.aduan_id
-      where a.status <> 'ditolak' group by a.opd_id
+      where a.status <> 'ditolak' and ${hanya(sql`a.opd_id`)} group by a.opd_id
     ) d on d.opd_id = o.id
-    left join (select x.opd_id, count(*)::int as n from ${selesaiPeriodeSql(r)} x group by x.opd_id) s on s.opd_id = o.id
+    left join (select x.opd_id, count(*)::int as n from ${selesaiPeriodeSql(r)} x where ${hanya(sql`x.opd_id`)} group by x.opd_id) s on s.opd_id = o.id
     left join (
       select x.opd_id, count(*)::int as n, sum(round(x.detik * 1000))::float8 as ms
-      from ${responsSql()} x where ${dalam(sql`x.diterima_pada`, r)} group by x.opd_id
+      from ${responsSql()} x where ${dalam(sql`x.diterima_pada`, r)} and ${hanya(sql`x.opd_id`)} group by x.opd_id
     ) rp on rp.opd_id = o.id
     left join (
       select x.opd_id, ${lolosPertamaSql(sql`x.keputusan`)}
-      from ${buktiPertamaSql()} x where ${dalam(sql`x.diambil_pada`, r)} group by x.opd_id
+      from ${buktiPertamaSql()} x where ${dalam(sql`x.diambil_pada`, r)} and ${hanya(sql`x.opd_id`)} group by x.opd_id
     ) bp on bp.opd_id = o.id
     left join (
       select x.opd_id, count(*)::int as n, count(x.bintang)::int as berbintang, sum(x.bintang)::int as total
-      from ${tanggapanPeriodeSql(r)} x group by x.opd_id
+      from ${tanggapanPeriodeSql(r)} x where ${hanya(sql`x.opd_id`)} group by x.opd_id
     ) tg on tg.opd_id = o.id
     left join (
       select x.opd_id, (count(*) filter (where x.jenis_ulang = 'belum_beres'))::int as belum_beres,
              (count(*) filter (where x.jenis_ulang = 'otomatis'))::int as otomatis
-      from ${ulangPeriodeSql(r)} x group by x.opd_id
+      from ${ulangPeriodeSql(r)} x where ${hanya(sql`x.opd_id`)} group by x.opd_id
     ) ul on ul.opd_id = o.id
     left join (
       select a.opd_id, count(*)::int as n from aduan a
-      where a.target_selesai < ${hariIniJakarta(sekarang)}::date and a.status::text not in (${beku}) group by a.opd_id
-    ) lb on lb.opd_id = o.id`);
+      where a.target_selesai < ${hariIniJakarta(sekarang)}::date and a.status::text not in (${beku}) and ${hanya(sql`a.opd_id`)} group by a.opd_id
+    ) lb on lb.opd_id = o.id
+    where ${hanya(sql`o.id`)}`);
   return rows.map((b) => ({
     id: b.id, nama: b.nama, singkatan: b.singkatan, aktif: b.aktif, ditangani: b.ditangani, selesai: b.selesai,
     jumlahRespons: b.jumlah_respons, msRespons: Number(b.ms_respons), lolos: b.lolos, diputuskan: b.diputuskan,
@@ -579,7 +582,7 @@ export type KinerjaRingkasOpd = { selesai: number; lolosPertama: number | null; 
  * (`bacaKinerjaMentah` + `angka`). Internal DAL (pemanggil menegakkan role). OPD tanpa data: 0 dan `null`.
  */
 export async function kinerjaOpdBulanIni(opdId: string, sekarang: Date = new Date()): Promise<KinerjaRingkasOpd> {
-  const m = (await bacaKinerjaMentah(1, sekarang)).find((x) => x.id === opdId);
+  const m = (await bacaKinerjaMentah(1, sekarang, opdId))[0];
   if (!m) return { selesai: 0, lolosPertama: null, kepuasan: null, laporanUlang: 0 };
   const a = angka(m);
   return { selesai: m.selesai, lolosPertama: a.lolosPertama, kepuasan: a.kepuasan, laporanUlang: a.laporanUlang };

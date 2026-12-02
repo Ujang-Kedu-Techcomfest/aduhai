@@ -34,7 +34,7 @@ import { rataSatuDesimal } from "@/server/dal/statistik";
  *   (pembanding: dibuat dalam jendela pembanding, status saat ini). `dikerjakanOpd` = didisposisikan, dikerjakan,
  *   menunggu_cek_bukti, foto_ulang, dibuka_kembali (perlu_tinjau_bukti ada di admin: lihat perluTindakan).
  * - selesaiTerverifikasi: aduan berbeda yang punya riwayat `ke='selesai_terverifikasi'` dalam jendela.
- * - laporanUlang: aduan anak (aduan_asal_id terisi) dibuat dalam jendela, bukan `ditolak`.
+ * - laporanUlang: aduan anak (aduan_asal_id terisi) dibuat dalam jendela, bukan `ditolak`, dan aduan asalnya bukan `ditolak` (sama dengan kinerja OPD).
  * - kepuasan: rata-rata bintang penilaian yang DIBUAT dalam jendela (aduan bukan `ditolak`), satu desimal.
  * - perluTindakan: keadaan sekarang, tidak bergantung periode.
  * - kinerja: 5 OPD berperingkat teratas dari perhitungan `kinerja.ts` pada periode bulan terdekat yang mencakup jendela.
@@ -107,7 +107,8 @@ function hitunganAduan(p: string, awal: string | null, akhir: string): SQL[] {
     sql`(count(*) filter (where ${ok} and ${w}))::int as ${sql.raw(`${p}_masuk`)}`,
     sql`(count(*) filter (where a.status = 'menunggu_verifikasi' and ${w}))::int as ${sql.raw(`${p}_menunggu`)}`,
     sql`(count(*) filter (where a.status::text in (${daftar(STATUS_DIKERJAKAN)}) and ${w}))::int as ${sql.raw(`${p}_dikerjakan`)}`,
-    sql`(count(*) filter (where ${ok} and a.aduan_asal_id is not null and ${w}))::int as ${sql.raw(`${p}_ulang`)}`,
+    sql`(count(*) filter (where ${ok} and a.aduan_asal_id is not null and ${w}
+       and not exists (select 1 from aduan s where s.id = a.aduan_asal_id and s.status = 'ditolak')))::int as ${sql.raw(`${p}_ulang`)}`,
   ];
 }
 
@@ -153,7 +154,8 @@ async function bacaTindakan(hariIni: string): Promise<BarisTindakan> {
       (select (${hariIni}::date - min(target_selesai))::int from aduan
          where target_selesai < ${hariIni}::date and status::text not in (${beku})) as hari_terlama,
       (select count(*)::int from perpanjangan where status = 'diajukan') as perpanjangan,
-      (select count(*)::int from aduan where aduan_asal_id is not null and status::text not in (${daftar(STATUS_NONAKTIF)})) as ulang_aktif`);
+      (select count(*)::int from aduan c join aduan s on s.id = c.aduan_asal_id
+         where s.status <> 'ditolak' and c.status::text not in (${daftar(STATUS_NONAKTIF)})) as ulang_aktif`);
   return b;
 }
 

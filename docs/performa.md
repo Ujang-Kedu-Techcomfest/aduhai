@@ -54,3 +54,5 @@ Untuk LCP, gunakan Lighthouse di Chrome DevTools dengan profil mobile.
 | `bacaRiwayatPekerjaan` operator 10.000 baris | 2 | 46 ms |
 
 Temuan: deteksi laporan ganda (`kondisiDuplikat`, dipakai antrean laporan masuk dan dashboard) memakan 13,6 detik karena `ST_DWithin` pada cast geography tidak memakai indeks GiST; dengan prefilter `&&` + `ST_Expand` turun menjadi 79 ms. Statistik publik, peringkat, dan transparansi (180-400 ms) dipanggil lewat cache, jadi biayanya dibayar sekali per revalidasi. Tabel `aduan` dipindai penuh pada query ini; pada ratusan ribu aduan, pertimbangkan indeks tambahan atau memperpendek jendela. Keluaran rencana kueri lengkap dicatat di laporan Task 9.
+
+Catatan lanjutan: `kinerjaOpdBulanIni` (beranda operator) kini membatasi perhitungan kinerja ke satu OPD di SQL (parameter `opdId` pada `bacaKinerjaMentah`), jadi tidak lagi menghitung semua OPD; hasilnya identik dengan perhitungan penuh (diuji).

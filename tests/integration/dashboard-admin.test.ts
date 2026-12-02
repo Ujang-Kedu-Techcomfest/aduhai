@@ -217,6 +217,19 @@ describe("getDashboardAdmin: perlu tindakan (live)", () => {
     expect(sesudah.laporanUlangAktif - sebelum.laporanUlangAktif).toBe(1);
   });
 
+  it("anak laporan ulang yang aduan asalnya ditolak tidak dihitung (KPI dan laporanUlangAktif)", async () => {
+    const sebelum = await dash({ hari: 7 });
+    const asal = await buat("ditolak", { lokasi: { x: 130.5, y: -5.5 }, dibuatPada: wib("03-10T09:00:00") });
+    const anak = await buat("dikerjakan", { lokasi: { x: 131.5, y: -5.5 }, aduanAsalId: asal.id, jenisUlang: "belum_beres", dibuatPada: wib("03-11T09:00:00") });
+    const sesudah = await dash({ hari: 7 });
+    // Bersihkan segera: angka tren dan kategori pada tes lain dihitung tangan.
+    await testDb.delete(aduan).where(eq(aduan.id, anak.id));
+    await testDb.delete(aduan).where(eq(aduan.id, asal.id));
+    expect(sesudah.kpi.laporanUlang.nilai).toBe(sebelum.kpi.laporanUlang.nilai);
+    expect(sesudah.perluTindakan.laporanUlangAktif).toBe(sebelum.perluTindakan.laporanUlangAktif);
+    expect(sesudah.kpi.masuk.nilai).toBe(sebelum.kpi.masuk.nilai + 1); // anaknya tetap aduan masuk biasa
+  });
+
   it("laporan ganda memakai definisi tab kemungkinan_duplikat (tanpa batas 100)", async () => {
     const d = await dash({ hari: 7 });
     const tab = await listLaporanMasuk(admin(), { tab: "kemungkinan_duplikat", limit: 100000 });

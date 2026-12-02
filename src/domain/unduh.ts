@@ -3,6 +3,7 @@ import type { TingkatPrioritas } from "./prioritas";
 
 /** Batas baris ekspor CSV. */
 export const LIMIT_CSV = 10_000;
+export const HARI_PRESET = [1, 7, 30, 90] as const;
 const CARI_MAKS = 100;
 const TEKS_MAKS = 100;
 const TINGKAT: readonly TingkatPrioritas[] = ["kritis", "tinggi", "sedang", "rendah"];
@@ -32,6 +33,8 @@ export type FilterAduanUnduh = {
   prioritas?: TingkatPrioritas;
   dari?: string;
   sampai?: string;
+  /** Jendela bergulir seperti preset `pilih-periode.tsx`: aduan masuk dalam N x 24 jam terakhir. Tidak bersama dari/sampai. */
+  hari?: (typeof HARI_PRESET)[number];
   cari?: string;
 };
 
@@ -84,6 +87,13 @@ export function filterAduanDariQuery(p: URLSearchParams): FilterAduanUnduh {
   const dari = tanggalFilter(p.get("dari"), "Tanggal awal");
   const sampai = tanggalFilter(p.get("sampai"), "Tanggal akhir");
   if (dari && sampai && dari > sampai) throw new FilterUnduhTidakSahError("Tanggal awal setelah tanggal akhir.");
+  const hari = teksFilter(p.get("hari"));
+  if (hari !== undefined) {
+    const n = Number(hari);
+    if (!/^\d+$/.test(hari) || !(HARI_PRESET as readonly number[]).includes(n)) throw new FilterUnduhTidakSahError("Hari harus 1, 7, 30, atau 90.");
+    if (dari || sampai) throw new FilterUnduhTidakSahError("Pilih salah satu: hari atau dari/sampai.");
+    f.hari = n as (typeof HARI_PRESET)[number];
+  }
   if (dari) f.dari = dari;
   if (sampai) f.sampai = sampai;
   const cari = teksFilter(p.get("cari"), CARI_MAKS);

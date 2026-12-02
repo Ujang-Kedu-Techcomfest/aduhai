@@ -14,7 +14,7 @@ import {
 } from "@/domain/publik";
 import type { StatusAduan } from "@/domain/status";
 import { STATUS_TAMPILAN } from "@/lib/status-tampilan";
-import { pathFotoSebelumAduan } from "@/server/dal/bukti";
+import { adaFotoSebelumPublikSql, pathFotoSebelumAduan } from "@/server/dal/bukti";
 import { ringkasanTanggapan, skorAiDari, type RingkasanTanggapan } from "@/server/dal/tanggapan";
 
 /*
@@ -75,10 +75,11 @@ type BarisItem = {
   ada_foto: boolean;
 };
 
-const KOLOM_ITEM = sql`a.kode, k.nama as kategori_nama, a.status, a.alamat, a.dibuat_pada,
+// Fungsi (bukan konstanta): dibangun saat dipakai agar tidak bergantung urutan inisialisasi modul yang saling impor.
+const kolomItem = () => sql`a.kode, k.nama as kategori_nama, a.status, a.alamat, a.dibuat_pada,
   st_y(a.lokasi)::float8 as lat, st_x(a.lokasi)::float8 as lng,
   ${DESKRIPSI_UTAMA} as deskripsi,
-  exists (select 1 from laporan l where l.aduan_id = a.id and l.foto_path is not null and l.status_laporan <> 'ditolak') as ada_foto`;
+  ${adaFotoSebelumPublikSql(sql`a.id`, sql`a.aduan_asal_id`)} as ada_foto`;
 
 function petakanItem(b: BarisItem): AduanPublik {
   return {
@@ -102,7 +103,7 @@ function petakanItem(b: BarisItem): AduanPublik {
 export async function listAduanPublikTanpaCache(limit: number): Promise<AduanPublik[]> {
   const n = Number.isFinite(limit) ? Math.min(BATAS_PETA, Math.max(1, Math.trunc(limit))) : 6;
   const baris = await db.execute<BarisItem>(sql`
-    select ${KOLOM_ITEM}
+    select ${kolomItem()}
     from aduan a join kategori k on k.id = a.kategori_id
     where a.status <> 'ditolak'
     order by a.dibuat_pada desc, a.id desc
@@ -256,7 +257,7 @@ export async function cariAduanPublikTanpaCache(input: InputCari): Promise<Hasil
   const where = sql.join(syarat, sql` and `);
   const [baris, hitung] = await Promise.all([
     db.execute<BarisItem>(sql`
-      select ${KOLOM_ITEM}
+      select ${kolomItem()}
       from aduan a join kategori k on k.id = a.kategori_id
       where ${where}
       order by a.dibuat_pada desc, a.id desc

@@ -55,22 +55,28 @@ async function cariPath(kode: string, jenis: JenisFotoPublik): Promise<{ bucket:
   return b ? { bucket: "bukti", path: b.foto_path } : null;
 }
 
-const QUERY_VERCEL = ["nxtPkode", "nxtPjenis"] as const;
-
 /**
- * Query string yang boleh ada: hanya `nxtPkode`/`nxtPjenis` (disisipkan Vercel untuk route dinamis; nama persis,
- * tiap kunci paling banyak sekali, nilai harus sama dengan parameter route). Selain itu (termasuk `?` kosong) = terlarang.
+ * Periksa URL MENTAH (tanpa decode) supaya satu foto hanya punya satu URL kanonis (anti cache busting lewat
+ * penulisan ulang yang setara, mis. `%48` untuk `H`). Path harus byte-exact `urlFotoPublik(kode, jenis)`. Query harus
+ * kosong atau hanya `nxtPkode=<kode>` / `nxtPjenis=<jenis>` (disisipkan Vercel; byte-exact, tiap kunci paling banyak
+ * sekali, urutan bebas). Selain itu, termasuk `?` kosong, `&` kosong, dan fragmen, terlarang.
  */
-export function queryFotoTerlarang(search: string, kode: string, jenis: string): boolean {
-  if (search === "") return false;
-  if (!search.startsWith("?") || search === "?") return true;
-  const nilai: Record<string, string> = { nxtPkode: kode, nxtPjenis: jenis };
+export function urlMentahFotoTerlarang(urlMentah: string, kode: string, jenis: string): boolean {
+  const mulaiHost = urlMentah.indexOf("//");
+  const awalPath = mulaiHost < 0 ? 0 : urlMentah.indexOf("/", mulaiHost + 2);
+  if (awalPath < 0) return true;
+  const sisa = urlMentah.slice(awalPath);
+  const q = sisa.indexOf("?");
+  const path = q < 0 ? sisa : sisa.slice(0, q);
+  if (path !== `/api/foto-publik/${kode}/${jenis}`) return true;
+  if (q < 0) return false;
+  const query = sisa.slice(q + 1);
+  if (query === "") return true;
   const dilihat = new Set<string>();
-  for (const bagian of search.slice(1).split("&")) {
-    if (!bagian.includes("=")) return true;
-    const [[k, v]] = [...new URLSearchParams(bagian)];
-    if (!(QUERY_VERCEL as readonly string[]).includes(k) || dilihat.has(k) || v !== nilai[k]) return true;
-    dilihat.add(k);
+  for (const bagian of query.split("&")) {
+    if (bagian !== `nxtPkode=${kode}` && bagian !== `nxtPjenis=${jenis}`) return true;
+    if (dilihat.has(bagian)) return true;
+    dilihat.add(bagian);
   }
   return false;
 }

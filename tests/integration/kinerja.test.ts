@@ -1,5 +1,7 @@
 import { eq, inArray, sql } from "drizzle-orm";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { PgDialect } from "drizzle-orm/pg-core";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { db } from "@/db";
 import { aduan, bukti, kabupatenKota, kategori, opd, profil, riwayatStatus, tanggapan } from "@/db/schema";
 import type { StatusAduan } from "@/domain/status";
 import type { SesiPengguna } from "@/server/auth";
@@ -10,6 +12,7 @@ import {
   getKinerjaSemuaOpd,
   getTransparansiPublik,
   getTransparansiPublikTanpaCache,
+  kinerjaOpdBulanIni,
   type KinerjaMentah,
   PeriodeTidakSahError,
   rentangPeriode,
@@ -389,6 +392,21 @@ describe("getKinerjaSemuaOpd", () => {
     expect(h.laporanUlang.map((u) => [u.opd.singkatan, u.jenis, u.hariSetelahSelesai])).toEqual([
       ["UKA", "otomatis", 8], ["UKA", "belum_beres", 6], ["UKG", "otomatis", 0],
     ]);
+  });
+});
+
+describe("kinerjaOpdBulanIni", () => {
+  it("sama dengan baris OPD pada perhitungan penuh, dan hanya menghitung OPD yang diminta", async () => {
+    const { baris } = await getKinerjaSemuaOpd(sesi("admin"), 1, { sekarang: NOW });
+    for (const b of baris) {
+      expect(await kinerjaOpdBulanIni(b.opd.id, NOW)).toEqual({ selesai: b.selesai, lolosPertama: b.lolosPertama, kepuasan: b.kepuasan, laporanUlang: b.laporanUlang });
+    }
+    expect(await kinerjaOpdBulanIni("00000000-0000-4000-8000-0000000000ff", NOW)).toEqual({ selesai: 0, lolosPertama: null, kepuasan: null, laporanUlang: 0 });
+    const spy = vi.spyOn(db, "execute");
+    await kinerjaOpdBulanIni(OPD.A, NOW);
+    const q = new PgDialect().sqlToQuery(spy.mock.calls[0][0] as never);
+    spy.mockRestore();
+    expect(q.params).toContain(OPD.A);
   });
 });
 

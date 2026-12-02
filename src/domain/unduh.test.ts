@@ -21,6 +21,13 @@ describe("filterAduanDariQuery", () => {
   ])("filter tidak sah %s melempar FilterUnduhTidakSahError", (s) => {
     expect(() => filterAduanDariQuery(q(s))).toThrow(FilterUnduhTidakSahError);
   });
+  it("hari: preset 1/7/30/90, tidak bersama dari/sampai", () => {
+    for (const n of [1, 7, 30, 90]) expect(filterAduanDariQuery(q(`hari=${n}`)).hari).toBe(n);
+    for (const bad of ["hari=5", "hari=abc", "hari=7.5", "hari=-7", "hari=7&dari=2031-03-01", "hari=7&sampai=2031-03-01"]) {
+      expect(() => filterAduanDariQuery(q(bad))).toThrow(FilterUnduhTidakSahError);
+    }
+    expect(filterAduanDariQuery(q("hari="))).toEqual({});
+  });
   it("cari dipotong 100 karakter dan karakter kontrol dibuang", () => {
     expect(filterAduanDariQuery(q(`cari=${"a".repeat(150)}`)).cari).toHaveLength(100);
     expect(filterAduanDariQuery(q("cari=a%00b%0Ac")).cari).toBe("a b c");

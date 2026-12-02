@@ -82,6 +82,15 @@ describe("bacaAduanCsv", () => {
     expect(await kodeHasil({ prioritas: "sedang" })).toEqual([KODE[1]]);
     expect(await kodeHasil({ prioritas: "rendah" })).toEqual([KODE[2]]);
   });
+  it("hari = jendela bergulir N x 24 jam dari sekarang (seperti pilih-periode)", async () => {
+    const a = await buat({ skorPrioritas: 5, dibuatPada: new Date(Date.now() - 6.9 * 86_400_000) });
+    const b = await buat({ skorPrioritas: 4, dibuatPada: new Date(Date.now() - 7.1 * 86_400_000) });
+    // Fixture lain bertanggal 2031 (masa depan) ikut masuk seperti pada halaman; periksa hanya dua aduan ini.
+    const ini = async (hari: 1 | 7 | 30) => (await kodeHasil({ hari })).filter((k) => k === a.kode || k === b.kode);
+    expect(await ini(7)).toEqual([a.kode]);
+    expect(await ini(30)).toEqual([a.kode, b.kode]);
+    expect(await ini(1)).toEqual([]);
+  });
   it("dari/sampai inklusif menurut tanggal Jakarta; cari kode, alamat, dan karakter khusus", async () => {
     expect(await kodeHasil({ dari: "2031-03-12", sampai: "2031-03-12" })).toEqual([KODE[1]]);
     expect(await kodeHasil({ dari: "2031-03-11", sampai: "2031-03-12" })).toEqual([KODE[3], KODE[1]]);
