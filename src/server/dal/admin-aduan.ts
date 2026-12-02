@@ -36,6 +36,8 @@ const AMBANG_PRIORITAS_TINGGI = 60;
  * Cabang "ada aduan aktif lain sekategori dalam radius". Nama tabel luar ditulis manual
  * ("aduan"."lokasi"): pada select satu tabel Drizzle membuang nama tabel dari kolom, sehingga
  * `${aduan.lokasi}` di subquery akan terikat ke tabel dalam (selalu true).
+ * Prefilter kotak `&&` + `ST_Expand` (margin 1%, seperti `cariAduanAsalOtomatis`) memakai indeks GiST; tanpa itu
+ * `ST_DWithin` pada cast geography memindai seluruh tabel untuk tiap baris (13 detik pada 20.000 aduan).
  */
 function nonaktifSql(): SQL {
   return sql.join(
@@ -51,6 +53,7 @@ function adaTetanggaSekategori(radiusM: number): SQL<boolean> {
     where d.id <> "aduan"."id"
       and d.kategori_id = "aduan"."kategori_id"
       and d.status::text not in (${nonaktif})
+      and d.lokasi && ST_Expand("aduan"."lokasi", ${radiusM}::float8 * 1.01 / (111320 * greatest(cos(radians(ST_Y("aduan"."lokasi"))), 0.1)))
       and ST_DWithin(d.lokasi::geography, "aduan"."lokasi"::geography, ${radiusM}))`;
 }
 
