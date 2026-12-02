@@ -46,7 +46,8 @@ async function IsiDashboard() {
     listLaporanMasuk(sesi, { tab: "kemungkinan_duplikat", limit: 100 }).catch(() => []),
     listVerifikasiBukti(sesi, { status: "terbuka" }).catch(() => []),
     listPerpanjangan(sesi, { status: "diajukan" }).catch(() => []),
-    listAduanAdmin(sesi, { limit: 200 }).catch(() => []),
+    // Peta hanya butuh titik & status: lewati pembuatan signed URL foto (~0,7 dtk).
+    listAduanAdmin(sesi, { limit: 200 }, { urlFoto: async () => ({}) }).catch(() => []),
   ]);
 
   const menungguVerifikasi = semuaAduan.filter(
