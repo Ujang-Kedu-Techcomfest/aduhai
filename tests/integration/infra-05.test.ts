@@ -58,6 +58,7 @@ async function sisipAduan(kode: string, v: Partial<typeof aduan.$inferInsert> = 
       petugasId: sesiPetugas.id,
       kecamatanId,
       lokasi: { x: 110.61, y: -7.61 },
+      ...(v.aduanAsalId ? { jenisUlang: "belum_beres" as const } : {}),
       ...v,
     })
     .returning();
@@ -234,12 +235,12 @@ describe("pathFotoSebelumAduan", () => {
   it("siklus aduan_asal_id: query berhenti dan hasil benar (penjaga siklus dan batas kedalaman sama-sama menjamin ini; tidak diuji terpisah)", async () => {
     const a = await sisipAduan(K.a);
     const b = await sisipAduan(K.b, { aduanAsalId: a });
-    await testDb.update(aduan).set({ aduanAsalId: b }).where(eq(aduan.id, a));
+    await testDb.update(aduan).set({ aduanAsalId: b, jenisUlang: "belum_beres" }).where(eq(aduan.id, a));
     await sisipLaporan(a, { fotoPath: null });
     expect(await pathFotoSebelumAduan(a)).toBeNull();
     await sisipLaporan(b, { fotoPath: "uji/b.jpg" });
     expect(await pathFotoSebelumAduan(a)).toBe("uji/b.jpg");
-    await testDb.update(aduan).set({ aduanAsalId: null }).where(eq(aduan.id, a));
+    await testDb.update(aduan).set({ aduanAsalId: null, jenisUlang: null }).where(eq(aduan.id, a));
     await bersihkan();
   });
 

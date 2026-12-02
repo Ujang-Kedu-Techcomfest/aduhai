@@ -10,7 +10,7 @@ const teks = (v: FormDataEntryValue | null) => (typeof v === "string" ? v : "");
 
 /**
  * Kirim penilaian perbaikan. Field: `aduanId`, `nilai` (`beres` | `belum_beres`), `bintang?`, `komentar?`
- * (beres), `alasan`, `foto?` (belum beres). `revalidateTag` hanya bila status berubah atau aduan baru dibuat.
+ * (beres), `alasan`, `foto?` (belum beres). Setiap penilaian sukses memanggil `revalidateTag` (bintang, jumlah laporan, dan status tampil publik).
  */
 export async function kirimTanggapanAksi(formData: FormData): Promise<HasilTanggapan> {
   const sesi = await requireRole("warga");

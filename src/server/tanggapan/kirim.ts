@@ -28,7 +28,7 @@ export type DepsTanggapan = {
   /** Simpan ke bucket `laporan`; mengembalikan path. */
   simpanFoto: (foto: FotoValid) => Promise<string>;
   hapusFoto: (path: string) => Promise<void>;
-  /** Dipanggil setelah commit bila status aduan berubah atau aduan baru dibuat (untuk `revalidateTag`). */
+  /** Dipanggil setelah commit pada setiap penilaian sukses (untuk `revalidateTag`). */
   dataPublikBerubah?: () => void;
 };
 

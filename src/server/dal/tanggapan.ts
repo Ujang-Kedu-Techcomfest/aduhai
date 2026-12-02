@@ -147,7 +147,7 @@ async function ambil(
     left join tanggapan t on t.aduan_id = d.id and t.warga_id = ${sesi.id}
     left join lateral (
       select c.id, c.kode, c.status from aduan c
-      where c.aduan_asal_id = d.id
+      where c.aduan_asal_id = d.id and c.status <> 'ditolak'
       order by c.dibuat_pada desc, c.id desc limit 1
     ) u on true
     ${o.tab === "perlu_dinilai" ? sql`where ${boleh}` : sql``}
@@ -206,7 +206,7 @@ async function urlAman(bucket: BucketFoto, path: string | null, fn: typeof urlFo
 }
 
 /** Keyakinan AI (0-1) menjadi persen bulat dari `hasil_cek.ai`; null bila `ai` tidak ada atau rusak. Nilai disimpan apa adanya. */
-function skorAiDari(hasilCek: unknown): number | null {
+export function skorAiDari(hasilCek: unknown): number | null {
   const o = hasilCek && typeof hasilCek === "object" && !Array.isArray(hasilCek) ? (hasilCek as { ai?: unknown }) : {};
   const ai = hasilBuktiSchema.safeParse(o.ai);
   return ai.success ? Math.round((ai.data as HasilBukti).keyakinan * 100) : null;
@@ -342,6 +342,7 @@ async function laporUlangTx(
     alamat: asal.alamat,
     kecamatanId: asal.kecamatanId,
     aduanAsalId: asal.id,
+    jenisUlang: "belum_beres",
     deskripsi: isi.alasan,
     fotoPath: isi.fotoPath,
     hasilAi: null,
@@ -350,6 +351,7 @@ async function laporUlangTx(
 }
 
 export type HasilCatatTanggapan =
+  /** `dataPublikBerubah` selalu `true` pada sukses: bintang, jumlah laporan/pendukung, dan status ikut tampil di data publik. */
   | { ok: true; status: StatusAduan; laporanUlang: LaporanUlang | null; dataPublikBerubah: boolean }
   | { ok: false; pesan: string };
 
@@ -393,7 +395,7 @@ export async function catatTanggapan(sesi: SesiPengguna, input: InputTanggapan):
           fotoPath,
           laporanId: u.laporanId,
         });
-        return { ok: true, status: hak.status, laporanUlang: u.laporanUlang, dataPublikBerubah: u.laporanUlang.baru };
+        return { ok: true, status: hak.status, laporanUlang: u.laporanUlang, dataPublikBerubah: true };
       }
 
       await tx.insert(tanggapan).values({
@@ -413,7 +415,7 @@ export async function catatTanggapan(sesi: SesiPengguna, input: InputTanggapan):
         tutup = !b;
       }
       if (tutup) await ubahStatusAduanTx(tx, "sistem", asal.id, "selesai_terverifikasi", CATATAN_BERES_PELAPOR);
-      return { ok: true, status: tutup ? "selesai_terverifikasi" : hak.status, laporanUlang: null, dataPublikBerubah: tutup };
+      return { ok: true, status: tutup ? "selesai_terverifikasi" : hak.status, laporanUlang: null, dataPublikBerubah: true };
     });
   } catch (e) {
     // Jaring pengaman: di bawah kunci aduan, penilaian ganda normalnya sudah tertangkap `cekHakMenilai`.

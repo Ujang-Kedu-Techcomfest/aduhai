@@ -36,6 +36,8 @@ const AMBANG_PRIORITAS_TINGGI = 60;
  * Cabang "ada aduan aktif lain sekategori dalam radius". Nama tabel luar ditulis manual
  * ("aduan"."lokasi"): pada select satu tabel Drizzle membuang nama tabel dari kolom, sehingga
  * `${aduan.lokasi}` di subquery akan terikat ke tabel dalam (selalu true).
+ * Prefilter kotak `&&` + `ST_Expand` (margin 1%, seperti `cariAduanAsalOtomatis`) memakai indeks GiST; tanpa itu
+ * `ST_DWithin` pada cast geography memindai seluruh tabel untuk tiap baris (13 detik pada 20.000 aduan).
  */
 function nonaktifSql(): SQL {
   return sql.join(
@@ -51,6 +53,7 @@ function adaTetanggaSekategori(radiusM: number): SQL<boolean> {
     where d.id <> "aduan"."id"
       and d.kategori_id = "aduan"."kategori_id"
       and d.status::text not in (${nonaktif})
+      and d.lokasi && ST_Expand("aduan"."lokasi", ${radiusM}::float8 * 1.01 / (111320 * greatest(cos(radians(ST_Y("aduan"."lokasi"))), 0.1)))
       and ST_DWithin(d.lokasi::geography, "aduan"."lokasi"::geography, ${radiusM}))`;
 }
 
@@ -65,7 +68,7 @@ function adaKandidatTerbuka(): SQL<boolean> {
 }
 
 /** Kondisi `kemungkinanDuplikat`: ada tetangga sekategori dalam radius, atau kandidat duplikat terbuka. */
-function kondisiDuplikat(radiusM: number): SQL<boolean> {
+export function kondisiDuplikat(radiusM: number): SQL<boolean> {
   return sql<boolean>`(${adaTetanggaSekategori(radiusM)} or ${adaKandidatTerbuka()})`;
 }
 
@@ -151,9 +154,9 @@ export type DetailAduan = {
     alasan: string;
   }>;
   /** Aduan yang digantikan laporan ulang ini (`aduan_asal_id`), atau null. */
-  aduanAsal: { id: string; kode: string } | null;
+  aduanAsal: { id: string; kode: string; jenisUlang: "belum_beres" | "otomatis" | null } | null;
   /** Aduan baru dari penilaian "belum beres" atas aduan ini, terbaru dulu. */
-  laporanUlang: Array<{ id: string; kode: string; status: StatusAduan }>;
+  laporanUlang: Array<{ id: string; kode: string; status: StatusAduan; jenisUlang: "belum_beres" | "otomatis" | null }>;
   /** Ringkasan penilaian warga (angka saja). */
   tanggapan: RingkasanTanggapan;
   /** Kendala dari petugas. Hanya untuk operator (OPD-nya) dan admin; petugas tidak mendapat field ini. */
@@ -188,6 +191,7 @@ export async function getDetailAduan(
       targetSelesai: aduan.targetSelesai,
       dibuatPada: aduan.dibuatPada,
       aduanAsalId: aduan.aduanAsalId,
+      jenisUlang: aduan.jenisUlang,
     })
     .from(aduan)
     .innerJoin(kategori, eq(kategori.id, aduan.kategoriId))
@@ -223,10 +227,10 @@ export async function getDetailAduan(
           .select({ id: aduan.id, kode: aduan.kode })
           .from(aduan)
           .where(eq(aduan.id, a.aduanAsalId))
-          .then((r) => r[0] ?? null)
+          .then((r) => (r[0] ? { ...r[0], jenisUlang: a.jenisUlang } : null))
       : Promise.resolve(null),
     db
-      .select({ id: aduan.id, kode: aduan.kode, status: aduan.status })
+      .select({ id: aduan.id, kode: aduan.kode, status: aduan.status, jenisUlang: aduan.jenisUlang })
       .from(aduan)
       .where(eq(aduan.aduanAsalId, aduanId))
       .orderBy(desc(aduan.dibuatPada), desc(aduan.id)),

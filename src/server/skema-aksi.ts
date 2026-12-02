@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { KODE_KATEGORI } from "@/domain/kategori";
+import { bersihkanPeriode, pesanPeriodeTidakSah } from "@/domain/periode-dashboard";
 import { hariIniJakarta, tambahHari } from "@/lib/tanggal";
 
 /** Skema input server action admin. Terpisah dari file `"use server"` (hanya boleh mengekspor fungsi async). */
@@ -247,4 +248,17 @@ export const skemaTanggapanBelumBeres = z.object({
     .trim()
     .min(5, PESAN_ALASAN_TANGGAPAN)
     .max(500, PESAN_ALASAN_TANGGAPAN),
+});
+
+/**
+ * Periode dashboard admin: `{ hari: 1|7|30|90|null }` atau `{ dari, sampai }` (YYYY-MM-DD Jakarta, ≤ 366 hari).
+ * Menerima juga bentuk komponen (`jenis: "preset" | "rentang"`). Hasil sudah dibersihkan.
+ */
+export const skemaPeriodeDashboard = z.unknown().transform((v, ctx) => {
+  const pesan = pesanPeriodeTidakSah(v);
+  if (pesan) {
+    ctx.addIssue({ code: "custom", message: pesan });
+    return z.NEVER;
+  }
+  return bersihkanPeriode(v);
 });

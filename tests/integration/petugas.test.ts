@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { aduan, bukti, kategori, kecamatan, opd, riwayatStatus } from "@/db/schema";
+import { eq } from "drizzle-orm";
+import { aduan, bukti, kategori, kecamatan, opd, profil, riwayatStatus } from "@/db/schema";
 import { buatAkunDinas } from "@/server/akun-dinas";
 import { AKUN_DEMO } from "@/lib/akun-demo";
 import { hariIniJakarta, tambahHari } from "@/lib/tanggal";
@@ -76,6 +77,7 @@ describe("petugas: beranda dan daftar tugas", () => {
           kecamatanId: kec.id,
           mulaiDikerjakanPada: mulai,
           lokasi: { x: 110.6, y: -7.6 - y / 1000 },
+          ...(v.aduanAsalId ? { jenisUlang: "belum_beres" as const } : {}),
           ...v,
         })
         .returning();
@@ -235,7 +237,7 @@ describe("petugas: beranda dan daftar tugas", () => {
 
 
 describe("petugas: kinerja bulan ini (petugas sementara)", () => {
-  const KP = { lolos: "ADH-UPK-001", ulang: "ADH-UPK-002", lalu: "ADH-UPK-003" };
+  const KP = { lolos: "ADH-UPK-001", ulang: "ADH-UPK-002", lalu: "ADH-UPK-003", tinjau: "ADH-UPK-004", tolak: "ADH-UPK-005", lain: "ADH-UPK-006" };
   let sementara: SesiPengguna;
   let userId: string;
 
@@ -243,7 +245,7 @@ describe("petugas: kinerja bulan ini (petugas sementara)", () => {
     const opdDpu = (await testDb.select().from(opd)).find((o) => o.singkatan === "DPU")!;
     const kat = (await testDb.select().from(kategori))[0];
     const r = await buatAkunDinas({
-      nama: "Petugas Uji Kinerja",
+      nama: "Zz Petugas Uji Kinerja",
       email: `uji-kinerja-${Date.now()}@demo.aduhai.id`,
       password: "sementara123",
       role: "petugas",
@@ -270,6 +272,12 @@ describe("petugas: kinerja bulan ini (petugas sementara)", () => {
     const a1 = await sisip(KP.lolos, 1);
     const a2 = await sisip(KP.ulang, 2);
     const a3 = await sisip(KP.lalu, 3);
+    const a4 = await sisip(KP.tinjau, 4);
+    await testDb.update(aduan).set({ status: "perlu_tinjau_bukti" }).where(eq(aduan.id, a4));
+    const a5 = await sisip(KP.tolak, 5);
+    await testDb.update(aduan).set({ status: "ditolak" }).where(eq(aduan.id, a5));
+    // Selesai, tetapi bukti lolos terakhirnya milik petugas lain (petugas aduan sudah diganti).
+    const a6 = await sisip(KP.lain, 6);
     const lalu = new Date();
     lalu.setUTCDate(1);
     lalu.setUTCHours(0, 0, 0, 0);
@@ -278,10 +286,13 @@ describe("petugas: kinerja bulan ini (petugas sementara)", () => {
       { aduanId: a1, dari: "menunggu_cek_bukti", ke: "selesai", oleh: null },
       { aduanId: a2, dari: "menunggu_cek_bukti", ke: "selesai", oleh: null },
       { aduanId: a3, dari: "menunggu_cek_bukti", ke: "selesai", oleh: null, dibuatPada: lalu },
+      { aduanId: a5, dari: "menunggu_cek_bukti", ke: "selesai", oleh: null },
+      { aduanId: a6, dari: "menunggu_cek_bukti", ke: "selesai", oleh: null },
     ]);
-    const b = (aduanId: string, detik: number, keputusan: "lolos" | "gagal") => ({
+    const petugasLain = (await testDb.select().from(profil).where(eq(profil.role, "petugas"))).find((p) => p.id !== userId)!.id;
+    const b = (aduanId: string, detik: number, keputusan: "lolos" | "gagal" | "perlu_tinjau", petugasId = userId) => ({
       aduanId,
-      petugasId: userId,
+      petugasId,
       fotoPath: "uji/k.jpg",
       lokasi: { x: 110.7, y: -7.7 },
       diambilPada: new Date(Date.now() - detik * 1000),
@@ -291,7 +302,10 @@ describe("petugas: kinerja bulan ini (petugas sementara)", () => {
       b(a1, 10, "lolos"),
       b(a2, 20, "gagal"),
       b(a2, 5, "lolos"),
-      b(a3, 10, "gagal"),
+      { ...b(a3, 0, "gagal"), diambilPada: lalu }, // bulan lalu
+      b(a4, 10, "perlu_tinjau"), // belum diputuskan: bukan penyebut
+      b(a5, 10, "gagal"), // aduan ditolak: tidak dihitung
+      b(a6, 10, "lolos", petugasLain),
     ]);
   }, 60000);
 

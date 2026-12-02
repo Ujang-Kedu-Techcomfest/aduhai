@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, count, eq, gte, isNull, sql } from "drizzle-orm";
+import { and, asc, count, eq, gte, isNull, sql, type SQL } from "drizzle-orm";
 import { db } from "@/db";
 import { aduan, bukti, sengketa } from "@/db/schema";
 import { type StatusAduan, TransisiTidakSahError } from "@/domain/status";
@@ -111,26 +111,56 @@ export async function catatBuktiMasuk(sesi: SesiPengguna, input: InputBuktiMasuk
 export const MAKS_TINGKAT_ADUAN_ASAL = 5;
 
 /**
+ * CTE rekursif `rantai`: aduan awal lalu `aduan_asal_id`-nya sampai `MAKS_TINGKAT_ADUAN_ASAL` tingkat (siklus berhenti
+ * sendiri). `awal` = ekspresi SQL id aduan awal (parameter atau kolom luar). `kecualiDitolak`: rantai berhenti di
+ * aduan `ditolak` (fotonya tidak boleh tampil), foto aduan itu pun tidak dipakai.
+ */
+function rantaiAsalSql(awal: SQL, kecualiDitolak: boolean): SQL {
+  const syaratAsal = kecualiDitolak ? sql`and a.status <> 'ditolak'` : sql``;
+  return sql`rantai as (
+      select id, aduan_asal_id, 0 as tingkat, array[id] as jalur
+      from aduan where id = ${awal}
+      union all
+      select a.id, a.aduan_asal_id, r.tingkat + 1, r.jalur || a.id
+      from aduan a
+      join rantai r on a.id = r.aduan_asal_id
+      where r.tingkat < ${MAKS_TINGKAT_ADUAN_ASAL} and not (a.id = any(r.jalur)) ${syaratAsal}
+    )`;
+}
+
+/**
+ * Ekspresi boolean (untuk daftar publik, satu query tanpa N+1): apakah aduan `aduanIdSql` punya foto "sebelum" publik,
+ * dengan rantai dan aturan yang sama dengan `pathFotoSebelumAduan(id, { kecualiDitolak: true })`. Foto sendiri dicek
+ * lebih dulu; rantai rekursif hanya dijalankan bila aduan punya aduan asal.
+ */
+export function adaFotoSebelumPublikSql(aduanIdSql: SQL, asalIdSql: SQL): SQL {
+  return sql`(
+    exists (select 1 from laporan l where l.aduan_id = ${aduanIdSql} and l.foto_path is not null and l.status_laporan <> 'ditolak')
+    or (${asalIdSql} is not null and exists (
+      with recursive ${rantaiAsalSql(aduanIdSql, true)}
+      select 1 from rantai r join laporan l on l.aduan_id = r.id
+      where l.foto_path is not null and l.status_laporan <> 'ditolak'))
+  )`;
+}
+
+/**
  * Path foto "sebelum" untuk sebuah aduan, atau null bila tidak ada. Satu query rekursif:
  * per tingkat (aduan itu, lalu `aduan_asal_id`, dst. sampai `MAKS_TINGKAT_ADUAN_ASAL` tingkat) dipilih foto
  * laporan utama yang punya foto; bila tidak ada, foto laporan pendukung tertua. Urutan deterministik:
  * tingkat, utama dulu, `dibuat_pada`, `id`. Siklus `aduan_asal_id` berhenti sendiri. Untuk sistem.
  */
-export async function pathFotoSebelumAduan(aduanId: string): Promise<string | null> {
+export async function pathFotoSebelumAduan(
+  aduanId: string,
+  opsi: { kecualiDitolak?: boolean } = {},
+): Promise<string | null> {
+  // Fail-closed: laporan ber-status ditolak tidak pernah jadi sumber foto publik.
+  const syaratLaporan = opsi.kecualiDitolak ? sql`and l.status_laporan <> 'ditolak'` : sql``;
   const [r] = await db.execute<{ foto_path: string }>(sql`
-    with recursive rantai as (
-      select id, aduan_asal_id, 0 as tingkat, array[id] as jalur
-      from aduan where id = ${aduanId}
-      union all
-      select a.id, a.aduan_asal_id, r.tingkat + 1, r.jalur || a.id
-      from aduan a
-      join rantai r on a.id = r.aduan_asal_id
-      where r.tingkat < ${MAKS_TINGKAT_ADUAN_ASAL} and not (a.id = any(r.jalur))
-    )
+    with recursive ${rantaiAsalSql(sql`${aduanId}::uuid`, !!opsi.kecualiDitolak)}
     select l.foto_path
     from rantai r
     join laporan l on l.aduan_id = r.id
-    where l.foto_path is not null
+    where l.foto_path is not null ${syaratLaporan}
     order by r.tingkat, (l.peran = 'utama') desc, l.dibuat_pada, l.id
     limit 1`);
   return r?.foto_path ?? null;

@@ -9,6 +9,7 @@ import type { StatusAduan } from "@/domain/status";
 import type { Role } from "@/lib/role";
 import { ALASAN_TOLAK_BAWAAN, type HasilAi } from "@/server/ai/analisis-laporan";
 import type { SesiPengguna } from "@/server/auth";
+import { cariAduanAsalOtomatis } from "@/server/dal/laporan-ulang";
 import { STATUS_NONAKTIF, type Transaksi, cariAduanDalamRadius, getAduan } from "@/server/dal/aduan";
 import { bacaPengaturan } from "@/server/dal/pengaturan";
 
@@ -108,8 +109,7 @@ async function buatAduanBaru(
     lokasi: { x: number; y: number };
     alamat: string | null;
     kecamatanId?: string | null;
-    aduanAsalId?: string;
-  },
+  } & TautanUlang,
   tautkanLaporan: (aduanId: string) => Promise<void>,
 ): Promise<{ id: string; kode: string }> {
   const kode = formatKodeAduan(await nextval(tx, "kode_aduan_seq"));
@@ -124,6 +124,7 @@ async function buatAduanBaru(
       alamat: data.alamat,
       kecamatanId: data.kecamatanId,
       aduanAsalId: data.aduanAsalId,
+      jenisUlang: data.aduanAsalId ? (data.jenisUlang ?? "belum_beres") : null,
     })
     .returning({ id: aduan.id });
   await tx
@@ -133,6 +134,11 @@ async function buatAduanBaru(
   await hitungUlangSkor(tx, a.id);
   return { id: a.id, kode };
 }
+
+/** Aduan asal dan jenis ulang selalu bersama (constraint `aduan_jenis_ulang_asal`). */
+export type TautanUlang =
+  | { aduanAsalId?: undefined; jenisUlang?: undefined }
+  | { aduanAsalId: string; jenisUlang: "belum_beres" | "otomatis" };
 
 export type DataLaporanAduan = {
   pelaporId: string;
@@ -145,8 +151,7 @@ export type DataLaporanAduan = {
   hasilAi: HasilAi | null;
   /** Hanya laporan ulang: disalin dari / menunjuk aduan asal. */
   kecamatanId?: string | null;
-  aduanAsalId?: string;
-};
+} & TautanUlang;
 
 /**
  * Laporan utama (`jadi_aduan`) + aduan baru `menunggu_verifikasi`, riwayat sistem, dan skor, di transaksi
@@ -156,7 +161,8 @@ export async function buatAduanDenganLaporanTx(
   tx: Transaksi,
   data: DataLaporanAduan,
 ): Promise<{ laporan: { id: string; kode: string }; aduan: { id: string; kode: string } }> {
-  const { kecamatanId, aduanAsalId, ...dasar } = data;
+  const { kecamatanId, aduanAsalId, jenisUlang, ...dasar } = data;
+  const ulang: TautanUlang = aduanAsalId ? { aduanAsalId, jenisUlang: jenisUlang ?? "belum_beres" } : {};
   const kode = await kodeLaporanBaru(tx);
   let laporanId = "";
   const a = await buatAduanBaru(
@@ -167,7 +173,7 @@ export async function buatAduanDenganLaporanTx(
       lokasi: data.lokasi,
       alamat: data.alamat,
       kecamatanId,
-      aduanAsalId,
+      ...ulang,
     },
     async (aduanId) => {
       const [l] = await tx
@@ -241,7 +247,12 @@ export async function buatLaporanBaru(
       return { laporanKode: kode, aduan: null };
     }
 
-    const h = await buatAduanDenganLaporanTx(tx, dasar);
+    // Laporan biasa dekat aduan yang baru selesai: tautkan otomatis sebagai laporan ulang.
+    const asalOtomatis = await cariAduanAsalOtomatis(tx, { kategoriId, titik: input.titik });
+    const h = await buatAduanDenganLaporanTx(
+      tx,
+      asalOtomatis ? { ...dasar, aduanAsalId: asalOtomatis, jenisUlang: "otomatis" } : dasar,
+    );
     return { laporanKode: h.laporan.kode, aduan: h.aduan };
   });
 }
@@ -544,15 +555,16 @@ export async function jadikanAduanDariLaporan(
       return { ditolak: true as const };
     }
 
+    // Pilihan warga; saran AI hanya cadangan untuk baris lama tanpa kolom ini.
+    const kategoriId = l.kategoriId ?? (await idKategori(tx, hasil.kategoriKode));
+    const asalOtomatis = await cariAduanAsalOtomatis(tx, {
+      kategoriId,
+      titik: { lat: l.lokasi.y, lng: l.lokasi.x },
+    });
+    const dasarAduan = { kategoriId, keparahan: l.keparahan ?? hasil.keparahan, lokasi: l.lokasi, alamat: l.alamat };
     const a = await buatAduanBaru(
       tx,
-      {
-        // Pilihan warga; saran AI hanya cadangan untuk baris lama tanpa kolom ini.
-        kategoriId: l.kategoriId ?? (await idKategori(tx, hasil.kategoriKode)),
-        keparahan: l.keparahan ?? hasil.keparahan,
-        lokasi: l.lokasi,
-        alamat: l.alamat,
-      },
+      asalOtomatis ? { ...dasarAduan, aduanAsalId: asalOtomatis, jenisUlang: "otomatis" } : dasarAduan,
       async (aduanId) => {
         await tx
           .update(laporan)

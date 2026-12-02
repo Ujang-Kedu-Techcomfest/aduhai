@@ -11,6 +11,10 @@ const schema = z.object({
   GEMINI_API_KEY: z.preprocess(kosongJadiUndefined, z.string().optional()),
   GEMINI_MODEL: z.preprocess(kosongJadiUndefined, z.string().min(1).default("gemini-3.5-flash")),
   CRON_SECRET: z.preprocess(kosongJadiUndefined, z.string().optional()),
+  // Statistik pengunjung (Vercel Web Analytics API). Opsional: kosong -> bagian pengunjung disembunyikan.
+  VERCEL_ANALYTICS_TOKEN: z.preprocess(kosongJadiUndefined, z.string().optional()),
+  VERCEL_PROJECT_ID: z.preprocess(kosongJadiUndefined, z.string().optional()),
+  VERCEL_TEAM_ID: z.preprocess(kosongJadiUndefined, z.string().optional()),
   DEMO_LOGIN_ENABLED: z.preprocess(
     kosongJadiUndefined,
     z

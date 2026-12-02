@@ -43,7 +43,8 @@ export async function GET(request: Request): Promise<Response> {
       unduhFoto: unduhFotoLaporan,
     });
     // Segera setelah tahap ini, supaya kegagalan/penghentian tahap berikutnya tidak melewatkannya.
-    if (laporan.jadiAduan > 0) revalidateTag("aduan-publik", "max");
+    // Laporan yang ditolak otomatis juga mengubah total laporan publik.
+    if (laporan.jadiAduan > 0 || laporan.ditolak > 0) revalidateTag("aduan-publik", "max");
   } catch (e) {
     console.error(`[cron proses-ai] tahap laporan gagal: ${e instanceof Error ? e.name : typeof e}`);
   }

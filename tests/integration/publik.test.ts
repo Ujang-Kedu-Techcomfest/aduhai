@@ -37,7 +37,7 @@ describe("listAduanPublikTanpaCache", () => {
   it("tidak membocorkan identitas", async () => {
     const [r] = await listAduanPublikTanpaCache(1);
     expect(Object.keys(r).sort()).toEqual(
-      ["alamat", "dibuatPada", "kategoriNama", "kode", "status"].sort(),
+      ["alamat", "belumTerverifikasi", "deskripsi", "dibuatPada", "fotoUrl", "kategoriNama", "kode", "status", "titik"].sort(),
     );
     expect(r).not.toHaveProperty("pelaporId");
     expect(r).not.toHaveProperty("petugasId");

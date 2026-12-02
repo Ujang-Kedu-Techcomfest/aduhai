@@ -247,6 +247,15 @@ describe("tutupMasaTanggapan", () => {
     expect((await ambil(b)).status).toBe("selesai_terverifikasi");
   });
 
+  it("belum_beres dari pendukung (bukan pelapor utama) juga menahan penutupan oleh cron", async () => {
+    const a = await buat(KODE[0]);
+    await lap(a, utama, "utama");
+    const l2 = await lap(a, dua, "pendukung");
+    await testDb.insert(tanggapan).values({ aduanId: a, wargaId: dua.id, nilai: "belum_beres", komentar: "Masih rusak", laporanId: l2.id });
+    expect(await jalan([a])).toEqual({ diproses: 0, ditutup: 0, gagal: 0 });
+    expect((await ambil(a)).status).toBe("selesai");
+  });
+
   it("terlama dulu dan batas limit", async () => {
     const baru = await buat(KODE[0], { selesaiMsLalu: 15 * HARI });
     const lama = await buat(KODE[1], { selesaiMsLalu: 40 * HARI });
