@@ -33,8 +33,13 @@ Frontend dan backend ADUHAI ada di satu project Next.js, jadi tidak ada REST API
 27. [Petugas — kirim bukti dan keputusan otomatis](#petugas--kirim-bukti-dan-keputusan-otomatis)
 28. [Petugas — laporkan kendala](#petugas--laporkan-kendala)
 28a. [Operator dan petugas: beranda dan riwayat pekerjaan](#operator-dan-petugas-beranda-dan-riwayat-pekerjaan)
-29. [Catatan untuk frontend: sub-rencana 05 (verifikasi dan penilaian)](#catatan-untuk-frontend-sub-rencana-05-verifikasi-dan-penilaian)
-30. [Belum tersedia](#belum-tersedia)
+29. [Statistik publik, titik rawan, dan peringkat wilayah](#statistik-publik-titik-rawan-dan-peringkat-wilayah)
+30. [Kinerja OPD dan papan transparansi](#kinerja-opd-dan-papan-transparansi)
+31. [Dashboard admin per periode](#dashboard-admin-per-periode)
+32. [Unduh CSV (route handler)](#unduh-csv-route-handler)
+33. [Catatan untuk frontend: sub-rencana 05 (verifikasi dan penilaian)](#catatan-untuk-frontend-sub-rencana-05-verifikasi-dan-penilaian)
+34. [Catatan untuk frontend: sub-rencana 06 (publik dan analitik)](#catatan-untuk-frontend-sub-rencana-06-publik-dan-analitik)
+35. [Belum tersedia](#belum-tersedia)
 
 ## Tiga jenis fungsi
 
@@ -1941,6 +1946,20 @@ Operator: aduan OPD sendiri. Petugas: aduan yang bukti lolos TERAKHIR-nya milikn
 - Sisa hari operator dibekukan seperti petugas (`menunggu_cek_bukti`, `perlu_tinjau_bukti`, `selesai`, `selesai_terverifikasi` selalu `sisaHari` `null` dan tidak dihitung `lewatBatas`).
 - Data contoh (seed): n=8 `dikerjakan`; n=9 `perlu_tinjau_bukti` dengan sengketa `bukti_ragu` terbuka; n=13 laporan ulang `didisposisikan` dari aduan `selesai` n=10 (yang sudah punya penilaian "belum beres" dalam masa tanggapannya); n=14 `selesai` sekitar 5 hari lalu, siap dinilai warga demo. Database yang sudah di-seed sebelumnya tetap memakai baris lama (seed hanya menambah baris baru), jadi data lokal/cloud lama tidak berubah bentuk tanpa reset.
 
+## Catatan untuk frontend: sub-rencana 06 (publik dan analitik)
+
+Semua fungsi di bagian "Statistik publik", "Kinerja OPD", "Dashboard admin", riwayat pekerjaan, dan "Unduh CSV" sudah tersedia; halaman tinggal memakainya.
+
+- **Dashboard admin**: ganti hitungan yang kini dibuat di `src/app/admin/page.tsx` (memuat semua aduan lalu `.filter`) dengan `getDashboardAdmin(sesi, periode)` di server component (periode awal `{ hari: 30 }` atau yang dipilih dari query string) dan `muatDashboardAksi(periode)` saat pemilih periode berubah. Bentuk `StatistikDashboardAdmin` lama tidak sama dengan `DashboardAdmin`; badge sidebar tetap dari `ambilBadgeAdmin`. KPI bukan partisi (lihat catatan di bagian dashboard). `perluTindakan.buktiPerluDitinjau` menghitung aduan berbeda.
+- **Beranda publik dan footer**: `getBerandaPublik()` memberi `tuntas`, `persenTerverifikasi`, `responsJam`, `titikRawan`, `terbaru`. Null berarti "Belum cukup data", bukan 0. `getStatistikPengunjung()` (hari ini, bulan ini, tahun ini, total; dihitung dari `visitors`) mengembalikan `null` bila belum diatur: sembunyikan seluruh blok "Statistik Pengunjung" di footer.
+- **Garansi**: tidak ada garansi (spec §16). Ganti "Garansi Mutu" dengan jumlah titik rawan yang dipantau (`titikRawan` dari `getBerandaPublik`/`getStatistikPublik`), tautkan ke daftar `listTitikRawan`.
+- **Peta**: `listPetaPublik` memuat paling banyak 2.000 titik; bila hasil penuh, beri tahu pengguna agar mempersempit filter. Aduan `menunggu_verifikasi` tampil dengan label "Belum terverifikasi"; `ditolak` tidak pernah tampil. Foto lewat `/api/foto-publik/[kode]/[jenis]` (WebP <= 1024 px); jangan menambahkan query string pada URL itu.
+- **Placeholder foto**: `fotoUrl`/`fotoSebelumUrl` bisa `null`; pakai `FOTO_PLACEHOLDER` (lihat "Laporan tanpa foto").
+- **Papan transparansi dan peringkat**: `getTransparansiPublik(periode)` (1/3/6/12 bulan, saring query string dengan `adalahPeriodeBulan`); OPD dengan `peringkat: null` tampil "Belum cukup data" (< 3 aduan selesai dalam periode).
+- **Unduh CSV**: tombol hanya tautan ke `/api/unduh/aduan` atau `/api/unduh/riwayat` dengan query filter aktif; ganti unduhan CSV di browser pada Daftar Aduan agar sel rumus dinetralkan di server.
+- **Vercel Web Analytics**: pasang `<Analytics />` dari `@vercel/analytics/next` di `src/app/layout.tsx` (paket `@vercel/analytics` perlu ditambahkan; belum ada di `package.json`), aktifkan Web Analytics di dashboard Vercel, dan isi `VERCEL_ANALYTICS_TOKEN`, `VERCEL_PROJECT_ID` (dan `VERCEL_TEAM_ID` bila project milik Team). Tanpa itu `getStatistikPengunjung()` tetap `null`.
+- **Sumber data dan cache**: tidak ada tabel ringkasan atau `pg_cron`; semuanya dihitung langsung dengan indeks, lalu di-cache Next (tag `aduan-publik`). Angka publik segar setelah `revalidateTag("aduan-publik", "max")` yang sudah dipanggil semua aksi yang mengubah data tampil.
+
 ## Belum tersedia
 
 Fungsi berikut belum dibuat. Kontraknya ditulis di sini saat sub-rencananya dikerjakan.
@@ -1948,3 +1967,5 @@ Fungsi berikut belum dibuat. Kontraknya ditulis di sini saat sub-rencananya dike
 | Fitur | Sub-rencana |
 |---|---|
 | Notifikasi realtime, pengaturan admin | 07 |
+| Statistik pengunjung tampil di footer (fungsinya sudah ada; menunggu `<Analytics />`, token, dan deploy) | frontend/deploy |
+| Penjadwal cron produksi (Vercel Hobby sekali sehari; lihat `docs/panduan-setup.md`) | deploy |
