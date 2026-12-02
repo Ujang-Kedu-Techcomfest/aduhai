@@ -428,7 +428,8 @@ function BilahSimpan({
 
 const CATATAN_AUDIT = "Perubahan tercatat di Log Aktivitas atas nama Anda dan berlaku untuk aduan baru.";
 
-function Pil({ aktif, onClick, children }: { aktif: boolean; onClick: () => void; children: React.ReactNode }) {
+/** Pil filter dengan sorotan meluncur. `grup` wajib unik per kelompok pil, agar sorotan tidak terbang antar-tab. */
+function Pil({ grup, aktif, onClick, children }: { grup: string; aktif: boolean; onClick: () => void; children: React.ReactNode }) {
   return (
     <button
       type="button"
@@ -441,7 +442,7 @@ function Pil({ aktif, onClick, children }: { aktif: boolean; onClick: () => void
     >
       {aktif && (
         <motion.span
-          layoutId="pil-pengaturan"
+          layoutId={`pil-${grup}`}
           className="absolute inset-0 rounded-full bg-brand"
           transition={{ type: "spring", stiffness: 500, damping: 40 }}
           aria-hidden="true"
@@ -774,7 +775,7 @@ function PanelKategori({ kategori, opd, terakhir }: { kategori: KategoriAdmin[];
           <KotakCari nilai={cari} onUbah={setCari} placeholder="Cari kategori atau jenis kerusakan…" />
           <div className="flex gap-1" role="group" aria-label="Filter status">
             {(["semua", "aktif", "nonaktif"] as const).map((s) => (
-              <Pil key={s} aktif={status === s} onClick={() => setStatus(s)}>
+              <Pil grup="kategori" key={s} aktif={status === s} onClick={() => setStatus(s)}>
                 {s === "semua" ? "Semua" : s === "aktif" ? "Aktif" : "Nonaktif"} ({hitung[s]})
               </Pil>
             ))}
@@ -1263,6 +1264,7 @@ function PanelLokasi({ lokasi, terakhir }: { lokasi: LokasiPentingAdmin[]; terak
               ] as const
             ).map(([j, l]) => (
               <Pil
+                grup="lokasi"
                 key={j}
                 aktif={filter === j}
                 onClick={() => {
