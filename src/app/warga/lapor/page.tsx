@@ -4,6 +4,7 @@ import { requireRole } from "@/server/auth";
 import { Skeleton } from "@/components/ui";
 import { FooterWarga, NavbarWarga } from "@/components/warga";
 import { buatDataLaporUlangAwal } from "@/components/warga/lapor-helper";
+import { ambilBadgeWarga } from "../badge-warga";
 import { BuatLaporanClient } from "./buat-laporan-client";
 
 export const metadata = {
@@ -29,11 +30,12 @@ async function KontenBuatLaporan({
 }) {
   await connection();
   const [sesi, sp] = await Promise.all([requireRole("warga"), searchParams]);
+  const { jumlahNotifikasi } = await ambilBadgeWarga(sesi);
   const ulangAwal = sp.step === "3" ? buatDataLaporUlangAwal(sp) : null;
 
   return (
     <div className="flex min-h-screen flex-col bg-page">
-      <NavbarWarga namaWarga={sesi.nama} />
+      <NavbarWarga namaWarga={sesi.nama} jumlahNotifikasi={jumlahNotifikasi} />
 
       <main className="flex-1 pb-12">
         <BuatLaporanClient ulangAwal={ulangAwal} />

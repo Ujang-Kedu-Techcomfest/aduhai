@@ -4,6 +4,7 @@ import { db } from "@/db";
 import { kabupatenKota, kecamatan, opd, profil } from "@/db/schema";
 import type { Role } from "@/lib/role";
 import type { SesiPengguna } from "@/server/auth";
+import { AksesDitolakError } from "./aduan";
 
 /** Baca satu profil berdasarkan id auth.users. `undefined` jika tidak ada. */
 export async function bacaProfil(id: string) {
@@ -52,22 +53,58 @@ export async function cariKecamatanId(namaKota: string, namaKecamatan: string): 
  * Cek NIK, nomor HP (format 62…), dan email yang sudah dipakai akun lain.
  * Mengembalikan field pertama yang terpakai (urutan nik, noHp, email) atau `null`.
  */
-export async function cekDataWargaTerpakai(v: {
-  nik: string;
-  noHp: string;
-  email: string;
-}): Promise<"nik" | "noHp" | "email" | null> {
+export async function cekDataWargaTerpakai(
+  v: {
+    nik: string;
+    noHp: string;
+    email: string;
+  },
+  kecualiUserId?: string,
+): Promise<"nik" | "noHp" | "email" | null> {
+  const filterProfil = kecualiUserId ? sql` and id <> ${kecualiUserId}` : sql.empty();
+  const filterAuth = kecualiUserId ? sql` and id <> ${kecualiUserId}` : sql.empty();
   const [b] = await db.execute<{ nik: boolean; no_hp: boolean; email: boolean }>(sql`
     select
-      exists(select 1 from profil where nik = ${v.nik}) as nik,
-      exists(select 1 from profil where no_hp = ${v.noHp})
-        or exists(select 1 from auth.users where phone = ${v.noHp}) as no_hp,
-      exists(select 1 from auth.users where lower(email) = ${v.email}) as email
+      exists(select 1 from profil where nik = ${v.nik}${filterProfil}) as nik,
+      exists(select 1 from profil where no_hp = ${v.noHp}${filterProfil})
+        or exists(select 1 from auth.users where phone = ${v.noHp}${filterAuth}) as no_hp,
+      exists(select 1 from auth.users where lower(email) = ${v.email}${filterAuth}) as email
   `);
   if (b?.nik) return "nik";
   if (b?.no_hp) return "noHp";
   if (b?.email) return "email";
   return null;
+}
+
+/** Perbarui data identitas & domisili warga yang sedang masuk pada tabel `profil`. */
+export async function perbaruiProfilWarga(
+  sesi: SesiPengguna,
+  data: {
+    nama: string;
+    nik: string;
+    noHp: string;
+    kecamatanId: string;
+    kelurahan: string;
+  },
+): Promise<void> {
+  if (sesi.role !== "warga") {
+    throw new AksesDitolakError("Hanya warga yang dapat memperbarui profil warga.");
+  }
+  const diperbarui = await db
+    .update(profil)
+    .set({
+      nama: data.nama,
+      nik: data.nik,
+      noHp: data.noHp,
+      kecamatanId: data.kecamatanId,
+      kelurahan: data.kelurahan,
+    })
+    .where(and(eq(profil.id, sesi.id), eq(profil.role, "warga")))
+    .returning({ id: profil.id });
+
+  if (!diperbarui.length) {
+    throw new Error(`Profil warga tidak ditemukan: ${sesi.id}`);
+  }
 }
 
 /** Buat profil akun dinas (operator/petugas) untuk user auth yang baru dibuat. Melempar bila gagal. */
@@ -97,6 +134,55 @@ export type ProfilSaya = {
   kecamatanNama: string | null;
   aktif: boolean;
 };
+
+export type ProfilWarga = {
+  id: string;
+  nama: string;
+  email: string | null;
+  nik: string | null;
+  noHp: string | null;
+  kota: string | null;
+  kecamatan: string | null;
+  kelurahan: string | null;
+  aktif: boolean;
+  totalLaporan: number;
+};
+
+/** Data profil lengkap warga yang sedang masuk, termasuk jumlah laporan yang pernah dibuat. */
+export async function getProfilWarga(sesi: SesiPengguna): Promise<ProfilWarga | null> {
+  const [b] = await db
+    .select({
+      id: profil.id,
+      nama: profil.nama,
+      nik: profil.nik,
+      noHp: profil.noHp,
+      kelurahan: profil.kelurahan,
+      aktif: profil.aktif,
+      email: sql<string | null>`(select u.email from auth.users u where u.id = "profil"."id")`,
+      kota: kabupatenKota.nama,
+      kecamatan: kecamatan.nama,
+      totalLaporan: sql<number>`(select count(*)::int from laporan l where l.pelapor_id = "profil"."id")`,
+    })
+    .from(profil)
+    .leftJoin(kecamatan, eq(kecamatan.id, profil.kecamatanId))
+    .leftJoin(kabupatenKota, eq(kabupatenKota.id, kecamatan.kabupatenKotaId))
+    .where(eq(profil.id, sesi.id))
+    .limit(1);
+
+  if (!b) return null;
+  return {
+    id: b.id,
+    nama: b.nama,
+    email: b.email,
+    nik: b.nik,
+    noHp: b.noHp,
+    kota: b.kota,
+    kecamatan: b.kecamatan,
+    kelurahan: b.kelurahan,
+    aktif: b.aktif,
+    totalLaporan: Number(b.totalLaporan ?? 0),
+  };
+}
 
 /** Profil pengguna saat ini (semua role). Hanya membaca baris `sesi.id`; email dari `auth.users`. */
 export async function getProfilSaya(sesi: SesiPengguna): Promise<ProfilSaya> {

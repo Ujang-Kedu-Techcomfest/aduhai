@@ -13,6 +13,7 @@ import {
   petakanDetailDariDb,
   type DetailAduanData,
 } from "@/components/warga/detail-aduan-helper";
+import { ambilBadgeWarga } from "../../badge-warga";
 import { DetailAduanClient } from "./detail-aduan-client";
 
 export const metadata = {
@@ -29,6 +30,7 @@ async function KontenDetailAduan({
   await connection();
   const [{ id }, sesi] = await Promise.all([params, requireRole("warga")]);
   const bersih = decodeURIComponent(id).trim();
+  const { jumlahNotifikasi } = await ambilBadgeWarga(sesi);
 
   let detail: DetailAduanData | null = null;
 
@@ -86,7 +88,7 @@ async function KontenDetailAduan({
 
   return (
     <div className="flex min-h-screen flex-col bg-[#F8FAFC]">
-      <NavbarWarga namaWarga={sesi.nama} />
+      <NavbarWarga namaWarga={sesi.nama} jumlahNotifikasi={jumlahNotifikasi} />
       <main className="flex-1 pb-12">
         <DetailAduanClient detail={detail} />
       </main>

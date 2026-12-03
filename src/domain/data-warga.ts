@@ -54,11 +54,19 @@ export type DataWarga = {
 
 export type FieldDataWarga = keyof InputDataWarga;
 
+export type InputPembaruanProfilWarga = Omit<InputDataWarga, "setuju">;
+
+export type FieldPembaruanProfilWarga = keyof InputPembaruanProfilWarga;
+
 export type HasilValidasiWarga =
   | { ok: true; data: DataWarga }
   | { ok: false; field: FieldDataWarga; pesan: string };
 
-const skema = z.object({
+export type HasilValidasiPembaruanProfil =
+  | { ok: true; data: DataWarga }
+  | { ok: false; field: FieldPembaruanProfilWarga; pesan: string };
+
+const skemaDasar = z.object({
   nama: z.string().trim().min(2, "Nama minimal 2 karakter.").max(80, "Nama maksimal 80 karakter."),
   nik: z.string().transform((v, ctx) => {
     const n = normalisasiNik(v);
@@ -74,6 +82,9 @@ const skema = z.object({
   kota: z.enum(KOTA_KABUPATEN, { message: "Pilih kota/kabupaten." }),
   kecamatan: z.enum(KECAMATAN_SEMARANG, { message: "Pilih kecamatan." }),
   kelurahan: z.string().trim().min(2, "Isi kelurahan.").max(80, "Kelurahan maksimal 80 karakter."),
+});
+
+const skema = skemaDasar.extend({
   setuju: z.literal(true, { message: "Setujui Ketentuan Layanan dan Kebijakan Privasi." }),
 });
 
@@ -86,4 +97,20 @@ export function validasiDataWarga(input: InputDataWarga): HasilValidasiWarga {
   }
   const { nama, nik, noHp, email, kota, kecamatan, kelurahan } = cek.data;
   return { ok: true, data: { nama, nik, noHp, email, kota, kecamatan, kelurahan } };
+}
+
+/** Validasi & normalkan pembaruan profil warga dari halaman `/warga/profil`. */
+export function validasiPembaruanProfilWarga(
+  input: InputPembaruanProfilWarga,
+): HasilValidasiPembaruanProfil {
+  const cek = skemaDasar.safeParse(input);
+  if (!cek.success) {
+    const isu = cek.error.issues[0];
+    return {
+      ok: false,
+      field: isu.path[0] as FieldPembaruanProfilWarga,
+      pesan: isu.message,
+    };
+  }
+  return { ok: true, data: cek.data };
 }

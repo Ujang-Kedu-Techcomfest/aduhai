@@ -12,6 +12,7 @@ import {
   petakanVerifikasiKeUi,
   type ItemVerifikasiUi,
 } from "@/components/warga/verifikasi-helper";
+import { ambilBadgeWarga } from "../badge-warga";
 import { VerifikasiClient } from "./verifikasi-client";
 
 export const metadata = {
@@ -28,6 +29,7 @@ async function KontenVerifikasiPerbaikan({
   await connection();
   const [sesi, sp] = await Promise.all([requireRole("warga"), searchParams]);
   const kodeAwal = typeof sp.kode === "string" ? sp.kode.trim() : "";
+  const { jumlahNotifikasi } = await ambilBadgeWarga(sesi);
 
   let daftarVerifikasi: ItemVerifikasiUi[];
 
@@ -68,7 +70,7 @@ async function KontenVerifikasiPerbaikan({
 
   return (
     <div className="flex min-h-screen flex-col bg-page">
-      <NavbarWarga namaWarga={sesi.nama} />
+      <NavbarWarga namaWarga={sesi.nama} jumlahNotifikasi={jumlahNotifikasi} />
 
       <main className="flex-1 pb-12">
         <VerifikasiClient

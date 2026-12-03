@@ -60,11 +60,15 @@ export function NavbarWarga({
                 ? `Notifikasi (${jumlahNotifikasi} belum dibaca)`
                 : "Notifikasi"
             }
-            className="relative flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-[#1E293B] transition-colors hover:border-slate-300 hover:bg-slate-50"
+            className="group relative flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-[#1E293B] transition-colors hover:border-slate-300 hover:bg-slate-50"
           >
-            <Bell className="h-4 w-4 fill-[#1E293B]" strokeWidth={1.5} aria-hidden="true" />
+            <Bell
+              className="h-4 w-4 origin-top fill-[#1E293B] group-hover:animate-[aduhai-lonceng_520ms_var(--ease-out)]"
+              strokeWidth={1.5}
+              aria-hidden="true"
+            />
             {jumlahNotifikasi > 0 && (
-              <span className="absolute -top-1 -right-1 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-bold text-white shadow-xs ring-2 ring-white">
+              <span className="absolute -top-1 -right-1 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-bold leading-none text-white tabular-nums shadow-xs ring-2 ring-white">
                 {jumlahNotifikasi > 99 ? "99+" : jumlahNotifikasi}
               </span>
             )}

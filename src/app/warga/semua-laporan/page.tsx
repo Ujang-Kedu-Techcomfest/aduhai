@@ -11,6 +11,7 @@ import {
 import { CONTOH_SEMUA_ADUAN } from "@/components/warga/data-contoh-aduan";
 import { parseTanggalContoh } from "@/components/warga/detail-aduan-helper";
 import type { StatusAduan } from "@/domain/status";
+import { ambilBadgeWarga } from "../badge-warga";
 
 export const metadata = {
   title: "Semua Aduan Warga — ADUHAI",
@@ -21,6 +22,7 @@ export const metadata = {
 async function KontenSemuaLaporan() {
   await connection();
   const sesi = await requireRole("warga");
+  const { jumlahNotifikasi } = await ambilBadgeWarga(sesi);
 
   let daftarAduan: ItemSemuaAduan[];
   try {
@@ -65,7 +67,7 @@ async function KontenSemuaLaporan() {
 
   return (
     <div className="flex min-h-screen flex-col bg-page">
-      <NavbarWarga namaWarga={sesi.nama} />
+      <NavbarWarga namaWarga={sesi.nama} jumlahNotifikasi={jumlahNotifikasi} />
 
       <main className="flex-1 pb-16">
         <HalamanSemuaAduanClient daftarAduan={daftarAduan} />

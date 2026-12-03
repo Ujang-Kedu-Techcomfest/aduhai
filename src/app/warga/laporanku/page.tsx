@@ -10,6 +10,7 @@ import {
   petakanLaporanSayaKeItem,
   type ItemLaporanku,
 } from "@/components/warga/laporanku-helper";
+import { ambilBadgeWarga } from "../badge-warga";
 import { LaporankuClient } from "./laporanku-client";
 
 export const metadata = {
@@ -26,6 +27,7 @@ async function KontenLaporanku({
   await connection();
   const [sesi, sp] = await Promise.all([requireRole("warga"), searchParams]);
   const kueriAwal = typeof sp.q === "string" ? sp.q : "";
+  const { jumlahNotifikasi } = await ambilBadgeWarga(sesi);
 
   let daftarLaporan: ItemLaporanku[];
 
@@ -62,7 +64,7 @@ async function KontenLaporanku({
 
   return (
     <div className="flex min-h-screen flex-col bg-page">
-      <NavbarWarga namaWarga={sesi.nama} />
+      <NavbarWarga namaWarga={sesi.nama} jumlahNotifikasi={jumlahNotifikasi} />
 
       <main className="flex-1 pb-12">
         <LaporankuClient

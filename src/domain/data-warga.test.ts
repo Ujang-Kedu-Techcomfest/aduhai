@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { normalisasiHp, normalisasiNik, validasiDataWarga } from "./data-warga";
+import {
+  normalisasiHp,
+  normalisasiNik,
+  validasiDataWarga,
+  validasiPembaruanProfilWarga,
+} from "./data-warga";
 
 const SAH = {
   nama: "  Sumiyati  ",
@@ -92,6 +97,35 @@ describe("validasiDataWarga", () => {
       ok: false,
       field: "setuju",
       pesan: "Setujui Ketentuan Layanan dan Kebijakan Privasi.",
+    });
+  });
+});
+
+describe("validasiPembaruanProfilWarga", () => {
+  it("menormalkan data pembaruan profil tanpa field setuju", () => {
+    const { setuju: _, ...tanpaSetuju } = SAH;
+    void _;
+    expect(validasiPembaruanProfilWarga(tanpaSetuju)).toEqual({
+      ok: true,
+      data: {
+        nama: "Sumiyati",
+        nik: "3374012345670021",
+        noHp: "6281234567890",
+        email: "sumiyati.pdr@gmail.com",
+        kota: "Kota Semarang",
+        kecamatan: "Pedurungan",
+        kelurahan: "Tlogosari Kulon",
+      },
+    });
+  });
+
+  it("mengembalikan galat field pertama yang tidak valid", () => {
+    const { setuju: _, ...tanpaSetuju } = SAH;
+    void _;
+    expect(validasiPembaruanProfilWarga({ ...tanpaSetuju, email: "salah" })).toEqual({
+      ok: false,
+      field: "email",
+      pesan: "Format email tidak valid.",
     });
   });
 });

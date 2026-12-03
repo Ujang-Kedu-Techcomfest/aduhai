@@ -10,6 +10,7 @@ import {
   PemeriksaanBukti,
   FooterWarga,
 } from "@/components/warga";
+import { ambilBadgeWarga } from "./badge-warga";
 
 async function IsiBerandaWarga() {
   // Sinyal bahwa komponen ini membaca data request-bound dinamis (sesi pengguna & waktu laporan)
@@ -18,19 +19,19 @@ async function IsiBerandaWarga() {
   // 1. Guard role: pastikan sesi login sebagai role warga
   const sesi = await requireRole("warga");
 
-  // 2. Ambil data aduan publik terbaru
-  let aduanTerbaru: Awaited<ReturnType<typeof listAduanPublikTanpaCache>> | null;
-  try {
-    aduanTerbaru = await listAduanPublikTanpaCache(6);
-  } catch (e) {
-    console.error("Gagal memuat aduan publik beranda warga", e);
-    aduanTerbaru = null;
-  }
+  // 2. Ambil data aduan publik terbaru & badge notifikasi warga secara paralel
+  const [aduanTerbaru, { jumlahNotifikasi }] = await Promise.all([
+    listAduanPublikTanpaCache(6).catch((e) => {
+      console.error("Gagal memuat aduan publik beranda warga", e);
+      return null;
+    }),
+    ambilBadgeWarga(sesi),
+  ]);
 
   return (
     <div className="min-h-screen flex flex-col bg-[#F8FAFC]">
       {/* 1. Navigasi Bar Khusus Warga */}
-      <NavbarWarga namaWarga={sesi.nama} />
+      <NavbarWarga namaWarga={sesi.nama} jumlahNotifikasi={jumlahNotifikasi} />
 
       {/* 2. Konten Utama Beranda Warga — tiap seksi punya background berbeda & tegas */}
       <main className="flex-1">
