@@ -244,6 +244,7 @@ export function FormMasuk({ demo }: { demo: boolean }) {
                       type={tampilSandi ? "text" : "password"}
                       autoComplete="current-password"
                       required
+                      placeholder="Masukkan kata sandi"
                       className={cn(INPUT_AUTH, "pr-12")}
                     />
                     <button
