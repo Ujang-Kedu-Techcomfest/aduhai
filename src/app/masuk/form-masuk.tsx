@@ -44,6 +44,9 @@ export function FormMasuk({ demo }: { demo: boolean }) {
   const [galat, setGalat] = React.useState<string | null>(null);
   const [getar, setGetar] = React.useState(0);
   const [tampilSandi, setTampilSandi] = React.useState(false);
+  // Email disimpan di state agar tidak ikut dikosongkan React setelah login gagal; kata sandi sengaja dikosongkan.
+  const [email, setEmail] = React.useState("");
+  const sandiRef = React.useRef<HTMLInputElement>(null);
   const mundur = useHitungMundur(45);
 
   const [hasilEmail, kirimEmail, prosesEmail] = useActionState(masuk, null);
@@ -52,6 +55,11 @@ export function FormMasuk({ demo }: { demo: boolean }) {
     null,
   );
   const sibuk = prosesEmail || prosesCepat;
+
+  // Login email gagal: fokus langsung ke kata sandi supaya cukup ketik ulang.
+  React.useEffect(() => {
+    if (hasilEmail?.pesan) sandiRef.current?.focus();
+  }, [hasilEmail]);
 
   function pindah(ke: Layar, a: 1 | -1 = 1) {
     setGalat(null);
@@ -218,6 +226,8 @@ export function FormMasuk({ demo }: { demo: boolean }) {
                     inputMode="email"
                     autoComplete="email"
                     required
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
                     placeholder="nama@semarangkota.go.id"
                     className={INPUT_AUTH}
                   />
@@ -228,6 +238,7 @@ export function FormMasuk({ demo }: { demo: boolean }) {
                   </label>
                   <div className="relative">
                     <input
+                      ref={sandiRef}
                       id="masuk-sandi"
                       name="password"
                       type={tampilSandi ? "text" : "password"}
