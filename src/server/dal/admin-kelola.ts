@@ -6,6 +6,8 @@ import { kategori, kecamatan, lokasiPenting, opd, opdKategori, pengaturan, profi
 import { KELURAHAN_SEMARANG } from "@/lib/wilayah-semarang";
 import type { SesiPengguna } from "@/server/auth";
 import { AksesDitolakError, STATUS_NONAKTIF } from "./aduan";
+import { hitungUlangSkorAktif } from "./laporan";
+import { validasiDaftarLokasi, validasiLokasi } from "@/domain/lokasi-penting";
 import { aturAktifPetugas } from "./akun-dinas";
 import { ambangAiSah } from "@/domain/ambang-ai";
 import { samarkanEmail, samarkanHp, samarkanNik } from "@/domain/samaran";
@@ -393,7 +395,7 @@ const LABEL_KUNCI: Record<keyof PengaturanLengkap, string> = {
 };
 
 export const PESAN_PENGATURAN_USANG = "Pengaturan sudah diubah admin lain. Muat ulang.";
-export type HasilSimpanPengaturan = { ok: true; kunciBerubah: (keyof PengaturanLengkap)[] } | { ok: false; pesan: string };
+export type HasilSimpanPengaturan = { ok: true; kunciBerubah: (keyof PengaturanLengkap)[]; skorDihitungUlang: number } | { ok: false; pesan: string };
 
 /**
  * Simpan sebagian pengaturan. Baris `pengaturan` dikunci (`for update`) dan `versiDibaca` (dari
@@ -422,11 +424,13 @@ export async function simpanPengaturan(
       return { ok: false, pesan: "Ambang harus berurutan: Kritis > Tinggi > Sedang > 0." };
     }
     const berubah = KUNCI.filter((k) => ubah[k] !== undefined && ubah[k] !== kini[k]);
-    if (berubah.length === 0) return { ok: true, kunciBerubah: [] };
+    if (berubah.length === 0) return { ok: true, kunciBerubah: [], skorDihitungUlang: 0 };
     const ringkasan = `Mengubah ${berubah.map((k) => `${LABEL_KUNCI[k]} ${String(kini[k])} → ${String(baru[k])}`).join(", ")}`;
     await tx.update(pengaturan).set(baru).where(eq(pengaturan.id, true));
     await tx.insert(riwayatPengaturan).values({ bagian, oleh: sesi.id, ringkasan: ringkasan.slice(0, 300) });
-    return { ok: true, kunciBerubah: berubah };
+    // Bobot berubah: skor semua aduan aktif ikut dihitung ulang di transaksi yang sama (baris `pengaturan` terkunci).
+    const skorDihitungUlang = berubah.some((k) => k.startsWith("bobot")) ? await hitungUlangSkorAktif(tx) : 0;
+    return { ok: true, kunciBerubah: berubah, skorDihitungUlang };
   });
 }
 
@@ -561,27 +565,38 @@ export type LokasiPentingAdmin = Awaited<ReturnType<typeof listLokasiPenting>>[n
 
 export type InputLokasi = { nama: string; jenis: JenisLokasi; lat: number; lng: number; radiusM: number; tambahanSkor: number };
 
-export async function tambahLokasiPenting(sesi: SesiPengguna, daftar: InputLokasi[]): Promise<Hasil> {
+/** `dihitungUlang` = jumlah aduan aktif yang skornya berubah karena perubahan lokasi ini. */
+export type HasilLokasi = { ok: true; dihitungUlang: number } | { ok: false; pesan: string };
+
+/**
+ * Tambah lokasi (form: 1 baris, impor CSV: sampai 500). Divalidasi di server (batas Indonesia, radius 10–2000, skor 0–30,
+ * duplikat, nama dinetralkan), semua-atau-tidak; pesan menyebut baris pertama yang salah (`baris` opsional = nomor baris berkas).
+ */
+export async function tambahLokasiPenting(sesi: SesiPengguna, daftar: (InputLokasi & { baris?: number })[]): Promise<HasilLokasi> {
   hanyaAdmin(sesi);
-  if (daftar.length === 0) return { ok: false, pesan: "Tidak ada lokasi untuk ditambahkan." };
-  await db.transaction(async (tx) => {
+  const v = validasiDaftarLokasi(daftar);
+  if (!v.ok) return v;
+  return db.transaction(async (tx): Promise<HasilLokasi> => {
     await tx.insert(lokasiPenting).values(
-      daftar.map((v) => ({
-        nama: v.nama, jenis: v.jenis, radiusM: v.radiusM, tambahanSkor: v.tambahanSkor, lokasi: { x: v.lng, y: v.lat },
+      v.data.map((l) => ({
+        nama: l.nama, jenis: l.jenis, radiusM: l.radiusM, tambahanSkor: l.tambahanSkor, lokasi: { x: l.lng, y: l.lat },
       })),
     );
     await tx.insert(riwayatPengaturan).values({
       bagian: "lokasi",
       oleh: sesi.id,
-      ringkasan: daftar.length === 1 ? `Menambah lokasi ${daftar[0].nama}` : `Mengimpor ${daftar.length} lokasi penting`,
+      ringkasan: v.data.length === 1 ? `Menambah lokasi ${v.data[0].nama}` : `Mengimpor ${v.data.length} lokasi penting`,
     });
+    return { ok: true, dihitungUlang: await hitungUlangSkorAktif(tx) };
   });
-  return { ok: true };
 }
 
-export async function ubahLokasiPenting(sesi: SesiPengguna, id: string, v: InputLokasi): Promise<Hasil> {
+export async function ubahLokasiPenting(sesi: SesiPengguna, id: string, input: InputLokasi): Promise<HasilLokasi> {
   hanyaAdmin(sesi);
-  return db.transaction(async (tx): Promise<Hasil> => {
+  const p = validasiLokasi(input);
+  if (!p.ok) return p;
+  const v = p.data;
+  return db.transaction(async (tx): Promise<HasilLokasi> => {
     const r = await tx
       .update(lokasiPenting)
       .set({ nama: v.nama, jenis: v.jenis, radiusM: v.radiusM, tambahanSkor: v.tambahanSkor, lokasi: { x: v.lng, y: v.lat } })
@@ -589,17 +604,17 @@ export async function ubahLokasiPenting(sesi: SesiPengguna, id: string, v: Input
       .returning({ id: lokasiPenting.id });
     if (!r.length) return { ok: false, pesan: "Lokasi tidak ditemukan." };
     await tx.insert(riwayatPengaturan).values({ bagian: "lokasi", oleh: sesi.id, ringkasan: `Mengubah lokasi ${v.nama}` });
-    return { ok: true };
+    return { ok: true, dihitungUlang: await hitungUlangSkorAktif(tx) };
   });
 }
 
-export async function hapusLokasiPenting(sesi: SesiPengguna, id: string): Promise<Hasil> {
+export async function hapusLokasiPenting(sesi: SesiPengguna, id: string): Promise<HasilLokasi> {
   hanyaAdmin(sesi);
-  return db.transaction(async (tx): Promise<Hasil> => {
+  return db.transaction(async (tx): Promise<HasilLokasi> => {
     const r = await tx.delete(lokasiPenting).where(eq(lokasiPenting.id, id)).returning({ nama: lokasiPenting.nama });
     if (!r.length) return { ok: false, pesan: "Lokasi tidak ditemukan." };
     await tx.insert(riwayatPengaturan).values({ bagian: "lokasi", oleh: sesi.id, ringkasan: `Menghapus lokasi ${r[0].nama}` });
-    return { ok: true };
+    return { ok: true, dihitungUlang: await hitungUlangSkorAktif(tx) };
   });
 }
 

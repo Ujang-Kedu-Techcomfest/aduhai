@@ -56,3 +56,18 @@ describe("tingkatPrioritas dengan ambang eksplisit", () => {
     expect(tingkatPrioritas(49, a)).toBe("rendah");
   });
 });
+
+describe("hitungSkorPrioritas: faktorLokasi pecahan", () => {
+  const b = { keparahan: 1 as const, jumlahPelapor: 1, umurHari: 0 };
+  it("faktorLokasi 15/30 dengan bobot lokasi 20 memberi skor 10", () => {
+    expect(hitungSkorPrioritas({ ...b, faktorLokasi: 15 / 30 })).toBe(10);
+  });
+  it("faktorLokasi mengalahkan dekatLokasiPenting dan dibatasi 0..1", () => {
+    expect(hitungSkorPrioritas({ ...b, dekatLokasiPenting: true, faktorLokasi: 0 })).toBe(0);
+    expect(hitungSkorPrioritas({ ...b, faktorLokasi: 5 })).toBe(20);
+    expect(hitungSkorPrioritas({ ...b, faktorLokasi: -1 })).toBe(0);
+  });
+  it("dekatLokasiPenting boolean tetap dipakai bila faktorLokasi kosong", () => {
+    expect(hitungSkorPrioritas({ ...b, dekatLokasiPenting: true })).toBe(20);
+  });
+});

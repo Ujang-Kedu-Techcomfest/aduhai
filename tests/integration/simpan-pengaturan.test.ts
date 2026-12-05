@@ -59,9 +59,9 @@ describe("simpanPengaturan: versi dan penguncian", () => {
   it("mengembalikan kunci yang berubah", async () => {
     const a = await bacaPengaturanLengkap(admin);
     const h = await simpanPengaturan(admin, "prioritas", { ambangSedang: a.ambangSedang === 41 ? 42 : 41 }, a.versi);
-    expect(h).toEqual({ ok: true, kunciBerubah: ["ambangSedang"] });
+    expect(h).toEqual({ ok: true, kunciBerubah: ["ambangSedang"], skorDihitungUlang: 0 });
     const b = await bacaPengaturanLengkap(admin);
-    expect(await simpanPengaturan(admin, "prioritas", {}, b.versi)).toEqual({ ok: true, kunciBerubah: [] });
+    expect(await simpanPengaturan(admin, "prioritas", {}, b.versi)).toEqual({ ok: true, kunciBerubah: [], skorDihitungUlang: 0 });
   });
 
   it("ambang AI hanya 0,65 / 0,75 / 0,85", async () => {

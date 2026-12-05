@@ -158,6 +158,8 @@ export async function seed(db: Db, authAdmin: AuthAdmin): Promise<void> {
   // Aduan contoh: hanya baris baru yang mendapat laporan dan riwayat
   // (riwayat_status append-only, jadi tidak boleh ada duplikat).
   const sekarang = Date.now();
+  // Lokasi seed memakai tambahan_skor bawaan kolom (10); faktor = max ÷ 30.
+  const TAMBAHAN_SKOR_SEED = 10;
   const lokPenting = LOKASI_PENTING.map((l) => ({ x: l.x, y: l.y, r: l.radiusM }));
   for (const c of ADUAN_CONTOH) {
     const kodeAduan = formatKodeAduan(c.n);
@@ -172,7 +174,7 @@ export async function seed(db: Db, authAdmin: AuthAdmin): Promise<void> {
     const skor = hitungSkorPrioritas(
       {
         keparahan: c.keparahan,
-        dekatLokasiPenting: lokPenting.some((l) => jarakM(lokasi, l) <= l.r),
+        faktorLokasi: lokPenting.some((l) => jarakM(lokasi, l) <= l.r) ? TAMBAHAN_SKOR_SEED / 30 : 0,
         jumlahPelapor: 1,
         umurHari: c.umurHari,
       },

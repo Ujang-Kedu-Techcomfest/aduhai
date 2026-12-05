@@ -330,30 +330,32 @@ export async function ubahKategoriAksi(
   );
 }
 
-const skemaLokasi = z.object({
-  nama: z.string().trim().min(3, "Nama lokasi 3–120 karakter.").max(120, "Nama lokasi 3–120 karakter."),
-  jenis: z.enum(["sekolah", "rumah_sakit", "jalan_utama", "lainnya"], { message: "Jenis lokasi tidak valid." }),
-  lat: z.number().min(-7.2, "Lokasi di luar Kota Semarang.").max(-6.8, "Lokasi di luar Kota Semarang."),
-  lng: z.number().min(110.2, "Lokasi di luar Kota Semarang.").max(110.6, "Lokasi di luar Kota Semarang."),
-  radiusM: bulat(10, 1000, "Radius 10–1000 m."),
-  tambahanSkor: bulat(0, 30, "Tambahan skor 0–30."),
+/** Lokasi penting tampil di peta/skor publik (tambahan skor memengaruhi skor aduan): segarkan cache publik bila sukses. */
+function segarkanLokasi(r: HasilDal): HasilDal {
+  if (r.ok) revalidateTag("aduan-publik", "max");
+  return r;
+}
+
+/** Validasi bentuk di server ada di DAL (`validasiDaftarLokasi`/`validasiLokasi`: batas Indonesia, radius, skor, duplikat, pesan per baris). */
+const skemaDaftarLokasi = z.object({
+  daftar: z.array(z.unknown(), { message: "Daftar lokasi tidak valid." }),
 });
 
-/** Satu lokasi (form) atau banyak (impor CSV, maks. 500 baris). */
-export async function tambahLokasiAksi(input: { daftar: InputLokasi[] }): Promise<HasilAksi> {
-  return jalankanAdmin(
-    z.object({ daftar: z.array(skemaLokasi).min(1, "Tidak ada lokasi.").max(500, "Maksimal 500 lokasi sekali impor.") }),
-    input,
-    (s, v) => tambahLokasiPenting(s, v.daftar),
+/** Satu lokasi (form) atau banyak (impor CSV, maks. 500 baris; `baris` opsional = nomor baris berkas untuk pesan galat). */
+export async function tambahLokasiAksi(input: { daftar: (InputLokasi & { baris?: number })[] }): Promise<HasilAksi> {
+  return jalankanAdmin(skemaDaftarLokasi, input, (s, v) =>
+    tambahLokasiPenting(s, v.daftar as InputLokasi[]).then(segarkanLokasi),
   );
 }
 
 export async function ubahLokasiAksi(input: { id: string } & InputLokasi): Promise<HasilAksi> {
-  return jalankanAdmin(skemaLokasi.extend({ id: uuidSah }), input, (s, { id, ...v }) => ubahLokasiPenting(s, id, v));
+  return jalankanAdmin(z.object({ id: uuidSah }).passthrough(), input, (s, { id, ...v }) =>
+    ubahLokasiPenting(s, id, v as InputLokasi).then(segarkanLokasi),
+  );
 }
 
 export async function hapusLokasiAksi(input: { id: string }): Promise<HasilAksi> {
-  return jalankanAdmin(z.object({ id: uuidSah }), input, (s, v) => hapusLokasiPenting(s, v.id));
+  return jalankanAdmin(z.object({ id: uuidSah }), input, (s, v) => hapusLokasiPenting(s, v.id).then(segarkanLokasi));
 }
 
 export async function simpanPrefNotifikasiAksi(input: PrefNotifikasi): Promise<HasilAksi> {

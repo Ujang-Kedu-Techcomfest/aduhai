@@ -1116,22 +1116,25 @@ function keInput(v: IsianLokasi): InputLokasi {
   return { nama: v.nama.trim(), jenis: v.jenis, lat: Number(v.lat), lng: Number(v.lng), radiusM: v.radiusM, tambahanSkor: v.tambahanSkor };
 }
 
-/** CSV: nama,jenis,lat,lng,radius_m,tambahan_skor (baris judul opsional). */
-function bacaCsvLokasi(teks: string): { daftar: InputLokasi[]; galat: string | null } {
+/**
+ * CSV: nama,jenis,lat,lng,radius_m,tambahan_skor (baris judul opsional). Klien hanya mengurai; validasi sebenarnya
+ * (batas Indonesia, radius, skor, duplikat, maks. 500) dilakukan server. `baris` = nomor baris berkas untuk pesan galat.
+ */
+function bacaCsvLokasi(teks: string): { daftar: (InputLokasi & { baris: number })[]; galat: string | null } {
   const jenisSah = new Set<string>(["sekolah", "rumah_sakit", "jalan_utama", "lainnya"]);
   const baris = teks
     .split(/\r?\n/)
-    .map((b) => b.trim())
-    .filter(Boolean);
-  if (baris[0]?.toLowerCase().startsWith("nama")) baris.shift();
-  const daftar: InputLokasi[] = [];
-  for (const [i, b] of baris.entries()) {
+    .map((b, i) => ({ teks: b.trim(), no: i + 1 }))
+    .filter((b) => b.teks);
+  if (baris[0]?.teks.toLowerCase().startsWith("nama")) baris.shift();
+  const daftar: (InputLokasi & { baris: number })[] = [];
+  for (const { teks: b, no } of baris) {
     const kolom = b.split(/[;,](?=(?:[^"]*"[^"]*")*[^"]*$)/).map((s) => s.trim().replace(/^"|"$/g, ""));
     const [nama, jenis, lat, lng, radius, skor] = kolom;
     const j = (jenis ?? "").toLowerCase().replace(/\s+/g, "_");
-    const v = { nama, jenis: j as JenisLokasi, lat: Number(lat), lng: Number(lng), radiusM: Number(radius || 200), tambahanSkor: Number(skor || 10) };
+    const v = { nama, jenis: j as JenisLokasi, lat: Number(lat), lng: Number(lng), radiusM: Number(radius || 200), tambahanSkor: Number(skor || 10), baris: no };
     if (!nama || !jenisSah.has(j) || ![v.lat, v.lng, v.radiusM, v.tambahanSkor].every(Number.isFinite)) {
-      return { daftar: [], galat: `Baris ${i + 1} tidak sah. Format: nama,jenis,lat,lng,radius_m,tambahan_skor` };
+      return { daftar: [], galat: `Baris ${no} tidak sah. Format: nama,jenis,lat,lng,radius_m,tambahan_skor` };
     }
     daftar.push(v);
   }
@@ -1144,7 +1147,7 @@ function PanelLokasi({ lokasi, terakhir }: { lokasi: LokasiPentingAdmin[]; terak
   const [filter, setFilter] = React.useState<FilterLokasi>("semua");
   const [dialog, setDialog] = React.useState<{ id: string | null; isian: IsianLokasi } | null>(null);
   const [hapus, setHapus] = React.useState<LokasiPentingAdmin | null>(null);
-  const [impor, setImpor] = React.useState<{ nama: string; daftar: InputLokasi[]; galat: string | null } | null>(null);
+  const [impor, setImpor] = React.useState<{ nama: string; daftar: (InputLokasi & { baris: number })[]; galat: string | null } | null>(null);
   const berkas = React.useRef<HTMLInputElement>(null);
 
   const q = cari.trim().toLowerCase();
@@ -1402,7 +1405,7 @@ function PanelLokasi({ lokasi, terakhir }: { lokasi: LokasiPentingAdmin[]; terak
                 <Input id="lok-lng" inputMode="decimal" value={isian.lng} onChange={(e) => setIsi({ lng: e.target.value })} placeholder="110.42" />
               </FormField>
               <FormField label="Radius pengaruh" htmlFor="lok-radius" required>
-                <InputSatuan id="lok-radius" nilai={isian.radiusM} onUbah={(n) => setIsi({ radiusM: n })} satuan="meter" min={10} max={1000} lebar="w-full" />
+                <InputSatuan id="lok-radius" nilai={isian.radiusM} onUbah={(n) => setIsi({ radiusM: n })} satuan="meter" min={10} max={2000} lebar="w-full" />
               </FormField>
               <FormField label="Tambahan skor" htmlFor="lok-skor" required>
                 <InputSatuan id="lok-skor" nilai={isian.tambahanSkor} onUbah={(n) => setIsi({ tambahanSkor: n })} satuan="poin" min={0} max={30} lebar="w-full" />

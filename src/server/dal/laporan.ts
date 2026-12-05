@@ -1,6 +1,6 @@
 import "server-only";
 import { notifikasiAduanBaru, notifikasiLaporanDitolak } from "@/server/dal/notifikasi";
-import { and, asc, count, countDistinct, desc, eq, gte, inArray, isNotNull, sql } from "drizzle-orm";
+import { type SQL, and, asc, count, countDistinct, desc, eq, gte, inArray, isNotNull, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { aduan, kategori, laporan, profil, riwayatStatus } from "@/db/schema";
 import type { KodeKategori } from "@/domain/kategori";
@@ -50,6 +50,21 @@ async function kodeLaporanBaru(tx: Transaksi): Promise<string> {
   );
 }
 
+/**
+ * SATU sumber faktor lokasi penting (0..1): `max(tambahan_skor)` lokasi penting yang radiusnya mencakup titik aduan, ÷ 30
+ * (0 bila tidak ada). Dipakai `hitungUlangSkor` (per aduan) dan `hitungUlangSkorAktif` (set-based).
+ * `lokAduan` = ekspresi kolom geometry aduan (ditulis manual, mis. `"aduan"."lokasi"` atau `a.lokasi`; Drizzle membuang nama tabel).
+ * Prefilter `&&` + `ST_Expand` memakai indeks GiST `lokasi_penting_lokasi_gist`: kotak selebar radius lokasi terbesar x 1,01
+ * (margin untuk beda panjang derajat lintang, lihat `cariAduanAsalOtomatis`), lalu `ST_DWithin(geography)` memberi jarak tepat.
+ */
+export function faktorLokasiSql(lokAduan: SQL): SQL {
+  return sql`(coalesce((
+    select max(lp.tambahan_skor) from lokasi_penting lp
+    where lp.lokasi && ST_Expand(${lokAduan}, (select coalesce(max(m.radius_m), 0) from lokasi_penting m)::float8 * 1.01
+        / (111320 * greatest(cos(radians(ST_Y(${lokAduan}))), 0.1)))
+      and ST_DWithin(${lokAduan}::geography, lp.lokasi::geography, lp.radius_m)), 0)::float8 / 30)`;
+}
+
 /** Hitung ulang dan simpan `aduan.skor_prioritas`. Dipanggil di dalam transaksi. */
 export async function hitungUlangSkor(
   tx: Transaksi,
@@ -60,11 +75,8 @@ export async function hitungUlangSkor(
     .select({
       keparahan: aduan.keparahan,
       umurHari: sql<number>`floor(extract(epoch from (now() - ${aduan.dibuatPada})) / 86400)`,
-      // Nama tabel ditulis manual: Drizzle membuang nama tabel dari kolom pada select satu tabel,
-      // jadi `${aduan.lokasi}` di subquery ini akan terikat ke `lp.lokasi` (selalu true).
-      dekat: sql<boolean>`exists (
-        select 1 from lokasi_penting lp
-        where ST_DWithin("aduan"."lokasi"::geography, lp.lokasi::geography, lp.radius_m))`,
+      // Nama tabel ditulis manual: Drizzle membuang nama tabel dari kolom pada select satu tabel.
+      faktor: sql<number>`${faktorLokasiSql(sql.raw('"aduan"."lokasi"'))}`,
     })
     .from(aduan)
     .where(eq(aduan.id, aduanId));
@@ -76,7 +88,7 @@ export async function hitungUlangSkor(
   const skor = hitungSkorPrioritas(
     {
       keparahan: a.keparahan as 1 | 2 | 3 | 4 | 5,
-      dekatLokasiPenting: a.dekat,
+      faktorLokasi: Number(a.faktor),
       jumlahPelapor: Number(n),
       umurHari: Math.max(Number(a.umurHari), 0),
     },
@@ -87,6 +99,42 @@ export async function hitungUlangSkor(
     .set({ skorPrioritas: skor })
     .where(eq(aduan.id, aduanId));
   return skor;
+}
+
+/**
+ * Hitung ulang skor SEMUA aduan aktif (bukan `STATUS_NONAKTIF`) dalam satu `UPDATE ... FROM`, dengan bobot terkini dan
+ * rumus yang sama dengan `hitungSkorPrioritas` (urutan operasi double identik; pembulatan setengah ke atas).
+ * Dipanggil di transaksi yang sama dengan perubahan bobot atau lokasi penting. Mengembalikan jumlah aduan yang skornya berubah.
+ */
+export async function hitungUlangSkorAktif(tx: Transaksi): Promise<number> {
+  const { bobot } = await bacaPengaturan(tx);
+  const total = bobot.keparahan + bobot.lokasiPenting + bobot.pelapor + bobot.umur;
+  if (!(total > 0)) throw new Error("Jumlah bobot prioritas harus lebih dari 0");
+  const nonaktif = sql.join(STATUS_NONAKTIF.map((st) => sql`${st}`), sql`, `);
+  const r = await tx.execute<{ n: number }>(sql`
+    with hitung as (
+      select b.id, floor(100::float8 * (
+          ${bobot.keparahan}::float8 * ((b.keparahan - 1)::float8 / 4)
+        + ${bobot.lokasiPenting}::float8 * b.faktor
+        + ${bobot.pelapor}::float8 * least((b.pelapor - 1)::float8 / 4, 1::float8)
+        + ${bobot.umur}::float8 * least(greatest(b.umur_hari, 0::float8) / 14, 1::float8)
+      ) / ${total}::float8 + 0.5)::smallint as skor
+      from (
+        select a.id, a.keparahan, a.skor_prioritas,
+          ${faktorLokasiSql(sql.raw("a.lokasi"))} as faktor,
+          (select count(distinct l.pelapor_id) from laporan l where l.aduan_id = a.id)::float8 as pelapor,
+          floor((extract(epoch from (now() - a.dibuat_pada)) / 86400)::float8) as umur_hari
+        from aduan a
+        where a.status::text not in (${nonaktif})
+      ) b
+    ), u as (
+      update aduan set skor_prioritas = hitung.skor
+      from hitung
+      where aduan.id = hitung.id and aduan.skor_prioritas is distinct from hitung.skor
+      returning 1
+    )
+    select count(*)::int as n from u`);
+  return Number(r[0]?.n ?? 0);
 }
 
 async function idKategori(tx: Transaksi, kode: KodeKategori): Promise<string> {

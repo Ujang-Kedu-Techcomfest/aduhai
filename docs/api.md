@@ -788,7 +788,13 @@ Idempoten: laporan yang sudah tidak `menunggu_ai` tidak diubah. Laporan tidak ad
 
 ### `hitungUlangSkor(tx, aduanId)`: internal
 
-Menghitung dan menyimpan `aduan.skor_prioritas` (keparahan, dekat lokasi penting, jumlah laporan, umur) dengan bobot dari `bacaPengaturan`. Mengembalikan skor 0–100. Harus dipanggil di dalam transaksi.
+Menghitung dan menyimpan `aduan.skor_prioritas` (keparahan, faktor lokasi penting, jumlah laporan, umur) dengan bobot dari `bacaPengaturan`. Mengembalikan skor 0–100. Harus dipanggil di dalam transaksi.
+
+**Faktor lokasi** = `max(lokasi_penting.tambahan_skor)` dari lokasi penting yang radiusnya mencakup aduan, ÷ 30 (0 bila tidak ada; dua lokasi tumpang tindih 10 dan 15 menghasilkan 15/30). Satu sumber SQL: `faktorLokasiSql(lokAduan)` (prefilter GiST `&&` + `ST_Expand` dengan radius terbesar x 1,01, lalu `ST_DWithin` geography), dipakai `hitungUlangSkor` dan `hitungUlangSkorAktif`. Jalur aduan baru, dukung, gabung, koreksi, dan pengaturan semuanya lewat fungsi ini.
+
+### `hitungUlangSkorAktif(tx)`: internal
+
+Satu `UPDATE ... FROM` untuk semua aduan aktif (status di luar `STATUS_NONAKTIF`: `ditolak`, `selesai`, `selesai_terverifikasi`) dengan bobot terkini dan rumus identik dengan `hitungSkorPrioritas` (umur dalam hari saat dihitung). Hanya menulis baris yang skornya berubah; mengembalikan jumlah baris yang berubah. Dipanggil dalam transaksi yang sama dengan `simpanPengaturan` (bila kunci `bobot*` berubah; hasil di `skorDihitungUlang`) dan dengan `tambahLokasiPenting`/`ubahLokasiPenting`/`hapusLokasiPenting` (hasil `dihitungUlang`).
 
 ### `hitungLaporanSejak(sesi, sejak)`: anti-spam
 
@@ -1439,7 +1445,7 @@ Status: **Tersedia** (`@/domain/*`). Semua fungsi di bagian ini murni, tanpa aks
 | `rentangSkor(tingkat, ambang)` (`@/domain/unduh`) | `TingkatPrioritas`, `AmbangTingkat` | `{ min, max }` | Filter CSV |
 | `AMBANG_AI`, `ambangAiSah(n)`, `tingkatAmbangAi(n)`, `nilaiAmbangAi(kunci)`, `labelAmbangAi(n)` (`@/domain/ambang-ai`) | – | Ambang AI hanya 0,65 Sedang / 0,75 Tinggi / 0,85 Sangat tinggi. Nilai lama di luar himpunan dipetakan ke tingkat terdekat (seri: lebih ketat) hanya untuk tampilan; data tidak ditulis ulang | Formulir Pengaturan |
 | `memengaruhiTampilanPublik(kunci[])` (`@/domain/pengaturan-publik`) | kunci pengaturan yang berubah | `boolean` (ambang, bobot, jam berhenti) | Menentukan revalidate `aduan-publik` |
-| `hitungSkorPrioritas(input, bobot?)` | `{ keparahan: 1–5, dekatLokasiPenting, jumlahPelapor, umurHari }` | `number` 0–100 | Dipakai backend. Frontend cukup membaca `skorPrioritas` |
+| `hitungSkorPrioritas(input, bobot?)` | `{ keparahan: 1–5, faktorLokasi? (0–1), dekatLokasiPenting? (lama: true = 1), jumlahPelapor, umurHari }` | `number` 0–100 | Dipakai backend. Frontend cukup membaca `skorPrioritas` |
 | `formatKodeAduan(n)` | `number` | `"ADH-000123"` | Dipakai backend |
 | `formatKodeLaporan(tahun, n)` | `number, number` | `"ADU-2026-0391"` | Dipakai backend |
 | `STATUS_ADUAN` | – | daftar semua status | Isi dropdown filter |
@@ -2135,3 +2141,9 @@ Fungsi berikut belum dibuat. Kontraknya ditulis di sini saat sub-rencananya dike
 - `simpanPengaturan(sesi, bagian, ubah, versiDibaca)` (admin): transaksi, baris `pengaturan` dikunci `for update`; bila `versiDibaca` beda dari versi terkini: `{ ok: false, pesan: "Pengaturan sudah diubah admin lain. Muat ulang." }` tanpa menyimpan apa pun. Sukses: `{ ok: true, kunciBerubah }` (kosong = tanpa perubahan, tidak ada riwayat). `ambangKeyakinanAi` hanya 0,65 / 0,75 / 0,85.
 - `simpanPengaturanAksi({ bagian, ubah, versi })`: `versi` wajib (formulir mengirim `pengaturan.versi` yang dimuat). Revalidate tag `pengaturan` bila ada kunci berubah, ditambah `aduan-publik` bila ambang, bobot, atau `jamBerhentiSaatCek` berubah. `tambahKategoriAksi`/`ubahKategoriAksi` sukses merevalidasi `pengaturan` dan `aduan-publik`.
 - `bacaAmbangTersimpan()` (server, ter-cache tag `pengaturan`) melempar saat DB galat (tidak menyimpan bawaan di cache); layout menangkapnya untuk render itu saja. Fungsi `"use cache"` di `publik.ts` (peta, detail) membaca ambang di dalam fungsi dan ber-tag `pengaturan` + `aduan-publik`.
+
+### Lokasi penting: skor dan validasi server (07B Task 2)
+
+- `tambahLokasiPenting(sesi, daftar)`, `ubahLokasiPenting(sesi, id, v)`, `hapusLokasiPenting(sesi, id)` (admin) mengembalikan `{ ok: true, dihitungUlang }` atau `{ ok: false, pesan }`; skor aktif dihitung ulang di transaksi yang sama.
+- Validasi di server (`src/domain/lokasi-penting.ts`: `validasiLokasi`, `validasiDaftarLokasi`): nama 3–120 (awalan `=`, `+`, `-`, `@`, spasi dibuang), jenis `sekolah|rumah_sakit|jalan_utama|lainnya`, lat −11…6, lng 95…141, radius bulat 10–2000 m, tambahan skor bulat 0–30. Impor maks. 500 baris, semua-atau-tidak; pesan `Baris N: ...` untuk baris pertama yang salah (`N` = field `baris` yang dikirim klien, nomor baris berkas, atau urutan 1..n); duplikat nama+koordinat dalam berkas ditolak (`Baris N: duplikat dengan Baris M`).
+- `tambahLokasiAksi`/`ubahLokasiAksi`/`hapusLokasiAksi` sukses merevalidasi tag `aduan-publik`.

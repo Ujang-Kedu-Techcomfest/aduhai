@@ -117,13 +117,13 @@ describe("DAL laporan", () => {
     expect(l.kategoriId).toBe(a.kategoriId);
   });
 
-  it("titik di dalam radius lokasi penting memakai dekatLokasiPenting true", async () => {
+  it("titik di dalam radius lokasi penting memakai faktor tambahan_skor (10) / 30", async () => {
     const r = await buat(input(KARIADI, { keparahan: 4 }));
     const [a] = await testDb.select().from(aduan).where(eq(aduan.id, r.aduan!.id));
     const { bobot } = await bacaPengaturan();
     expect(a.skorPrioritas).toBe(
       hitungSkorPrioritas(
-        { keparahan: 4, dekatLokasiPenting: true, jumlahPelapor: 1, umurHari: 0 },
+        { keparahan: 4, faktorLokasi: 10 / 30, jumlahPelapor: 1, umurHari: 0 },
         bobot,
       ),
     );

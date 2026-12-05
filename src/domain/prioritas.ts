@@ -16,7 +16,10 @@ export type TingkatPrioritas = "kritis" | "tinggi" | "sedang" | "rendah";
 
 type InputPrioritas = {
   keparahan: 1 | 2 | 3 | 4 | 5;
-  dekatLokasiPenting: boolean;
+  /** Faktor lokasi 0..1 = max(tambahan_skor lokasi penting yang mencakup) ÷ 30. Didahulukan atas `dekatLokasiPenting`. */
+  faktorLokasi?: number;
+  /** Lama (data contoh/seed): true = faktor 1, false = 0. */
+  dekatLokasiPenting?: boolean;
   jumlahPelapor: number;
   umurHari: number;
 };
@@ -30,7 +33,7 @@ export function hitungSkorPrioritas(
     throw new Error("Jumlah bobot prioritas harus lebih dari 0");
   }
   const fKeparahan = (i.keparahan - 1) / 4;
-  const fLokasi = i.dekatLokasiPenting ? 1 : 0;
+  const fLokasi = Math.min(Math.max(i.faktorLokasi ?? (i.dekatLokasiPenting ? 1 : 0), 0), 1);
   const fPelapor = Math.min((i.jumlahPelapor - 1) / 4, 1);
   const fUmur = Math.min(Math.max(i.umurHari, 0) / 14, 1);
   const jumlah =
