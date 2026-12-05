@@ -1,6 +1,7 @@
 import * as React from "react";
 import type { StatusAduan } from "@/domain/status";
-import { tingkatPrioritas, type TingkatPrioritas } from "@/domain/prioritas";
+import type { TingkatPrioritas } from "@/domain/prioritas";
+import { tingkatPrioritasKlien } from "@/domain/prioritas-klien";
 import { getTampilanStatus, type VarianStatus } from "@/lib/status-tampilan";
 import { cn } from "@/lib/cn";
 
@@ -95,7 +96,7 @@ export function PrioritasBadge({
   awalan?: boolean;
   className?: string;
 }) {
-  const tingkat = tingkatPrioritas(skor);
+  const tingkat = tingkatPrioritasKlien(skor);
   const { label, classes } = KONFIG_PRIORITAS[tingkat];
   const nilai = Math.round(skor);
   const teks = awalan

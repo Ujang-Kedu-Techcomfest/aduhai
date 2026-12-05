@@ -1,4 +1,5 @@
 import "server-only";
+import { createHash } from "node:crypto";
 import { and, asc, eq, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { kategori, kecamatan, lokasiPenting, opd, opdKategori, pengaturan, profil, riwayatPengaturan } from "@/db/schema";
@@ -6,6 +7,7 @@ import { KELURAHAN_SEMARANG } from "@/lib/wilayah-semarang";
 import type { SesiPengguna } from "@/server/auth";
 import { AksesDitolakError, STATUS_NONAKTIF } from "./aduan";
 import { aturAktifPetugas } from "./akun-dinas";
+import { ambangAiSah } from "@/domain/ambang-ai";
 import { samarkanEmail, samarkanHp, samarkanNik } from "@/domain/samaran";
 import { normalisasiPref } from "@/domain/notifikasi";
 import { notifikasiAkun, simpanPrefNotifikasiTx } from "@/server/dal/notifikasi";
@@ -326,14 +328,26 @@ const BAWAAN: PengaturanLengkap = {
   notifPelaporSelesai: true,
 };
 
-/** Pengaturan tanpa cek peran (untuk kebutuhan server lain, mis. ambang tingkat). */
-export async function bacaPengaturanMentah(): Promise<PengaturanLengkap> {
-  const [p] = await db.select().from(pengaturan).limit(1);
-  if (!p) return { ...BAWAAN };
-  return Object.fromEntries(KUNCI.map((k) => [k, p[k]])) as PengaturanLengkap;
+export type PengaturanBerversi = PengaturanLengkap & { versi: string };
+
+/** Versi = sidik jari seluruh nilai tersimpan; berubah bila ada kolom pengaturan yang berubah. */
+export function versiPengaturan(p: PengaturanLengkap): string {
+  return createHash("sha1").update(JSON.stringify(KUNCI.map((k) => p[k]))).digest("hex");
 }
 
-export async function bacaPengaturanLengkap(sesi: SesiPengguna): Promise<PengaturanLengkap> {
+function lengkapDariBaris(p: typeof pengaturan.$inferSelect | undefined): PengaturanLengkap {
+  return p ? (Object.fromEntries(KUNCI.map((k) => [k, p[k]])) as PengaturanLengkap) : { ...BAWAAN };
+}
+
+/** Pengaturan tanpa cek peran (untuk kebutuhan server lain). */
+export async function bacaPengaturanMentah(): Promise<PengaturanBerversi> {
+  const [p] = await db.select().from(pengaturan).limit(1);
+  const l = lengkapDariBaris(p);
+  return { ...l, versi: versiPengaturan(l) };
+}
+
+/** Pengaturan + `versi`; formulir mengirim balik `versi` ini saat menyimpan (kontrol konkurensi optimistik). */
+export async function bacaPengaturanLengkap(sesi: SesiPengguna): Promise<PengaturanBerversi> {
   hanyaAdmin(sesi);
   return bacaPengaturanMentah();
 }
@@ -378,28 +392,42 @@ const LABEL_KUNCI: Record<keyof PengaturanLengkap, string> = {
   notifPelaporSelesai: "notifikasi pelapor",
 };
 
+export const PESAN_PENGATURAN_USANG = "Pengaturan sudah diubah admin lain. Muat ulang.";
+export type HasilSimpanPengaturan = { ok: true; kunciBerubah: (keyof PengaturanLengkap)[] } | { ok: false; pesan: string };
+
+/**
+ * Simpan sebagian pengaturan. Baris `pengaturan` dikunci (`for update`) dan `versiDibaca` (dari
+ * `bacaPengaturanLengkap`) harus sama dengan versi terkini; bila beda: tolak tanpa menyimpan apa pun.
+ */
 export async function simpanPengaturan(
   sesi: SesiPengguna,
   bagian: BagianPengaturan,
   ubah: Partial<PengaturanLengkap>,
-): Promise<Hasil> {
+  versiDibaca: string,
+): Promise<HasilSimpanPengaturan> {
   hanyaAdmin(sesi);
-  const kini = await bacaPengaturanMentah();
-  const baru = { ...kini, ...ubah };
-  if (baru.bobotKeparahan + baru.bobotLokasiPenting + baru.bobotPelapor + baru.bobotUmur !== 100) {
-    return { ok: false, pesan: "Jumlah bobot prioritas harus 100%." };
+  if (ubah.ambangKeyakinanAi !== undefined && !ambangAiSah(ubah.ambangKeyakinanAi)) {
+    return { ok: false, pesan: "Ambang AI hanya Sedang (0,65), Tinggi (0,75), atau Sangat tinggi (0,85)." };
   }
-  if (!(baru.ambangKritis > baru.ambangTinggi && baru.ambangTinggi > baru.ambangSedang && baru.ambangSedang > 0)) {
-    return { ok: false, pesan: "Ambang harus berurutan: Kritis > Tinggi > Sedang > 0." };
-  }
-  const berubah = KUNCI.filter((k) => ubah[k] !== undefined && ubah[k] !== kini[k]);
-  if (berubah.length === 0) return { ok: true };
-  const ringkasan = `Mengubah ${berubah.map((k) => `${LABEL_KUNCI[k]} ${String(kini[k])} → ${String(baru[k])}`).join(", ")}`;
-  await db.transaction(async (tx) => {
-    await tx.insert(pengaturan).values({ id: true, ...baru }).onConflictDoUpdate({ target: pengaturan.id, set: baru });
+  return db.transaction(async (tx): Promise<HasilSimpanPengaturan> => {
+    await tx.insert(pengaturan).values({ id: true }).onConflictDoNothing();
+    const [baris] = await tx.select().from(pengaturan).for("update").limit(1);
+    const kini = lengkapDariBaris(baris);
+    if (versiPengaturan(kini) !== versiDibaca) return { ok: false, pesan: PESAN_PENGATURAN_USANG };
+    const baru = { ...kini, ...ubah };
+    if (baru.bobotKeparahan + baru.bobotLokasiPenting + baru.bobotPelapor + baru.bobotUmur !== 100) {
+      return { ok: false, pesan: "Jumlah bobot prioritas harus 100%." };
+    }
+    if (!(baru.ambangKritis > baru.ambangTinggi && baru.ambangTinggi > baru.ambangSedang && baru.ambangSedang > 0)) {
+      return { ok: false, pesan: "Ambang harus berurutan: Kritis > Tinggi > Sedang > 0." };
+    }
+    const berubah = KUNCI.filter((k) => ubah[k] !== undefined && ubah[k] !== kini[k]);
+    if (berubah.length === 0) return { ok: true, kunciBerubah: [] };
+    const ringkasan = `Mengubah ${berubah.map((k) => `${LABEL_KUNCI[k]} ${String(kini[k])} → ${String(baru[k])}`).join(", ")}`;
+    await tx.update(pengaturan).set(baru).where(eq(pengaturan.id, true));
     await tx.insert(riwayatPengaturan).values({ bagian, oleh: sesi.id, ringkasan: ringkasan.slice(0, 300) });
+    return { ok: true, kunciBerubah: berubah };
   });
-  return { ok: true };
 }
 
 // ── Kategori ───────────────────────────────────────────────────────────

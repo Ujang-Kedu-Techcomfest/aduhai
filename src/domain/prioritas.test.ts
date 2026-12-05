@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { hitungSkorPrioritas, tingkatPrioritas } from "./prioritas";
+import { AMBANG_BAWAAN, hitungSkorPrioritas, tingkatPrioritas } from "./prioritas";
 
 const dasar = { keparahan: 3 as const, dekatLokasiPenting: false, jumlahPelapor: 1, umurHari: 0 };
 
@@ -37,13 +37,22 @@ describe("hitungSkorPrioritas", () => {
 
 describe("tingkatPrioritas", () => {
   it("memetakan batas tingkat", () => {
-    expect(tingkatPrioritas(100)).toBe("kritis");
-    expect(tingkatPrioritas(80)).toBe("kritis");
-    expect(tingkatPrioritas(79)).toBe("tinggi");
-    expect(tingkatPrioritas(60)).toBe("tinggi");
-    expect(tingkatPrioritas(59)).toBe("sedang");
-    expect(tingkatPrioritas(40)).toBe("sedang");
-    expect(tingkatPrioritas(39)).toBe("rendah");
-    expect(tingkatPrioritas(0)).toBe("rendah");
+    expect(tingkatPrioritas(100, AMBANG_BAWAAN)).toBe("kritis");
+    expect(tingkatPrioritas(80, AMBANG_BAWAAN)).toBe("kritis");
+    expect(tingkatPrioritas(79, AMBANG_BAWAAN)).toBe("tinggi");
+    expect(tingkatPrioritas(60, AMBANG_BAWAAN)).toBe("tinggi");
+    expect(tingkatPrioritas(59, AMBANG_BAWAAN)).toBe("sedang");
+    expect(tingkatPrioritas(40, AMBANG_BAWAAN)).toBe("sedang");
+    expect(tingkatPrioritas(39, AMBANG_BAWAAN)).toBe("rendah");
+    expect(tingkatPrioritas(0, AMBANG_BAWAAN)).toBe("rendah");
+  });
+});
+
+describe("tingkatPrioritas dengan ambang eksplisit", () => {
+  it("memakai ambang yang diberikan", () => {
+    const a = { kritis: 90, tinggi: 70, sedang: 50 };
+    expect(tingkatPrioritas(85, a)).toBe("tinggi");
+    expect(tingkatPrioritas(90, a)).toBe("kritis");
+    expect(tingkatPrioritas(49, a)).toBe("rendah");
   });
 });

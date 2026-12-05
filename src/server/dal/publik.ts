@@ -15,6 +15,7 @@ import {
 import type { StatusAduan } from "@/domain/status";
 import { STATUS_TAMPILAN } from "@/lib/status-tampilan";
 import { adaFotoSebelumPublikSql, pathFotoSebelumAduan } from "@/server/dal/bukti";
+import { bacaPengaturan } from "@/server/dal/pengaturan";
 import { ringkasanTanggapan, skorAiDari, type RingkasanTanggapan } from "@/server/dal/tanggapan";
 
 /*
@@ -178,7 +179,7 @@ export type FilterPeta = { status?: string | null; kategoriId?: string | null; k
 export async function listPetaPublikTanpaCache(filter: FilterPeta = {}): Promise<TitikPeta[]> {
   const f = normalisasiFilterPublik(filter);
   if (!f) return [];
-  const baris = await db.execute<{
+  const [{ ambang }, baris] = await Promise.all([bacaPengaturan(), db.execute<{
     kode: string;
     lat: number;
     lng: number;
@@ -196,14 +197,14 @@ export async function listPetaPublikTanpaCache(filter: FilterPeta = {}): Promise
     from aduan a join kategori k on k.id = a.kategori_id
     where ${syaratFilter(f)}
     order by a.dibuat_pada desc, a.id desc
-    limit ${BATAS_PETA}`);
+    limit ${BATAS_PETA}`)]);
   return Array.from(baris, (b) => ({
     kode: b.kode,
     titik: { lat: Number(b.lat), lng: Number(b.lng) },
     status: b.status,
     belumTerverifikasi: b.status === "menunggu_verifikasi",
     kategoriNama: b.kategori_nama,
-    tingkat: tingkatPrioritas(Number(b.skor)),
+    tingkat: tingkatPrioritas(Number(b.skor), ambang),
     jumlahPelapor: Number(b.jumlah_pelapor),
     alamat: b.alamat,
     laporanUlang: Number(b.laporan_ulang),
@@ -212,7 +213,7 @@ export async function listPetaPublikTanpaCache(filter: FilterPeta = {}): Promise
 
 async function listPetaPublikCache(f: FilterPublik): Promise<TitikPeta[]> {
   "use cache";
-  cacheTag("aduan-publik");
+  cacheTag("aduan-publik", "pengaturan"); // ambang dibaca di dalam fungsi ini, jadi ikut tag pengaturan
   cacheLife("minutes");
   return listPetaPublikTanpaCache(f);
 }
@@ -357,7 +358,7 @@ export async function getAduanPublikTanpaCache(kodeMentah: string): Promise<Deta
     limit 1`);
   if (!a) return null;
 
-  const [riwayat, sesudah, ulang, ringkasan, pathSebelum] = await Promise.all([
+  const [riwayat, sesudah, ulang, ringkasan, pathSebelum, { ambang }] = await Promise.all([
     db.execute<{ ke: StatusAduan; dibuat_pada: string | Date }>(sql`
       select ke, dibuat_pada from riwayat_status where aduan_id = ${a.id} order by dibuat_pada, id`),
     db.execute<{ hasil_cek: unknown }>(sql`
@@ -368,6 +369,7 @@ export async function getAduanPublikTanpaCache(kodeMentah: string): Promise<Deta
       where aduan_asal_id = ${a.id} and status <> 'ditolak' order by dibuat_pada, id limit 50`),
     ringkasanTanggapan(a.id),
     pathFotoSebelumAduan(a.id, { kecualiDitolak: true }),
+    bacaPengaturan(),
   ]);
   const [bukti] = sesudah;
   return {
@@ -381,7 +383,7 @@ export async function getAduanPublikTanpaCache(kodeMentah: string): Promise<Deta
     opd: a.opd_nama ? { nama: a.opd_nama, singkatan: a.opd_singkatan ?? "" } : null,
     keparahan: Number(a.keparahan),
     skorPrioritas: Number(a.skor),
-    tingkat: tingkatPrioritas(Number(a.skor)),
+    tingkat: tingkatPrioritas(Number(a.skor), ambang),
     jumlahPelapor: Number(a.jumlah_pelapor),
     deskripsi: a.deskripsi,
     dibuatPada: jadiDate(a.dibuat_pada),
@@ -402,7 +404,7 @@ export async function getAduanPublikTanpaCache(kodeMentah: string): Promise<Deta
 
 async function getAduanPublikCache(kode: string): Promise<DetailAduanPublik | null> {
   "use cache";
-  cacheTag("aduan-publik");
+  cacheTag("aduan-publik", "pengaturan"); // ambang dibaca di dalam fungsi ini, jadi ikut tag pengaturan
   const hasil = await getAduanPublikTanpaCache(kode);
   // Kode yang tidak ada/ditolak hanya hidup sebentar: kode tebakan tidak menumpuk di cache.
   if (hasil) cacheLife("minutes");

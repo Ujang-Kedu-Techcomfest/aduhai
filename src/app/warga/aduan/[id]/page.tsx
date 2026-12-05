@@ -4,6 +4,7 @@ import { connection } from "next/server";
 import { requireRole } from "@/server/auth";
 import { getAduan } from "@/server/dal/aduan";
 import { getTimelineAduan } from "@/server/dal/laporan";
+import { bacaPengaturan } from "@/server/dal/pengaturan";
 import { listAduanPublikTanpaCache } from "@/server/dal/publik";
 import { Skeleton } from "@/components/ui";
 import { FooterWarga, NavbarWarga } from "@/components/warga";
@@ -29,7 +30,7 @@ async function KontenDetailAduan({
   await connection();
   const [{ id }, sesi] = await Promise.all([params, requireRole("warga")]);
   const bersih = decodeURIComponent(id).trim();
-  const { jumlahNotifikasi } = await ambilBadgeWarga(sesi);
+  const [{ jumlahNotifikasi }, { ambang }] = await Promise.all([ambilBadgeWarga(sesi), bacaPengaturan()]);
 
   let detail: DetailAduanData | null = null;
 
@@ -41,14 +42,14 @@ async function KontenDetailAduan({
     if (!aduanDb) {
       notFound();
     }
-    detail = petakanDetailDariDb(aduanDb, timelineDb ?? []);
+    detail = petakanDetailDariDb(aduanDb, timelineDb ?? [], ambang);
   } else {
     try {
       const daftarPublik = await listAduanPublikTanpaCache(100);
       const cocokDb = daftarPublik.find(
         (a) => a.kode.toLowerCase() === bersih.toLowerCase(),
       );
-      if (cocokDb) detail = petakanDetailDariDb(cocokDb, []);
+      if (cocokDb) detail = petakanDetailDariDb(cocokDb, [], ambang);
     } catch (e) {
       console.error("Gagal memuat aduan publik untuk detail", e);
     }

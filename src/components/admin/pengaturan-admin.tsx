@@ -38,6 +38,7 @@ import {
   Select,
   useToast,
 } from "@/components/ui";
+import { AMBANG_AI, nilaiAmbangAi, tingkatAmbangAi } from "@/domain/ambang-ai";
 import type {
   BagianPengaturan,
   InputLokasi,
@@ -45,6 +46,7 @@ import type {
   KategoriAdmin,
   KecamatanAdmin,
   LokasiPentingAdmin,
+  PengaturanBerversi,
   PengaturanLengkap,
   PrefNotifikasi,
   TerakhirDiubah,
@@ -147,7 +149,7 @@ export function PengaturanAdmin({
   notifikasi,
 }: {
   tabAwal: TabPengaturan;
-  pengaturan: PengaturanLengkap;
+  pengaturan: PengaturanBerversi;
   kategori: KategoriAdmin[];
   kecamatan: KecamatanAdmin[];
   lokasi: LokasiPentingAdmin[];
@@ -493,8 +495,9 @@ function usePaging<T>(daftar: T[], per = 8) {
   };
 }
 
-function ubahanDari(awal: PengaturanLengkap, isian: PengaturanLengkap) {
-  const kunci = (Object.keys(isian) as (keyof PengaturanLengkap)[]).filter((k) => isian[k] !== awal[k]);
+function ubahanDari(awal: PengaturanBerversi, isian: PengaturanBerversi) {
+  // `versi` hanya untuk kontrol konkurensi (dikirim terpisah), bukan isian yang diubah pengguna.
+  const kunci = (Object.keys(isian) as (keyof PengaturanLengkap)[]).filter((k) => (k as string) !== "versi" && isian[k] !== awal[k]);
   return { kunci, ubah: Object.fromEntries(kunci.map((k) => [k, isian[k]])) as Partial<PengaturanLengkap> };
 }
 
@@ -509,7 +512,7 @@ const BOBOT: { k: KunciAngka; label: string; ket: string }[] = [
   { k: "bobotUmur", label: "Umur laporan", ket: "Bertambah setiap hari" },
 ];
 
-function PanelPrioritas({ pengaturan, kategori, terakhir }: { pengaturan: PengaturanLengkap; kategori: KategoriAdmin[]; terakhir: Terakhir }) {
+function PanelPrioritas({ pengaturan, kategori, terakhir }: { pengaturan: PengaturanBerversi; kategori: KategoriAdmin[]; terakhir: Terakhir }) {
   const { memproses, jalankan } = useAksi();
   const [isian, setIsian] = React.useState(pengaturan);
   const batasAwal = React.useMemo(() => Object.fromEntries(kategori.map((k) => [k.id, k.batasWaktuHari])), [kategori]);
@@ -537,7 +540,7 @@ function PanelPrioritas({ pengaturan, kategori, terakhir }: { pengaturan: Pengat
   const simpan = () =>
     jalankan(async () => {
       if (kunci.length) {
-        const h = await simpanPengaturanAksi({ bagian: "prioritas", ubah });
+        const h = await simpanPengaturanAksi({ bagian: "prioritas", ubah, versi: pengaturan.versi });
         if (!h.ok) return h;
       }
       for (const k of ubahBatas) {
@@ -1470,24 +1473,14 @@ function PanelLokasi({ lokasi, terakhir }: { lokasi: LokasiPentingAdmin[]; terak
 
 // ── 07e Verifikasi & Tanggapan ─────────────────────────────────────────
 
-const OPSI_AI = [
-  { value: "0.6", label: "Rendah" },
-  { value: "0.7", label: "Sedang" },
-  { value: "0.8", label: "Tinggi" },
-  { value: "0.9", label: "Sangat tinggi" },
-];
+const OPSI_AI = AMBANG_AI.map((a) => ({ value: String(a.nilai), label: a.label }));
 
-function PanelVerifikasi({ pengaturan, terakhir }: { pengaturan: PengaturanLengkap; terakhir: Terakhir }) {
+function PanelVerifikasi({ pengaturan, terakhir }: { pengaturan: PengaturanBerversi; terakhir: Terakhir }) {
   const { memproses, jalankan } = useAksi();
   const [isian, setIsian] = React.useState(pengaturan);
   const setAngka = (k: KunciAngka) => (v: number) => setIsian((s) => ({ ...s, [k]: v }));
   const balik = (k: "notifPelaporSelesai" | "izinGaleriWarga" | "tolakOtomatisTidakRelevan") => setIsian((s) => ({ ...s, [k]: !s[k] }));
   const { kunci, ubah } = ubahanDari(pengaturan, isian);
-  const opsiAi = OPSI_AI.some((o) => Number(o.value) === isian.ambangKeyakinanAi)
-    ? OPSI_AI
-    : [...OPSI_AI, { value: String(isian.ambangKeyakinanAi), label: `Khusus (${Math.round(isian.ambangKeyakinanAi * 100)}%)` }].sort(
-        (a, b) => Number(a.value) - Number(b.value),
-      );
   const galat = [isian.radiusBuktiM, isian.radiusDuplikatM, isian.masaTanggapanHari].some((n) => !Number.isFinite(n))
     ? "Lengkapi semua angka dengan nilai yang sah."
     : null;
@@ -1508,7 +1501,7 @@ function PanelVerifikasi({ pengaturan, terakhir }: { pengaturan: PengaturanLengk
         </Baris>
         <Baris label="Keyakinan AI minimal untuk lolos otomatis" ket={'Di bawah ini, bukti masuk antrean "Perlu ditinjau admin".'} htmlFor="ambang-ai">
           <div className="w-[160px]">
-            <Select id="ambang-ai" value={String(isian.ambangKeyakinanAi)} onValueChange={(v) => setAngka("ambangKeyakinanAi")(Number(v))} options={opsiAi} />
+            <Select id="ambang-ai" value={String(nilaiAmbangAi(tingkatAmbangAi(isian.ambangKeyakinanAi)))} onValueChange={(v) => setAngka("ambangKeyakinanAi")(Number(v))} options={OPSI_AI} />
           </div>
         </Baris>
         <Baris label="Kirim notifikasi ke pelapor saat Selesai" ket="Notifikasi berisi tautan ke Detail Laporan.">
@@ -1546,7 +1539,7 @@ function PanelVerifikasi({ pengaturan, terakhir }: { pengaturan: PengaturanLengk
         memproses={memproses}
         galat={kunci.length ? galat : null}
         onBatal={() => setIsian(pengaturan)}
-        onSimpan={() => jalankan(() => simpanPengaturanAksi({ bagian: "verifikasi", ubah }), "Pengaturan verifikasi disimpan.")}
+        onSimpan={() => jalankan(() => simpanPengaturanAksi({ bagian: "verifikasi", ubah, versi: pengaturan.versi }), "Pengaturan verifikasi disimpan.")}
       />
     </>
   );

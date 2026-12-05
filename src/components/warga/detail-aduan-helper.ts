@@ -1,6 +1,7 @@
 import {
   hitungSkorPrioritas,
   tingkatPrioritas,
+  type AmbangTingkat,
   type TingkatPrioritas,
 } from "@/domain/prioritas";
 import { type StatusAduan } from "@/domain/status";
@@ -318,7 +319,7 @@ export function formatWaktuIndonesia(d: Date): string {
 /**
  * Ambil detail aduan contoh berdasarkan `id` ("1".."28") atau `kode` ("ADH-000001").
  */
-export function cariDetailContohAduan(idAtauKode: string): DetailAduanData | null {
+export function cariDetailContohAduan(idAtauKode: string, ambang: AmbangTingkat): DetailAduanData | null {
   const bersih = decodeURIComponent(idAtauKode).trim();
   const item = CONTOH_SEMUA_ADUAN.find(
     (a) =>
@@ -364,7 +365,7 @@ export function cariDetailContohAduan(idAtauKode: string): DetailAduanData | nul
     jumlahPelapor,
     umurHari,
     skorPrioritas: skor,
-    tingkatPrioritas: tingkatPrioritas(skor),
+    tingkatPrioritas: tingkatPrioritas(skor, ambang),
     opd,
     analisisAi: {
       ringkasan: `Vision AI mengidentifikasi indikasi ${jenisKerusakan.toLowerCase()} pada kategori ${item.kategori} dengan tingkat keparahan ${keparahan}/5 berdasarkan foto lokasi warga.`,
@@ -406,6 +407,7 @@ export function petakanDetailDariDb(
     dibuatPada: Date;
   },
   timelineDb: LangkahTimeline[],
+  ambang: AmbangTingkat,
 ): DetailAduanData {
   const alamat = aduanDb.alamat ?? "Kota Semarang";
   const kecamatan = ekstrakKecamatan(alamat);
@@ -469,7 +471,7 @@ export function petakanDetailDariDb(
       ),
     ),
     skorPrioritas: skor,
-    tingkatPrioritas: tingkatPrioritas(skor),
+    tingkatPrioritas: tingkatPrioritas(skor, ambang),
     opd,
     analisisAi: {
       ringkasan: `Laporan terklasifikasi pada kategori ${aduanDb.kategoriNama} dengan skor prioritas ${skor}/100 untuk penanganan ${opd.singkatan}.`,

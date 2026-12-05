@@ -5,7 +5,8 @@ import Link from "next/link";
 import "maplibre-gl/dist/maplibre-gl.css";
 import type { GeoJSONSource, Map as PetaMapLibre } from "maplibre-gl";
 import { MapPin, Route, Search, X } from "lucide-react";
-import { tingkatPrioritas, type TingkatPrioritas } from "@/domain/prioritas";
+import type { TingkatPrioritas } from "@/domain/prioritas";
+import { tingkatPrioritasKlien } from "@/domain/prioritas-klien";
 import { cn } from "@/lib/cn";
 import { EmptyState, Select } from "@/components/ui";
 import type { TugasAktif } from "@/server/dal/opd-tugas";
@@ -29,7 +30,7 @@ const LABEL_PRIORITAS: Record<TingkatPrioritas, string> = {
 };
 
 function warnaPrioritas(skor: number): string {
-  const t = tingkatPrioritas(skor);
+  const t = tingkatPrioritasKlien(skor);
   if (t === "kritis") return "#B91C1C";
   if (t === "tinggi") return "#9A3412";
   if (t === "sedang") return "#1D4ED8";
@@ -101,7 +102,7 @@ export function PetaTugasOpd({
           }
           return true;
         })
-        .filter((t) => !filterPrioritas || tingkatPrioritas(t.skorPrioritas) === filterPrioritas)
+        .filter((t) => !filterPrioritas || tingkatPrioritasKlien(t.skorPrioritas) === filterPrioritas)
         .filter((t) => {
           if (!q) return true;
           const info = infoAduan[t.id];
@@ -226,7 +227,7 @@ export function PetaTugasOpd({
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-[13.5px] font-semibold text-fg">{judul}</span>
                         <span className="block truncate text-[12px] text-fg-muted">
-                          {t.skorPrioritas} · {LABEL_PRIORITAS[tingkatPrioritas(t.skorPrioritas)]} ·{" "}
+                          {t.skorPrioritas} · {LABEL_PRIORITAS[tingkatPrioritasKlien(t.skorPrioritas)]} ·{" "}
                           {jrk.toLocaleString("id-ID", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} km
                         </span>
                       </span>

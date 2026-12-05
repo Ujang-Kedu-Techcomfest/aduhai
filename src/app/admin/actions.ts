@@ -23,6 +23,8 @@ import {
 import { requireRole } from "@/server/auth";
 import { catatAktivitasMandiri } from "@/server/dal/log-aktivitas";
 import { daftar, periksaDataWargaAksi } from "@/app/daftar/actions";
+import { ambangAiSah } from "@/domain/ambang-ai";
+import { memengaruhiTampilanPublik } from "@/domain/pengaturan-publik";
 import type { InputDataWarga } from "@/domain/data-warga";
 import type { HasilDaftar } from "@/server/lapor/daftar";
 import { type HasilAksi, jalankanAksi } from "@/server/aksi";
@@ -257,7 +259,7 @@ const skemaPengaturan = z
     maksTambahanHari: bulat(1, 30, "Tambahan waktu 1–30 hari."),
     jamBerhentiSaatCek: z.boolean(),
     pengingatHari: bulat(0, 7, "Pengingat 0–7 hari."),
-    ambangKeyakinanAi: z.number().min(0.5, "Ambang AI 50–95%.").max(0.95, "Ambang AI 50–95%."),
+    ambangKeyakinanAi: z.number().refine(ambangAiSah, "Ambang AI hanya Sedang, Tinggi, atau Sangat tinggi."),
     radiusDuplikatM: bulat(5, 200, "Radius laporan ganda 5–200 m."),
     radiusBuktiM: bulat(10, 200, "Radius bukti 10–200 m."),
     radiusVerifikasiWargaM: bulat(50, 5000, "Radius warga 50–5000 m."),
@@ -276,12 +278,22 @@ const bagianPengaturan = z.enum(["prioritas", "kategori", "wilayah", "lokasi", "
 export async function simpanPengaturanAksi(input: {
   bagian: BagianPengaturan;
   ubah: Partial<PengaturanLengkap>;
+  /** `versi` dari `bacaPengaturanLengkap`, dikirim balik oleh formulir (kontrol konkurensi optimistik). */
+  versi: string;
 }): Promise<HasilAksi> {
-  return jalankanAdmin(z.object({ bagian: bagianPengaturan, ubah: skemaPengaturan }), input, (s, v) =>
-    simpanPengaturan(s, v.bagian, v.ubah).then((r) => {
-      revalidateTag("pengaturan", "max");
-      return r;
-    }),
+  return jalankanAdmin(
+    z.object({ bagian: bagianPengaturan, ubah: skemaPengaturan, versi: z.string().min(1, "Muat ulang halaman.") }),
+    input,
+    async (s, v) => {
+      const r = await simpanPengaturan(s, v.bagian, v.ubah, v.versi);
+      if (!r.ok) return r;
+      if (r.kunciBerubah.length > 0) {
+        revalidateTag("pengaturan", "max");
+        // Ambang/bobot/jam berhenti mengubah tingkat, skor, dan hitungan lewat batas di halaman publik ter-cache.
+        if (memengaruhiTampilanPublik(r.kunciBerubah)) revalidateTag("aduan-publik", "max");
+      }
+      return { ok: true };
+    },
   );
 }
 
@@ -293,8 +305,19 @@ const skemaKategori = z.object({
   opdId: uuidSah.nullable(),
 });
 
+/** Kategori tampil di halaman publik ter-cache (nama, batas waktu, aktif) dan dibaca bersama pengaturan. */
+function segarkanKategori(r: HasilDal): HasilDal {
+  if (r.ok) {
+    revalidateTag("pengaturan", "max");
+    revalidateTag("aduan-publik", "max");
+  }
+  return r;
+}
+
 export async function tambahKategoriAksi(input: InputKategori): Promise<HasilAksi> {
-  return jalankanAdmin(skemaKategori, input, (s, v) => tambahKategoriAdmin(s, v));
+  return jalankanAdmin(skemaKategori, input, (s, v) =>
+    tambahKategoriAdmin(s, v).then(segarkanKategori),
+  );
 }
 
 export async function ubahKategoriAksi(
@@ -303,7 +326,7 @@ export async function ubahKategoriAksi(
   return jalankanAdmin(
     skemaKategori.partial().extend({ id: uuidSah, aktif: z.boolean().optional() }),
     input,
-    (s, { id, ...ubah }) => ubahKategoriAdmin(s, id, ubah),
+    (s, { id, ...ubah }) => ubahKategoriAdmin(s, id, ubah).then(segarkanKategori),
   );
 }
 

@@ -23,7 +23,8 @@ import {
 } from "lucide-react";
 import { Card, useToast } from "@/components/ui";
 import { PilihPeriode, dalamPeriode, labelPeriode, type Periode } from "./pilih-periode";
-import { tingkatPrioritas, type TingkatPrioritas } from "@/domain/prioritas";
+import type { TingkatPrioritas } from "@/domain/prioritas";
+import { tingkatPrioritasKlien } from "@/domain/prioritas-klien";
 import { cn } from "@/lib/cn";
 import type { AduanRingkas } from "@/server/dal/aduan";
 import type { AduanAdmin } from "@/server/dal/admin-daftar";
@@ -59,7 +60,7 @@ const LABEL_PRIORITAS: Record<
 };
 
 function infoPrioritas(skor: number) {
-  return LABEL_PRIORITAS[tingkatPrioritas(skor)];
+  return LABEL_PRIORITAS[tingkatPrioritasKlien(skor)];
 }
 
 export type StatistikDashboardAdmin = {

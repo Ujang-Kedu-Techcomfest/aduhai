@@ -3,7 +3,7 @@
 import * as React from "react";
 import "maplibre-gl/dist/maplibre-gl.css";
 import type { Map as PetaMapLibre } from "maplibre-gl";
-import { tingkatPrioritas } from "@/domain/prioritas";
+import { tingkatPrioritasKlien } from "@/domain/prioritas-klien";
 
 export type TitikMiniOpd = {
   id: string;
@@ -16,7 +16,7 @@ export type TitikMiniOpd = {
 const PUSAT_SEMARANG: [number, number] = [110.4203, -6.9932];
 
 function warnaSkor(skor: number): string {
-  const t = tingkatPrioritas(skor);
+  const t = tingkatPrioritasKlien(skor);
   if (t === "kritis") return "#B91C1C";
   if (t === "tinggi") return "#9A3412";
   if (t === "sedang") return "#1D4ED8";

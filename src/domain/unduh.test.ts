@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { AMBANG_BAWAAN as A } from "./prioritas";
 import { filterAduanDariQuery, FilterUnduhTidakSahError, rentangSkor } from "./unduh";
 
 const q = (s: string) => new URLSearchParams(s);
@@ -33,8 +34,11 @@ describe("filterAduanDariQuery", () => {
     expect(filterAduanDariQuery(q("cari=a%00b%0Ac")).cari).toBe("a b c");
   });
   it("rentang skor sama dengan tingkatPrioritas", () => {
-    expect([rentangSkor("kritis"), rentangSkor("tinggi"), rentangSkor("sedang"), rentangSkor("rendah")]).toEqual([
+    expect([rentangSkor("kritis", A), rentangSkor("tinggi", A), rentangSkor("sedang", A), rentangSkor("rendah", A)]).toEqual([
       { min: 80, max: null }, { min: 60, max: 79 }, { min: 40, max: 59 }, { min: null, max: 39 },
     ]);
+  });
+  it("rentang skor mengikuti ambang yang diberikan", () => {
+    expect(rentangSkor("tinggi", { kritis: 90, tinggi: 70, sedang: 50 })).toEqual({ min: 70, max: 89 });
   });
 });

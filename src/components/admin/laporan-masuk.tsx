@@ -18,7 +18,7 @@ import {
 import type { AduanMasuk, DetailAduan } from "@/server/dal/admin-aduan";
 import { abaikanDuplikat, disposisikan, gabungkan, koreksi, tolak } from "@/app/admin/actions";
 import { KODE_KATEGORI, type KodeKategori } from "@/domain/kategori";
-import { tingkatPrioritas } from "@/domain/prioritas";
+import { tingkatPrioritasKlien } from "@/domain/prioritas-klien";
 import { NAMA_KATEGORI } from "@/lib/kategori-tampilan";
 import {
   Button,
@@ -193,7 +193,7 @@ function DetailLaporan({
   const hariIni = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" });
   const [sekarang] = React.useState(() => Date.now());
   const umurHari = Math.max(0, (sekarang - new Date(d.dibuatPada).getTime()) / 86_400_000);
-  const tingkat = tingkatPrioritas(d.skorPrioritas);
+  const tingkat = tingkatPrioritasKlien(d.skorPrioritas);
 
   function jalankan(fn: () => Promise<{ ok: true } | { ok: false; pesan: string }>, sukses: string, pindah = true) {
     mulai(async () => {

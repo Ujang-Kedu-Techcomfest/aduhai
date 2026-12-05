@@ -3,6 +3,7 @@ import { sql, type SQL } from "drizzle-orm";
 import { db } from "@/db";
 import { tingkatPrioritas, type TingkatPrioritas } from "@/domain/prioritas";
 import { escapeLike } from "@/domain/publik";
+import { bacaPengaturan } from "@/server/dal/pengaturan";
 import { LIMIT_CSV, rentangSkor, type FilterAduanUnduh } from "@/domain/unduh";
 import { tambahHari } from "@/lib/tanggal";
 import { getTampilanStatus } from "@/lib/status-tampilan";
@@ -24,6 +25,7 @@ type Baris = {
  */
 export async function bacaAduanCsv(sesi: SesiPengguna, f: FilterAduanUnduh): Promise<{ baris: SelCsv[][]; total: number }> {
   if (sesi.role !== "admin") throw new AksesDitolakError("Hanya admin.");
+  const { ambang } = await bacaPengaturan();
   const w: SQL[] = [];
   if (f.status) w.push(sql`a.status::text = ${f.status}`);
   if (f.opd === "belum") w.push(sql`a.opd_id is null`);
@@ -31,7 +33,7 @@ export async function bacaAduanCsv(sesi: SesiPengguna, f: FilterAduanUnduh): Pro
   if (f.kategori) w.push(sql`k.nama = ${f.kategori}`);
   if (f.kecamatan) w.push(sql`kc.nama = ${f.kecamatan}`);
   if (f.prioritas) {
-    const { min, max } = rentangSkor(f.prioritas);
+    const { min, max } = rentangSkor(f.prioritas, ambang);
     if (min !== null) w.push(sql`a.skor_prioritas >= ${min}`);
     if (max !== null) w.push(sql`a.skor_prioritas <= ${max}`);
   }
@@ -59,7 +61,7 @@ export async function bacaAduanCsv(sesi: SesiPengguna, f: FilterAduanUnduh): Pro
     total: rows[0]?.total ?? 0,
     baris: rows.map((b) => [
       b.kode, b.kategori, b.alamat ?? "", b.kecamatan ?? "", b.opd ?? "", getTampilanStatus(b.status).label,
-      b.skor, LABEL_TINGKAT[tingkatPrioritas(b.skor)], b.jumlah_laporan, b.masuk,
+      b.skor, LABEL_TINGKAT[tingkatPrioritas(b.skor, ambang)], b.jumlah_laporan, b.masuk,
     ]),
   };
 }

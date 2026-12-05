@@ -3,7 +3,7 @@
 import * as React from "react";
 import { useReducedMotion } from "motion/react";
 import { Check } from "lucide-react";
-import { tingkatPrioritas } from "@/domain/prioritas";
+import { tingkatPrioritasKlien } from "@/domain/prioritas-klien";
 import type { StatusAduan } from "@/domain/status";
 import { cn } from "@/lib/cn";
 import { AvatarInisial, Badge, Button, ResponsiveDialog, StatusBadge } from "@/components/ui";
@@ -113,7 +113,7 @@ const GAYA_PRIORITAS = {
 
 /** Pil prioritas lengkap ("Prioritas Kritis · 91/100" atau ringkas "Kritis · 91/100"). */
 export function PilPrioritasOpd({ skor, lengkap = false }: { skor: number; lengkap?: boolean }) {
-  const g = GAYA_PRIORITAS[tingkatPrioritas(skor)];
+  const g = GAYA_PRIORITAS[tingkatPrioritasKlien(skor)];
   return (
     <span className={cn("inline-flex items-center whitespace-nowrap rounded-badge px-2.5 py-0.5 text-[12px] font-semibold tabular-nums", g.kelas)}>
       {lengkap ? `Prioritas ${g.label}` : g.label} · {skor}/100

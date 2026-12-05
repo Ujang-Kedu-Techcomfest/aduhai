@@ -1434,7 +1434,11 @@ Status: **Tersedia** (`@/domain/*`). Semua fungsi di bagian ini murni, tanpa aks
 | `bolehTransisi(dari, ke, aktor)` | status sekarang (`null` untuk aduan baru), status tujuan, role | `boolean` | Menampilkan atau menyembunyikan tombol aksi |
 | `catatanWajib(dari, ke, aktor)` | sama | `boolean` | Mewajibkan field catatan di modal aksi |
 | `assertTransisi(dari, ke, aktor)` | sama | – (melempar `TransisiTidakSahError`) | Validasi di server |
-| `tingkatPrioritas(skor)` | `number` 0–100 | `"kritis" \| "tinggi" \| "sedang" \| "rendah"` | Badge prioritas |
+| `tingkatPrioritas(skor, ambang)` | `number` 0–100, `AmbangTingkat` (wajib) | `"kritis" \| "tinggi" \| "sedang" \| "rendah"` | Server: teruskan `bacaPengaturan().ambang` |
+| `tingkatPrioritasKlien(skor)` (`@/domain/prioritas-klien`) | `number` 0–100 | sama | Komponen client; ambang disinkronkan `SinkronAmbang` hanya di browser (`aturAmbangAktif` tidak berbuat apa pun di server). Render server (SSR) komponen client memakai bawaan 80/60/40 sampai hidrasi |
+| `rentangSkor(tingkat, ambang)` (`@/domain/unduh`) | `TingkatPrioritas`, `AmbangTingkat` | `{ min, max }` | Filter CSV |
+| `AMBANG_AI`, `ambangAiSah(n)`, `tingkatAmbangAi(n)`, `nilaiAmbangAi(kunci)`, `labelAmbangAi(n)` (`@/domain/ambang-ai`) | – | Ambang AI hanya 0,65 Sedang / 0,75 Tinggi / 0,85 Sangat tinggi. Nilai lama di luar himpunan dipetakan ke tingkat terdekat (seri: lebih ketat) hanya untuk tampilan; data tidak ditulis ulang | Formulir Pengaturan |
+| `memengaruhiTampilanPublik(kunci[])` (`@/domain/pengaturan-publik`) | kunci pengaturan yang berubah | `boolean` (ambang, bobot, jam berhenti) | Menentukan revalidate `aduan-publik` |
 | `hitungSkorPrioritas(input, bobot?)` | `{ keparahan: 1–5, dekatLokasiPenting, jumlahPelapor, umurHari }` | `number` 0–100 | Dipakai backend. Frontend cukup membaca `skorPrioritas` |
 | `formatKodeAduan(n)` | `number` | `"ADH-000123"` | Dipakai backend |
 | `formatKodeLaporan(tahun, n)` | `number, number` | `"ADU-2026-0391"` | Dipakai backend |
@@ -2123,3 +2127,11 @@ Fungsi berikut belum dibuat. Kontraknya ditulis di sini saat sub-rencananya dike
 | Pengaturan admin dan deploy (07B). 07A (notifikasi, log aktivitas, profil terkunci) selesai | 07B |
 | Statistik pengunjung tampil di footer (fungsinya sudah ada; menunggu `<Analytics />`, token, dan deploy) | frontend/deploy |
 | Penjadwal cron produksi (Vercel Hobby sekali sehari; lihat `docs/panduan-setup.md`) | deploy |
+
+
+### Pengaturan: versi dan simpan aman (07B Task 1)
+
+- `bacaPengaturanLengkap(sesi)` mengembalikan `PengaturanLengkap & { versi: string }`. `versi` = sha1 dari seluruh nilai tersimpan.
+- `simpanPengaturan(sesi, bagian, ubah, versiDibaca)` (admin): transaksi, baris `pengaturan` dikunci `for update`; bila `versiDibaca` beda dari versi terkini: `{ ok: false, pesan: "Pengaturan sudah diubah admin lain. Muat ulang." }` tanpa menyimpan apa pun. Sukses: `{ ok: true, kunciBerubah }` (kosong = tanpa perubahan, tidak ada riwayat). `ambangKeyakinanAi` hanya 0,65 / 0,75 / 0,85.
+- `simpanPengaturanAksi({ bagian, ubah, versi })`: `versi` wajib (formulir mengirim `pengaturan.versi` yang dimuat). Revalidate tag `pengaturan` bila ada kunci berubah, ditambah `aduan-publik` bila ambang, bobot, atau `jamBerhentiSaatCek` berubah. `tambahKategoriAksi`/`ubahKategoriAksi` sukses merevalidasi `pengaturan` dan `aduan-publik`.
+- `bacaAmbangTersimpan()` (server, ter-cache tag `pengaturan`) melempar saat DB galat (tidak menyimpan bawaan di cache); layout menangkapnya untuk render itu saja. Fungsi `"use cache"` di `publik.ts` (peta, detail) membaca ambang di dalam fungsi dan ber-tag `pengaturan` + `aduan-publik`.

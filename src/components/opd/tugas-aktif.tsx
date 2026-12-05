@@ -4,7 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Download, Search, Wrench } from "lucide-react";
-import { tingkatPrioritas } from "@/domain/prioritas";
+import { tingkatPrioritasKlien } from "@/domain/prioritas-klien";
 import { cn } from "@/lib/cn";
 import { getTampilanStatus } from "@/lib/status-tampilan";
 import { EmptyState, Pagination, Select } from "@/components/ui";
@@ -113,7 +113,7 @@ export function TugasAktifOpd({
         t.alamat ?? "",
         t.petugasNama ?? "",
         t.skorPrioritas,
-        tingkatPrioritas(t.skorPrioritas),
+        tingkatPrioritasKlien(t.skorPrioritas),
         getTampilanStatus(t.status).label,
         t.targetSelesai ?? "",
         t.sisaHari ?? "",
