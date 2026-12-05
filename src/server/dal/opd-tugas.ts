@@ -7,6 +7,7 @@ import type { SesiPengguna } from "@/server/auth";
 import { PESAN_OPD_NONAKTIF, opdAktif } from "@/server/dal/akun-dinas";
 import { hitungSisaHari } from "@/server/dal/petugas";
 import { type AduanRingkas, AksesDitolakError, cakupan, type Transaksi, ubahStatusAduan } from "@/server/dal/aduan";
+import { notifikasiTugasPetugas } from "@/server/dal/notifikasi";
 
 export type HasilTugas = { ok: true } | { ok: false; pesan: string };
 
@@ -232,6 +233,7 @@ export async function gantiPetugas(sesi: SesiPengguna, aduanId: string, petugasI
         diperbaruiPada: new Date(),
       })
       .where(eq(aduan.id, aduanId));
+    if (berubah) await notifikasiTugasPetugas(tx, aduanId, petugasIdBaru);
     return { ok: true };
   });
 }

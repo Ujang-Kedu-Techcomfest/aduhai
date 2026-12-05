@@ -11,7 +11,9 @@ import { tindaklanjutiKendala } from "@/server/dal/kendala";
 import {
   bacaPrefNotifOperator,
   simpanPrefNotifOperator,
+  tandaiDibacaOperator,
   tandaiSemuaDibacaOperator,
+  type KategoriNotifOpd,
   type PrefNotifOperator,
 } from "@/server/dal/opd-tampilan";
 import { ajukanPerpanjangan } from "@/server/dal/perpanjangan";
@@ -25,6 +27,9 @@ import {
   skemaTambahPetugas,
   skemaTerimaTugaskan,
   skemaUbahPetugas,
+  PESAN_NOTIF_TIDAK_ADA,
+  skemaIdNotifikasi,
+  skemaTandaiSemuaNotifikasi,
 } from "@/server/skema-aksi";
 
 type HasilDal = { ok: true } | { ok: false; pesan: string };
@@ -122,10 +127,24 @@ export async function tindaklanjutiKendalaAksi(input: { kendalaId: string }): Pr
   return h.data;
 }
 
-/** Tandai semua notifikasi tersimpan milik operator sebagai dibaca. */
-export async function tandaiSemuaDibacaOpdAksi(): Promise<HasilAksi<{ data: { jumlah: number } }>> {
+/** Tandai semua (atau satu kategori) notifikasi milik operator sebagai dibaca. */
+export async function tandaiSemuaDibacaOpdAksi(
+  input: { kategori?: KategoriNotifOpd } = {},
+): Promise<HasilAksi<{ data: { jumlah: number } }>> {
   const sesi = await requireRole("operator");
-  return jalankanAksi(async () => ({ jumlah: await tandaiSemuaDibacaOperator(sesi) }));
+  const p = skemaTandaiSemuaNotifikasi.safeParse(input);
+  if (!p.success) return { ok: false, pesan: "Kategori notifikasi tidak valid." };
+  return jalankanAksi(async () => ({ jumlah: await tandaiSemuaDibacaOperator(sesi, p.data.kategori as KategoriNotifOpd | undefined) }));
+}
+
+/** Tandai satu notifikasi milik operator dibaca. Id milik orang lain / tidak ada → pesan generik, tanpa perubahan. */
+export async function tandaiDibacaOpdAksi(input: { id: string }): Promise<HasilAksi> {
+  const sesi = await requireRole("operator");
+  const p = skemaIdNotifikasi.safeParse(input);
+  if (!p.success) return { ok: false, pesan: PESAN_NOTIF_TIDAK_ADA };
+  const h = await jalankanAksi(() => tandaiDibacaOperator(sesi, p.data.id));
+  if (!h.ok) return h;
+  return h.data ? { ok: true } : { ok: false, pesan: PESAN_NOTIF_TIDAK_ADA };
 }
 
 const skemaPrefNotifOpd = z.object({

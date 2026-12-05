@@ -444,9 +444,15 @@ export const notifikasi = pgTable(
     tautan: text("tautan"),
     dibaca: boolean("dibaca").notNull().default(false),
     dibuatPada: waktu("dibuat_pada"),
+    /** Tab di halaman notifikasi, per role penerima (`src/domain/notifikasi.ts`). Kosong pada baris sebelum 07A. */
+    kategori: text("kategori"),
+    /** Penanda unik per penerima untuk notifikasi terjadwal/berulang (`on conflict do nothing`). */
+    kunci: text("kunci"),
   },
   (t) => [
     index("notifikasi_penerima_id_idx").on(t.penerimaId),
+    index("notifikasi_penerima_dibaca_waktu_idx").on(t.penerimaId, t.dibaca, t.dibuatPada.desc()),
+    uniqueIndex("notifikasi_penerima_kunci_uq").on(t.penerimaId, t.kunci).where(sql`${t.kunci} is not null`),
     pgPolicy("notifikasi_milik_sendiri", {
       for: "select",
       to: authenticatedRole,

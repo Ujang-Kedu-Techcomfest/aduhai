@@ -7,6 +7,7 @@ import type { SesiPengguna } from "@/server/auth";
 import { AksesDitolakError, STATUS_NONAKTIF } from "./aduan";
 import { aturAktifPetugas } from "./akun-dinas";
 import { samarkanEmail, samarkanHp, samarkanNik } from "@/domain/samaran";
+import { kategoriNotifikasi, normalisasiPref } from "@/domain/notifikasi";
 
 export type Hasil = { ok: true } | { ok: false; pesan: string };
 
@@ -242,9 +243,11 @@ export async function aturTangguhWarga(sesi: SesiPengguna, wargaId: string, akti
       .for("update");
     if (!p || p.role !== "warga") return { ok: false, pesan: "Warga tidak ditemukan." };
     await tx.update(profil).set({ aktif }).where(eq(profil.id, wargaId));
+    const jenis = aktif ? "akun_dipulihkan" : "akun_ditangguhkan";
     await tx.insert(notifikasi).values({
       penerimaId: wargaId,
-      jenis: aktif ? "akun_dipulihkan" : "akun_ditangguhkan",
+      jenis,
+      kategori: kategoriNotifikasi("warga", jenis),
       judul: aktif ? "Akun Anda dipulihkan" : "Akun Anda ditangguhkan",
       isi: `Alasan dari admin: ${alasan}`,
     });
@@ -576,18 +579,6 @@ export type PrefNotifikasi = {
   whatsapp: boolean;
 };
 
-const PREF_BAWAAN: PrefNotifikasi = {
-  laporanBaru: true,
-  laporanKritis: true,
-  buktiDitinjau: true,
-  perpanjangan: true,
-  lewatBatas: true,
-  ringkasanHarian: false,
-  browser: true,
-  email: true,
-  whatsapp: false,
-};
-
 export async function bacaPrefNotifikasi(sesi: SesiPengguna) {
   hanyaAdmin(sesi);
   const [p] = await db
@@ -600,7 +591,8 @@ export async function bacaPrefNotifikasi(sesi: SesiPengguna) {
     .where(eq(profil.id, sesi.id))
     .limit(1);
   return {
-    pref: { ...PREF_BAWAAN, ...((p?.pref as Partial<PrefNotifikasi> | null) ?? {}) },
+    // Bawaan & kunci wajib (bukti ditinjau, perpanjangan: selalu true) dari `src/domain/notifikasi.ts`.
+    pref: normalisasiPref("admin", p?.pref ?? null) as PrefNotifikasi,
     email: p?.email ?? null,
     hp: p?.noHp ? samarkanHp(p.noHp) : null,
   };

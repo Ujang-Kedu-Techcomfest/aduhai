@@ -1,13 +1,13 @@
 import "server-only";
-import { and, eq, sql } from "drizzle-orm";
+import { sql } from "drizzle-orm";
 import { db } from "@/db";
-import { notifikasi } from "@/db/schema";
 import { statusTanpaLewatBatas } from "@/domain/status";
 import { bacaPengaturan } from "@/server/dal/pengaturan";
 import type { SesiPengguna } from "@/server/auth";
 import { AksesDitolakError } from "@/server/dal/aduan";
 import { listPerpanjangan, type ItemPerpanjangan } from "@/server/dal/perpanjangan";
 import { listVerifikasiBukti, type ItemVerifikasiBukti } from "@/server/dal/verifikasi-bukti";
+import { listNotifikasi, sqlBelumDibaca, tandaiSemuaDibaca as tandaiSemuaDibacaUmum } from "@/server/dal/notifikasi";
 
 function hanyaAdmin(sesi: SesiPengguna) {
   if (sesi.role !== "admin") throw new AksesDitolakError("Hanya admin");
@@ -16,7 +16,17 @@ function hanyaAdmin(sesi: SesiPengguna) {
 export type RingkasMasuk = { jumlah: number; teratas: { kategori: string; skor: number; kecamatan: string | null } | null; terbaru: string | null };
 export type RingkasLewatBatas = { jumlah: number; terlama: { kode: string; kategori: string; opd: string | null; hariLewat: number } | null; terbaru: string | null };
 export type AduanUlang = { id: string; kode: string; kategori: string; alamat: string | null; waktu: string };
-export type NotifTersimpan = { id: string; jenis: string; judul: string; isi: string | null; tautan: string | null; dibaca: boolean; waktu: string };
+export type NotifTersimpan = {
+  id: string;
+  jenis: string;
+  /** Tab admin: laporan | verifikasi_bukti | persetujuan | batas_waktu. */
+  kategori: string;
+  judul: string;
+  isi: string | null;
+  tautan: string | null;
+  dibaca: boolean;
+  waktu: string;
+};
 
 export type DataNotifikasiAdmin = {
   perpanjangan: (Omit<ItemPerpanjangan, "dibuatPada"> & { dibuatPada: string })[];
@@ -28,8 +38,9 @@ export type DataNotifikasiAdmin = {
 };
 
 /**
- * Isi halaman Notifikasi admin (Figma 13): hal yang butuh keputusan diambil langsung dari data
- * (perpanjangan, bukti ragu, laporan masuk, lewat batas, dibuka kembali) + notifikasi tersimpan milik admin.
+ * Isi halaman Notifikasi admin (Figma 13): antrean yang butuh keputusan diambil langsung dari data
+ * (perpanjangan, bukti ragu, laporan masuk, lewat batas, dibuka kembali; angka antrean, BUKAN badge) +
+ * `tersimpan` = 50 notifikasi terbaru milik admin dari `listNotifikasi` (satu-satunya sumber status dibaca).
  */
 export async function muatNotifikasiAdmin(sesi: SesiPengguna): Promise<DataNotifikasiAdmin> {
   hanyaAdmin(sesi);
@@ -68,12 +79,7 @@ export async function muatNotifikasiAdmin(sesi: SesiPengguna): Promise<DataNotif
       from aduan a join kategori k on k.id = a.kategori_id
       where a.status = 'dibuka_kembali'
       order by coalesce(a.diperbarui_pada, a.dibuat_pada) desc limit 20`),
-    db
-      .select()
-      .from(notifikasi)
-      .where(eq(notifikasi.penerimaId, sesi.id))
-      .orderBy(sql`${notifikasi.dibuatPada} desc`)
-      .limit(50),
+    listNotifikasi(sesi, { tab: "semua", halaman: 1, ukuran: 50 }),
   ]);
 
   const m = masuk[0];
@@ -92,25 +98,28 @@ export async function muatNotifikasiAdmin(sesi: SesiPengguna): Promise<DataNotif
       terbaru: l?.terbaru ? new Date(`${l.terbaru}T00:00:00+07:00`).toISOString() : null,
     },
     dibukaKembali: ulang.map((u) => ({ ...u, waktu: new Date(u.waktu).toISOString() })),
-    tersimpan: tersimpan.map((n) => ({
-      id: n.id,
-      jenis: n.jenis,
-      judul: n.judul,
-      isi: n.isi,
-      tautan: n.tautan,
-      dibaca: n.dibaca,
-      waktu: new Date(n.dibuatPada as unknown as string).toISOString(),
-    })),
+    tersimpan: tersimpan.item.map(({ dibuatPada, ...n }) => ({ ...n, waktu: dibuatPada })),
   };
 }
 
-/** Tandai semua notifikasi tersimpan milik admin sebagai dibaca. */
-export async function tandaiSemuaDibaca(sesi: SesiPengguna): Promise<number> {
+/** Tandai semua notifikasi tersimpan milik admin sebagai dibaca (opsional satu kategori). */
+export async function tandaiSemuaDibaca(sesi: SesiPengguna, kategori?: string): Promise<number> {
   hanyaAdmin(sesi);
-  const r = await db
-    .update(notifikasi)
-    .set({ dibaca: true })
-    .where(and(eq(notifikasi.penerimaId, sesi.id), eq(notifikasi.dibaca, false)))
-    .returning({ id: notifikasi.id });
-  return r.length;
+  return tandaiSemuaDibacaUmum(sesi, kategori);
+}
+
+export type BadgeAdmin = { laporanMasuk: number; verifikasiBukti: number; belumDibaca: number };
+
+/**
+ * Angka sidebar admin (antrean Laporan Masuk & Verifikasi Bukti) + badge lonceng (= `hitungBelumDibaca`),
+ * satu query COUNT ringan. Antrean tidak ikut dijumlahkan ke badge lonceng.
+ */
+export async function hitungBadgeAdmin(sesi: SesiPengguna): Promise<BadgeAdmin> {
+  hanyaAdmin(sesi);
+  const [r] = await db.execute<{ masuk: number; bukti: number; belum: number }>(sql`
+    select
+      (select count(*)::int from aduan where status = 'menunggu_verifikasi') as masuk,
+      (select count(*)::int from sengketa where jenis = 'bukti_ragu' and status = 'terbuka') as bukti,
+      ${sqlBelumDibaca(sesi.id)} as belum`);
+  return { laporanMasuk: Number(r?.masuk ?? 0), verifikasiBukti: Number(r?.bukti ?? 0), belumDibaca: Number(r?.belum ?? 0) };
 }

@@ -262,3 +262,28 @@ export const skemaPeriodeDashboard = z.unknown().transform((v, ctx) => {
   }
   return bersihkanPeriode(v);
 });
+
+// ── Notifikasi (semua role) ────────────────────────────────────────────
+
+/** Pesan generik bila id notifikasi bukan milik sesi / tidak ada (tidak membedakan keduanya). */
+export const PESAN_NOTIF_TIDAK_ADA = "Notifikasi tidak ditemukan.";
+
+export const skemaIdNotifikasi = z.object({ id: z.string().uuid(PESAN_NOTIF_TIDAK_ADA) });
+
+export const skemaListNotifikasi = z.object({
+  tab: z.enum(["semua", "belum_dibaca"]).default("semua"),
+  kategori: z.string().max(40).optional(),
+  halaman: z.number().int().min(1).max(10_000).default(1),
+  ukuran: z.number().int().min(1).max(100).default(20),
+});
+
+export const skemaTandaiSemuaNotifikasi = z.object({ kategori: z.string().max(40).optional() });
+
+export const skemaPrefNotifPetugas = z.object({
+  tugasBaru: z.boolean(),
+  fotoUlang: z.boolean(),
+  hasilCek: z.boolean(),
+  batasWaktu: z.boolean(),
+});
+
+export const skemaPrefNotifWarga = z.object({ statusLaporan: z.boolean(), penilaian: z.boolean() });

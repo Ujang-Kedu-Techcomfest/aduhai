@@ -2,12 +2,20 @@ import "server-only";
 import { and, asc, desc, eq, inArray, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
-import { aduan, bukti, kecamatan, notifikasi, opd, perpanjangan, profil } from "@/db/schema";
+import { aduan, bukti, kecamatan, opd, perpanjangan, profil } from "@/db/schema";
 import { hasilBuktiSchema, type HasilBukti } from "@/server/ai/bandingkan-bukti";
 import type { SesiPengguna } from "@/server/auth";
 import type { CekBukti } from "@/server/bukti/periksa";
 import { AksesDitolakError } from "@/server/dal/aduan";
 import { pathFotoSebelumAduan } from "@/server/dal/bukti";
+import {
+  bacaPrefNotifikasi,
+  listNotifikasi,
+  simpanPrefNotifikasi,
+  sqlBelumDibaca,
+  tandaiDibaca,
+  tandaiSemuaDibaca,
+} from "@/server/dal/notifikasi";
 import { type BucketFoto, urlFoto, urlFotoLaporan } from "@/server/foto";
 
 /*
@@ -25,7 +33,7 @@ export type ShellOperator = {
   jumlahNotifikasi: number;
 };
 
-/** Identitas OPD + angka badge sidebar/lonceng dalam satu query ringan. */
+/** Identitas OPD + angka badge sidebar (antrean) dan lonceng (belum dibaca) dalam satu query ringan. */
 export async function ringkasShellOperator(sesi: SesiPengguna): Promise<ShellOperator> {
   const opdId = opdSesi(sesi);
   const [r] = await db.execute<{
@@ -40,14 +48,13 @@ export async function ringkasShellOperator(sesi: SesiPengguna): Promise<ShellOpe
       (select count(*)::int from aduan a where a.opd_id = o.id and a.status = 'didisposisikan') as masuk,
       (select count(*)::int from aduan a where a.opd_id = o.id and a.status in ('dikerjakan', 'foto_ulang', 'dibuka_kembali')) as aktif,
       (select count(*)::int from aduan a where a.opd_id = o.id and a.status = 'foto_ulang') as foto,
-      (select count(*)::int from notifikasi n where n.penerima_id = ${sesi.id}::uuid and not n.dibaca) as notif
+      ${sqlBelumDibaca(sesi.id)} as notif
     from opd o where o.id = ${opdId}::uuid`);
-  const masuk = Number(r?.masuk ?? 0);
-  const foto = Number(r?.foto ?? 0);
   return {
     opd: { nama: r?.nama ?? "OPD", singkatan: r?.singkatan ?? "OPD" },
-    badge: { tugasMasuk: masuk, tugasAktif: Number(r?.aktif ?? 0), tindakLanjut: foto },
-    jumlahNotifikasi: Number(r?.notif ?? 0) + masuk + foto,
+    badge: { tugasMasuk: Number(r?.masuk ?? 0), tugasAktif: Number(r?.aktif ?? 0), tindakLanjut: Number(r?.foto ?? 0) },
+    // Lonceng = notifikasi belum dibaca saja (`hitungBelumDibaca`); antrean tampil di badge sidebar.
+    jumlahNotifikasi: Number(r?.notif ?? 0),
   };
 }
 
@@ -335,109 +342,20 @@ export type ItemNotifikasiOpd = {
   waktu: string;
 };
 
-function klasifikasiJenis(jenis: string): KategoriNotifOpd {
-  if (jenis.includes("foto_ulang") || jenis.includes("perpanjangan") || jenis.includes("sahkan") || jenis.includes("dibuka_kembali")) {
-    return "keputusan_admin";
-  }
-  if (jenis.includes("selesai") || jenis.includes("bukti") || jenis.includes("tanggapan")) {
-    return "hasil_cek";
-  }
-  return "tugas";
-}
-
-/** Notifikasi untuk Operator OPD (Figma `11 Notifikasi`): gabungan baris `notifikasi` + kejadian operasional aktif. */
+/** Notifikasi Operator OPD (Figma `11 Notifikasi`): 50 baris `notifikasi` terbaru milik operator (tanpa item sintetis). */
 export async function muatNotifikasiOperator(sesi: SesiPengguna): Promise<ItemNotifikasiOpd[]> {
-  const opdId = opdSesi(sesi);
-  const [tersimpan, masuk, fotoUlang, dekatBatas] = await Promise.all([
-    db
-      .select()
-      .from(notifikasi)
-      .where(eq(notifikasi.penerimaId, sesi.id))
-      .orderBy(desc(notifikasi.dibuatPada))
-      .limit(50),
-    db.execute<{ id: string; kode: string; kat: string; jenis: string | null; skor: number; target: string | null; waktu: string }>(sql`
-      select a.id, a.kode, k.nama as kat,
-             (select coalesce(l.hasil_ai ->> 'jenisKerusakan', l.hasil_ai ->> 'jenis_kerusakan')
-              from laporan l where l.aduan_id = a.id order by (l.peran = 'utama') desc, l.dibuat_pada asc limit 1) as jenis,
-             a.skor_prioritas as skor, a.target_selesai::text as target,
-             coalesce(a.diperbarui_pada, a.dibuat_pada)::text as waktu
-      from aduan a join kategori k on k.id = a.kategori_id
-      where a.opd_id = ${opdId}::uuid and a.status = 'didisposisikan'
-      order by a.skor_prioritas desc, a.dibuat_pada desc limit 10`),
-    db.execute<{ id: string; kode: string; kat: string; jenis: string | null; catatan: string | null; target: string | null; waktu: string }>(sql`
-      select a.id, a.kode, k.nama as kat,
-             (select coalesce(l.hasil_ai ->> 'jenisKerusakan', l.hasil_ai ->> 'jenis_kerusakan')
-              from laporan l where l.aduan_id = a.id order by (l.peran = 'utama') desc, l.dibuat_pada asc limit 1) as jenis,
-             (select r.catatan from riwayat_status r where r.aduan_id = a.id and r.ke = 'foto_ulang' order by r.dibuat_pada desc limit 1) as catatan,
-             a.target_selesai::text as target,
-             coalesce(a.diperbarui_pada, a.dibuat_pada)::text as waktu
-      from aduan a join kategori k on k.id = a.kategori_id
-      where a.opd_id = ${opdId}::uuid and a.status = 'foto_ulang'
-      order by a.diperbarui_pada desc limit 10`),
-    db.execute<{ id: string; kode: string; kat: string; alamat: string | null; sisa: number; waktu: string }>(sql`
-      select a.id, a.kode, k.nama as kat, a.alamat,
-             (a.target_selesai - (now() at time zone 'Asia/Jakarta')::date)::int as sisa,
-             coalesce(a.diperbarui_pada, a.dibuat_pada)::text as waktu
-      from aduan a join kategori k on k.id = a.kategori_id
-      where a.opd_id = ${opdId}::uuid and a.status in ('dikerjakan', 'dibuka_kembali')
-        and a.target_selesai is not null
-        and (a.target_selesai - (now() at time zone 'Asia/Jakarta')::date) between -14 and 2
-      order by a.target_selesai asc limit 10`),
-  ]);
-
-  const hasil: ItemNotifikasiOpd[] = [];
-  for (const m of masuk) {
-    hasil.push({
-      id: `masuk-${m.id}`,
-      jenis: "tugas_baru",
-      kategori: "tugas",
-      judul: `Tugas baru: ${rapikanJenis(m.jenis) ?? m.kat} (${m.skor}/100)`,
-      isi: `Didisposisikan admin ke OPD Anda · kode ${m.kode}${m.target ? ` · target ${m.target}` : ""}`,
-      tautan: `/opd/tugas-masuk`,
-      dibaca: false,
-      waktu: new Date(m.waktu).toISOString(),
-    });
-  }
-  for (const f of fotoUlang) {
-    hasil.push({
-      id: `foto-${f.id}`,
-      jenis: "foto_ulang",
-      kategori: "keputusan_admin",
-      judul: `Admin meminta foto ulang: ${rapikanJenis(f.jenis) ?? f.kat}`,
-      isi: `${f.catatan ?? "Bukti perlu difoto ulang"}${f.target ? ` · sebelum ${f.target}` : ""}`,
-      tautan: `/opd/tindak-lanjut`,
-      dibaca: false,
-      waktu: new Date(f.waktu).toISOString(),
-    });
-  }
-  for (const d of dekatBatas) {
-    const lewat = Number(d.sisa) < 0;
-    hasil.push({
-      id: `batas-${d.id}`,
-      jenis: "batas_waktu",
-      kategori: "tugas",
-      judul: lewat
-        ? `Lewat batas waktu ${Math.abs(Number(d.sisa))} hari: ${d.kat}`
-        : `Batas waktu tinggal ${d.sisa} hari: ${d.kat}`,
-      isi: `${d.kode}${d.alamat ? ` · ${d.alamat}` : ""}`,
-      tautan: `/opd/tugas/${d.id}`,
-      dibaca: !lewat && Number(d.sisa) > 1,
-      waktu: new Date(d.waktu).toISOString(),
-    });
-  }
-  for (const n of tersimpan) {
-    hasil.push({
-      id: n.id,
-      jenis: n.jenis,
-      kategori: klasifikasiJenis(n.jenis),
-      judul: n.judul,
-      isi: n.isi,
-      tautan: n.tautan && n.tautan.startsWith("/opd") ? n.tautan : "/opd",
-      dibaca: n.dibaca,
-      waktu: new Date(n.dibuatPada as unknown as string).toISOString(),
-    });
-  }
-  return hasil.sort((a, b) => new Date(b.waktu).getTime() - new Date(a.waktu).getTime());
+  opdSesi(sesi);
+  const { item } = await listNotifikasi(sesi, { tab: "semua", halaman: 1, ukuran: 50 });
+  return item.map((n) => ({
+    id: n.id,
+    jenis: n.jenis,
+    kategori: n.kategori as KategoriNotifOpd,
+    judul: n.judul,
+    isi: n.isi,
+    tautan: n.tautan && n.tautan.startsWith("/opd") ? n.tautan : "/opd",
+    dibaca: n.dibaca,
+    waktu: n.dibuatPada,
+  }));
 }
 
 export type PrefNotifOperator = {
@@ -448,45 +366,26 @@ export type PrefNotifOperator = {
   kendalaPetugas: boolean;
 };
 
-const PREF_BAWAAN_OPD: PrefNotifOperator = {
-  tugasBaru: true,
-  fotoUlang: true,
-  hasilCek: true,
-  batasWaktu: true,
-  kendalaPetugas: true,
-};
-
-/** Baca preferensi notifikasi milik akun operator sesi (`profil.pref_notifikasi`). */
+/** Baca preferensi notifikasi milik akun operator sesi (`profil.pref_notifikasi`, kunci di `src/domain/notifikasi.ts`). */
 export async function bacaPrefNotifOperator(sesi: SesiPengguna): Promise<PrefNotifOperator> {
   opdSesi(sesi);
-  const [b] = await db
-    .select({ pref: profil.prefNotifikasi })
-    .from(profil)
-    .where(eq(profil.id, sesi.id))
-    .limit(1);
-  const o = b?.pref && typeof b.pref === "object" && !Array.isArray(b.pref) ? (b.pref as Record<string, unknown>) : {};
-  return {
-    tugasBaru: typeof o.tugasBaru === "boolean" ? o.tugasBaru : PREF_BAWAAN_OPD.tugasBaru,
-    fotoUlang: typeof o.fotoUlang === "boolean" ? o.fotoUlang : PREF_BAWAAN_OPD.fotoUlang,
-    hasilCek: typeof o.hasilCek === "boolean" ? o.hasilCek : PREF_BAWAAN_OPD.hasilCek,
-    batasWaktu: typeof o.batasWaktu === "boolean" ? o.batasWaktu : PREF_BAWAAN_OPD.batasWaktu,
-    kendalaPetugas: typeof o.kendalaPetugas === "boolean" ? o.kendalaPetugas : PREF_BAWAAN_OPD.kendalaPetugas,
-  };
+  return (await bacaPrefNotifikasi(sesi)) as PrefNotifOperator;
 }
 
-/** Simpan preferensi notifikasi akun operator sesi ke `profil.pref_notifikasi`. */
+/** Simpan preferensi notifikasi akun operator sesi (digabung ke jsonb tersimpan; dipakai penulis notifikasi). */
 export async function simpanPrefNotifOperator(sesi: SesiPengguna, pref: PrefNotifOperator): Promise<void> {
   opdSesi(sesi);
-  await db.update(profil).set({ prefNotifikasi: pref }).where(eq(profil.id, sesi.id));
+  await simpanPrefNotifikasi(sesi, pref);
 }
 
-/** Tandai semua notifikasi tersimpan milik operator sebagai dibaca. */
-export async function tandaiSemuaDibacaOperator(sesi: SesiPengguna): Promise<number> {
+/** Tandai semua (atau satu kategori) notifikasi milik operator dibaca. */
+export async function tandaiSemuaDibacaOperator(sesi: SesiPengguna, kategori?: KategoriNotifOpd): Promise<number> {
   opdSesi(sesi);
-  const r = await db
-    .update(notifikasi)
-    .set({ dibaca: true })
-    .where(and(eq(notifikasi.penerimaId, sesi.id), eq(notifikasi.dibaca, false)))
-    .returning({ id: notifikasi.id });
-  return r.length;
+  return tandaiSemuaDibaca(sesi, kategori);
+}
+
+/** Tandai satu notifikasi milik operator dibaca; `false` bila bukan miliknya. */
+export async function tandaiDibacaOperator(sesi: SesiPengguna, id: string): Promise<boolean> {
+  opdSesi(sesi);
+  return tandaiDibaca(sesi, id);
 }

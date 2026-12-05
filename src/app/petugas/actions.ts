@@ -10,7 +10,25 @@ import { bandingkanBukti } from "@/server/ai/bandingkan-bukti";
 import { type HasilCekAwal, type HasilKirimBukti, cekAwalBukti, prosesKirimBukti } from "@/server/bukti/kirim";
 import { prosesLaporkanKendala } from "@/server/kendala/lapor";
 import { hapusFoto, simpanFoto, unduhFoto } from "@/server/foto";
-import { skemaCekAwalBukti, skemaMulaiKerjakan } from "@/server/skema-aksi";
+import {
+  PESAN_NOTIF_TIDAK_ADA,
+  skemaCekAwalBukti,
+  skemaIdNotifikasi,
+  skemaListNotifikasi,
+  skemaMulaiKerjakan,
+  skemaPrefNotifPetugas,
+  skemaTandaiSemuaNotifikasi,
+} from "@/server/skema-aksi";
+import {
+  type DaftarNotifPetugas,
+  type KategoriNotifPetugas,
+  type PrefNotifPetugas,
+  bacaPrefNotifPetugas,
+  muatNotifikasiPetugas,
+  simpanPrefNotifPetugas,
+  tandaiDibacaPetugas,
+  tandaiSemuaDibacaPetugas,
+} from "@/server/dal/notifikasi-petugas";
 
 /** Catat mulai kerja. Tidak mengubah field publik, jadi tanpa `revalidateTag`. */
 export async function mulaiKerjakanAksi(input: { aduanId: string }): Promise<HasilAksi> {
@@ -106,4 +124,51 @@ export async function laporkanKendalaAksi(formData: FormData): Promise<HasilAksi
   if (!h.ok) return h;
   if (!h.data.ok) return h.data;
   return { ok: true };
+}
+
+// ── Notifikasi petugas (halaman /petugas/notifikasi belum ada; aksi siap dipakai frontend) ──
+
+/** Satu halaman notifikasi petugas (paginasi di SQL) + jumlah belum dibaca untuk badge. */
+export async function muatNotifikasiPetugasAksi(input: {
+  tab?: "semua" | "belum_dibaca";
+  kategori?: KategoriNotifPetugas;
+  halaman?: number;
+  ukuran?: number;
+}): Promise<HasilAksi<{ data: DaftarNotifPetugas }>> {
+  const sesi = await requireRole("petugas");
+  const p = skemaListNotifikasi.safeParse(input);
+  if (!p.success) return { ok: false, pesan: "Permintaan notifikasi tidak valid." };
+  return jalankanAksi(() => muatNotifikasiPetugas(sesi, p.data));
+}
+
+/** Tandai satu notifikasi petugas dibaca. Id milik orang lain / tidak ada → pesan generik, tanpa perubahan. */
+export async function tandaiDibacaPetugasAksi(input: { id: string }): Promise<HasilAksi> {
+  const sesi = await requireRole("petugas");
+  const p = skemaIdNotifikasi.safeParse(input);
+  if (!p.success) return { ok: false, pesan: PESAN_NOTIF_TIDAK_ADA };
+  const h = await jalankanAksi(() => tandaiDibacaPetugas(sesi, p.data.id));
+  if (!h.ok) return h;
+  return h.data ? { ok: true } : { ok: false, pesan: PESAN_NOTIF_TIDAK_ADA };
+}
+
+/** Tandai semua (atau satu kategori) notifikasi petugas dibaca. */
+export async function tandaiSemuaDibacaPetugasAksi(input: { kategori?: KategoriNotifPetugas }): Promise<HasilAksi<{ data: { jumlah: number } }>> {
+  const sesi = await requireRole("petugas");
+  const p = skemaTandaiSemuaNotifikasi.safeParse(input);
+  if (!p.success) return { ok: false, pesan: "Kategori notifikasi tidak valid." };
+  return jalankanAksi(async () => ({ jumlah: await tandaiSemuaDibacaPetugas(sesi, p.data.kategori as KategoriNotifPetugas | undefined) }));
+}
+
+/** Preferensi notifikasi petugas (tugas baru dan foto ulang wajib, selalu `true`). */
+export async function bacaPrefNotifPetugasAksi(): Promise<HasilAksi<{ data: PrefNotifPetugas }>> {
+  const sesi = await requireRole("petugas");
+  return jalankanAksi(() => bacaPrefNotifPetugas(sesi));
+}
+
+export async function simpanPrefNotifPetugasAksi(input: PrefNotifPetugas): Promise<HasilAksi> {
+  const sesi = await requireRole("petugas");
+  const p = skemaPrefNotifPetugas.safeParse(input);
+  if (!p.success) return { ok: false, pesan: "Preferensi notifikasi tidak valid." };
+  const h = await jalankanAksi(() => simpanPrefNotifPetugas(sesi, p.data));
+  return h.ok ? { ok: true } : h;
 }

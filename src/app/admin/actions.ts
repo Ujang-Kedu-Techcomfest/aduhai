@@ -35,6 +35,7 @@ import { type DashboardAdmin, getDashboardAdmin } from "@/server/dal/dashboard-a
 import { putuskanVerifikasiBukti } from "@/server/dal/verifikasi-bukti";
 import { putuskanPerpanjangan } from "@/server/dal/perpanjangan";
 import { tandaiSemuaDibaca } from "@/server/dal/notifikasi-admin";
+import { tandaiDibaca } from "@/server/dal/notifikasi";
 import { abaikanKandidatDuplikat, gabungkanAduan } from "@/server/dal/duplikat";
 import {
   skemaAbaikanDuplikat,
@@ -49,6 +50,9 @@ import {
   skemaTambahOpd,
   skemaTolak,
   skemaUbahOpd,
+  PESAN_NOTIF_TIDAK_ADA,
+  skemaIdNotifikasi,
+  skemaTandaiSemuaNotifikasi,
 } from "@/server/skema-aksi";
 
 type HasilDal = { ok: true } | { ok: false; pesan: string };
@@ -358,11 +362,20 @@ export async function daftarkanWargaAdminAksi(input: InputDataWarga & { otp: str
   return daftar(data);
 }
 
-export async function tandaiSemuaDibacaAksi(): Promise<HasilAksi> {
-  return jalankanAdmin(z.object({}), {}, async (s) => {
-    const n = await tandaiSemuaDibaca(s);
+/** Tandai semua (atau satu kategori) notifikasi milik admin dibaca. */
+export async function tandaiSemuaDibacaAksi(input: { kategori?: string } = {}): Promise<HasilAksi> {
+  return jalankanAdmin(skemaTandaiSemuaNotifikasi, input, async (s, v) => {
+    const n = await tandaiSemuaDibaca(s, v.kategori);
     return { ok: true, jumlah: n };
   });
+}
+
+/** Tandai satu notifikasi milik admin dibaca. Id milik orang lain / tidak ada → pesan generik, tanpa perubahan. */
+export async function tandaiDibacaAksi(input: { id: string }): Promise<HasilAksi> {
+  const sesi = await requireRole("admin");
+  const p = skemaIdNotifikasi.safeParse(input);
+  if (!p.success) return { ok: false, pesan: PESAN_NOTIF_TIDAK_ADA };
+  return (await tandaiDibaca(sesi, p.data.id)) ? { ok: true } : { ok: false, pesan: PESAN_NOTIF_TIDAK_ADA };
 }
 
 export async function ubahKataSandiAksi(input: { lama: string; baru: string }): Promise<HasilAksi> {

@@ -39,6 +39,7 @@ Frontend dan backend ADUHAI ada di satu project Next.js, jadi tidak ada REST API
 32. [Unduh CSV (route handler)](#unduh-csv-route-handler)
 33. [Catatan untuk frontend: sub-rencana 05 (verifikasi dan penilaian)](#catatan-untuk-frontend-sub-rencana-05-verifikasi-dan-penilaian)
 34. [Catatan untuk frontend: sub-rencana 06 (publik dan analitik)](#catatan-untuk-frontend-sub-rencana-06-publik-dan-analitik)
+34a. [Notifikasi (semua role)](#notifikasi-semua-role)
 35. [Belum tersedia](#belum-tersedia)
 
 ## Tiga jenis fungsi
@@ -1974,12 +1975,91 @@ Semua fungsi di bagian "Statistik publik", "Kinerja OPD", "Dashboard admin", riw
 - **Vercel Web Analytics**: pasang `<Analytics />` dari `@vercel/analytics/next` di `src/app/layout.tsx` (paket `@vercel/analytics` perlu ditambahkan; belum ada di `package.json`), aktifkan Web Analytics di dashboard Vercel, dan isi `VERCEL_ANALYTICS_TOKEN`, `VERCEL_PROJECT_ID` (dan `VERCEL_TEAM_ID` bila project milik Team). Tanpa itu `getStatistikPengunjung()` tetap `null`.
 - **Sumber data dan cache**: tidak ada tabel ringkasan atau `pg_cron`; semuanya dihitung langsung dengan indeks, lalu di-cache Next (tag `aduan-publik`). Angka publik segar setelah `revalidateTag("aduan-publik", "max")` yang sudah dipanggil semua aksi yang mengubah data tampil.
 
+## Notifikasi (semua role)
+
+Sejak 07A semua notifikasi adalah baris `notifikasi` yang ditulis **saat kejadian** (di savepoint transaksi aksi; gagal = dicatat, aksi utama tetap sukses). Tidak ada lagi item sintetis dari status aduan atau antrean, tidak ada baris "dibaca" palsu, dan tidak ada dedupe regex. Event sebelum 07A tidak di-backfill: warga/operator hanya melihat baris yang dulu memang tersimpan. Badge lonceng **semua role** = `hitungBelumDibaca(sesi)`; angka antrean (Laporan Masuk, Verifikasi Bukti, Tugas Masuk, Tindak Lanjut) tetap angka sidebar sendiri dan tidak lagi ditambahkan ke lonceng.
+
+### Aturan domain: `src/domain/notifikasi.ts` (boleh diimpor komponen client)
+
+| Ekspor | Isi |
+|---|---|
+| `KATEGORI_NOTIFIKASI` | Tab per role: admin `laporan`, `verifikasi_bukti`, `persetujuan`, `batas_waktu`; operator & petugas `tugas`, `hasil_cek`, `keputusan_admin`; warga `status`, `penilaian` |
+| `kategoriNotifikasi(peran, jenis)` | Kategori `jenis` untuk penerima ber-role `peran` (jenis tak dikenal → kategori pertama role) |
+| `jenisDalamKategori(peran, kategori)`, `adalahKategori(peran, nilai)` | Kebalikan pemetaan; cek nilai tab |
+| `PREF_NOTIFIKASI` | Kunci preferensi per role + bawaan + `wajib`. Admin: `laporanBaru`, `laporanKritis`, `buktiDitinjau` (wajib), `perpanjangan` (wajib), `lewatBatas`, `ringkasanHarian` (bawaan mati), `browser`, `email`, `whatsapp` (saluran, belum dipakai penulis in-app). Operator: `tugasBaru`, `fotoUlang`, `hasilCek`, `batasWaktu`, `kendalaPetugas`. Petugas: `tugasBaru` (wajib), `fotoUlang` (wajib), `hasilCek`, `batasWaktu`. Warga: `statusLaporan`, `penilaian` |
+| `normalisasiPref(peran, tersimpan)` | Preferensi lengkap dari jsonb tersimpan (kunci wajib selalu `true`, nilai bukan boolean → bawaan) |
+| `kunciPrefJenis`, `aturanPref`, `harusDikirim(peran, jenis, tersimpan)` | Kunci yang mengatur suatu jenis; `harusDikirim` adalah cermin TS dari saringan SQL penulis |
+
+Format tersimpan tetap `profil.pref_notifikasi` = objek datar `{ kunci: boolean }` (kompatibel dengan prefs admin lama).
+
+### Penulis (internal DAL): `src/server/dal/notifikasi.ts`
+
+`src/server/notifikasi.ts` kini hanya re-export. Setiap insert mengisi `kategori` per role penerima, memeriksa role penerima, dan menghormati preferensi (`kunci` opsional, `on conflict (penerima_id, kunci) do nothing`).
+
+| Fungsi | Kejadian → penerima (jenis, kategori) |
+|---|---|
+| `notifikasiAduanBaru(tx, aduanId)` | Aduan baru: admin (`laporan_baru`/`laporan_kritis`, laporan) + **pelapor (`laporan_diterima`, status; baru)** |
+| `notifikasiStatusAduan(tx, aduanId, dari, ke, catatan)` | Disposisi: operator OPD (`aduan_disposisi`, tugas, tautan `/opd/tugas-masuk`) + pelapor (`laporan_diteruskan`). Ditolak: pelapor. Dikerjakan: petugas (`tugas_baru`) + pelapor (`aduan_dikerjakan`). Perlu tinjau bukti: admin (`bukti_ditinjau`, wajib). Foto ulang: petugas + **operator OPD (`foto_ulang`, keputusan_admin; baru)**. Selesai: pelapor (`aduan_selesai`, penilaian, tautan `/warga/verifikasi?kode=…`, bila `notifPelaporSelesai`) + operator. Dibuka kembali: operator |
+| `notifikasiTugasPetugas(tx, aduanId, petugasId)` | **Baru**: `gantiPetugas` ke petugas lain → petugas baru (`tugas_baru`) |
+| `notifikasiPerpanjangan(tx, aduanId, hari, alasan)` | Admin (`perpanjangan`, persetujuan, wajib) |
+| `kirimNotifikasiTerjadwal(sekarang?, klien?)` | Cron: lewat batas (admin batas_waktu, operator tugas), pengingat (operator & petugas, tugas), ringkasan harian admin. Kini juga mengisi `kategori` dan menghormati prefs operator/petugas (`batasWaktu`). Dedupe masih lewat `tautan` (pindah ke `kunci` di Task 3) |
+
+### Pembaca (DAL, semua role): `src/server/dal/notifikasi.ts`
+
+Semua fungsi menerima `SesiPengguna` dan hanya menyentuh baris `penerima_id = sesi.id`.
+
+| Fungsi | Input | Hasil |
+|---|---|---|
+| `listNotifikasi(sesi, { tab, kategori?, halaman, ukuran })` | `tab: "semua" \| "belum_dibaca"`, `kategori` salah satu tab role (tab asing → kosong), `halaman` ≥ 1, `ukuran` 1–100 | `{ item: ItemNotifikasi[], total }`, terbaru dulu, paginasi di SQL. `ItemNotifikasi = { id, jenis, kategori, judul, isi, tautan, dibaca, dibuatPada (ISO) }`. Baris lama tanpa `kategori` dipetakan dari `jenis` (juga saat menyaring) |
+| `hitungBelumDibaca(sesi)` | | `number` (badge lonceng) |
+| `sqlBelumDibaca(penerimaId)` | | Potongan SQL yang sama, untuk digabung ke query ringkas badge (dipakai `hitungBadgeAdmin`, `ringkasShellOperator`) |
+| `tandaiDibaca(sesi, id)` | id notifikasi | `true` bila milik sesi; id orang lain/tidak ada/bukan uuid → `false`, tidak mengubah apa pun |
+| `tandaiSemuaDibaca(sesi, kategori?)` | | Jumlah baris yang berubah |
+| `bacaPrefNotifikasi(sesi)` | | Preferensi lengkap role sesi (`Record<string, boolean>`) |
+| `simpanPrefNotifikasi(sesi, masukan)` | `{ kunci: boolean }` | Hanya kunci role yang boolean dan tidak wajib disimpan, **digabung** ke jsonb tersimpan (kunci lain tetap); mengembalikan preferensi lengkap |
+
+### Pembungkus per role (bentuk lama tetap, field hanya ditambah)
+
+| Role | Fungsi | Catatan |
+|---|---|---|
+| Admin | `muatNotifikasiAdmin(sesi)` (`notifikasi-admin.ts`) | `tersimpan` = 50 baris terbaru dari `listNotifikasi`, kini punya `kategori`. `perpanjangan`/`bukti`/`masuk`/`lewatBatas`/`dibukaKembali` tetap data antrean (bukan notifikasi, tidak masuk badge) |
+| Admin | `tandaiSemuaDibaca(sesi, kategori?)` (`notifikasi-admin.ts`), `hitungBadgeAdmin(sesi)` → `{ laporanMasuk, verifikasiBukti, belumDibaca }` | `ambilBadgeAdmin` (`src/app/admin/badge-admin.ts`) kini tanpa SQL: `jumlahNotifikasi = belumDibaca` |
+| Admin | `bacaPrefNotifikasi`/`simpanPrefNotifikasi` (`admin-kelola.ts`, bentuk `{ pref, email, hp }`) | Bawaan dari domain; `buktiDitinjau` dan `perpanjangan` selalu dibaca `true` |
+| Operator | `muatNotifikasiOperator(sesi)` (`opd-tampilan.ts`) | 50 baris terbaru, `kategori` dari kolom. Item `masuk-*`, `foto-*`, `batas-*` dihapus |
+| Operator | `ringkasShellOperator(sesi)` | `jumlahNotifikasi` = belum dibaca saja (dulu + tugas masuk + foto ulang) |
+| Operator | `bacaPrefNotifOperator`, `simpanPrefNotifOperator` (kini digabung, dan **dipakai penulis**), `tandaiSemuaDibacaOperator(sesi, kategori?)`, `tandaiDibacaOperator(sesi, id)` | |
+| Petugas | `muatNotifikasiPetugas(sesi, opsi)` → `{ item, total, belumDibaca }`, `tandaiDibacaPetugas`, `tandaiSemuaDibacaPetugas(sesi, kategori?)`, `bacaPrefNotifPetugas`, `simpanPrefNotifPetugas` (`notifikasi-petugas.ts`, baru) | |
+| Warga | `muatNotifikasiWarga(sesi)` (50 terbaru, `tersimpanDb` selalu `true`, `kategori` ditambah), `hitungNotifikasiBelumDibacaWarga`, `tandaiSemuaDibacaWarga`, `tandaiSatuDibacaWarga` (id lama `aduan-…` → `false`, tanpa sisipan), `bacaPrefNotifWarga`, `simpanPrefNotifWarga` (`notifikasi-warga.ts`) | `ambilBadgeWarga` = `hitungBelumDibaca` |
+
+### Server action
+
+Id milik orang lain, tidak ada, atau bukan uuid → `{ ok: false, pesan: "Notifikasi tidak ditemukan." }` (`PESAN_NOTIF_TIDAK_ADA`, generik), tanpa perubahan.
+
+| Action | File | Input → hasil |
+|---|---|---|
+| `tandaiSemuaDibacaAksi(input?)` | `src/app/admin/actions.ts` | `{ kategori? }` (boleh tanpa argumen) → `{ ok, jumlah }` |
+| `tandaiDibacaAksi({ id })` | `src/app/admin/actions.ts` | baru |
+| `tandaiSemuaDibacaOpdAksi(input?)`, `tandaiDibacaOpdAksi({ id })` | `src/app/opd/actions.ts` | `{ kategori? }` → `{ ok, data: { jumlah } }`; mark satu baru |
+| `simpanPrefNotifOpdAksi(pref)` | `src/app/opd/actions.ts` | tidak berubah; kini dihormati penulis |
+| `muatNotifikasiPetugasAksi({ tab?, kategori?, halaman?, ukuran? })` | `src/app/petugas/actions.ts` | `{ ok, data: { item, total, belumDibaca } }` (bawaan `semua`, 1, 20) |
+| `tandaiDibacaPetugasAksi({ id })`, `tandaiSemuaDibacaPetugasAksi({ kategori? })` | `src/app/petugas/actions.ts` | |
+| `bacaPrefNotifPetugasAksi()`, `simpanPrefNotifPetugasAksi({ tugasBaru, fotoUlang, hasilCek, batasWaktu })` | `src/app/petugas/actions.ts` | `tugasBaru`/`fotoUlang` wajib (selalu `true`) |
+| `tandaiSatuDibacaWargaAksi(id)` | `src/app/warga/notifikasi/actions.ts` | `{ ok: true, data: { selesai: true } }` atau pesan generik |
+| `bacaPrefNotifWargaAksi()`, `simpanPrefNotifWargaAksi({ statusLaporan, penilaian })` | `src/app/warga/notifikasi/actions.ts` | baru |
+
+### Catatan untuk frontend
+
+- Admin `NotifikasiAdmin` masih menandai item antrean (perpanjangan, bukti, laporan masuk) sebagai "belum" dan mengelompokkan `tersimpan` sebagai `lain`; supaya filter "Belum dibaca" sama dengan badge, pakai `tersimpan[].dibaca` dan `tersimpan[].kategori` untuk tab. Saklar `buktiDitinjau`/`perpanjangan` di Pengaturan sebaiknya dikunci (selalu aktif).
+- Operator: `kategori` kini dari kolom; tombol tandai satu bisa memakai `tandaiDibacaOpdAksi`.
+- Petugas: halaman `/petugas/notifikasi` (tautan sudah ada di `page.tsx`) belum dibuat; pakai aksi petugas di atas.
+- Warga: saklar saluran (WhatsApp/email) di halaman notifikasi masih state lokal; preferensi in-app memakai `bacaPrefNotifWargaAksi`/`simpanPrefNotifWargaAksi`.
+
 ## Belum tersedia
 
 Fungsi berikut belum dibuat. Kontraknya ditulis di sini saat sub-rencananya dikerjakan.
 
 | Fitur | Sub-rencana |
 |---|---|
-| Notifikasi realtime, pengaturan admin | 07 |
+| Notifikasi realtime (07A Task 4), event notifikasi tambahan dan cron `kunci` (07A Task 3), pengaturan admin (07B) | 07 |
 | Statistik pengunjung tampil di footer (fungsinya sudah ada; menunggu `<Analytics />`, token, dan deploy) | frontend/deploy |
 | Penjadwal cron produksi (Vercel Hobby sekali sehari; lihat `docs/panduan-setup.md`) | deploy |
