@@ -233,57 +233,57 @@ export async function gabungkanAduan(
   let dipindah = 0;
   try {
     await db.transaction(async (tx0) => {
-    // Kunci sumber dan tujuan sekaligus dalam urutan id (sama dengan kunci massal `hitungUlangSkorAktif`): tanpa siklus.
-    await tx0.execute(sql`select id from aduan where id in (${sumberId}, ${tujuanId}) order by id for update`);
-    await ubahStatusAduanTx(
-      tx0,
-      { sesi },
-      sumberId,
-      "ditolak",
-      catatanRiwayat,
-      undefined,
-      async (tx) => {
-        const [t] = await tx
-          .select({ status: aduan.status })
-          .from(aduan)
-          .where(eq(aduan.id, tujuanId))
-          .for("update");
-        if (!t) throw new TujuanTidakAdaError();
-        if ((STATUS_NONAKTIF as readonly string[]).includes(t.status)) throw new TujuanDitutupError();
-        const pindah = await tx
-          .update(laporan)
-          .set({ aduanId: tujuanId, peran: "pendukung", statusLaporan: "digabung" })
-          .where(eq(laporan.aduanId, sumberId))
-          .returning({ id: laporan.id });
-        dipindah = pindah.length;
-        // Pemilik tiap laporan yang pindah (utama dan pendukung) diberi tahu; sumber tidak lagi punya laporan,
-        // jadi notifikasi "ditolak" status aduan tidak sampai ke mereka.
-        await notifikasiLaporanDigabung(tx, pindah.map((l) => l.id), tujuanId);
-        await tx
-          .update(kandidatDuplikat)
-          .set({ status: "digabung", diputuskanOleh: sesi.id, diputuskanPada: new Date() })
-          .where(
-            and(
-              eq(kandidatDuplikat.status, "terbuka"),
-              or(
-                and(eq(kandidatDuplikat.aduanId, sumberId), eq(kandidatDuplikat.aduanMiripId, tujuanId)),
-                and(eq(kandidatDuplikat.aduanId, tujuanId), eq(kandidatDuplikat.aduanMiripId, sumberId)),
+      // Kunci sumber dan tujuan sekaligus dalam urutan id (sama dengan kunci massal `hitungUlangSkorAktif`): tanpa siklus.
+      await tx0.execute(sql`select id from aduan where id in (${sumberId}, ${tujuanId}) order by id for update`);
+      await ubahStatusAduanTx(
+        tx0,
+        { sesi },
+        sumberId,
+        "ditolak",
+        catatanRiwayat,
+        undefined,
+        async (tx) => {
+          const [t] = await tx
+            .select({ status: aduan.status })
+            .from(aduan)
+            .where(eq(aduan.id, tujuanId))
+            .for("update");
+          if (!t) throw new TujuanTidakAdaError();
+          if ((STATUS_NONAKTIF as readonly string[]).includes(t.status)) throw new TujuanDitutupError();
+          const pindah = await tx
+            .update(laporan)
+            .set({ aduanId: tujuanId, peran: "pendukung", statusLaporan: "digabung" })
+            .where(eq(laporan.aduanId, sumberId))
+            .returning({ id: laporan.id });
+          dipindah = pindah.length;
+          // Pemilik tiap laporan yang pindah (utama dan pendukung) diberi tahu; sumber tidak lagi punya laporan,
+          // jadi notifikasi "ditolak" status aduan tidak sampai ke mereka.
+          await notifikasiLaporanDigabung(tx, pindah.map((l) => l.id), tujuanId);
+          await tx
+            .update(kandidatDuplikat)
+            .set({ status: "digabung", diputuskanOleh: sesi.id, diputuskanPada: new Date() })
+            .where(
+              and(
+                eq(kandidatDuplikat.status, "terbuka"),
+                or(
+                  and(eq(kandidatDuplikat.aduanId, sumberId), eq(kandidatDuplikat.aduanMiripId, tujuanId)),
+                  and(eq(kandidatDuplikat.aduanId, tujuanId), eq(kandidatDuplikat.aduanMiripId, sumberId)),
+                ),
               ),
-            ),
-          );
-        // Kandidat terbuka lain yang menunjuk sumber dialihkan ke tujuan (lewati pasangan diri sendiri
-        // dan pasangan yang sudah ada), agar penandanya tetap berlaku terhadap aduan hasil gabungan.
-        await tx.execute(sql`
-          update kandidat_duplikat k set aduan_mirip_id = ${tujuanId}
-          where k.status = 'terbuka' and k.aduan_mirip_id = ${sumberId} and k.aduan_id <> ${tujuanId}
-            and not exists (select 1 from kandidat_duplikat x where x.aduan_id = k.aduan_id and x.aduan_mirip_id = ${tujuanId})`);
-        await tx.execute(sql`
-          update kandidat_duplikat k set aduan_id = ${tujuanId}
-          where k.status = 'terbuka' and k.aduan_id = ${sumberId} and k.aduan_mirip_id <> ${tujuanId}
-            and not exists (select 1 from kandidat_duplikat x where x.aduan_id = ${tujuanId} and x.aduan_mirip_id = k.aduan_mirip_id)`);
-        await hitungUlangSkor(tx, tujuanId);
-      },
-    );
+            );
+          // Kandidat terbuka lain yang menunjuk sumber dialihkan ke tujuan (lewati pasangan diri sendiri
+          // dan pasangan yang sudah ada), agar penandanya tetap berlaku terhadap aduan hasil gabungan.
+          await tx.execute(sql`
+            update kandidat_duplikat k set aduan_mirip_id = ${tujuanId}
+            where k.status = 'terbuka' and k.aduan_mirip_id = ${sumberId} and k.aduan_id <> ${tujuanId}
+              and not exists (select 1 from kandidat_duplikat x where x.aduan_id = k.aduan_id and x.aduan_mirip_id = ${tujuanId})`);
+          await tx.execute(sql`
+            update kandidat_duplikat k set aduan_id = ${tujuanId}
+            where k.status = 'terbuka' and k.aduan_id = ${sumberId} and k.aduan_mirip_id <> ${tujuanId}
+              and not exists (select 1 from kandidat_duplikat x where x.aduan_id = ${tujuanId} and x.aduan_mirip_id = k.aduan_mirip_id)`);
+          await hitungUlangSkor(tx, tujuanId);
+        },
+      );
     });
   } catch (e) {
     if (e instanceof TujuanDitutupError) return { ok: false, pesan: PESAN_TUJUAN_DITUTUP };

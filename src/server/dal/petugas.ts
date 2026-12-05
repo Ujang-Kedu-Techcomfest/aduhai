@@ -53,7 +53,6 @@ const KELOMPOK: Record<TabTugas, StatusAduan[]> = {
   selesai: ["selesai", "selesai_terverifikasi"],
 };
 const LIMIT = 500;
-const STATUS_BEKU: StatusAduan[] = ["menunggu_cek_bukti", "perlu_tinjau_bukti"];
 const STATUS_MULAI: StatusAduan[] = ["dikerjakan", "foto_ulang", "dibuka_kembali"];
 
 /**
@@ -273,7 +272,7 @@ export type DetailTugasPetugas = Omit<DetailAduan, "kendala"> & {
  * `menunggu_cek_bukti`/`perlu_tinjau_bukti`; `selesai` = `selesai`/`selesai_terverifikasi`.
  */
 function langkahProgres(status: StatusAduan, mulai: Date | null): LangkahProgres {
-  if (STATUS_BEKU.includes(status)) return "diperiksa";
+  if (KELOMPOK.menunggu_cek.includes(status)) return "diperiksa";
   if (status === "selesai" || status === "selesai_terverifikasi") return "selesai";
   if (status === "dikerjakan" && mulai === null) return "diterima";
   return "dikerjakan";

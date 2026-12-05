@@ -111,9 +111,11 @@ export async function hitungUlangSkorAktif(tx: Transaksi): Promise<number> {
   const nonaktif = sql.join(STATUS_NONAKTIF.map((st) => sql`${st}`), sql`, `);
   // 1) Serialkan hitung ulang massal (simpan bobot vs ubah lokasi): tanpa ini bobot basi bisa menimpa yang baru.
   await tx.execute(sql`select pg_advisory_xact_lock(hashtext('aduhai:hitung-ulang-skor'))`);
-  // 2) Kunci baris aktif dalam urutan id (`for update`, sama dengan dukungAduan/ubahStatusAduan/gabungkanAduan): penulis
-  //    bersamaan (dukung, gabung, koreksi) selesai dulu, dan pernyataan UPDATE di bawah (snapshot baru) melihat hasilnya.
-  await tx.execute(sql`select id from aduan where status::text not in (${nonaktif}) order by id for update`);
+  // 2) Kunci baris aktif dalam urutan id dengan `for no key update`: bentrok dengan `for update` yang dipakai penulis lain
+  //    (dukungAduan/ubahStatusAduan/gabungkanAduan/dst., semuanya `for update`), sehingga mereka selesai dulu dan pernyataan
+  //    UPDATE di bawah (snapshot baru) melihat hasilnya. Berbeda dari `for update`, kunci ini tidak memblokir sisipan anak
+  //    yang hanya menahan `for key share` lewat FK (laporan, riwayat_status, bukti), jadi aduan baru tidak menunggu.
+  await tx.execute(sql`select id from aduan where status::text not in (${nonaktif}) order by id for no key update`);
   // 3) Bobot dibaca SETELAH kunci.
   const { bobot } = await bacaPengaturan(tx);
   const total = bobot.keparahan + bobot.lokasiPenting + bobot.pelapor + bobot.umur;

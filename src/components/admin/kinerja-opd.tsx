@@ -169,7 +169,7 @@ export function KinerjaOpd({ data }: { data: KinerjaAdmin }) {
           warna="bg-status-bahaya-bg text-status-bahaya-fg"
           label="Melewati batas waktu"
           nilai={`${kpi.lewatBatas} aduan`}
-          ket="Belum/terlambat selesai dari target"
+          ket="Target sudah lewat dan belum selesai"
         />
       </section>
 

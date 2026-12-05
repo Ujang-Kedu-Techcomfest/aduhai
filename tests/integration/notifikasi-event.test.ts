@@ -1,6 +1,6 @@
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { aduan, kendala, laporan, notifikasi, opd, perpanjangan, profil, tanggapan } from "@/db/schema";
+import { aduan, kendala, laporan, notifikasi, opd, pengaturan, perpanjangan, profil, tanggapan } from "@/db/schema";
 import { AKUN_DEMO } from "@/lib/akun-demo";
 import { hariIniJakarta, tambahHari } from "@/lib/tanggal";
 import { type SesiPengguna, getSesiDariUserId } from "@/server/auth";
@@ -469,6 +469,27 @@ describe("cron terjadwal: idempoten dan sesuai preferensi", () => {
     await lagiAtur(a.id, target2);
     await kirimNotifikasiTerjadwal(sekarang);
     expect(await testDb.select().from(notifikasi).where(and(eq(notifikasi.penerimaId, op.id), eq(notifikasi.kunci, `lewat_batas:${a.id}:${target2}`)))).toHaveLength(1);
+  });
+
+  it("saklar jam berhenti: bukti diperiksa yang lewat target diberi tahu hanya saat saklar mati", async () => {
+    const a = await kerjakan("C1b");
+    await ubahStatusAduan({ sesi: ptg }, a.id, "menunggu_cek_bukti");
+    const target = tambahHari(hari, -4);
+    await lagiAtur(a.id, target);
+    const kunci = `lewat_batas:${a.id}:${target}`;
+    const ada = async () =>
+      (await testDb.select().from(notifikasi).where(and(eq(notifikasi.kunci, kunci), inArray(notifikasi.penerimaId, [admin.id, op.id])))).length;
+    const [{ jam }] = await testDb.select({ jam: pengaturan.jamBerhentiSaatCek }).from(pengaturan);
+    try {
+      await testDb.update(pengaturan).set({ jamBerhentiSaatCek: true });
+      await kirimNotifikasiTerjadwal(sekarang);
+      expect(await ada()).toBe(0);
+      await testDb.update(pengaturan).set({ jamBerhentiSaatCek: false });
+      await kirimNotifikasiTerjadwal(sekarang);
+      expect(await ada()).toBe(2);
+    } finally {
+      await testDb.update(pengaturan).set({ jamBerhentiSaatCek: jam });
+    }
   });
 
   it("pengingat: operator dan petugas, tautan per role, sekali per target", async () => {

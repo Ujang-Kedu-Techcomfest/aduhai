@@ -5,7 +5,7 @@ import type { StatusAduan } from "@/domain/status";
 import type { SesiPengguna } from "@/server/auth";
 import { AksesDitolakError } from "@/server/dal/aduan";
 import { getKinerjaAdmin } from "@/server/dal/kinerja-opd";
-import { getKinerjaSemuaOpd, getTransparansiPublikTanpaCache, PeriodeTidakSahError, type PeriodeBulan } from "@/server/dal/kinerja";
+import { getKinerjaOpd, getKinerjaSemuaOpd, getTransparansiPublikTanpaCache, PeriodeTidakSahError, type PeriodeBulan } from "@/server/dal/kinerja";
 import { seed } from "../../scripts/seed";
 import { adminAuthClient, closeTestDb, hapusAduanUji, testDb } from "./helpers";
 
@@ -134,6 +134,14 @@ describe("getKinerjaAdmin: satu rumus", () => {
     expect(p.laporanUlang).toBe(1); // anak dari aduan asal milik P
     expect(k.laporanUlang[0]).toMatchObject({ kode: KODE[6], jenis: "belum_beres", alamat: "Jl. Ulang" });
     expect(k.laporanUlang[0].aduanId).toEqual(expect.any(String));
+  });
+
+  it("getKinerjaOpd (sisi OPD) tidak membocorkan aduanId laporan ulang", async () => {
+    const sesiOp: SesiPengguna = { id: adminId, role: "operator", opdId: OPD.P, nama: "Uji" };
+    const k = await getKinerjaOpd(sesiOp, { periode: 1 }, { sekarang: NOW });
+    expect(k!.laporanUlang[0]).toMatchObject({ kode: KODE[6], jenis: "belum_beres" });
+    expect(Object.keys(k!.laporanUlang[0])).not.toContain("aduanId");
+    expect(Object.keys(k!.laporanUlang[0])).not.toContain("opd");
   });
 
   it("OPD kosong tetap muncul dengan null, bukan 0, tanpa peringkat", async () => {

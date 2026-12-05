@@ -11,7 +11,7 @@ import { getDashboardAdmin } from "@/server/dal/dashboard-admin";
 import { getKinerjaOpd } from "@/server/dal/kinerja";
 import { muatNotifikasiAdmin } from "@/server/dal/notifikasi-admin";
 import { listTugasAktif } from "@/server/dal/opd-tugas";
-import { listTugasPetugas } from "@/server/dal/petugas";
+import { listTugasPetugas, ringkasanBerandaPetugas } from "@/server/dal/petugas";
 import { bacaPengaturan } from "@/server/dal/pengaturan";
 import { seed } from "../../scripts/seed";
 import { adminAuthClient, closeTestDb, hapusAduanUji, testDb } from "./helpers";
@@ -163,5 +163,19 @@ describe("saklar jam berhenti: semua penghitung memakai aturan yang sama", () =>
     expect(h.sisaPetugas[K.cek]).toBe(-5);
     expect(h.sisaPetugas[K.tinjau]).toBe(-5);
     expect(h.sisaAktif[K.selesai]).toBeNull();
+  });
+
+  it("mendekati batas: operator dan petugas sama saat saklar mati (bukti diperiksa ikut dihitung), tidak saat nyala", async () => {
+    await buat("menunggu_cek_bukti", { targetSelesai: rel(1), petugasId });
+    const dekat = async () => ({
+      operator: (await getBerandaOperator(operator())).mendekatiBatas,
+      petugas: (await ringkasanBerandaPetugas(sesi("petugas", opdId, petugasId))).mendekatiBatas,
+    });
+    await setJam(true);
+    const nyala = await dekat();
+    await setJam(false);
+    const mati = await dekat();
+    expect(mati.operator - nyala.operator).toBe(1);
+    expect(mati.petugas - nyala.petugas).toBe(1);
   });
 });

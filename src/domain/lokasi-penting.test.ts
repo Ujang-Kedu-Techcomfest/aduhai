@@ -34,6 +34,12 @@ describe("validasiDaftarLokasi", () => {
     const h = validasiDaftarLokasi([{ ...ok, nama: "=cmd|x" }]);
     expect(h.ok && h.data[0].nama).toBe("cmd|x");
   });
+  it("menetralkan awalan fullwidth dan karakter tak terlihat", () => {
+    expect(netralkanNama("＝SUM(1)")).toBe("SUM(1)");
+    expect(netralkanNama("＋＠－＝Pasar Johar")).toBe("Pasar Johar");
+    expect(netralkanNama("\u200B\uFEFF\u202E=Taman")).toBe("Taman");
+    expect(netralkanNama("Pasar =Johar")).toBe("Pasar =Johar");
+  });
   it("menolak duplikat nama+koordinat dalam berkas, menyebut kedua baris", () => {
     const h = validasiDaftarLokasi([ok, { ...ok, nama: "Lain" }, { ...ok, nama: " rs uji " }]);
     expect(h.ok).toBe(false);

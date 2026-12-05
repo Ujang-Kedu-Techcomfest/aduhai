@@ -30,7 +30,7 @@ export type RingkasanBerandaOperator = {
   tugasMasuk: number;
   /** `dikerjakan`, `foto_ulang`, `dibuka_kembali`. */
   dikerjakan: number;
-  /** Bagian dari `dikerjakan` dengan sisa 0..2 hari. */
+  /** Bagian dari `dikerjakan` dengan sisa 0..2 hari; saklar jam berhenti mati: bukti yang sedang diperiksa ikut dihitung. */
   mendekatiBatas: number;
   /** `menunggu_cek_bukti` + `perlu_tinjau_bukti`. */
   menungguHasilCek: number;
@@ -55,26 +55,30 @@ export async function getBerandaOperator(
   const hariIni = hariIniJakarta(sekarang);
   const dikerjakan = daftar(DIKERJAKAN);
 
+  // Saklar jam berhenti dibaca paralel dengan bacaan lain. Mati: bukti yang sedang diperiksa tetap berjalan, jadi
+  // ikut "mendekati batas" (sama dengan beranda petugas dan dengan hitungan lewat batas); nyala: dibekukan, tidak.
+  const aturP = bacaPengaturan();
+  const berjalan = aturP.then((atur) => daftar(atur.jamBerhentiSaatCek ? DIKERJAKAN : [...DIKERJAKAN, ...MENUNGGU_CEK]));
+
   const [hitung, kerjakanDulu, perhatian, kinerjaBulanIni] = await Promise.all([
-    // Saklar jam berhenti dibaca paralel dengan bacaan lain; hanya hitungan lewat batas yang menunggunya.
-    bacaPengaturan().then((atur) => db.execute<{ masuk: number; dikerjakan: number; dekat: number; cek: number; foto: number; lewat: number }>(sql`
+    Promise.all([aturP, berjalan]).then(([atur, dekatStatus]) => db.execute<{ masuk: number; dikerjakan: number; dekat: number; cek: number; foto: number; lewat: number }>(sql`
       select count(*) filter (where a.status = 'didisposisikan')::int as masuk,
              count(*) filter (where a.status::text in (${dikerjakan}))::int as dikerjakan,
-             count(*) filter (where a.status::text in (${dikerjakan})
+             count(*) filter (where a.status::text in (${dekatStatus})
                and a.target_selesai - ${hariIni}::date between 0 and ${sql.raw(String(MENDEKATI_BATAS_HARI))})::int as dekat,
              count(*) filter (where a.status::text in (${daftar(MENUNGGU_CEK)}))::int as cek,
              count(*) filter (where a.status = 'foto_ulang')::int as foto,
              count(*) filter (where a.target_selesai < ${hariIni}::date and a.status::text not in (${sqlStatusTanpaSisa(atur.jamBerhentiSaatCek)}))::int as lewat
       from aduan a where a.opd_id = ${opdId}`)),
     listTugasAktif(sesi, { status: "dikerjakan", urut: "prioritas", limit: 5, hariIni }),
-    db.execute<{ aduan_id: string; kode: string; kategori_nama: string; jenis: PerluPerhatian["jenis"]; sisa: number | null; ada_bukti: boolean; catatan: string | null }>(sql`
+    berjalan.then((dekatStatus) => db.execute<{ aduan_id: string; kode: string; kategori_nama: string; jenis: PerluPerhatian["jenis"]; sisa: number | null; ada_bukti: boolean; catatan: string | null }>(sql`
       select * from (
         select a.id as aduan_id, a.kode, kat.nama as kategori_nama, 'mendekati_batas' as jenis,
                (a.target_selesai - ${hariIni}::date)::int as sisa,
                exists(select 1 from bukti b where b.aduan_id = a.id) as ada_bukti, null::text as catatan,
                0 as urut, a.skor_prioritas as skor, a.target_selesai as target
         from aduan a join kategori kat on kat.id = a.kategori_id
-        where a.opd_id = ${opdId} and a.status::text in (${dikerjakan})
+        where a.opd_id = ${opdId} and a.status::text in (${dekatStatus})
           and a.target_selesai - ${hariIni}::date between 0 and ${sql.raw(String(MENDEKATI_BATAS_HARI))}
         union all
         select a.id, a.kode, kat.nama, 'foto_ulang', null, false,
@@ -84,7 +88,7 @@ export async function getBerandaOperator(
         from aduan a join kategori kat on kat.id = a.kategori_id
         where a.opd_id = ${opdId} and a.status = 'foto_ulang'
       ) x order by x.urut, x.target asc nulls last, x.skor desc, x.aduan_id
-      limit ${BATAS_PERHATIAN}`),
+      limit ${BATAS_PERHATIAN}`)),
     kinerjaOpdBulanIni(opdId, sekarang),
   ]);
   const h = hitung[0];

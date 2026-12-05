@@ -360,7 +360,9 @@ export type HasilCatatTanggapan =
  * Catat satu penilaian dalam satu transaksi. Urutan kunci: aduan asal, lalu anak (selalu dari induk ke
  * anak). `gabungkanAduan` (sumber lalu tujuan) tidak bisa membentuk siklus dengan ini: ia tidak pernah
  * menunggu aduan asal sambil memegang anak, karena asal yang punya anak sudah `selesai` sehingga ditolak
- * pra-ceknya. Bila tetap terjadi konflik kunci, hasilnya `PESAN_SEDANG_DIUBAH`.
+ * pra-ceknya. `hitungUlangSkorAktif` (ubah bobot/lokasi penting) mengunci semua aduan aktif menurut urutan id, bukan
+ * induk lalu anak, jadi deadlock dengan transaksi ini mungkin terjadi, jarang. Konflik kunci apa pun (deadlock,
+ * lock timeout) menghasilkan `PESAN_SEDANG_DIUBAH` dan tidak ada yang tersimpan.
  * - Beres dari utama, status `selesai`, tanpa "belum beres": menjadi `selesai_terverifikasi` (sistem).
  * - Belum beres: laporan ulang (`laporUlangTx`); status dan riwayat asal tidak berubah. Alasan dan foto juga
  *   disimpan di `tanggapan` (`komentar`, `foto_path`) karena laporan anak bisa laporan lama warga itu.
