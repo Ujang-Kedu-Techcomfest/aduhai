@@ -407,10 +407,12 @@ export async function tandaiSemuaDibacaAksi(input: { kategori?: string } = {}): 
 
 /** Tandai satu notifikasi milik admin dibaca. Id milik orang lain / tidak ada → pesan generik, tanpa perubahan. */
 export async function tandaiDibacaAksi(input: { id: string }): Promise<HasilAksi> {
-  const sesi = await requireRole("admin");
-  const p = skemaIdNotifikasi.safeParse(input);
-  if (!p.success) return { ok: false, pesan: PESAN_NOTIF_TIDAK_ADA };
-  return (await tandaiDibaca(sesi, p.data.id)) ? { ok: true } : { ok: false, pesan: PESAN_NOTIF_TIDAK_ADA };
+  // Id yang tidak sah diperlakukan sama dengan id milik orang lain: pesan generik (skema z.unknown agar pesan Zod tidak bocor).
+  return jalankanAdmin(z.unknown(), input, async (s) => {
+    const p = skemaIdNotifikasi.safeParse(input);
+    if (!p.success) return { ok: false, pesan: PESAN_NOTIF_TIDAK_ADA };
+    return (await tandaiDibaca(s, p.data.id)) ? { ok: true } : { ok: false, pesan: PESAN_NOTIF_TIDAK_ADA };
+  });
 }
 
 export async function ubahKataSandiAksi(input: { lama: string; baru: string }): Promise<HasilAksi> {

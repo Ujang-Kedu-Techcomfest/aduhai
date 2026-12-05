@@ -582,6 +582,9 @@ describe("cron terjadwal: idempoten dan sesuai preferensi", () => {
     expect(await ada(warga2, dekat)).toHaveLength(1);
     expect(await ada(warga, jauh)).toHaveLength(0);
     expect(await ada(warga, sudah)).toHaveLength(0);
+    // Jam yang disuntik dipakai juga untuk jendela penilaian: 4 hari kemudian, `jauh` (sisa 6 hari) tinggal 2 hari.
+    await kirimNotifikasiTerjadwal(new Date(Date.now() + 4 * 86_400_000));
+    expect(await ada(warga, jauh)).toHaveLength(1);
   });
 });
 

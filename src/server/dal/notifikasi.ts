@@ -440,17 +440,18 @@ export async function kirimNotifikasiTerjadwal(sekarang = new Date(), klien: Pic
     );
   }
 
-  // Jendela penilaian = aturan tunggal `tanggapan.ts` (jam DB): masih dalam masa, sisa ≤ 3 hari, pelapor belum menilai.
+  // Jendela penilaian = aturan tunggal `tanggapan.ts`, dengan jam `sekarang`: masih dalam masa, sisa ≤ 3 hari, pelapor belum menilai.
   const selesaiPada = selesaiPadaSql(sql`a.id`);
   const batas = batasTanggapanSql(selesaiPada, atur.masaTanggapanHari);
   const dinilai = sql.join(STATUS_BISA_DINILAI.map((s) => sql`${s}`), sql`, `);
+  const tkini = sql`${sekarang.toISOString()}::timestamptz`; // jam yang sama dengan `sekarang` (bisa disuntik), bukan now() DB
   const masaPenilaian = await klien.execute(
     sisipTerjadwal(sql`
     with x as (
       select a.id, a.kode, k.nama as kategori, ${batas} as batas
       from aduan a join kategori k on k.id = a.kategori_id
       where a.status::text in (${dinilai})
-        and now() <= ${batas} and ${batas} - now() <= interval '3 days'
+        and ${tkini} <= ${batas} and ${batas} - ${tkini} <= interval '3 days'
     )
     select p.id, 'masa_penilaian', ${kategoriNotifikasi("warga", "masa_penilaian")}::text,
            'Masa penilaian segera berakhir: ' || x.kategori || ' (' || x.kode || ')',
