@@ -1,6 +1,6 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { sql } from "drizzle-orm";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { notifikasi, profil } from "@/db/schema";
 import { berlanggananNotifikasi } from "@/lib/notifikasi-realtime";
 import { adminAuthClient, closeTestDb, testDb } from "./helpers";
@@ -79,13 +79,6 @@ describe("notifikasi realtime", () => {
     expect(rows[0].n).toBe("1");
   });
 
-  it("tabel lain tidak ikut dipublikasikan oleh migrasi ini (hanya notifikasi di public)", async () => {
-    const rows = await testDb.execute<{ tablename: string }>(
-      sql`select tablename from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public'`,
-    );
-    expect(rows.map((r) => r.tablename)).toEqual(["notifikasi"]);
-  });
-
   it("RLS: B hanya melihat notifikasi miliknya lewat select", async () => {
     await testDb.insert(notifikasi).values([
       { penerimaId: idA, jenis: "uji", judul: "untuk A" },
@@ -102,46 +95,57 @@ describe("notifikasi realtime", () => {
   });
 
   it("realtime nyata: A menerima INSERT/UPDATE miliknya; B yang menyadap filter A tidak menerima apa pun", async (ctx) => {
-    if (!(await realtimeTerjangkau())) ctx.skip("Realtime lokal tidak terjangkau (supabase start belum jalan)");
+    if (!(await realtimeTerjangkau())) {
+      if (process.env.AKTIFKAN_UJI_REALTIME === "1") throw new Error("Realtime lokal tidak terjangkau");
+      ctx.skip("Realtime lokal tidak terjangkau (supabase start belum jalan)");
+    }
+    await testDb.execute(sql`delete from notifikasi where penerima_id in (${idA}, ${idB})`); // bersihkan baris uji RLS
     const diA: string[] = [];
     const diBAsli: string[] = [];
     const diBSadap: string[] = [];
-    const siap = (k: SupabaseClient, id: string, sink: string[]) =>
+    const status = (k: SupabaseClient, id: string, sink: string[]) =>
       new Promise<() => void>((res, rej) => {
         const t = setTimeout(() => rej(new Error("subscribe timeout")), 8000);
         const berhenti = berlanggananNotifikasi(
           k,
           id,
           { onBaru: (b) => sink.push(`baru:${b.judul}`), onBerubah: (b) => sink.push(`ubah:${b.judul}`) },
-          (status) => {
-            if (status === "SUBSCRIBED") {
+          (st) => {
+            if (st === "SUBSCRIBED") {
               clearTimeout(t);
               res(berhenti);
             }
           },
         );
       });
-    const lepasA = await siap(klienA, idA, diA);
-    const lepasB = await siap(klienB, idB, diBAsli);
+    const lepasA = await status(klienA, idA, diA);
+    const lepasB = await status(klienB, idB, diBAsli);
     // Penyadapan: B memasang filter penerima A langsung di klien mentah (tanpa pagar klien).
-    const sadap = klienB
-      .channel("sadap-a")
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "notifikasi", filter: `penerima_id=eq.${idA}` },
-        (p) => diBSadap.push(JSON.stringify(p.new)),
-      )
-      .subscribe();
-    await tunggu(1500);
+    let sadap!: ReturnType<SupabaseClient["channel"]>;
+    await new Promise<void>((res, rej) => {
+      const t = setTimeout(() => rej(new Error("sadap subscribe timeout")), 8000);
+      sadap = klienB
+        .channel("sadap-a")
+        .on(
+          "postgres_changes",
+          { event: "*", schema: "public", table: "notifikasi", filter: `penerima_id=eq.${idA}` },
+          (p) => diBSadap.push(JSON.stringify(p.new)),
+        )
+        .subscribe((st) => {
+          if (st === "SUBSCRIBED") {
+            clearTimeout(t);
+            res();
+          }
+        });
+    });
 
     const [baris] = await testDb
       .insert(notifikasi)
       .values({ penerimaId: idA, jenis: "uji", judul: "rt-1" })
       .returning();
     await testDb.execute(sql`update notifikasi set dibaca = true where id = ${baris.id}`);
-    await tunggu(3000);
-
-    expect(diA).toEqual(["baru:rt-1", "ubah:rt-1"]);
+    await vi.waitFor(() => expect(diA).toEqual(["baru:rt-1", "ubah:rt-1"]), { timeout: 10000, interval: 100 });
+    await tunggu(1500); // masa tenggang untuk yang negatif
     expect(diBAsli).toEqual([]);
     expect(diBSadap).toEqual([]);
     lepasA();

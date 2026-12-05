@@ -23,11 +23,20 @@ export type PendengarNotifikasi = {
   onBaru?: (baris: BarisNotifikasiRealtime) => void;
   /** Baris berubah (mis. ditandai dibaca di tab lain). */
   onBerubah?: (baris: BarisNotifikasiRealtime) => void;
+  /**
+   * Dipanggil saat kanal SUBSCRIBED lagi setelah terputus (bukan sambungan pertama). Event selama
+   * putus hilang, jadi muat ulang badge/daftar dari server di sini.
+   */
+  onTersambung?: () => void;
 };
 
 type KlienRealtime = Pick<SupabaseClient, "channel" | "removeChannel">;
 
 export const namaKanalNotifikasi = (userId: string) => `notifikasi:${userId}`;
+
+// Topik unik per langganan: realtime-js `channel()` mengembalikan kanal lama bila topiknya sama
+// selama leave belum selesai, sehingga mount ulang (StrictMode) bisa tanpa langganan hidup.
+let urutan = 0;
 
 /**
  * Berlangganan INSERT/UPDATE `notifikasi` milik `userId` lewat satu kanal. RLS (`notifikasi_milik_sendiri`)
@@ -43,7 +52,7 @@ export function berlanggananNotifikasi(
   if (!userId) return () => {};
   const filter = `penerima_id=eq.${userId}`;
   const teruskan =
-    (kunci: keyof PendengarNotifikasi) => (payload: { new: unknown }) => {
+    (kunci: "onBaru" | "onBerubah") => (payload: { new: unknown }) => {
       const baris = payload.new as Partial<BarisNotifikasiRealtime> | null;
       if (!baris || baris.penerima_id !== userId) return;
       try {
@@ -52,11 +61,25 @@ export function berlanggananNotifikasi(
         // galat di callback UI tidak boleh mematikan langganan
       }
     };
+  let pernahTersambung = false;
+  const safe = (fn?: () => void) => {
+    try {
+      fn?.();
+    } catch {
+      // galat callback UI tidak boleh mematikan langganan
+    }
+  };
   const kanal: RealtimeChannel = klien
-    .channel(namaKanalNotifikasi(userId))
+    .channel(`${namaKanalNotifikasi(userId)}:${++urutan}`)
     .on("postgres_changes", { event: "INSERT", schema: "public", table: "notifikasi", filter }, teruskan("onBaru"))
     .on("postgres_changes", { event: "UPDATE", schema: "public", table: "notifikasi", filter }, teruskan("onBerubah"))
-    .subscribe(onStatus ? (status) => onStatus(status) : undefined);
+    .subscribe((status) => {
+      if (status === "SUBSCRIBED") {
+        if (pernahTersambung) safe(pendengar.onTersambung);
+        pernahTersambung = true;
+      }
+      onStatus?.(status);
+    });
   let aktif = true;
   return () => {
     if (!aktif) return;
@@ -73,16 +96,18 @@ export function useNotifikasiRealtime({
   userId,
   onBaru,
   onBerubah,
+  onTersambung,
 }: { userId: string | null | undefined } & PendengarNotifikasi): void {
   const ref = useRef<PendengarNotifikasi>({});
   useEffect(() => {
-    ref.current = { onBaru, onBerubah };
+    ref.current = { onBaru, onBerubah, onTersambung };
   });
   useEffect(() => {
     if (!userId) return;
     return berlanggananNotifikasi(createClient(), userId, {
       onBaru: (b) => ref.current.onBaru?.(b),
       onBerubah: (b) => ref.current.onBerubah?.(b),
+      onTersambung: () => ref.current.onTersambung?.(),
     });
   }, [userId]);
 }

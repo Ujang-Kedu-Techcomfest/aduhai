@@ -2033,7 +2033,7 @@ Tabel `notifikasi` ada di publication `supabase_realtime`. Klien browser (`creat
 
 | Ekspor | Isi |
 |---|---|
-| `useNotifikasiRealtime({ userId, onBaru?, onBerubah? })` | Hook. Satu kanal `notifikasi:<userId>` per mount, dilepas saat unmount atau `userId` berubah; callback boleh berganti tiap render tanpa berlangganan ulang. `userId` kosong = tidak berlangganan |
+| `useNotifikasiRealtime({ userId, onBaru?, onBerubah?, onTersambung? })` | Hook. Satu kanal per mount dengan topik unik `notifikasi:<userId>:<urutan>` (realtime-js memakai ulang kanal bertopik sama selama leave belum selesai, jadi mount ulang StrictMode bisa kehilangan langganan bila topik tetap), dilepas saat unmount atau `userId` berubah; callback boleh berganti tiap render tanpa berlangganan ulang. `onTersambung` dipanggil saat SUBSCRIBED lagi **setelah terputus** (bukan sambungan pertama): event selama putus hilang, jadi muat ulang badge/daftar dari server di sini. `userId` kosong = tidak berlangganan |
 | `berlanggananNotifikasi(klien, userId, pendengar, onStatus?)` | Versi non-React (dipakai hook dan test); mengembalikan fungsi berhenti. Memasang INSERT dan UPDATE dengan filter `penerima_id=eq.<userId>`, mengabaikan payload yang `penerima_id`-nya bukan `userId`, dan menelan galat callback |
 | `BarisNotifikasiRealtime` | Baris mentah (nama kolom DB, `penerima_id`, `dibuat_pada`, ...) |
 
@@ -2045,6 +2045,7 @@ useNotifikasiRealtime({
   userId: sesi.id,
   onBaru: () => router.refresh(),     // atau panggil action ringan yang memanggil hitungBelumDibaca / ambilBadge*
   onBerubah: () => router.refresh(),  // tandai dibaca di tab lain
+  onTersambung: () => router.refresh(), // catch-up setelah koneksi putus
 });
 ```
 

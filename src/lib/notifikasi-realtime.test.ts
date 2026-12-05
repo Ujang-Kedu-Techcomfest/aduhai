@@ -1,5 +1,22 @@
 import { describe, expect, it, vi } from "vitest";
-import { berlanggananNotifikasi, namaKanalNotifikasi } from "./notifikasi-realtime";
+
+// Harness hook minimal (tanpa jsdom/testing-library): useEffect/useRef disimulasikan, termasuk StrictMode.
+const h = vi.hoisted(() => ({
+  refs: [] as { current: unknown }[],
+  efek: [] as (() => void | (() => void))[],
+  idx: 0,
+  fake: null as unknown,
+}));
+vi.mock("react", () => ({
+  useRef: (awal: unknown) => (h.refs[h.idx] ??= { current: awal }) && h.refs[h.idx++],
+  useEffect: (fn: () => void | (() => void), deps?: unknown[]) => {
+    h.efek.push(fn);
+    void deps;
+  },
+}));
+vi.mock("@/lib/supabase/client", () => ({ createClient: () => h.fake }));
+
+import { berlanggananNotifikasi, namaKanalNotifikasi, useNotifikasiRealtime } from "./notifikasi-realtime";
 
 const USER = "11111111-1111-4111-8111-111111111111";
 const LAIN = "22222222-2222-4222-8222-222222222222";
@@ -24,7 +41,7 @@ describe("berlanggananNotifikasi", () => {
     const { klien, kanal, pendengar } = klienTiruan();
     berlanggananNotifikasi(klien as never, USER, { onBaru: vi.fn(), onBerubah: vi.fn() });
     expect(klien.channel).toHaveBeenCalledTimes(1);
-    expect(klien.channel).toHaveBeenCalledWith(namaKanalNotifikasi(USER));
+    expect(klien.channel).toHaveBeenCalledWith(expect.stringContaining(namaKanalNotifikasi(USER)));
     expect(kanal.subscribe).toHaveBeenCalledTimes(1);
     expect(pendengar.map((p) => p.opsi.event).sort()).toEqual(["INSERT", "UPDATE"]);
     for (const p of pendengar) {
@@ -83,5 +100,55 @@ describe("berlanggananNotifikasi", () => {
     });
     berlanggananNotifikasi(klien as never, USER, { onBaru });
     expect(() => pendengar[0].cb({ new: { penerima_id: USER } })).not.toThrow();
+  });
+});
+
+describe("kanal unik dan hook", () => {
+  it("topik kanal unik per langganan (mount ulang tidak memakai kanal yang sedang leave)", () => {
+    const { klien } = klienTiruan();
+    berlanggananNotifikasi(klien as never, USER, {});
+    berlanggananNotifikasi(klien as never, USER, {});
+    const [a, b] = klien.channel.mock.calls.map((c) => (c as unknown as string[])[0]);
+    expect(a).not.toBe(b);
+    expect(a.startsWith(namaKanalNotifikasi(USER))).toBe(true);
+  });
+
+  it("StrictMode: efek jalan, dibersihkan, jalan lagi -> tepat satu kanal hidup", () => {
+    const { klien } = klienTiruan();
+    h.fake = klien;
+    h.refs = [];
+    h.idx = 0;
+    h.efek = [];
+    useNotifikasiRealtime({ userId: USER, onBaru: vi.fn() });
+    const jalankan = h.efek[1]; // efek kedua = langganan
+    const bersih1 = jalankan() as () => void;
+    bersih1();
+    jalankan();
+    expect(klien.channel).toHaveBeenCalledTimes(2);
+    expect(klien.removeChannel).toHaveBeenCalledTimes(1);
+    expect(klien.channel.mock.results[0].value).not.toBe(undefined);
+  });
+
+  it("userId kosong: efek tidak berlangganan", () => {
+    const { klien } = klienTiruan();
+    h.fake = klien;
+    h.refs = [];
+    h.idx = 0;
+    h.efek = [];
+    useNotifikasiRealtime({ userId: null });
+    expect(h.efek[1]()).toBeUndefined();
+    expect(klien.channel).not.toHaveBeenCalled();
+  });
+
+  it("onTersambung hanya dipanggil pada SUBSCRIBED setelah sambung ulang", () => {
+    const { klien, kanal } = klienTiruan();
+    const onTersambung = vi.fn();
+    berlanggananNotifikasi(klien as never, USER, { onTersambung });
+    const status = (kanal.subscribe.mock.calls[0] as unknown as [(s: string) => void])[0];
+    status("SUBSCRIBED");
+    expect(onTersambung).not.toHaveBeenCalled();
+    status("CHANNEL_ERROR");
+    status("SUBSCRIBED");
+    expect(onTersambung).toHaveBeenCalledTimes(1);
   });
 });
