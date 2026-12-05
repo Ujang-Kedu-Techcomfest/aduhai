@@ -37,6 +37,7 @@ export default defineConfig({
           env,
           environment: "node",
           include: ["tests/integration/**/*.test.ts"],
+          setupFiles: ["tests/integration/setup-bersih-notifikasi.ts"],
           fileParallelism: false,
           testTimeout: 20000,
         },

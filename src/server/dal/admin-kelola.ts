@@ -10,7 +10,7 @@ import { hitungUlangSkorAktif } from "./laporan";
 import { adalahKonflikKunci } from "@/server/konflik-kunci";
 import { validasiDaftarLokasi, validasiLokasi } from "@/domain/lokasi-penting";
 import { aturAktifPetugas } from "./akun-dinas";
-import { ambangAiSah } from "@/domain/ambang-ai";
+import { ambangAiSah, nilaiAmbangAi, tingkatAmbangAi } from "@/domain/ambang-ai";
 import { samarkanEmail, samarkanHp, samarkanNik } from "@/domain/samaran";
 import { normalisasiPref } from "@/domain/notifikasi";
 import { notifikasiAkun, simpanPrefNotifikasiTx } from "@/server/dal/notifikasi";
@@ -427,6 +427,8 @@ export async function simpanPengaturan(
   if (ubah.ambangKeyakinanAi !== undefined && !ambangAiSah(ubah.ambangKeyakinanAi)) {
     return { ok: false, pesan: "Ambang AI hanya Sedang (0,65), Tinggi (0,75), atau Sangat tinggi (0,85)." };
   }
+  // Nilai sah yang nyaris (dalam toleransi float) ditulis sebagai nilai tepat himpunannya, bukan nilai mentah masukan.
+  if (ubah.ambangKeyakinanAi !== undefined) ubah = { ...ubah, ambangKeyakinanAi: nilaiAmbangAi(tingkatAmbangAi(ubah.ambangKeyakinanAi)) };
   return tanganiKonflik(() => db.transaction(async (tx): Promise<HasilSimpanPengaturan> => {
     await tx.insert(pengaturan).values({ id: true }).onConflictDoNothing();
     const [baris] = await tx.select().from(pengaturan).for("update").limit(1);
@@ -439,7 +441,10 @@ export async function simpanPengaturan(
     if (!(baru.ambangKritis > baru.ambangTinggi && baru.ambangTinggi > baru.ambangSedang && baru.ambangSedang > 0)) {
       return { ok: false, pesan: "Ambang harus berurutan: Kritis > Tinggi > Sedang > 0." };
     }
-    const berubah = KUNCI.filter((k) => ubah[k] !== undefined && ubah[k] !== kini[k]);
+    // Kolom `real` (float4) membaca balik 0,65 dengan selisih kecil: ambang AI dibandingkan dengan toleransi, bukan `!==`.
+    const beda = (k: keyof PengaturanLengkap) =>
+      k === "ambangKeyakinanAi" ? Math.abs((ubah[k] as number) - (kini[k] as number)) >= 1e-4 : ubah[k] !== kini[k];
+    const berubah = KUNCI.filter((k) => ubah[k] !== undefined && beda(k));
     if (berubah.length === 0) return { ok: true, kunciBerubah: [], skorDihitungUlang: 0 };
     const ringkasan = `Mengubah ${berubah.map((k) => `${LABEL_KUNCI[k]} ${String(kini[k])} → ${String(baru[k])}`).join(", ")}`;
     await tx.update(pengaturan).set(baru).where(eq(pengaturan.id, true));

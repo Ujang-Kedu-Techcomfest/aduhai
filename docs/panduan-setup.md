@@ -56,9 +56,12 @@ Supabase Studio lokal ada di `http://127.0.0.1:54323`.
 | `npm run db:generate` | Buat migrasi dari perubahan `src/db/schema.ts` |
 | `npm run db:reset` | Reset database lokal: migrasi + seed |
 | `npm run seed` | Isi data contoh tanpa reset (idempoten) |
+| `npm run bersihkan:lokal` | Hapus notifikasi dan log aktivitas akun demo (sisa test/percobaan). Hanya jalan bila `DATABASE_URL` ke 127.0.0.1 atau localhost; `-- --dry-run` hanya menghitung. Tidak menyentuh aduan atau akun lain |
 | `npm run db:studio` | Drizzle Studio |
 
 Catatan build: `npm run build` memerlukan `DATABASE_URL` yang bisa dijangkau karena halaman `/` melakukan prerender data publik. Lokal: Supabase harus menyala. Di Vercel: env build harus mengarah ke database cloud.
+
+Test integrasi membersihkan sendiri notifikasi dan log akun demo yang dibuatnya (`tests/integration/setup-bersih-notifikasi.ts`, per berkas test).
 
 Uji Realtime (`tests/integration/notifikasi-realtime.test.ts`) otomatis dilewati bila server Realtime lokal tidak terjangkau. Set `AKTIFKAN_UJI_REALTIME=1` agar ketidakterjangkauan itu menjadi kegagalan, bukan skip: `AKTIFKAN_UJI_REALTIME=1 npm run test:int`.
 

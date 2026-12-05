@@ -75,6 +75,19 @@ describe("simpanPengaturan: versi dan penguncian", () => {
     expect((await bacaPengaturanLengkap(admin)).ambangKeyakinanAi).toBe(0.85);
   });
 
+  it("ambang AI dinormalkan sebelum ditulis: simpan ulang nilai sama bukan perubahan, nilai nyaris dibulatkan ke himpunan", async () => {
+    let a = await bacaPengaturanLengkap(admin);
+    expect(await simpanPengaturan(admin, "verifikasi", { ambangKeyakinanAi: 0.65 }, a.versi)).toMatchObject({ ok: true });
+    a = await bacaPengaturanLengkap(admin);
+    // float4 membaca balik 0,65 dengan selisih kecil; menyimpan nilai yang sama lagi bukan perubahan.
+    expect(await simpanPengaturan(admin, "verifikasi", { ambangKeyakinanAi: 0.65 }, a.versi)).toEqual({ ok: true, kunciBerubah: [], skorDihitungUlang: 0 });
+    const nyaris = await simpanPengaturan(admin, "verifikasi", { ambangKeyakinanAi: 0.75 + 5e-5 }, a.versi);
+    expect(nyaris).toMatchObject({ ok: true, kunciBerubah: ["ambangKeyakinanAi"] });
+    const [b] = await testDb.execute<{ v: number }>(sql`select ambang_keyakinan_ai::float8 as v from pengaturan`);
+    expect(b.v).toBeCloseTo(0.75, 6);
+    expect(Math.abs(b.v - 0.75)).toBeLessThan(1e-6);
+  });
+
   it("nilai AI lama di luar himpunan tidak ditulis ulang saat bagian lain disimpan", async () => {
     await testDb.update(pengaturan).set({ ambangKeyakinanAi: 0.9 }).where(eq(pengaturan.id, true));
     const a = await bacaPengaturanLengkap(admin);

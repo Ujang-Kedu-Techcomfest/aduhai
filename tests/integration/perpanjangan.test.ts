@@ -55,8 +55,8 @@ describe("perpanjangan batas waktu", () => {
     opDpu = await sesiDari(AKUN_DEMO.operator.email);
     opDishub = await sesiDari("operator.dishub@demo.aduhai.id");
     const opdDpuId = (await testDb.select().from(opd)).find((o) => o.singkatan === "DPU")!.id;
-    const kat = (await testDb.select().from(kategori))[0];
-    const kecId = (await testDb.select().from(kecamatan))[0].id;
+    const [kat] = await testDb.select().from(kategori).orderBy(kategori.kode).limit(1);
+    const [{ id: kecId }] = await testDb.select({ id: kecamatan.id }).from(kecamatan).orderBy(kecamatan.id).limit(1);
     let y = 0;
     const sisip = async (kode: string, v: Partial<typeof aduan.$inferInsert>) => {
       y++;
