@@ -2,7 +2,7 @@ import "server-only";
 import { sql, type SQL } from "drizzle-orm";
 import { cacheLife, cacheTag } from "next/cache";
 import { db } from "@/db";
-import { statusTanpaLewatBatas } from "@/domain/status";
+import { sqlStatusTanpaSisa } from "@/server/dal/batas-waktu";
 import { bacaPengaturan } from "@/server/dal/pengaturan";
 import { hariIniJakarta } from "@/lib/tanggal";
 import type { SesiPengguna } from "@/server/auth";
@@ -177,7 +177,7 @@ export type BarisKinerjaOpd = AngkaKinerja & {
 async function bacaKinerjaMentah(periode: PeriodeBulan, sekarang: Date, opdId?: string): Promise<KinerjaMentah[]> {
   const r = rentangPeriode(periode, sekarang);
   const hanya = (kolom: SQL) => (opdId ? sql`${kolom} = ${opdId}::uuid` : sql`true`);
-  const beku = sql.join(statusTanpaLewatBatas((await bacaPengaturan()).jamBerhentiSaatCek).map((s) => sql`${s}`), sql`, `);
+  const beku = sqlStatusTanpaSisa((await bacaPengaturan()).jamBerhentiSaatCek);
   const rows = await db.execute<{
     id: string; nama: string; singkatan: string; aktif: boolean; ditangani: number; selesai: number;
     jumlah_respons: number; ms_respons: number; lolos: number; diputuskan: number; jumlah_tanggapan: number;
@@ -316,7 +316,7 @@ export async function getTransparansiPublik(periode: PeriodeBulan): Promise<Bari
 
 async function getTransparansiPublikCache(periode: PeriodeBulan): Promise<BarisTransparansi[]> {
   "use cache";
-  cacheTag("aduan-publik");
+  cacheTag("aduan-publik", "pengaturan"); // lewat batas mengikuti saklar jam berhenti (Pengaturan)
   cacheLife("minutes");
   return getTransparansiPublikTanpaCache(periode);
 }

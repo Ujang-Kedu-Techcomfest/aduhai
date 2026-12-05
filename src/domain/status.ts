@@ -93,22 +93,14 @@ export function catatanWajib(
 }
 
 /**
- * Status yang sisa harinya dibekukan atau tidak berlaku (menunggu cek bukti, perlu tinjau bukti, selesai,
- * selesai terverifikasi). SATU aturan untuk `hitungSisaHari` (petugas), `listTugasAktif` (operator) dan
- * `lewatBatas` pada `listPetugasOpd`: aduan di status ini tidak pernah dianggap sisa hari / lewat batas.
+ * SATU aturan "tanpa sisa hari / tidak lewat batas" untuk semua perhitungan batas waktu (sisa hari petugas dan
+ * operator, lewat batas di dashboard admin, kinerja, beranda operator, daftar petugas, notifikasi). Mengikuti saklar
+ * Pengaturan "Jam berhenti saat bukti diperiksa":
+ * - nyala (bawaan): `menunggu_cek_bukti` dan `perlu_tinjau_bukti` dibekukan, jadi dikecualikan;
+ * - mati: kedua status itu dihitung berjalan (ada sisa hari, bisa lewat batas).
+ * `ditolak`, `selesai`, `selesai_terverifikasi` selalu dikecualikan.
  */
-export const STATUS_TANPA_SISA: readonly StatusAduan[] = [
-  "menunggu_cek_bukti",
-  "perlu_tinjau_bukti",
-  "selesai",
-  "selesai_terverifikasi",
-];
-
-/**
- * Status yang tidak dihitung "lewat batas waktu" (Dashboard, Kinerja, Notifikasi). Saklar Pengaturan
- * "Jam berhenti saat bukti diperiksa" mati: aduan yang buktinya sedang dicek tetap bisa lewat batas.
- */
-export function statusTanpaLewatBatas(jamBerhentiSaatCek: boolean): StatusAduan[] {
+export function statusTanpaSisa(jamBerhentiSaatCek: boolean): StatusAduan[] {
   const s: StatusAduan[] = ["ditolak", "selesai", "selesai_terverifikasi"];
   return jamBerhentiSaatCek ? [...s, "menunggu_cek_bukti", "perlu_tinjau_bukti"] : s;
 }

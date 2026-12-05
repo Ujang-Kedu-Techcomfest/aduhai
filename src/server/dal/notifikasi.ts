@@ -11,7 +11,8 @@ import {
   normalisasiPref,
   saringPrefMasukan,
 } from "@/domain/notifikasi";
-import { statusTanpaLewatBatas, type StatusAduan } from "@/domain/status";
+import type { StatusAduan } from "@/domain/status";
+import { sqlStatusTanpaSisa } from "@/server/dal/batas-waktu";
 import type { Role } from "@/lib/role";
 import type { SesiPengguna } from "@/server/auth";
 import type { Transaksi } from "@/server/dal/aduan";
@@ -361,7 +362,7 @@ export async function kirimNotifikasiTerjadwal(sekarang = new Date(), klien: Pic
   const atur = await bacaPengaturan(klien);
   const hariIni = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta" }).format(sekarang);
   const jam = Number(new Intl.DateTimeFormat("en-GB", { hour: "2-digit", hour12: false, timeZone: "Asia/Jakarta" }).format(sekarang));
-  const beku = sql.join(statusTanpaLewatBatas(atur.jamBerhentiSaatCek).map((s) => sql`${s}`), sql`, `);
+  const beku = sqlStatusTanpaSisa(atur.jamBerhentiSaatCek);
 
   const lewat = await klien.execute(
     sisipTerjadwal(sql`

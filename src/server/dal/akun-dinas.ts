@@ -2,12 +2,14 @@ import "server-only";
 import { and, asc, eq, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { kecamatan, opd, profil } from "@/db/schema";
-import { STATUS_TANPA_SISA, type StatusAduan } from "@/domain/status";
+import type { StatusAduan } from "@/domain/status";
 import { hariIniJakarta } from "@/lib/tanggal";
 import type { SesiPengguna } from "@/server/auth";
 import { buatAkunDinas, type HasilAkunBaru, type InputAkunDinas } from "@/server/akun-dinas";
 import { AksesDitolakError, type Transaksi } from "@/server/dal/aduan";
 import { notifikasiAkun } from "@/server/dal/notifikasi";
+import { sqlStatusTanpaSisa } from "@/server/dal/batas-waktu";
+import { bacaPengaturan } from "@/server/dal/pengaturan";
 import { catatAktivitas } from "@/server/dal/log-aktivitas";
 
 export type HasilAkun = { ok: true } | { ok: false; pesan: string };
@@ -21,7 +23,6 @@ const STATUS_AKTIF: StatusAduan[] = [
   "menunggu_cek_bukti",
   "perlu_tinjau_bukti",
 ];
-const statusTanpaSisa = sql.join(STATUS_TANPA_SISA.map((s) => sql`${s}`), sql`, `);
 const daftarStatus = sql.join(STATUS_AKTIF.map((s) => sql`${s}`), sql`, `);
 
 export type PetugasOpd = {
@@ -32,7 +33,7 @@ export type PetugasOpd = {
   aktif: boolean;
   /** Aduan berstatus dikerjakan/foto ulang/dibuka kembali/menunggu cek bukti/perlu tinjau bukti. */
   tugasAktif: number;
-  /** Dari `tugasAktif`, yang `target_selesai` sudah lewat (Asia/Jakarta); status `STATUS_TANPA_SISA` (dibekukan) tidak dihitung. */
+  /** Dari `tugasAktif`, yang `target_selesai` sudah lewat (Asia/Jakarta); status `statusTanpaSisa(jamBerhentiSaatCek)` (dibekukan bila saklar nyala) tidak dihitung. */
   lewatBatas: number;
   /** Singkatan OPD petugas. */
   opdSingkatan: string | null;
@@ -69,6 +70,7 @@ export async function listPetugasOpd(sesi: SesiPengguna): Promise<PetugasOpd[]> 
   const batas = cakupanPetugas(sesi);
   if (batas === null) return [];
   const hari = hariIniJakarta();
+  const { jamBerhentiSaatCek } = await bacaPengaturan();
   const baris = await db
     .select({
       id: profil.id,
@@ -83,7 +85,7 @@ export async function listPetugasOpd(sesi: SesiPengguna): Promise<PetugasOpd[]> 
       lewatBatas: sql<number>`(
         select count(*)::int from aduan t
         where t.petugas_id = "profil"."id" and t.status::text in (${daftarStatus})
-          and t.status::text not in (${statusTanpaSisa})
+          and t.status::text not in (${sqlStatusTanpaSisa(jamBerhentiSaatCek)})
           and t.target_selesai < ${hari}::date)`,
     })
     .from(profil)

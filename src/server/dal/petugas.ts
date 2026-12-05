@@ -2,12 +2,14 @@ import "server-only";
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { aduan, bukti, kategori, kendala, riwayatStatus } from "@/db/schema";
-import { STATUS_TANPA_SISA, type StatusAduan } from "@/domain/status";
+import { statusTanpaSisa, type StatusAduan } from "@/domain/status";
 import { hariIniJakarta, selisihHari } from "@/lib/tanggal";
 import type { SesiPengguna } from "@/server/auth";
 import { AksesDitolakError, type AduanRingkas, cakupan } from "@/server/dal/aduan";
 import { type DetailAduan, getDetailAduan } from "@/server/dal/admin-aduan";
 import { kinerjaPetugasBulanIni } from "@/server/dal/kinerja";
+import { sqlStatusTanpaSisa } from "@/server/dal/batas-waktu";
+import { bacaPengaturan } from "@/server/dal/pengaturan";
 import { urlFoto } from "@/server/foto";
 
 export type TabTugas = "aktif" | "menunggu_cek" | "selesai";
@@ -54,9 +56,17 @@ const LIMIT = 500;
 const STATUS_BEKU: StatusAduan[] = ["menunggu_cek_bukti", "perlu_tinjau_bukti"];
 const STATUS_MULAI: StatusAduan[] = ["dikerjakan", "foto_ulang", "dibuka_kembali"];
 
-/** Hari sampai target; `null` saat dibekukan (menunggu cek), sudah selesai, atau tanpa target. */
-export function hitungSisaHari(status: StatusAduan, targetSelesai: string | null, hariIni: string = hariIniJakarta()): number | null {
-  if (STATUS_TANPA_SISA.includes(status) || !targetSelesai) return null;
+/**
+ * Hari sampai target; `null` untuk status `statusTanpaSisa(jamBerhentiSaatCek)` (dibekukan saat bukti diperiksa bila
+ * saklar nyala; selesai/ditolak selalu) atau tanpa target. `jamBerhentiSaatCek` wajib: dari `bacaPengaturan()`.
+ */
+export function hitungSisaHari(
+  status: StatusAduan,
+  targetSelesai: string | null,
+  jamBerhentiSaatCek: boolean,
+  hariIni: string = hariIniJakarta(),
+): number | null {
+  if (statusTanpaSisa(jamBerhentiSaatCek).includes(status) || !targetSelesai) return null;
   return selisihHari(targetSelesai, hariIni);
 }
 
@@ -74,6 +84,8 @@ export async function listTugasPetugas(
     ? sql<number>`ST_Distance("aduan"."lokasi"::geography, ST_SetSRID(ST_MakePoint(${opsi.posisi.lng}, ${opsi.posisi.lat}), 4326)::geography)`
     : sql<null>`null`;
   const statusFilter = opsi.status && opsi.status.length > 0 ? opsi.status : KELOMPOK[opsi.tab];
+  // Urutan (baris tanpa sisa hari terakhir) bergantung pada saklar, jadi dibaca dulu: satu baris kecil.
+  const { jamBerhentiSaatCek } = await bacaPengaturan();
   const baris = await db
     .select({
       id: aduan.id,
@@ -97,7 +109,7 @@ export async function listTugasPetugas(
     .orderBy(
       desc(aduan.skorPrioritas),
       // Baris dibekukan (menunggu cek), selesai, atau tanpa target: sisaHari null, urut terakhir.
-      sql`case when ${aduan.status} in (${sql.join(STATUS_TANPA_SISA.map((x) => sql`${x}`), sql`, `)}) or ${aduan.targetSelesai} is null then 1 else 0 end`,
+      sql`case when ${aduan.status}::text in (${sqlStatusTanpaSisa(jamBerhentiSaatCek)}) or ${aduan.targetSelesai} is null then 1 else 0 end`,
       asc(aduan.targetSelesai),
       asc(aduan.dibuatPada),
       asc(aduan.id),
@@ -118,7 +130,7 @@ export async function listTugasPetugas(
               : null;
     return {
       ...b,
-      sisaHari: hitungSisaHari(b.status, b.targetSelesai),
+      sisaHari: hitungSisaHari(b.status, b.targetSelesai, jamBerhentiSaatCek),
       baruDiterima,
       label,
       jarakM: jarakM === null ? null : Number(jarakM),
@@ -168,7 +180,9 @@ export async function ringkasanBerandaPetugas(sesi: SesiPengguna): Promise<Ringk
     listTugasPetugas(sesi, { tab: "menunggu_cek" }),
     kinerjaPetugasBulanIni(sesi),
   ]);
-  const dekat = aktif.filter((t) => t.sisaHari !== null && t.sisaHari >= 0 && t.sisaHari <= 1);
+  // Saklar jam berhenti mati: tugas menunggu cek punya sisa hari, jadi ikut mendekati/lewat batas (sisaHari null = tidak dihitung).
+  const berjalan = [...aktif, ...menunggu];
+  const dekat = berjalan.filter((t) => t.sisaHari !== null && t.sisaHari >= 0 && t.sisaHari <= 1);
   const foto = aktif.filter((t) => t.status === "foto_ulang");
 
   const adaBukti = new Set<string>();
@@ -207,7 +221,7 @@ export async function ringkasanBerandaPetugas(sesi: SesiPengguna): Promise<Ringk
     mendekatiBatas: dekat.length,
     menungguHasilCek: menunggu.length,
     perluTindakLanjut: foto.length,
-    lewatBatas: aktif.filter((t) => t.sisaHari !== null && t.sisaHari < 0).length,
+    lewatBatas: berjalan.filter((t) => t.sisaHari !== null && t.sisaHari < 0).length,
     kerjakanDulu: aktif.slice(0, 5),
     perluPerhatian,
     kinerjaBulanIni: kinerja,
@@ -274,7 +288,8 @@ export async function getDetailTugasPetugas(
   const detail = await getDetailAduan(sesi, aduanId);
   if (!detail) return null;
 
-  const [meta, riwayat, jarak, bkt, kdl] = await Promise.all([
+  const [atur, meta, riwayat, jarak, bkt, kdl] = await Promise.all([
+    bacaPengaturan(),
     db
       .select({ mulai: aduan.mulaiDikerjakanPada })
       .from(aduan)
@@ -328,7 +343,7 @@ export async function getDetailTugasPetugas(
       diterimaPada: diterima?.pada ?? null,
       mulaiDikerjakanPada: meta.mulai,
       targetSelesai: detail.targetSelesai,
-      sisaHari: hitungSisaHari(detail.status, detail.targetSelesai),
+      sisaHari: hitungSisaHari(detail.status, detail.targetSelesai, atur.jamBerhentiSaatCek),
       langkah: langkahProgres(detail.status, meta.mulai),
     },
     riwayatBukti: bkt.map((b) => ({

@@ -6,6 +6,7 @@ import { z } from "zod";
 import { requireRole } from "@/server/auth";
 import { getDetailAduan } from "@/server/dal/admin-aduan";
 import { listPetugasUntukPenugasan } from "@/server/dal/opd-tugas";
+import { bacaPengaturan } from "@/server/dal/pengaturan";
 import { hitungSisaHari } from "@/server/dal/petugas";
 import { buktiDanPerpanjanganOpd, daftarOpdLain, namaOpdSesi } from "@/server/dal/opd-tampilan";
 import { DetailTugasOpd } from "@/components/opd/detail-tugas-opd";
@@ -25,12 +26,13 @@ async function Isi({
   const [{ id }, { dari }] = await Promise.all([params, searchParams]);
   if (!z.string().uuid().safeParse(id).success) notFound();
 
-  const [d, ekstra, daftarPetugas, opd, opdLain] = await Promise.all([
+  const [d, ekstra, daftarPetugas, opd, opdLain, atur] = await Promise.all([
     getDetailAduan(sesi, id),
     buktiDanPerpanjanganOpd(sesi, id),
     listPetugasUntukPenugasan(sesi, id).catch(() => []),
     namaOpdSesi(sesi),
     daftarOpdLain(sesi).catch(() => []),
+    bacaPengaturan(),
   ]);
   if (!d) notFound();
 
@@ -40,7 +42,7 @@ async function Isi({
       bukti={ekstra.bukti}
       mulaiDikerjakanPada={ekstra.mulaiDikerjakanPada}
       perpanjanganMenunggu={ekstra.perpanjanganMenunggu}
-      sisaHari={hitungSisaHari(d.status, d.targetSelesai)}
+      sisaHari={hitungSisaHari(d.status, d.targetSelesai, atur.jamBerhentiSaatCek)}
       daftarPetugas={daftarPetugas}
       opd={opd}
       opdLain={opdLain}

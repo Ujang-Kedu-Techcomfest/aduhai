@@ -1,7 +1,7 @@
 import "server-only";
 import { sql } from "drizzle-orm";
 import { db } from "@/db";
-import { statusTanpaLewatBatas } from "@/domain/status";
+import { sqlStatusTanpaSisa } from "@/server/dal/batas-waktu";
 import { bacaPengaturan } from "@/server/dal/pengaturan";
 import type { SesiPengguna } from "@/server/auth";
 import { AksesDitolakError } from "@/server/dal/aduan";
@@ -44,7 +44,6 @@ export type DataNotifikasiAdmin = {
  */
 export async function muatNotifikasiAdmin(sesi: SesiPengguna): Promise<DataNotifikasiAdmin> {
   hanyaAdmin(sesi);
-  const beku = sql.join(statusTanpaLewatBatas((await bacaPengaturan()).jamBerhentiSaatCek).map((s) => sql`${s}`), sql`, `);
   const [perpanjangan, bukti, masuk, lewat, ulang, tersimpan] = await Promise.all([
     listPerpanjangan(sesi, { status: "diajukan" }),
     listVerifikasiBukti(sesi, { status: "terbuka" }),
@@ -59,11 +58,12 @@ export async function muatNotifikasiAdmin(sesi: SesiPengguna): Promise<DataNotif
         from m join kategori k on k.id = m.kategori_id left join kecamatan kc on kc.id = m.kecamatan_id
         order by m.skor_prioritas desc, m.dibuat_pada asc limit 1
       ) t on true`),
-    db.execute<{ jumlah: number; kode: string | null; kategori: string | null; opd: string | null; hari: number | null; terbaru: string | null }>(sql`
+    // Pengaturan dibaca paralel dengan bacaan lain; hanya kueri lewat batas yang menunggunya.
+    bacaPengaturan().then((atur) => db.execute<{ jumlah: number; kode: string | null; kategori: string | null; opd: string | null; hari: number | null; terbaru: string | null }>(sql`
       with l as (
         select a.* from aduan a
         where a.target_selesai is not null and a.target_selesai < (now() at time zone 'Asia/Jakarta')::date
-          and a.status::text not in (${beku})
+          and a.status::text not in (${sqlStatusTanpaSisa(atur.jamBerhentiSaatCek)})
       )
       select (select count(*)::int from l) as jumlah, t.kode, t.kategori, t.opd, t.hari,
              (select max(target_selesai)::text from l) as terbaru
@@ -73,7 +73,7 @@ export async function muatNotifikasiAdmin(sesi: SesiPengguna): Promise<DataNotif
                ((now() at time zone 'Asia/Jakarta')::date - l.target_selesai)::int as hari
         from l join kategori k on k.id = l.kategori_id left join opd o on o.id = l.opd_id
         order by l.target_selesai asc limit 1
-      ) t on true`),
+      ) t on true`)),
     db.execute<{ id: string; kode: string; kategori: string; alamat: string | null; waktu: string }>(sql`
       select a.id, a.kode, k.nama as kategori, a.alamat, coalesce(a.diperbarui_pada, a.dibuat_pada)::text as waktu
       from aduan a join kategori k on k.id = a.kategori_id

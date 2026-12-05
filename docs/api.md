@@ -1161,7 +1161,7 @@ export function AksiVerifikasi({ aduanId, opdId }: { aduanId: string; opdId: str
 }
 ```
 
-Fungsi DAL (`disposisikanAduan(sesi, aduanId, input)`, `tolakAduan(sesi, aduanId, alasan)`, `koreksiAduan(sesi, aduanId, input)`) mengembalikan `{ ok: true } | { ok: false, pesan }` untuk pelanggaran aturan bisnis dan melempar `AksesDitolakError` untuk non-admin. `tolakAduan` memakai parameter `efek` dari `ubahStatusAduan` agar update laporan satu transaksi.
+Fungsi DAL (`disposisikanAduan(sesi, aduanId, input)`, `tolakAduan(sesi, aduanId, alasan)`, `koreksiAduan(sesi, aduanId, input)`) mengembalikan `{ ok: true } | { ok: false, pesan }` untuk pelanggaran aturan bisnis dan melempar `AksesDitolakError` untuk non-admin. `tolakAduan` memakai parameter `efek` dari `ubahStatusAduan` agar update laporan satu transaksi. **Batas waktu disposisi**: `targetSelesai` bawaan (input kosong) = hari ini (Jakarta) + `hariBatasDisposisi(kategori.batas_waktu_hari, skor, ambang.kritis)` (`@/domain/batas-waktu`): aduan Kritis (skor >= `pengaturan.ambang_kritis`) mendapat `ceil(hari/2)`, minimal 1 (7 hari menjadi 4, 1 hari tetap 1); selain itu batas kategori penuh. Skor, batas kategori, dan ambang dibaca di transaksi disposisi setelah baris aduan terkunci. `targetSelesai` eksplisit dari admin (tanggal hari ini sampai `MAKS_HARI_TARGET`) dipakai apa adanya: aturan Kritis hanya untuk target bawaan.
 
 ## Operator OPD: tugas
 
@@ -1191,7 +1191,7 @@ Lokasi: DAL di `src/server/dal/opd-tugas.ts`, server action di `src/app/opd/acti
 
 `titik` `{ lat, lng }` = koordinat aduan untuk peta tugas (field baru; field lain tidak berubah).
 
-`sisaHari` = `targetSelesai` dikurangi hari ini (Asia/Jakarta); negatif = lewat target; `null` bila tanpa target atau status dibekukan/selesai (`menunggu_cek_bukti`, `perlu_tinjau_bukti`, `selesai`, `selesai_terverifikasi`; aturan sama dengan `hitungSisaHari` petugas, konstanta `STATUS_TANPA_SISA` di `@/domain/status`).
+`sisaHari` = `targetSelesai` dikurangi hari ini (Asia/Jakarta); negatif = lewat target; `null` bila tanpa target atau status dibekukan/selesai (`menunggu_cek_bukti`, `perlu_tinjau_bukti`, `selesai`, `selesai_terverifikasi`; aturan sama dengan `hitungSisaHari` petugas). Daftar status tanpa sisa = `statusTanpaSisa(jamBerhentiSaatCek)` (`@/domain/status`), satu helper untuk semua penghitung sisa hari dan lewat batas: saklar Pengaturan "Jam berhenti saat bukti diperiksa" nyala (bawaan) mengecualikan `menunggu_cek_bukti`/`perlu_tinjau_bukti`; mati, keduanya dihitung berjalan (ada sisa hari, bisa lewat batas). `ditolak`, `selesai`, `selesai_terverifikasi` selalu dikecualikan. `hitungSisaHari(status, targetSelesai, jamBerhentiSaatCek, hariIni?)` menerima saklar (wajib); pemanggil membacanya dari `bacaPengaturan()`.
 
 `listPetugasUntukPenugasan(sesi, aduanId)`: petugas aktif di OPD aduan (aduan harus dalam cakupan sesi, kalau tidak `[]`). Urut: `disarankan` dulu, lalu `tugasAktif` paling sedikit.
 
@@ -1236,7 +1236,7 @@ Lokasi: DAL di `src/server/dal/akun-dinas.ts` (`listPetugasOpd`, `ubahPetugas`, 
   "aktif": true, "tugasAktif": 3, "lewatBatas": 1, "opdSingkatan": "DPU" }
 ```
 
-`tugasAktif` = aduan petugas berstatus `dikerjakan`, `foto_ulang`, `dibuka_kembali`, `menunggu_cek_bukti`, `perlu_tinjau_bukti`; `lewatBatas` = dari itu, yang `target_selesai` lebih awal dari hari ini (Asia/Jakarta), tidak menghitung status `menunggu_cek_bukti`/`perlu_tinjau_bukti` (dibekukan, aturan `STATUS_TANPA_SISA`). `kecamatanNama` bisa `null`.
+`tugasAktif` = aduan petugas berstatus `dikerjakan`, `foto_ulang`, `dibuka_kembali`, `menunggu_cek_bukti`, `perlu_tinjau_bukti`; `lewatBatas` = dari itu, yang `target_selesai` lebih awal dari hari ini (Asia/Jakarta), tidak menghitung status `menunggu_cek_bukti`/`perlu_tinjau_bukti` (dibekukan bila saklar jam berhenti nyala, aturan `statusTanpaSisa`). `kecamatanNama` bisa `null`.
 
 ### Buat akun
 
@@ -1320,7 +1320,7 @@ Role selain admin: `AksesDitolakError` (action: `requireRole`). Hasil: `{ ok: tr
 
 ### `listPerluTindakLanjutOpd(sesi)` (DAL, operator)
 
-Hanya operator ber-OPD; role lain `AksesDitolakError`. Aduan `foto_ulang` milik OPD sesi saja, maksimal 200, target terdekat dulu. Item: `{ aduanId, kode, kategoriNama, alamat, skor, petugasNama, catatanAdmin, targetSelesai, sisaHari }`. `catatanAdmin` = catatan riwayat terbaru `-> foto_ulang`; `sisaHari` dihitung seperti `hitungSisaHari` petugas (selisih ke target, negatif = lewat).
+Hanya operator ber-OPD; role lain `AksesDitolakError`. Aduan `foto_ulang` milik OPD sesi saja, maksimal 200, target terdekat dulu. Item: `{ aduanId, kode, kategoriNama, alamat, skor, petugasNama, catatanAdmin, targetSelesai, sisaHari }`. `catatanAdmin` = catatan riwayat terbaru `-> foto_ulang`; `sisaHari` dihitung seperti `hitungSisaHari` petugas (selisih ke target, negatif = lewat; `foto_ulang` tidak pernah dibekukan).
 
 ```tsx
 const antrean = await listVerifikasiBukti(sesiAdmin, { status: "terbuka", cari: "ADH-" });
@@ -1444,7 +1444,7 @@ Status: **Tersedia** (`@/domain/*`). Semua fungsi di bagian ini murni, tanpa aks
 | `tingkatPrioritasKlien(skor)` (`@/domain/prioritas-klien`) | `number` 0–100 | sama | Komponen client; ambang disinkronkan `SinkronAmbang` hanya di browser (`aturAmbangAktif` tidak berbuat apa pun di server). Render server (SSR) komponen client memakai bawaan 80/60/40 sampai hidrasi |
 | `rentangSkor(tingkat, ambang)` (`@/domain/unduh`) | `TingkatPrioritas`, `AmbangTingkat` | `{ min, max }` | Filter CSV |
 | `AMBANG_AI`, `ambangAiSah(n)`, `tingkatAmbangAi(n)`, `nilaiAmbangAi(kunci)`, `labelAmbangAi(n)` (`@/domain/ambang-ai`) | – | Ambang AI hanya 0,65 Sedang / 0,75 Tinggi / 0,85 Sangat tinggi. Nilai lama di luar himpunan dipetakan ke tingkat terdekat (seri: lebih ketat) hanya untuk tampilan; data tidak ditulis ulang | Formulir Pengaturan |
-| `memengaruhiTampilanPublik(kunci[])` (`@/domain/pengaturan-publik`) | kunci pengaturan yang berubah | `boolean` (ambang, bobot, jam berhenti) | Menentukan revalidate `aduan-publik` |
+| `memengaruhiTampilanPublik(kunci[])` (`@/domain/pengaturan-publik`) | kunci pengaturan yang berubah | `boolean` (ambang, bobot, jam berhenti) | Menentukan revalidate `aduan-publik` (papan transparansi publik, `getTransparansiPublik`, juga bertag `pengaturan` karena lewat batas mengikuti saklar jam berhenti) |
 | `hitungSkorPrioritas(input, bobot?)` | `{ keparahan: 1–5, faktorLokasi? (0–1), dekatLokasiPenting? (lama: true = 1), jumlahPelapor, umurHari }` | `number` 0–100 | Dipakai backend. Frontend cukup membaca `skorPrioritas` |
 | `formatKodeAduan(n)` | `number` | `"ADH-000123"` | Dipakai backend |
 | `formatKodeLaporan(tahun, n)` | `number, number` | `"ADU-2026-0391"` | Dipakai backend |
@@ -2147,3 +2147,8 @@ Fungsi berikut belum dibuat. Kontraknya ditulis di sini saat sub-rencananya dike
 - `tambahLokasiPenting(sesi, daftar)`, `ubahLokasiPenting(sesi, id, v)`, `hapusLokasiPenting(sesi, id)` (admin) mengembalikan `{ ok: true, dihitungUlang }` atau `{ ok: false, pesan }`; skor aktif dihitung ulang di transaksi yang sama.
 - Validasi di server (`src/domain/lokasi-penting.ts`: `validasiLokasi`, `validasiDaftarLokasi`): nama 3–120 (awalan `=`, `+`, `-`, `@`, versi fullwidth ＝＋－＠, spasi, dan karakter tak terlihat seperti zero-width/BOM dibuang), jenis `sekolah|rumah_sakit|jalan_utama|lainnya`, lat −11…6, lng 95…141, radius bulat 10–2000 m, tambahan skor bulat 0–30. Impor maks. 500 baris, semua-atau-tidak; pesan `Baris N: ...` untuk baris pertama yang salah (`N` = field `baris` yang dikirim klien, nomor baris berkas, atau urutan 1..n); duplikat nama+koordinat dalam berkas ditolak (`Baris N: duplikat dengan Baris M`); duplikat terhadap lokasi yang sudah ada di DB tidak diperiksa (diterima).
 - `tambahLokasiAksi`/`ubahLokasiAksi`/`hapusLokasiAksi` sukses merevalidasi tag `aduan-publik`.
+
+### Batas waktu konsisten (07B Task 3)
+
+- `statusTanpaSisa(jamBerhentiSaatCek)` (`@/domain/status`, murni) menggantikan `STATUS_TANPA_SISA` dan `statusTanpaLewatBatas`; `sqlStatusTanpaSisa(jam)` (`@/server/dal/batas-waktu`) membuatnya jadi daftar SQL untuk `status::text not in (...)`. Dipakai: dashboard admin (`getDashboardAdmin`, halaman `/admin`), `getKinerjaOpd`/`bacaKinerjaMentah` (admin, operator, papan publik), `getBerandaOperator`, `listPetugasOpd` (`lewatBatas`), `listTugasAktif`, `listTugasPetugas` (urutan dan `sisaHari`), `getDetailTugasPetugas`, `ringkasanBerandaPetugas` (tugas menunggu cek ikut dihitung bila saklar mati), `muatNotifikasiAdmin`, dan cron `kirimNotifikasiTerjadwal`. Setiap panggilan DAL membaca pengaturan sekali, paralel dengan bacaan lain bila tidak ada ketergantungan.
+- `hariBatasDisposisi(batasKategoriHari, skor, ambangKritis)` (`@/domain/batas-waktu`, murni): Kritis = `max(1, ceil(hari/2))`, selain itu `hari`.

@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import { connection } from "next/server";
 import { requireRole } from "@/server/auth";
 import { listAduan } from "@/server/dal/aduan";
-import { statusTanpaLewatBatas } from "@/domain/status";
+import { statusTanpaSisa } from "@/domain/status";
 import { bacaPengaturan } from "@/server/dal/pengaturan";
 import { listLaporanMasuk } from "@/server/dal/admin-aduan";
 import { listAduanAdmin } from "@/server/dal/admin-daftar";
@@ -70,7 +70,7 @@ async function IsiDashboard() {
   );
 
   // Lewat batas = target_selesai terlewati (sama dengan Notifikasi & Kinerja), mengikuti saklar jam berhenti.
-  const tanpaLewat = statusTanpaLewatBatas(atur.jamBerhentiSaatCek);
+  const tanpaLewat = statusTanpaSisa(atur.jamBerhentiSaatCek);
   const hariIni = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta" }).format(sekarang);
   const hariMs = 24 * 60 * 60 * 1000;
   const aduanTerlambat = semuaAduan.filter(

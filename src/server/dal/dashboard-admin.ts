@@ -15,7 +15,7 @@ import {
   rencanaTren,
   type SatuanTren,
 } from "@/domain/periode-dashboard";
-import { statusTanpaLewatBatas } from "@/domain/status";
+import { sqlStatusTanpaSisa } from "@/server/dal/batas-waktu";
 import { hariIniJakarta } from "@/lib/tanggal";
 import type { SesiPengguna } from "@/server/auth";
 import { kondisiDuplikat } from "@/server/dal/admin-aduan";
@@ -143,7 +143,7 @@ type BarisTindakan = {
 };
 
 async function bacaTindakan(hariIni: string): Promise<BarisTindakan> {
-  const beku = daftar(statusTanpaLewatBatas((await bacaPengaturan()).jamBerhentiSaatCek));
+  const beku = sqlStatusTanpaSisa((await bacaPengaturan()).jamBerhentiSaatCek);
   const [b] = await db.execute<BarisTindakan>(sql`
     select
       (select count(*)::int from aduan where status = 'menunggu_verifikasi') as menunggu,

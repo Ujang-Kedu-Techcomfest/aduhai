@@ -2,6 +2,7 @@ import "server-only";
 import { and, asc, countDistinct, desc, eq, gte, inArray, sql, type SQL } from "drizzle-orm";
 import { db } from "@/db";
 import { aduan, kandidatDuplikat, kategori, kecamatan, laporan, opd, opdKategori, profil } from "@/db/schema";
+import { hariBatasDisposisi } from "@/domain/batas-waktu";
 import type { KodeKategori } from "@/domain/kategori";
 import type { StatusAduan } from "@/domain/status";
 import type { SesiPengguna } from "@/server/auth";
@@ -326,7 +327,9 @@ export type HasilDalAdmin = { ok: true } | { ok: false; pesan: string };
 
 /**
  * Disposisikan aduan `menunggu_verifikasi` ke OPD aktif. `targetSelesai` bawaan = hari ini
- * (Asia/Jakarta) + `kategori.batas_waktu_hari`. Admin saja, selain itu `AksesDitolakError`.
+ * (Asia/Jakarta) + `kategori.batas_waktu_hari`; aduan Kritis (skor >= `pengaturan.ambang_kritis`, dibaca di transaksi
+ * setelah baris aduan terkunci) mendapat `ceil(batas/2)`, minimal 1 hari. `targetSelesai` eksplisit dari admin dipakai
+ * apa adanya (aturan Kritis hanya untuk bawaan). Admin saja, selain itu `AksesDitolakError`.
  */
 export async function disposisikanAduan(
   sesi: SesiPengguna,
@@ -342,20 +345,10 @@ export async function disposisikanAduan(
   if (!o?.aktif) return { ok: false, pesan: "OPD tidak ditemukan atau nonaktif." };
 
   const hariIni = hariIniJakarta();
-  let target = input.targetSelesai;
-  if (target === undefined) {
-    const [k] = await db
-      .select({ batas: kategori.batasWaktuHari })
-      .from(aduan)
-      .innerJoin(kategori, eq(kategori.id, aduan.kategoriId))
-      .where(eq(aduan.id, aduanId))
-      .limit(1);
-    // Aduan tidak ada: biarkan ubahStatusAduan yang melapor.
-    target = k ? tambahHari(hariIni, k.batas) : undefined;
-  } else if (target < hariIni) {
-    return { ok: false, pesan: "Target selesai tidak boleh di masa lalu." };
-  } else if (target > tambahHari(hariIni, MAKS_HARI_TARGET)) {
-    return { ok: false, pesan: PESAN_TARGET_JAUH };
+  const target = input.targetSelesai;
+  if (target !== undefined) {
+    if (target < hariIni) return { ok: false, pesan: "Target selesai tidak boleh di masa lalu." };
+    if (target > tambahHari(hariIni, MAKS_HARI_TARGET)) return { ok: false, pesan: PESAN_TARGET_JAUH };
   }
   try {
     await ubahStatusAduan(
@@ -372,6 +365,23 @@ export async function disposisikanAduan(
           .where(eq(opd.id, input.opdId))
           .for("share");
         if (!o2?.aktif) throw new OpdTidakAktifError();
+        // Target BAWAAN dihitung di sini, setelah baris aduan terkunci (`ubahStatusAduanTx`): skor dan batas
+        // kategori konsisten dengan keadaan saat disposisi. Kritis (skor >= ambang kritis) mendapat setengah
+        // batas kategori (`hariBatasDisposisi`). Target eksplisit admin tidak diubah.
+        if (target !== undefined) return;
+        const [[a], atur] = await Promise.all([
+          tx
+            .select({ skor: aduan.skorPrioritas, batas: kategori.batasWaktuHari })
+            .from(aduan)
+            .innerJoin(kategori, eq(kategori.id, aduan.kategoriId))
+            .where(eq(aduan.id, aduanId)),
+          bacaPengaturan(tx),
+        ]);
+        if (!a) return;
+        await tx
+          .update(aduan)
+          .set({ targetSelesai: tambahHari(hariIni, hariBatasDisposisi(a.batas, a.skor, atur.ambang.kritis)) })
+          .where(eq(aduan.id, aduanId));
       },
     );
   } catch (e) {

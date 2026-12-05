@@ -6,6 +6,7 @@ import type { StatusAduan } from "@/domain/status";
 import type { SesiPengguna } from "@/server/auth";
 import { PESAN_OPD_NONAKTIF, opdAktif } from "@/server/dal/akun-dinas";
 import { hitungSisaHari } from "@/server/dal/petugas";
+import { bacaPengaturan } from "@/server/dal/pengaturan";
 import { type AduanRingkas, AksesDitolakError, cakupan, type Transaksi, ubahStatusAduan } from "@/server/dal/aduan";
 import { notifikasiTugasPetugas } from "@/server/dal/notifikasi";
 import { catatAktivitas } from "@/server/dal/log-aktivitas";
@@ -88,22 +89,25 @@ export async function listTugasAktif(
   const status = filter.status
     ? KELOMPOK[filter.status]
     : [...KELOMPOK.dikerjakan, ...KELOMPOK.menunggu_cek, ...KELOMPOK.selesai];
-  const baris = await db
-    .select({ ...kolom, petugasNama: profil.nama, lokasi: aduan.lokasi })
-    .from(aduan)
-    .innerJoin(kategori, eq(kategori.id, aduan.kategoriId))
-    .leftJoin(profil, eq(profil.id, aduan.petugasId))
-    .where(and(inArray(aduan.status, status), cakupan(sesi)))
-    .orderBy(
-      ...(filter.urut === "prioritas"
-        ? [desc(aduan.skorPrioritas), sql`${aduan.targetSelesai} asc nulls last`, asc(aduan.dibuatPada), asc(aduan.id)]
-        : [asc(aduan.targetSelesai), desc(aduan.skorPrioritas)]),
-    )
-    .limit(Math.min(LIMIT, filter.limit ?? LIMIT));
-  // Aturan sama dengan petugas: dibekukan di menunggu cek/tinjau dan tidak berlaku setelah selesai.
+  const [{ jamBerhentiSaatCek }, baris] = await Promise.all([
+    bacaPengaturan(),
+    db
+      .select({ ...kolom, petugasNama: profil.nama, lokasi: aduan.lokasi })
+      .from(aduan)
+      .innerJoin(kategori, eq(kategori.id, aduan.kategoriId))
+      .leftJoin(profil, eq(profil.id, aduan.petugasId))
+      .where(and(inArray(aduan.status, status), cakupan(sesi)))
+      .orderBy(
+        ...(filter.urut === "prioritas"
+          ? [desc(aduan.skorPrioritas), sql`${aduan.targetSelesai} asc nulls last`, asc(aduan.dibuatPada), asc(aduan.id)]
+          : [asc(aduan.targetSelesai), desc(aduan.skorPrioritas)]),
+      )
+      .limit(Math.min(LIMIT, filter.limit ?? LIMIT)),
+  ]);
+  // Aturan sama dengan petugas dan semua penghitung lewat batas: `statusTanpaSisa(jamBerhentiSaatCek)`.
   return baris.map(({ lokasi, ...b }) => ({
     ...b,
-    sisaHari: hitungSisaHari(b.status, b.targetSelesai, filter.hariIni),
+    sisaHari: hitungSisaHari(b.status, b.targetSelesai, jamBerhentiSaatCek, filter.hariIni),
     titik: { lat: lokasi.y, lng: lokasi.x },
   }));
 }
@@ -291,5 +295,5 @@ export async function listPerluTindakLanjutOpd(sesi: SesiPengguna): Promise<Tind
     .where(and(eq(aduan.status, "foto_ulang"), eq(aduan.opdId, opdId)))
     .orderBy(sql`${aduan.targetSelesai} asc nulls last`, desc(aduan.skorPrioritas), asc(aduan.id))
     .limit(LIMIT);
-  return baris.map(({ status, ...b }) => ({ ...b, sisaHari: hitungSisaHari(status, b.targetSelesai) }));
+  return baris.map(({ status, ...b }) => ({ ...b, sisaHari: hitungSisaHari(status, b.targetSelesai, true) })); // foto_ulang tidak pernah dibekukan: saklar tak berpengaruh
 }

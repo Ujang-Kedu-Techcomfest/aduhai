@@ -1,10 +1,12 @@
 import "server-only";
 import { sql } from "drizzle-orm";
 import { db } from "@/db";
-import { STATUS_TANPA_SISA, type StatusAduan } from "@/domain/status";
+import type { StatusAduan } from "@/domain/status";
 import { hariIniJakarta } from "@/lib/tanggal";
 import type { SesiPengguna } from "@/server/auth";
 import { AksesDitolakError } from "@/server/dal/aduan";
+import { sqlStatusTanpaSisa } from "@/server/dal/batas-waktu";
+import { bacaPengaturan } from "@/server/dal/pengaturan";
 import { type KinerjaRingkasOpd, kinerjaOpdBulanIni } from "@/server/dal/kinerja";
 import { listTugasAktif, type TugasAktif } from "@/server/dal/opd-tugas";
 import type { PerluPerhatian } from "@/server/dal/petugas";
@@ -51,19 +53,19 @@ export async function getBerandaOperator(
   const opdId = sesi.opdId;
   const sekarang = deps.sekarang ?? new Date();
   const hariIni = hariIniJakarta(sekarang);
-  const beku = daftar([...STATUS_TANPA_SISA, "ditolak"]);
   const dikerjakan = daftar(DIKERJAKAN);
 
   const [hitung, kerjakanDulu, perhatian, kinerjaBulanIni] = await Promise.all([
-    db.execute<{ masuk: number; dikerjakan: number; dekat: number; cek: number; foto: number; lewat: number }>(sql`
+    // Saklar jam berhenti dibaca paralel dengan bacaan lain; hanya hitungan lewat batas yang menunggunya.
+    bacaPengaturan().then((atur) => db.execute<{ masuk: number; dikerjakan: number; dekat: number; cek: number; foto: number; lewat: number }>(sql`
       select count(*) filter (where a.status = 'didisposisikan')::int as masuk,
              count(*) filter (where a.status::text in (${dikerjakan}))::int as dikerjakan,
              count(*) filter (where a.status::text in (${dikerjakan})
                and a.target_selesai - ${hariIni}::date between 0 and ${sql.raw(String(MENDEKATI_BATAS_HARI))})::int as dekat,
              count(*) filter (where a.status::text in (${daftar(MENUNGGU_CEK)}))::int as cek,
              count(*) filter (where a.status = 'foto_ulang')::int as foto,
-             count(*) filter (where a.target_selesai < ${hariIni}::date and a.status::text not in (${beku}))::int as lewat
-      from aduan a where a.opd_id = ${opdId}`),
+             count(*) filter (where a.target_selesai < ${hariIni}::date and a.status::text not in (${sqlStatusTanpaSisa(atur.jamBerhentiSaatCek)}))::int as lewat
+      from aduan a where a.opd_id = ${opdId}`)),
     listTugasAktif(sesi, { status: "dikerjakan", urut: "prioritas", limit: 5, hariIni }),
     db.execute<{ aduan_id: string; kode: string; kategori_nama: string; jenis: PerluPerhatian["jenis"]; sisa: number | null; ada_bukti: boolean; catatan: string | null }>(sql`
       select * from (
