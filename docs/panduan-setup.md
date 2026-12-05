@@ -60,6 +60,8 @@ Supabase Studio lokal ada di `http://127.0.0.1:54323`.
 
 Catatan build: `npm run build` memerlukan `DATABASE_URL` yang bisa dijangkau karena halaman `/` melakukan prerender data publik. Lokal: Supabase harus menyala. Di Vercel: env build harus mengarah ke database cloud.
 
+Uji Realtime (`tests/integration/notifikasi-realtime.test.ts`) otomatis dilewati bila server Realtime lokal tidak terjangkau. Set `AKTIFKAN_UJI_REALTIME=1` agar ketidakterjangkauan itu menjadi kegagalan, bukan skip: `AKTIFKAN_UJI_REALTIME=1 npm run test:int`.
+
 ## Memicu cron proses AI
 
 Route ini juga menutup masa tanggapan warga lebih dulu (maksimal 100 aduan `selesai` yang masa penilaiannya habis tanpa "belum beres" menjadi `selesai_terverifikasi`). Laporan yang tersimpan saat AI tidak tersedia (kuota habis atau tanpa kunci) diproses ulang oleh route `GET /api/cron/proses-ai`, maksimal 10 laporan per panggilan. Route yang sama lalu memproses ulang bukti perbaikan petugas yang tertunda AI (maksimal 10 per panggilan; bukti yang masih berumur di bawah 2 menit dilewati agar tidak bentrok dengan kiriman yang AI-nya sedang berjalan). Wajib header `Authorization: Bearer $CRON_SECRET`; tanpa `CRON_SECRET` di env (atau kosong) route menjawab `503`, header salah `401`.
@@ -96,7 +98,12 @@ Migrasi hanya diterapkan lewat Supabase CLI: `npx supabase db reset` (lokal) ata
 6. **Konfirmasi email:** Supabase cloud mengaktifkan "Confirm email" secara bawaan dengan SMTP bawaan yang sangat terbatas. Untuk demo, matikan di Authentication → Sign In / Providers → Email → Confirm email; `daftar` lalu langsung redirect ke `/warga`. Alternatifnya, pasang SMTP kustom.
 7. **Cron proses AI:** Vercel Hobby hanya menjalankan cron paling banyak sekali sehari. Gunakan penjadwal eksternal (misalnya cron-job.org) atau Supabase `pg_cron` + `pg_net` untuk memanggil `GET /api/cron/proses-ai` tiap 5 menit dengan header `Authorization: Bearer $CRON_SECRET`.
 8. **Statistik pengunjung (opsional):** lihat bagian di bawah. Tanpa pengaturan ini blok pengunjung di beranda disembunyikan.
-9. Setelah deploy, ukur performa sesuai [performa.md](performa.md) dan catat hasilnya.
+9. **Checklist 07A (notifikasi, profil, log):**
+   - Terapkan migrasi **sebelum** deploy kode (`npx supabase db push`): kode baru membaca kolom `notifikasi.kategori`/`kunci`, tabel `log_aktivitas`, dan publikasi Realtime.
+   - Realtime: pastikan tabel `notifikasi` ada di publikasi `supabase_realtime` (migrasi `notifikasi_realtime`; cek di Database → Publications) dan Realtime menyala untuk project.
+   - Supabase Auth: aktifkan **Secure email change** dan wajibkan OTP untuk ganti nomor HP (Authentication → Sign In / Providers dan Email/Phone). Tanpa ini, pengguna bisa memanggil `auth.updateUser` dari browser dan mengubah email/HP sendiri, melewati kunci identitas profil.
+   - Pastikan `CRON_SECRET` terisi dan penjadwal memanggil `/api/cron/proses-ai` tiap 10-15 menit (notifikasi terjadwal ikut berjalan).
+10. Setelah deploy, ukur performa sesuai [performa.md](performa.md) dan catat hasilnya.
 
 ## Statistik pengunjung (Vercel Web Analytics)
 

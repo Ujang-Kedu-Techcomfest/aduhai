@@ -40,6 +40,8 @@ Frontend dan backend ADUHAI ada di satu project Next.js, jadi tidak ada REST API
 33. [Catatan untuk frontend: sub-rencana 05 (verifikasi dan penilaian)](#catatan-untuk-frontend-sub-rencana-05-verifikasi-dan-penilaian)
 34. [Catatan untuk frontend: sub-rencana 06 (publik dan analitik)](#catatan-untuk-frontend-sub-rencana-06-publik-dan-analitik)
 34a. [Notifikasi (semua role)](#notifikasi-semua-role)
+34b. [Log Aktivitas (admin)](#log-aktivitas-admin)
+34c. [Catatan frontend: sub-rencana 07A](#catatan-frontend-sub-rencana-07a)
 35. [Belum tersedia](#belum-tersedia)
 
 ## Tiga jenis fungsi
@@ -217,8 +219,8 @@ await getProfilSaya(sesi);
 - **Lokasi:** DAL `@/server/dal/profil` (`perbaruiProfilWarga`) dan server action `@/app/warga/profil/actions` (`perbaruiProfilWargaAksi`, role `warga`).
 - **DAL:** `perbaruiProfilWarga(sesi, { nama, nik, noHp, email, kecamatanId, kelurahan })` → `{ ok: true } | { ok: false, pesan }`. Melempar `AksesDitolakError` bila `sesi.role` bukan `warga`. Berjalan dalam satu transaksi dengan baris profil dikunci `for update`.
 - **Yang bisa diubah:** `nama`, `kecamatanId`, `kelurahan`.
-- **Terkunci sementara OTP belum ada (keputusan 07 no. 10):** `email`, `noHp`, `nik`. Nilai kiriman dibandingkan dengan data tersimpan setelah dinormalkan (`normalisasiNik`, `normalisasiHp`, email huruf kecil + trim), jadi nilai sama dengan format berbeda (`+62 812-…`, spasi pada NIK) diterima. Jika ada yang berbeda: `{ ok: false, pesan: "Email, nomor HP, dan NIK belum bisa diubah. Hubungi admin." }` dan tidak ada yang ditulis. Penegakan ada di DAL, jadi memanggil action langsung tidak bisa melewatinya. NIK/HP yang masih kosong di profil (akun lama) boleh diisi sekali.
-- **Action:** memvalidasi input (`validasiPembaruanProfilWarga`), mencari `kecamatanId`, memanggil DAL, lalu (hanya bila nama berubah) menyinkronkan `user_metadata.nama` ke Supabase Auth. Email dan nomor HP **tidak pernah** dikirim ke Supabase Auth. Hasil: `{ ok: true, profil: ProfilWarga } | { ok: false, pesan, field? }`; pelanggaran unik NIK/HP (hanya mungkin saat mengisi kolom kosong) dipetakan ke pesan per field.
+- **Terkunci sementara OTP belum ada (keputusan 07 no. 10):** `email`, `noHp`, `nik`. Nilai kiriman dibandingkan dengan data tersimpan setelah dinormalkan (`normalisasiNik`, `normalisasiHp`, email huruf kecil + trim), jadi nilai sama dengan format berbeda (`+62 812-…`, spasi pada NIK) diterima. NIK atau HP yang tidak sah dijawab `{ ok: false, pesan: "NIK tidak valid." }` / `"Nomor HP tidak valid."` (dicek lebih dulu). Jika ada yang berbeda: `{ ok: false, pesan: "Email, nomor HP, dan NIK belum bisa diubah. Hubungi admin." }` dan tidak ada yang ditulis. Penegakan ada di DAL, jadi memanggil action langsung tidak bisa melewatinya. NIK/HP yang masih kosong di profil (akun lama) boleh diisi sekali.
+- **Action:** memvalidasi input (`validasiPembaruanProfilWarga`), mencari `kecamatanId`, memanggil DAL, lalu menyinkronkan `user_metadata.nama` ke Supabase Auth bila berbeda dari metadata Auth saat ini (dibaca lewat `getUserById`, bukan dari nama profil lama, jadi sinkron yang pernah gagal ikut pulih). Email dan nomor HP **tidak pernah** dikirim ke Supabase Auth. Hasil: `{ ok: true, profil: ProfilWarga } | { ok: false, pesan, field? }`; pelanggaran unik NIK/HP (hanya mungkin saat mengisi kolom kosong) dipetakan ke pesan per field.
 - **Frontend:** field email, nomor HP, dan NIK sebaiknya tampil sebagai teks terkunci dengan catatan "Hubungi admin untuk mengubah".
 
 ### `buatProfilWarga(id, nama)`: internal
@@ -2084,17 +2086,16 @@ Id milik orang lain, tidak ada, atau bukan uuid → `{ ok: false, pesan: "Notifi
 
 ### Catatan untuk frontend
 
-- Admin `NotifikasiAdmin` masih menandai item antrean (perpanjangan, bukti, laporan masuk) sebagai "belum" dan mengelompokkan `tersimpan` sebagai `lain`; supaya filter "Belum dibaca" sama dengan badge, pakai `tersimpan[].dibaca` dan `tersimpan[].kategori` untuk tab. Saklar `buktiDitinjau`/`perpanjangan` di Pengaturan sebaiknya dikunci (selalu aktif).
-- Operator: `kategori` kini dari kolom; tombol tandai satu bisa memakai `tandaiDibacaOpdAksi`.
-- Petugas: halaman `/petugas/notifikasi` (tautan sudah ada di `page.tsx`) belum dibuat; pakai aksi petugas di atas.
-- Warga: saklar saluran (WhatsApp/email) di halaman notifikasi masih state lokal; preferensi in-app memakai `bacaPrefNotifWargaAksi`/`simpanPrefNotifWargaAksi`.
+Lihat [Catatan frontend: sub-rencana 07A](#catatan-frontend-sub-rencana-07a).
+
+Penerima: jalur kejadian menulis ke pihak terkait aduan tanpa memeriksa `aktif` (warga yang ditangguhkan tetap menerimanya dan melihatnya setelah dipulihkan); jalur cron hanya ke akun aktif (admin, operator, petugas, warga). `notifikasiAkun` wajib: tidak ada preferensi yang bisa mematikannya.
 
 ## Log Aktivitas (admin)
 
 Tiga sumber digabung di SQL oleh `listLogAktivitas`: `riwayat_status` (perubahan status aduan, termasuk tolak, gabung, disposisi, verifikasi bukti), `riwayat_pengaturan` (perubahan pengaturan, kategori, lokasi) dan `log_aktivitas` (aksi lain). Aksi yang sudah punya baris riwayat tidak dicatat dua kali.
 
 ### `catatAktivitas(tx, { pelaku, tindakan, objek, rincian? })` (internal DAL, `@/server/dal/log-aktivitas`)
-- `tx`: transaksi aksi yang sama (transaksi batal = tidak ada log). `pelaku`: `{ id, role }` (boleh `SesiPengguna`) atau `null` = sistem. `objek`: `{ jenis, id?, label? }` (`aduan` dengan label kode, `akun`, `opd`, `warga`). `rincian`: objek kecil; kunci yang memuat nik, hp, telp, telepon, phone, email, alamat, sandi, password, token, secret, otp, kunci, key dibuang tanpa memedulikan huruf, juga di dalam objek bersarang dan isi array; teks dipotong 300 karakter (`bersihkanRincian`). Nilai teks bebas (mis. `alasan`, `catatan`) tidak disaring isinya: pemanggil tidak boleh memasukkan teks yang bisa memuat data pribadi selain yang memang tampil di UI.
+- `tx`: transaksi aksi yang sama (transaksi batal = tidak ada log). `pelaku`: `{ id, role }` (boleh `SesiPengguna`) atau `null` = sistem. `objek`: `{ jenis, id?, label? }` (`aduan` dengan label kode, `akun`, `opd`, `warga`). `rincian`: objek kecil; kunci yang salah satu tokennya (kunci dipecah di batas camelCase, snake_case, kebab-case dan huruf kecil) ada di {nik, hp, nohp, telp, telepon, phone, email, alamat, sandi, password, token, secret, otp, kunci, key} dibuang, juga di dalam objek bersarang dan isi array; teks dipotong 300 karakter (`bersihkanRincian`). Nilai teks bebas (mis. `alasan`, `catatan`) tidak disaring isinya: pemanggil tidak boleh memasukkan teks yang bisa memuat data pribadi selain yang memang tampil di UI.
 - `catatAktivitasMandiri(input)`: sama, di transaksi sendiri (untuk aksi lewat Supabase Auth, mis. `daftarkanWargaAdminAksi`).
 - Kode `tindakan` (`KodeTindakan`, `src/domain/log-aktivitas.ts`) dan pemanggilnya: `koreksi_aduan` (`koreksiAduan`), `abaikan_kandidat_duplikat` (`abaikanKandidatDuplikat`), `ajukan_perpanjangan` (`ajukanPerpanjangan`, operator), `putuskan_perpanjangan` (`putuskanPerpanjangan`, admin; rincian `setujui`, `tambahanHari`), `laporkan_kendala` (`laporkanKendala`, petugas), `tindaklanjuti_kendala` (`tindaklanjutiKendala`, operator), `buat_akun_dinas` (`buatProfilDinas` lewat `buatAkunDinas`, dipakai `buatOpd`, `tambahOperatorOpd`, `tambahPetugasOpd`), `ubah_petugas` (`ubahPetugas`), `aktifkan_akun` / `nonaktifkan_akun` (`aturAktifPetugas`, `aturAktifAkunDinas`), `tangguhkan_warga` / `pulihkan_warga` (`aturTangguhWarga`; rincian `alasan`), `ganti_petugas` (`gantiPetugas`, operator; hanya bila petugas berubah; label kode aduan, rincian `petugasLama`, `petugasBaru` berupa nama; jenis filter pengerjaan), `daftarkan_warga` (`daftarkanWargaAdminAksi`, ditulis setelah akun berhasil dibuat; tanpa data warga), `buat_opd` (`buatOpd`, ditulis saat OPD diaktifkan setelah akun operator ada), `ubah_opd` (`ubahOpd`), `aktifkan_opd` / `nonaktifkan_opd` (`aturAktifOpd`). Penggabungan aduan dibaca dari `riwayat_status` (status `ditolak`, catatan "Digabung ke ...") dan ditampilkan sebagai "Menggabungkan aduan ke aduan lain" (`kalimatTindakan` menerima argumen keempat `catatan`). Tidak dicatat: ubah kata sandi sendiri (`ubahKataSandiAksi`, bukan tindakan admin atas akun lain) dan reset kata sandi akun dinas (belum ada di server).
 
@@ -2103,12 +2104,22 @@ Tiga sumber digabung di SQL oleh `listLogAktivitas`: `riwayat_status` (perubahan
 - Hasil `{ baris, total }`, filter dan paginasi di SQL, urutan stabil `dibuat_pada desc, sumber, id`. `BarisLog` bentuk lama tetap; tambahan: `objek { jenis, id, label }`, `sumber` (`status` | `pengaturan` | `aktivitas`). `aduan` kini `null` bila objek bukan aduan (komponen menampilkan `objek.label`).
 - CSV (`/admin/log/csv`, admin saja, maks 10.000 baris, awalan `= + - @` dinetralkan) memakai `listLogAktivitas` yang sama dan menerima parameter filter yang sama termasuk `dari` / `sampai`; kolom Objek = kode aduan atau label objek.
 
+## Catatan frontend: sub-rencana 07A
+
+- **Halaman notifikasi petugas** `/petugas/notifikasi` (tautan sudah ada di `src/app/petugas/page.tsx`) belum dibuat. Pakai `muatNotifikasiPetugasAksi({ tab?, kategori?, halaman?, ukuran? })`, `tandaiDibacaPetugasAksi({ id })`, `tandaiSemuaDibacaPetugasAksi({ kategori? })`, `bacaPrefNotifPetugasAksi()`, `simpanPrefNotifPetugasAksi(...)` (`src/app/petugas/actions.ts`); tab = `KATEGORI_NOTIFIKASI.petugas`.
+- **Realtime:** pasang `useNotifikasiRealtime` sekali per shell (admin-shell, `navbar-warga`, shell OPD, shell petugas) dengan `userId` sesi; di callback muat ulang angka badge/daftar dari server (`router.refresh()` atau aksi muat), debounce 300-500 ms. Jangan menambah/mengurangi badge dari payload. Lihat bagian Realtime di atas.
+- **Profil warga:** email, nomor HP, dan NIK tampil sebagai teks terkunci ("Hubungi admin untuk mengubah"); hanya nama dan wilayah yang bisa diubah. Nilai tak sah dari DAL: "NIK tidak valid." / "Nomor HP tidak valid.".
+- **Komponen notifikasi admin:** `NotifikasiAdmin` masih memperlakukan item antrean (perpanjangan, bukti, laporan masuk) sebagai "belum dibaca" dan mengelompokkan `tersimpan` sebagai `lain`. Pisahkan: item antrean = daftar kerja (bukan notifikasi, tidak masuk badge); filter "Belum dibaca" dan angka badge memakai `tersimpan[].dibaca` dan `tersimpan[].kategori` agar sama dengan `hitungBadgeAdmin().belumDibaca`.
+- **Operator:** `kategori` dari kolom; tombol tandai satu = `tandaiDibacaOpdAksi`.
+- **Warga:** halaman `/warga/notifikasi` kini memakai `hitungNotifikasiBelumDibacaWarga` untuk badge dan tidak lagi jatuh ke data contoh bila DAL gagal (daftar kosong, galat dicatat). Detail aduan warga `/warga/aduan/[id]` tidak lagi menimpa data DB dengan data contoh: id uuid lewat `getAduan` + `getTimelineAduan`, kode aduan lewat `listAduanPublikTanpaCache`; tidak ketemu = 404. Saklar WhatsApp/email di halaman notifikasi masih state lokal; preferensi in-app lewat `bacaPrefNotifWargaAksi`/`simpanPrefNotifWargaAksi`. Notifikasi lama berlink `aduan_selesai` dapat menunjuk ke halaman verifikasi lama.
+- **Log aktivitas:** UI filter admin perlu kolom tanggal `dari` / `sampai` (diteruskan ke `listLogAktivitas` dan ke URL `/admin/log/csv`).
+
 ## Belum tersedia
 
 Fungsi berikut belum dibuat. Kontraknya ditulis di sini saat sub-rencananya dikerjakan.
 
 | Fitur | Sub-rencana |
 |---|---|
-| Notifikasi realtime (07A Task 4), pengaturan admin (07B) | 07 |
+| Pengaturan admin dan deploy (07B). 07A (notifikasi, log aktivitas, profil terkunci) selesai | 07B |
 | Statistik pengunjung tampil di footer (fungsinya sudah ada; menunggu `<Analytics />`, token, dan deploy) | frontend/deploy |
 | Penjadwal cron produksi (Vercel Hobby sekali sehari; lihat `docs/panduan-setup.md`) | deploy |
