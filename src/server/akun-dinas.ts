@@ -1,6 +1,7 @@
 import "server-only";
 import { z } from "zod";
 import { createAdminClient } from "@/lib/supabase/admin";
+import type { SesiPengguna } from "@/server/auth";
 import { buatProfilDinas } from "@/server/dal/profil";
 
 export const skemaAkunDinas = z.object({
@@ -16,6 +17,8 @@ export type InputAkunDinas = {
   role: "operator" | "petugas";
   opdId: string;
   kecamatanId?: string | null;
+  /** Admin/operator yang membuat akun; dicatat di log aktivitas bersama pembuatan profil. */
+  pelaku?: Pick<SesiPengguna, "id" | "role"> | null;
 };
 
 export type HasilBuatUser = { userId: string | null; sudahAda: boolean };
@@ -54,6 +57,7 @@ export async function buatAkunDinas(
       role: "operator" | "petugas";
       opdId: string;
       kecamatanId: string | null;
+      pelaku?: Pick<SesiPengguna, "id" | "role"> | null;
     }) => Promise<void>;
   } = {},
 ): Promise<HasilAkunBaru> {
@@ -72,6 +76,7 @@ export async function buatAkunDinas(
       role: input.role,
       opdId: input.opdId,
       kecamatanId: input.kecamatanId ?? null,
+      pelaku: input.pelaku,
     });
   } catch (e) {
     console.error("buatAkunDinas: gagal membuat profil", e);

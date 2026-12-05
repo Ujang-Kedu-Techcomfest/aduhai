@@ -14,14 +14,14 @@ function sel(v: string): string {
 export async function GET(req: Request) {
   const sesi = await requireRole("admin");
   const param = Object.fromEntries(new URL(req.url).searchParams);
-  const { cari, pengguna, peran, jenis, hari } = bacaFilter(param);
-  const filter = { cari, pengguna, peran, jenis, hari };
+  const { cari, pengguna, peran, jenis, hari, dari, sampai } = bacaFilter(param);
+  const filter = { cari, pengguna, peran, jenis, hari, dari, sampai };
   const { baris } = await listLogAktivitas(sesi, filter, { nomor: 1, ukuran: BATAS });
   const waktu = new Intl.DateTimeFormat("id-ID", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Jakarta" });
   const isi = [
     ["Waktu (WIB)", "Pengguna", "Peran", "OPD", "Tindakan", "Catatan", "Objek"].map(sel).join(","),
     ...baris.map((b) =>
-      [waktu.format(new Date(b.waktu)), b.pelaku.nama, LABEL_PERAN[b.pelaku.peran], b.pelaku.opd ?? "", b.tindakan, b.catatan ?? "", b.aduan.kode]
+      [waktu.format(new Date(b.waktu)), b.pelaku.nama, LABEL_PERAN[b.pelaku.peran], b.pelaku.opd ?? "", b.tindakan, b.catatan ?? "", b.aduan?.kode ?? b.objek.label ?? ""]
         .map(sel)
         .join(","),
     ),

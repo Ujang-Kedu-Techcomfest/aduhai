@@ -6,6 +6,7 @@ import { kabupatenKota, kecamatan, opd, profil } from "@/db/schema";
 import type { Role } from "@/lib/role";
 import type { SesiPengguna } from "@/server/auth";
 import { AksesDitolakError } from "./aduan";
+import { catatAktivitas } from "@/server/dal/log-aktivitas";
 
 /** Baca satu profil berdasarkan id auth.users. `undefined` jika tidak ada. */
 export async function bacaProfil(id: string) {
@@ -145,14 +146,26 @@ export async function buatProfilDinas(v: {
   role: "operator" | "petugas";
   opdId: string;
   kecamatanId?: string | null;
+  /** Pembuat akun; bila ada, pembuatan dicatat di log aktivitas dalam transaksi yang sama. */
+  pelaku?: Pick<SesiPengguna, "id" | "role"> | null;
 }): Promise<void> {
-  await db.insert(profil).values({
-    id: v.id,
-    nama: v.nama,
-    role: v.role,
-    opdId: v.opdId,
-    kecamatanId: v.kecamatanId ?? null,
-    aktif: true,
+  await db.transaction(async (tx) => {
+    await tx.insert(profil).values({
+      id: v.id,
+      nama: v.nama,
+      role: v.role,
+      opdId: v.opdId,
+      kecamatanId: v.kecamatanId ?? null,
+      aktif: true,
+    });
+    if (v.pelaku) {
+      await catatAktivitas(tx, {
+        pelaku: v.pelaku,
+        tindakan: "buat_akun_dinas",
+        objek: { jenis: "akun", id: v.id, label: v.nama },
+        rincian: { role: v.role, opdId: v.opdId },
+      });
+    }
   });
 }
 

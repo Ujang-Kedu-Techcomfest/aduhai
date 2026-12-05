@@ -21,6 +21,7 @@ import {
   type PrefNotifikasi,
 } from "@/server/dal/admin-kelola";
 import { requireRole } from "@/server/auth";
+import { catatAktivitasMandiri } from "@/server/dal/log-aktivitas";
 import { daftar, periksaDataWargaAksi } from "@/app/daftar/actions";
 import type { InputDataWarga } from "@/domain/data-warga";
 import type { HasilDaftar } from "@/server/lapor/daftar";
@@ -355,11 +356,20 @@ export async function periksaWargaAdminAksi(input: InputDataWarga): Promise<Hasi
  * TODO(hamim): verifikasi kode OTP yang dibacakan warga sebelum akun dibuat (sama seperti /daftar).
  */
 export async function daftarkanWargaAdminAksi(input: InputDataWarga & { otp: string }): Promise<HasilDaftar> {
-  await requireRole("admin");
+  const sesi = await requireRole("admin");
   if (!/^\d{6}$/.test(input.otp)) return { ok: false, pesan: "Masukkan 6 digit kode OTP." };
   const { otp: _otp, ...data } = input;
   void _otp;
-  return daftar(data);
+  const hasil = await daftar(data);
+  if (hasil.ok) {
+    // Akun dibuat lewat Supabase Auth (bukan transaksi DB), jadi log ditulis setelah berhasil. Tanpa data warga.
+    try {
+      await catatAktivitasMandiri({ pelaku: sesi, tindakan: "daftarkan_warga", objek: { jenis: "warga" } });
+    } catch (e) {
+      console.error("[log] gagal mencatat pendaftaran warga oleh admin", e instanceof Error ? e.name : typeof e);
+    }
+  }
+  return hasil;
 }
 
 /** Tandai semua (atau satu kategori) notifikasi milik admin dibaca. */

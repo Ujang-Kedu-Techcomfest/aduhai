@@ -6,6 +6,7 @@ import type { SesiPengguna } from "@/server/auth";
 import { AksesDitolakError, cakupan } from "@/server/dal/aduan";
 import { bacaPengaturan, type DbAtauTx } from "@/server/dal/pengaturan";
 import { notifikasiKeputusanPerpanjangan, notifikasiPerpanjangan } from "@/server/dal/notifikasi";
+import { catatAktivitas } from "@/server/dal/log-aktivitas";
 
 export type StatusPerpanjangan = "diajukan" | "disetujui" | "ditolak";
 export type HasilAjukanPerpanjangan = { ok: true; id: string } | { ok: false; pesan: string };
@@ -60,7 +61,7 @@ export async function ajukanPerpanjangan(
   const opdId = sesi.opdId;
   return db.transaction(async (tx): Promise<HasilAjukanPerpanjangan> => {
     const [a] = await tx
-      .select({ opdId: aduan.opdId, status: aduan.status, targetSelesai: aduan.targetSelesai })
+      .select({ opdId: aduan.opdId, status: aduan.status, targetSelesai: aduan.targetSelesai, kode: aduan.kode })
       .from(aduan)
       .where(eq(aduan.id, aduanId))
       .for("update");
@@ -84,6 +85,12 @@ export async function ajukanPerpanjangan(
       })
       .returning({ id: perpanjangan.id });
     await notifikasiPerpanjangan(tx, aduanId, input.tambahanHari, input.alasan.trim());
+    await catatAktivitas(tx, {
+      pelaku: sesi,
+      tindakan: "ajukan_perpanjangan",
+      objek: { jenis: "aduan", id: aduanId, label: a.kode },
+      rincian: { tambahanHari: input.tambahanHari, alasan: input.alasan.trim() },
+    });
     return { ok: true, id: baru.id };
   });
 }
@@ -173,6 +180,13 @@ export async function putuskanPerpanjangan(
         .where(eq(aduan.id, p.aduanId));
     }
     await notifikasiKeputusanPerpanjangan(tx, p.aduanId, input.setujui, p.tambahanHari, input.catatan);
+    const [ad] = await tx.select({ kode: aduan.kode }).from(aduan).where(eq(aduan.id, p.aduanId));
+    await catatAktivitas(tx, {
+      pelaku: sesi,
+      tindakan: "putuskan_perpanjangan",
+      objek: { jenis: "aduan", id: p.aduanId, label: ad?.kode ?? null },
+      rincian: { setujui: input.setujui, tambahanHari: p.tambahanHari, catatan: input.catatan?.trim() || undefined },
+    });
     return { ok: true };
   });
 }

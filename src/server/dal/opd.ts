@@ -11,6 +11,7 @@ import {
   skemaTambahOpd,
   skemaUbahOpd,
 } from "@/server/skema-aksi";
+import { catatAktivitas } from "@/server/dal/log-aktivitas";
 
 export type HasilOpd = { ok: true } | { ok: false; pesan: string };
 export type HasilBuatOpd = { ok: true; opdId: string; operatorId: string } | { ok: false; pesan: string };
@@ -128,7 +129,7 @@ export async function buatOpd(
     throw e;
   }
 
-  const akun = await (deps.buatAkun ?? buatAkunDinas)({ ...v.operator, role: "operator", opdId });
+  const akun = await (deps.buatAkun ?? buatAkunDinas)({ ...v.operator, role: "operator", opdId, pelaku: sesi });
   if (!akun.ok) {
     try {
       await db.delete(opd).where(eq(opd.id, opdId));
@@ -138,7 +139,15 @@ export async function buatOpd(
     return { ok: false, pesan: akun.pesan };
   }
   // Baru aktif setelah akun operator ada: OPD setengah jadi tidak pernah muncul di saran/disposisi.
-  await db.update(opd).set({ aktif: true }).where(eq(opd.id, opdId));
+  await db.transaction(async (tx) => {
+    await tx.update(opd).set({ aktif: true }).where(eq(opd.id, opdId));
+    await catatAktivitas(tx, {
+      pelaku: sesi,
+      tindakan: "buat_opd",
+      objek: { jenis: "opd", id: opdId, label: v.singkatan },
+      rincian: { nama: v.nama, kategori: v.kategoriKode },
+    });
+  });
   return { ok: true, opdId, operatorId: akun.userId };
 }
 
@@ -151,7 +160,7 @@ export async function ubahOpd(sesi: SesiPengguna, opdId: string, input: InputUba
   try {
     return await db.transaction(async (tx): Promise<HasilOpd> => {
       const [o] = await tx
-        .select({ id: opd.id, kotaId: opd.kabupatenKotaId })
+        .select({ id: opd.id, kotaId: opd.kabupatenKotaId, singkatan: opd.singkatan })
         .from(opd)
         .where(eq(opd.id, opdId))
         .for("update");
@@ -172,6 +181,12 @@ export async function ubahOpd(sesi: SesiPengguna, opdId: string, input: InputUba
         await tx.delete(opdKategori).where(eq(opdKategori.opdId, opdId));
         await tx.insert(opdKategori).values(idKat.map((kategoriId) => ({ opdId, kategoriId })));
       }
+      await catatAktivitas(tx, {
+        pelaku: sesi,
+        tindakan: "ubah_opd",
+        objek: { jenis: "opd", id: opdId, label: v.singkatan ?? o.singkatan },
+        rincian: { nama: v.nama, singkatanLama: v.singkatan !== undefined ? o.singkatan : undefined, kategori: v.kategoriKode },
+      });
       return { ok: true };
     });
   } catch (e) {
@@ -188,7 +203,7 @@ export async function ubahOpd(sesi: SesiPengguna, opdId: string, input: InputUba
 export async function aturAktifOpd(sesi: SesiPengguna, opdId: string, aktif: boolean): Promise<HasilOpd> {
   pastikanAdmin(sesi);
   return db.transaction(async (tx): Promise<HasilOpd> => {
-    const [o] = await tx.select({ id: opd.id }).from(opd).where(eq(opd.id, opdId)).for("update");
+    const [o] = await tx.select({ id: opd.id, singkatan: opd.singkatan }).from(opd).where(eq(opd.id, opdId)).for("update");
     if (!o) return { ok: false, pesan: PESAN_TIDAK_ADA };
     if (!aktif) {
       const r = await tx.execute(
@@ -198,6 +213,11 @@ export async function aturAktifOpd(sesi: SesiPengguna, opdId: string, aktif: boo
       if (n > 0) return { ok: false, pesan: `OPD masih menangani ${n} aduan aktif.` };
     }
     await tx.update(opd).set({ aktif }).where(eq(opd.id, opdId));
+    await catatAktivitas(tx, {
+      pelaku: sesi,
+      tindakan: aktif ? "aktifkan_opd" : "nonaktifkan_opd",
+      objek: { jenis: "opd", id: opdId, label: o.singkatan },
+    });
     return { ok: true };
   });
 }
@@ -211,6 +231,6 @@ export async function tambahOperatorOpd(
   pastikanAdmin(sesi);
   const [o] = await db.select({ id: opd.id }).from(opd).where(eq(opd.id, opdId)).limit(1);
   if (!o) return { ok: false, pesan: PESAN_TIDAK_ADA };
-  return buatAkunDinas({ ...input, role: "operator", opdId });
+  return buatAkunDinas({ ...input, role: "operator", opdId, pelaku: sesi });
 }
 

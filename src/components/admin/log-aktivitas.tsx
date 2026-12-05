@@ -81,7 +81,7 @@ export function LogAktivitas({
       waktu: (b) => new Date(b.waktu).getTime(),
       pengguna: (b) => b.pelaku.nama,
       tindakan: (b) => b.tindakan,
-      objek: (b) => b.aduan.kode,
+      objek: (b) => b.objek.label ?? "",
     },
     ["waktu"],
   );
@@ -284,12 +284,16 @@ export function LogAktivitas({
                         )}
                       </td>
                       <td className={KELAS_TD}>
-                        <Link
-                          href={`/admin/aduan/${b.aduan.id}`}
-                          className="font-medium tabular-nums text-brand hover:underline"
-                        >
-                          {b.aduan.kode}
-                        </Link>
+                        {b.aduan ? (
+                          <Link
+                            href={`/admin/aduan/${b.aduan.id}`}
+                            className="font-medium tabular-nums text-brand hover:underline"
+                          >
+                            {b.aduan.kode}
+                          </Link>
+                        ) : (
+                          <span className="text-fg">{b.objek.label ?? "-"}</span>
+                        )}
                       </td>
                     </tr>
                   ))}

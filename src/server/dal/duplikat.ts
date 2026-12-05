@@ -11,6 +11,7 @@ import { AksesDitolakError, STATUS_NONAKTIF, ubahStatusAduan } from "@/server/da
 import { hitungUlangSkor } from "@/server/dal/laporan";
 import { notifikasiLaporanDigabung } from "@/server/dal/notifikasi";
 import { PESAN_SEDANG_DIUBAH, adalahKonflikKunci } from "@/server/konflik-kunci";
+import { catatAktivitas } from "@/server/dal/log-aktivitas";
 
 /** Ambang keyakinan AI "sama" untuk dicatat sebagai kandidat duplikat. */
 export const AMBANG_KANDIDAT_DUPLIKAT = 0.7;
@@ -296,11 +297,21 @@ export async function abaikanKandidatDuplikat(
   kandidatId: string,
 ): Promise<{ ok: true } | { ok: false; pesan: string }> {
   pastikanAdmin(sesi);
-  const r = await db
-    .update(kandidatDuplikat)
-    .set({ status: "diabaikan", diputuskanOleh: sesi.id, diputuskanPada: new Date() })
-    .where(and(eq(kandidatDuplikat.id, kandidatId), eq(kandidatDuplikat.status, "terbuka")))
-    .returning({ id: kandidatDuplikat.id });
-  if (r.length === 0) return { ok: false, pesan: "Kandidat duplikat tidak ditemukan atau sudah diputuskan." };
-  return { ok: true };
+  return db.transaction(async (tx) => {
+    const r = await tx
+      .update(kandidatDuplikat)
+      .set({ status: "diabaikan", diputuskanOleh: sesi.id, diputuskanPada: new Date() })
+      .where(and(eq(kandidatDuplikat.id, kandidatId), eq(kandidatDuplikat.status, "terbuka")))
+      .returning({ id: kandidatDuplikat.id, aduanId: kandidatDuplikat.aduanId, miripId: kandidatDuplikat.aduanMiripId });
+    if (r.length === 0) return { ok: false as const, pesan: "Kandidat duplikat tidak ditemukan atau sudah diputuskan." };
+    const [a] = await tx.select({ kode: aduan.kode }).from(aduan).where(eq(aduan.id, r[0].aduanId));
+    const [b] = await tx.select({ kode: aduan.kode }).from(aduan).where(eq(aduan.id, r[0].miripId));
+    await catatAktivitas(tx, {
+      pelaku: sesi,
+      tindakan: "abaikan_kandidat_duplikat",
+      objek: { jenis: "aduan", id: r[0].aduanId, label: a?.kode ?? null },
+      rincian: { aduanMirip: b?.kode },
+    });
+    return { ok: true as const };
+  });
 }

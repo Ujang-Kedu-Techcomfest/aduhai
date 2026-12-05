@@ -8,6 +8,7 @@ import type { SesiPengguna } from "@/server/auth";
 import { buatAkunDinas, type HasilAkunBaru, type InputAkunDinas } from "@/server/akun-dinas";
 import { AksesDitolakError, type Transaksi } from "@/server/dal/aduan";
 import { notifikasiAkun } from "@/server/dal/notifikasi";
+import { catatAktivitas } from "@/server/dal/log-aktivitas";
 
 export type HasilAkun = { ok: true } | { ok: false; pesan: string };
 
@@ -53,7 +54,7 @@ export async function tambahPetugasOpd(
   if (!sesi.opdId) return { ok: false, pesan: "Akun operator belum terhubung ke OPD." };
   const opdId = sesi.opdId;
   if (!(await db.transaction((tx) => opdAktif(tx, opdId)))) return { ok: false, pesan: PESAN_OPD_NONAKTIF };
-  return (deps.buatAkun ?? buatAkunDinas)({ ...input, role: "petugas", opdId });
+  return (deps.buatAkun ?? buatAkunDinas)({ ...input, role: "petugas", opdId, pelaku: sesi });
 }
 
 /** Kondisi cakupan atas baris profil petugas; `undefined` = admin (semua), `null` = tanpa akses. */
@@ -98,7 +99,7 @@ async function kunciPetugas(tx: Transaksi, sesi: SesiPengguna, petugasId: string
   const batas = cakupanPetugas(sesi);
   if (batas === null) return undefined;
   const [p] = await tx
-    .select({ id: profil.id })
+    .select({ id: profil.id, nama: profil.nama })
     .from(profil)
     .where(and(eq(profil.id, petugasId), eq(profil.role, "petugas"), batas))
     .for("update");
@@ -115,7 +116,8 @@ export async function ubahPetugas(
     if (sesi.role === "operator" && sesi.opdId && !(await opdAktif(tx, sesi.opdId))) {
       return { ok: false, pesan: PESAN_OPD_NONAKTIF };
     }
-    if (!(await kunciPetugas(tx, sesi, petugasId))) return { ok: false, pesan: PESAN_TIDAK_ADA };
+    const petugas = await kunciPetugas(tx, sesi, petugasId);
+    if (!petugas) return { ok: false, pesan: PESAN_TIDAK_ADA };
     const set: { nama?: string; kecamatanId?: string | null } = {};
     if (input.nama !== undefined) set.nama = input.nama.trim();
     if (input.kecamatanId !== undefined) {
@@ -125,7 +127,15 @@ export async function ubahPetugas(
       }
       set.kecamatanId = input.kecamatanId;
     }
-    if (Object.keys(set).length > 0) await tx.update(profil).set(set).where(eq(profil.id, petugasId));
+    if (Object.keys(set).length > 0) {
+      await tx.update(profil).set(set).where(eq(profil.id, petugasId));
+      await catatAktivitas(tx, {
+        pelaku: sesi,
+        tindakan: "ubah_petugas",
+        objek: { jenis: "akun", id: petugasId, label: set.nama ?? petugas.nama },
+        rincian: { kolom: Object.keys(set) },
+      });
+    }
     return { ok: true };
   });
 }
@@ -137,7 +147,8 @@ export async function ubahPetugas(
  */
 export async function aturAktifPetugas(sesi: SesiPengguna, petugasId: string, aktif: boolean): Promise<HasilAkun> {
   return db.transaction(async (tx): Promise<HasilAkun> => {
-    if (!(await kunciPetugas(tx, sesi, petugasId))) return { ok: false, pesan: PESAN_TIDAK_ADA };
+    const petugas = await kunciPetugas(tx, sesi, petugasId);
+    if (!petugas) return { ok: false, pesan: PESAN_TIDAK_ADA };
     if (!aktif) {
       const r = await tx.execute(
         sql`select count(*)::int as n from aduan where petugas_id = ${petugasId} and status::text in (${daftarStatus})`,
@@ -147,6 +158,12 @@ export async function aturAktifPetugas(sesi: SesiPengguna, petugasId: string, ak
     }
     await tx.update(profil).set({ aktif }).where(eq(profil.id, petugasId));
     await notifikasiAkun(tx, petugasId, "petugas", aktif);
+    await catatAktivitas(tx, {
+      pelaku: sesi,
+      tindakan: aktif ? "aktifkan_akun" : "nonaktifkan_akun",
+      objek: { jenis: "akun", id: petugasId, label: petugas.nama },
+      rincian: { role: "petugas" },
+    });
     return { ok: true };
   });
 }

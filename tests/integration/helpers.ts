@@ -78,6 +78,10 @@ export async function hapusAduanUji(kodes: string[]) {
       )}))`,
     );
     await tx.execute(sql`alter table riwayat_status enable trigger riwayat_status_append_only`);
+    // log_aktivitas juga append-only dan tanpa FK ke aduan: bersihkan barisnya agar tidak tertinggal.
+    await tx.execute(sql`alter table log_aktivitas disable trigger log_aktivitas_append_only`);
+    await tx.execute(sql`delete from log_aktivitas where objek_jenis = 'aduan' and objek_label in (${daftarKode})`);
+    await tx.execute(sql`alter table log_aktivitas enable trigger log_aktivitas_append_only`);
   });
   // Aduan lain (anak laporan ulang, mis. anak otomatis yang kode-nya tidak dilacak test) yang menunjuk aduan
   // ini sebagai asal: lepas tautannya (jenis_ulang ikut null karena check), lalu hapus.

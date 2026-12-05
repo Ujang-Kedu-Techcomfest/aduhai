@@ -205,6 +205,31 @@ export const riwayatPengaturan = pgTable(
   (t) => [index("riwayat_pengaturan_bagian_idx").on(t.bagian, t.dibuatPada)],
 ).enableRLS();
 
+/**
+ * Log aktivitas non-status (append-only; trigger di migrasi `log_aktivitas_append_only`). Perubahan status ada di
+ * `riwayat_status`, perubahan pengaturan di `riwayat_pengaturan`; pembaca log menyatukan ketiganya.
+ * `pelaku_id` dan `objek_id` sengaja tanpa FK: baris tidak boleh ikut berubah/terhapus saat profil atau objek dihapus.
+ */
+export const logAktivitas = pgTable(
+  "log_aktivitas",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    pelakuId: uuid("pelaku_id"),
+    peran: text("peran").notNull(),
+    tindakan: text("tindakan").notNull(),
+    objekJenis: text("objek_jenis").notNull(),
+    objekId: uuid("objek_id"),
+    objekLabel: text("objek_label"),
+    rincian: jsonb("rincian"),
+    dibuatPada: waktu("dibuat_pada"),
+  },
+  (t) => [
+    index("log_aktivitas_dibuat_pada_idx").on(t.dibuatPada.desc()),
+    index("log_aktivitas_pelaku_idx").on(t.pelakuId, t.dibuatPada.desc()),
+    index("log_aktivitas_objek_idx").on(t.objekJenis, t.objekId),
+  ],
+).enableRLS();
+
 export const aduan = pgTable(
   "aduan",
   {

@@ -24,6 +24,7 @@ const TABEL = [
   "kandidat_duplikat",
   "kendala",
   "riwayat_pengaturan",
+  "log_aktivitas",
 ] as const;
 
 const KODE_KATEGORI = "rls-test";

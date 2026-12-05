@@ -9,6 +9,7 @@ import { aturAktifPetugas } from "./akun-dinas";
 import { samarkanEmail, samarkanHp, samarkanNik } from "@/domain/samaran";
 import { normalisasiPref } from "@/domain/notifikasi";
 import { notifikasiAkun, simpanPrefNotifikasiTx } from "@/server/dal/notifikasi";
+import { catatAktivitas } from "@/server/dal/log-aktivitas";
 
 export type Hasil = { ok: true } | { ok: false; pesan: string };
 
@@ -103,12 +104,18 @@ export async function getDetailOpd(sesi: SesiPengguna, opdId: string): Promise<D
 /** Aktifkan/nonaktifkan akun operator atau petugas. Riwayat tetap tersimpan (tidak dihapus). */
 export async function aturAktifAkunDinas(sesi: SesiPengguna, akunId: string, aktif: boolean): Promise<Hasil> {
   hanyaAdmin(sesi);
-  const [p] = await db.select({ role: profil.role }).from(profil).where(eq(profil.id, akunId)).limit(1);
+  const [p] = await db.select({ role: profil.role, nama: profil.nama }).from(profil).where(eq(profil.id, akunId)).limit(1);
   if (!p || (p.role !== "operator" && p.role !== "petugas")) return { ok: false, pesan: "Akun tidak ditemukan." };
   if (p.role === "petugas") return aturAktifPetugas(sesi, akunId, aktif);
   await db.transaction(async (tx) => {
     await tx.update(profil).set({ aktif }).where(eq(profil.id, akunId));
     await notifikasiAkun(tx, akunId, "operator", aktif);
+    await catatAktivitas(tx, {
+      pelaku: sesi,
+      tindakan: aktif ? "aktifkan_akun" : "nonaktifkan_akun",
+      objek: { jenis: "akun", id: akunId, label: p.nama },
+      rincian: { role: "operator" },
+    });
   });
   return { ok: true };
 }
@@ -248,6 +255,12 @@ export async function aturTangguhWarga(sesi: SesiPengguna, wargaId: string, akti
     if (!p || p.role !== "warga") return { ok: false, pesan: "Warga tidak ditemukan." };
     await tx.update(profil).set({ aktif }).where(eq(profil.id, wargaId));
     await notifikasiAkun(tx, wargaId, "warga", aktif, alasan);
+    await catatAktivitas(tx, {
+      pelaku: sesi,
+      tindakan: aktif ? "pulihkan_warga" : "tangguhkan_warga",
+      objek: { jenis: "warga", id: wargaId },
+      rincian: { alasan },
+    });
     return { ok: true };
   });
 }

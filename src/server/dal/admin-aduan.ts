@@ -19,6 +19,7 @@ import { bacaPengaturan } from "@/server/dal/pengaturan";
 import { ringkasanTanggapan, type RingkasanTanggapan } from "@/server/dal/tanggapan";
 import { urlFotoLaporan } from "@/server/foto";
 import { MAKS_HARI_TARGET, PESAN_TARGET_JAUH } from "@/server/skema-aksi";
+import { catatAktivitas } from "@/server/dal/log-aktivitas";
 
 export type AduanMasuk = AduanRingkas & {
   keparahan: number;
@@ -405,7 +406,7 @@ export async function koreksiAduan(
   pastikanAdmin(sesi);
   return db.transaction(async (tx) => {
     const [a] = await tx
-      .select({ status: aduan.status })
+      .select({ status: aduan.status, kode: aduan.kode })
       .from(aduan)
       .where(eq(aduan.id, aduanId))
       .for("update");
@@ -428,6 +429,12 @@ export async function koreksiAduan(
     if (input.keparahan !== undefined) set.keparahan = input.keparahan;
     await tx.update(aduan).set(set).where(eq(aduan.id, aduanId));
     await hitungUlangSkor(tx, aduanId);
+    await catatAktivitas(tx, {
+      pelaku: sesi,
+      tindakan: "koreksi_aduan",
+      objek: { jenis: "aduan", id: aduanId, label: a.kode },
+      rincian: { kategori: input.kategoriKode, keparahan: input.keparahan },
+    });
     return { ok: true as const };
   });
 }

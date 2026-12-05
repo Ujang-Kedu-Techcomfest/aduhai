@@ -6,6 +6,7 @@ import type { SesiPengguna } from "@/server/auth";
 import { AksesDitolakError, cakupan } from "@/server/dal/aduan";
 import { notifikasiKendala, notifikasiTindakLanjutKendala } from "@/server/dal/notifikasi";
 import { urlFoto } from "@/server/foto";
+import { catatAktivitas } from "@/server/dal/log-aktivitas";
 
 export type AlasanKendala = "menunggu_material" | "cuaca" | "koordinasi_dinas" | "lainnya";
 export type StatusKendala = "baru" | "ditindaklanjuti";
@@ -69,7 +70,7 @@ export async function laporkanKendala(sesi: SesiPengguna, input: InputKendala): 
   pastikanPetugas(sesi);
   return db.transaction(async (tx): Promise<HasilLaporkanKendala> => {
     const [a] = await tx
-      .select({ status: aduan.status, petugasId: aduan.petugasId })
+      .select({ status: aduan.status, petugasId: aduan.petugasId, kode: aduan.kode })
       .from(aduan)
       .where(eq(aduan.id, input.aduanId))
       .for("update");
@@ -87,6 +88,12 @@ export async function laporkanKendala(sesi: SesiPengguna, input: InputKendala): 
       })
       .returning({ id: kendala.id });
     await notifikasiKendala(tx, input.aduanId, input.alasan);
+    await catatAktivitas(tx, {
+      pelaku: sesi,
+      tindakan: "laporkan_kendala",
+      objek: { jenis: "aduan", id: input.aduanId, label: a.kode },
+      rincian: { jenisKendala: input.alasan, usulanHari: input.usulanHari },
+    });
     return { ok: true, id: baru.id };
   });
 }
@@ -187,7 +194,7 @@ export async function tindaklanjutiKendala(
   if (sesi.role !== "operator" || !sesi.opdId) throw new AksesDitolakError();
   return db.transaction(async (tx): Promise<HasilTindaklanjutiKendala> => {
     const [k] = await tx
-      .select({ status: kendala.status, opdId: aduan.opdId, aduanId: kendala.aduanId, petugasId: kendala.petugasId })
+      .select({ status: kendala.status, opdId: aduan.opdId, aduanId: kendala.aduanId, petugasId: kendala.petugasId, kode: aduan.kode })
       .from(kendala)
       .innerJoin(aduan, eq(aduan.id, kendala.aduanId))
       .where(eq(kendala.id, kendalaId))
@@ -199,6 +206,11 @@ export async function tindaklanjutiKendala(
       .set({ status: "ditindaklanjuti", ditindaklanjutiOleh: sesi.id, ditindaklanjutiPada: new Date() })
       .where(eq(kendala.id, kendalaId));
     await notifikasiTindakLanjutKendala(tx, k.aduanId, k.petugasId);
+    await catatAktivitas(tx, {
+      pelaku: sesi,
+      tindakan: "tindaklanjuti_kendala",
+      objek: { jenis: "aduan", id: k.aduanId, label: k.kode },
+    });
     return { ok: true };
   });
 }

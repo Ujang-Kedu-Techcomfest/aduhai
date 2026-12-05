@@ -2088,6 +2088,20 @@ Id milik orang lain, tidak ada, atau bukan uuid → `{ ok: false, pesan: "Notifi
 - Petugas: halaman `/petugas/notifikasi` (tautan sudah ada di `page.tsx`) belum dibuat; pakai aksi petugas di atas.
 - Warga: saklar saluran (WhatsApp/email) di halaman notifikasi masih state lokal; preferensi in-app memakai `bacaPrefNotifWargaAksi`/`simpanPrefNotifWargaAksi`.
 
+## Log Aktivitas (admin)
+
+Tiga sumber digabung di SQL oleh `listLogAktivitas`: `riwayat_status` (perubahan status aduan, termasuk tolak, gabung, disposisi, verifikasi bukti), `riwayat_pengaturan` (perubahan pengaturan, kategori, lokasi) dan `log_aktivitas` (aksi lain). Aksi yang sudah punya baris riwayat tidak dicatat dua kali.
+
+### `catatAktivitas(tx, { pelaku, tindakan, objek, rincian? })` (internal DAL, `@/server/dal/log-aktivitas`)
+- `tx`: transaksi aksi yang sama (transaksi batal = tidak ada log). `pelaku`: `{ id, role }` (boleh `SesiPengguna`) atau `null` = sistem. `objek`: `{ jenis, id?, label? }` (`aduan` dengan label kode, `akun`, `opd`, `warga`). `rincian`: objek kecil; kunci yang memuat nik, hp, telepon, email, sandi, password, token, secret, otp dibuang, teks dipotong 300 karakter (`bersihkanRincian`).
+- `catatAktivitasMandiri(input)`: sama, di transaksi sendiri (untuk aksi lewat Supabase Auth, mis. `daftarkanWargaAdminAksi`).
+- Kode `tindakan` (`KodeTindakan`, `src/domain/log-aktivitas.ts`) dan pemanggilnya: `koreksi_aduan` (`koreksiAduan`), `abaikan_kandidat_duplikat` (`abaikanKandidatDuplikat`), `ajukan_perpanjangan` (`ajukanPerpanjangan`, operator), `putuskan_perpanjangan` (`putuskanPerpanjangan`, admin; rincian `setujui`, `tambahanHari`), `laporkan_kendala` (`laporkanKendala`, petugas), `tindaklanjuti_kendala` (`tindaklanjutiKendala`, operator), `buat_akun_dinas` (`buatProfilDinas` lewat `buatAkunDinas`, dipakai `buatOpd`, `tambahOperatorOpd`, `tambahPetugasOpd`), `ubah_petugas` (`ubahPetugas`), `aktifkan_akun` / `nonaktifkan_akun` (`aturAktifPetugas`, `aturAktifAkunDinas`), `tangguhkan_warga` / `pulihkan_warga` (`aturTangguhWarga`; rincian `alasan`), `daftarkan_warga` (`daftarkanWargaAdminAksi`, ditulis setelah akun berhasil dibuat; tanpa data warga), `buat_opd` (`buatOpd`, ditulis saat OPD diaktifkan setelah akun operator ada), `ubah_opd` (`ubahOpd`), `aktifkan_opd` / `nonaktifkan_opd` (`aturAktifOpd`). Penggabungan aduan dibaca dari `riwayat_status` (status `ditolak`, catatan "Digabung ke ...") dan ditampilkan sebagai "Menggabungkan aduan ke aduan lain" (`kalimatTindakan` menerima argumen keempat `catatan`). Tidak dicatat: ubah kata sandi sendiri (`ubahKataSandiAksi`, bukan tindakan admin atas akun lain) dan reset kata sandi akun dinas (belum ada di server).
+
+### `listLogAktivitas(sesi, filter, { nomor, ukuran })` (admin) dan `listPelakuLog(sesi)`
+- `filter`: `cari` (kode aduan, catatan, nama pelaku, label objek, kode tindakan; `%` `_` di-escape), `pengguna` (uuid atau `sistem`), `peran`, `jenis` (`verifikasi`, `pengerjaan`, `bukti`, `tanggapan`, `perpanjangan`, `akun`, `pengaturan`; `LABEL_JENIS`), `hari` (hari kalender Asia/Jakarta termasuk hari ini; 1 = hari ini; `null` = semua) atau `dari` / `sampai` (`YYYY-MM-DD` Asia/Jakarta, inklusif; menggantikan `hari`).
+- Hasil `{ baris, total }`, filter dan paginasi di SQL, urutan stabil `dibuat_pada desc, sumber, id`. `BarisLog` bentuk lama tetap; tambahan: `objek { jenis, id, label }`, `sumber` (`status` | `pengaturan` | `aktivitas`). `aduan` kini `null` bila objek bukan aduan (komponen menampilkan `objek.label`).
+- CSV (`/admin/log/csv`, admin saja, maks 10.000 baris, awalan `= + - @` dinetralkan) memakai `listLogAktivitas` yang sama dan menerima parameter filter yang sama termasuk `dari` / `sampai`; kolom Objek = kode aduan atau label objek.
+
 ## Belum tersedia
 
 Fungsi berikut belum dibuat. Kontraknya ditulis di sini saat sub-rencananya dikerjakan.
