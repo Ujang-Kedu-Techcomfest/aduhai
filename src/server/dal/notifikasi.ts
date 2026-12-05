@@ -57,7 +57,9 @@ async function aman(tx: Transaksi, nama: string, fn: (t: Transaksi) => Promise<v
   try {
     await tx.transaction(fn);
   } catch (e) {
-    console.error(`[notifikasi] ${nama} gagal: ${e instanceof Error ? e.message : typeof e}`);
+    // Pesan galat Drizzle memuat parameter query (bisa berisi catatan/alasan): yang dicatat hanya nama + kode SQLSTATE.
+    const kode = (e as { cause?: { code?: string }; code?: string })?.cause?.code ?? (e as { code?: string })?.code;
+    console.error(`[notifikasi] ${nama} gagal: ${e instanceof Error ? e.name : typeof e}${kode ? ` (${kode})` : ""}`);
   }
 }
 

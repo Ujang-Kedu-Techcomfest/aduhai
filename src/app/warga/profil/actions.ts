@@ -97,7 +97,9 @@ export async function perbaruiProfilWargaAksi(
     if (adalahPelanggaranUnik(e, "profil_no_hp_unik")) {
       return { ok: false, field: "noHp", pesan: PESAN_TERPAKAI.noHp };
     }
-    console.error("[profil-warga] gagal memperbarui profil", e);
+    // Jangan cetak objek galat: parameter query memuat NIK/HP.
+    const kode = (e as { cause?: { code?: string }; code?: string })?.cause?.code ?? (e as { code?: string })?.code;
+    console.error(`[profil-warga] gagal memperbarui profil: ${e instanceof Error ? e.name : typeof e}${kode ? ` (${kode})` : ""}`);
     return {
       ok: false,
       pesan: "Terjadi gangguan saat menyimpan profil. Coba lagi.",
