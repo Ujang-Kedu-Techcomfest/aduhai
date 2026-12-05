@@ -48,7 +48,7 @@ export function hitungSkorPrioritas(
 export type AmbangTingkat = { kritis: number; tinggi: number; sedang: number };
 export const AMBANG_BAWAAN: AmbangTingkat = { kritis: 80, tinggi: 60, sedang: 40 };
 
-/** Tingkat dari skor. `ambang` wajib (server: dari `bacaPengaturan`); komponen klien memakai `tingkatPrioritasKlien`. */
+/** Tingkat dari skor. `ambang` wajib (server: dari `bacaPengaturan`); komponen klien memakai `useTingkatPrioritas`. */
 export function tingkatPrioritas(skor: number, ambang: AmbangTingkat): TingkatPrioritas {
   if (skor >= ambang.kritis) return "kritis";
   if (skor >= ambang.tinggi) return "tinggi";

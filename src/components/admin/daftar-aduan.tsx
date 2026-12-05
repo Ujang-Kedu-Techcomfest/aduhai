@@ -8,7 +8,7 @@ import type { AduanAdmin, LaporanAdmin } from "@/server/dal/admin-daftar";
 import type { StatusLaporan } from "@/server/dal/laporan";
 import { STATUS_ADUAN, type StatusAduan } from "@/domain/status";
 import type { TingkatPrioritas } from "@/domain/prioritas";
-import { tingkatPrioritasKlien } from "@/domain/prioritas-klien";
+import { useTingkatPrioritas } from "@/components/ambang-prioritas";
 import { getTampilanStatus, type VarianStatus } from "@/lib/status-tampilan";
 import { Badge, EmptyState, Pagination, PrioritasBadge, Select, Skeleton, StatusBadge } from "@/components/ui";
 import { cn } from "@/lib/cn";
@@ -94,6 +94,7 @@ export function DaftarAduan({
   /** Filter OPD awal (mis. dari tombol Detail di Kinerja OPD). */
   opdAwal?: string;
 }) {
+  const tingkatDari = useTingkatPrioritas();
   const [sekarang] = React.useState(() => Date.now());
   const [tampilan, setTampilan] = React.useState<Tampilan>("aduan");
   const [mode, setMode] = React.useState<Mode>("tabel");
@@ -123,10 +124,10 @@ export function DaftarAduan({
         .filter((a) => !opdId || (opdId === "belum" ? !a.opdId : a.opdId === opdId))
         .filter((a) => !kategori || a.kategoriNama === kategori)
         .filter((a) => !kecamatan || a.kecamatanNama === kecamatan)
-        .filter((a) => !prioritas || tingkatPrioritasKlien(a.skorPrioritas) === prioritas)
+        .filter((a) => !prioritas || tingkatDari(a.skorPrioritas) === prioritas)
         .filter((a) => dalamPeriode(a.dibuatPada, periode, sekarang))
         .filter((a) => !q || a.kode.toLowerCase().includes(q) || a.kategoriNama.toLowerCase().includes(q) || a.alamat?.toLowerCase().includes(q)),
-    [aduan, status, opdId, kategori, kecamatan, prioritas, periode, q, sekarang],
+    [aduan, status, opdId, kategori, kecamatan, prioritas, periode, q, sekarang, tingkatDari],
   );
   const nomorAduan = React.useMemo(() => new Map(aduan.map((a, i) => [a.id, i + 1])), [aduan]);
   const kunci: Record<KolomAduan, (a: AduanAdmin) => string | number> = {
@@ -201,7 +202,7 @@ export function DaftarAduan({
       tampilan === "aduan"
         ? [
             ["No. aduan", "Kategori", "Alamat", "Kecamatan", "OPD", "Status", "Skor prioritas", "Tingkat", "Jumlah laporan", "Masuk"],
-            ...aduanUrut.map((a) => [a.kode, a.kategoriNama, a.alamat ?? "", a.kecamatanNama ?? "", a.opdId ? (namaOpd.get(a.opdId) ?? "") : "", getTampilanStatus(a.status).label, a.skorPrioritas, LABEL_PRIORITAS[tingkatPrioritasKlien(a.skorPrioritas)], a.jumlahLaporan, FORMAT_TANGGAL.format(new Date(a.dibuatPada))]),
+            ...aduanUrut.map((a) => [a.kode, a.kategoriNama, a.alamat ?? "", a.kecamatanNama ?? "", a.opdId ? (namaOpd.get(a.opdId) ?? "") : "", getTampilanStatus(a.status).label, a.skorPrioritas, LABEL_PRIORITAS[tingkatDari(a.skorPrioritas)], a.jumlahLaporan, FORMAT_TANGGAL.format(new Date(a.dibuatPada))]),
           ]
         : [
             ["No. laporan", "Kategori", "Alamat", "Pelapor", "Masuk", "Status laporan", "Aduan"],

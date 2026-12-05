@@ -1,7 +1,9 @@
+"use client";
+
 import * as React from "react";
+import { useTingkatPrioritas } from "@/components/ambang-prioritas";
 import type { StatusAduan } from "@/domain/status";
 import type { TingkatPrioritas } from "@/domain/prioritas";
-import { tingkatPrioritasKlien } from "@/domain/prioritas-klien";
 import { getTampilanStatus, type VarianStatus } from "@/lib/status-tampilan";
 import { cn } from "@/lib/cn";
 
@@ -96,7 +98,7 @@ export function PrioritasBadge({
   awalan?: boolean;
   className?: string;
 }) {
-  const tingkat = tingkatPrioritasKlien(skor);
+  const tingkat = useTingkatPrioritas()(skor);
   const { label, classes } = KONFIG_PRIORITAS[tingkat];
   const nilai = Math.round(skor);
   const teks = awalan

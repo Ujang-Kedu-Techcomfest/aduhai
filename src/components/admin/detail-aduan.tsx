@@ -2,7 +2,7 @@ import * as React from "react";
 import { CheckCircle2, ImageOff, ShieldCheck, Star, XCircle } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { getTampilanStatus } from "@/lib/status-tampilan";
-import { tingkatPrioritasKlien } from "@/domain/prioritas-klien";
+import { useTingkatPrioritas } from "@/components/ambang-prioritas";
 import { Badge, StatusBadge } from "@/components/ui";
 import type { DetailAduan as Data } from "@/server/dal/admin-aduan";
 import type { BuktiAduan } from "@/server/dal/verifikasi-bukti";
@@ -68,7 +68,7 @@ function Info({ label, children }: { label: string; children: React.ReactNode })
 export function DetailAduan({ d, bukti }: { d: Data; bukti: BuktiAduan | null }) {
   const utama = d.laporan.find((l) => l.peran === "utama") ?? d.laporan[0];
   const pendukung = d.laporan.filter((l) => l.peran === "pendukung");
-  const tingkat = tingkatPrioritasKlien(d.skorPrioritas);
+  const tingkat = useTingkatPrioritas()(d.skorPrioritas);
   const lolos = bukti?.keputusan === "lolos" || d.status === "selesai_terverifikasi" || d.status === "selesai";
   const t = d.tanggapan;
   const totalTanggapan = t.beres + t.belumBeres;

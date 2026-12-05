@@ -24,7 +24,7 @@ import {
 import { Card, useToast } from "@/components/ui";
 import { PilihPeriode, dalamPeriode, labelPeriode, type Periode } from "./pilih-periode";
 import type { TingkatPrioritas } from "@/domain/prioritas";
-import { tingkatPrioritasKlien } from "@/domain/prioritas-klien";
+import { useTingkatPrioritas } from "@/components/ambang-prioritas";
 import { cn } from "@/lib/cn";
 import type { AduanRingkas } from "@/server/dal/aduan";
 import type { AduanAdmin } from "@/server/dal/admin-daftar";
@@ -59,8 +59,8 @@ const LABEL_PRIORITAS: Record<
   },
 };
 
-function infoPrioritas(skor: number) {
-  return LABEL_PRIORITAS[tingkatPrioritasKlien(skor)];
+function infoPrioritas(skor: number, tingkatDari: (skor: number) => TingkatPrioritas) {
+  return LABEL_PRIORITAS[tingkatDari(skor)];
 }
 
 export type StatistikDashboardAdmin = {
@@ -239,6 +239,7 @@ export function DashboardAdmin({
   daftarAduan: AduanRingkas[];
   petaAduan: AduanAdmin[];
 }) {
+  const tingkatDari = useTingkatPrioritas();
   const { tampilkanToast } = useToast();
   const [periode, setPeriode] = React.useState<Periode>({ jenis: "preset", hari: 7 });
   const [filterStatusPeta, setFilterStatusPeta] = React.useState("semua");
@@ -367,7 +368,7 @@ export function DashboardAdmin({
 
   const subPrioritasTertinggi =
     statistik.skorTertinggiMasuk !== null
-      ? `Prioritas tertinggi: skor ${statistik.skorTertinggiMasuk} (${infoPrioritas(statistik.skorTertinggiMasuk).label})`
+      ? `Prioritas tertinggi: skor ${statistik.skorTertinggiMasuk} (${infoPrioritas(statistik.skorTertinggiMasuk, tingkatDari).label})`
       : "Tidak ada antrean baru";
 
   const tindakan = [

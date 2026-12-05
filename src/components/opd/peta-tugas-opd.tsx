@@ -6,7 +6,7 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import type { GeoJSONSource, Map as PetaMapLibre } from "maplibre-gl";
 import { MapPin, Route, Search, X } from "lucide-react";
 import type { TingkatPrioritas } from "@/domain/prioritas";
-import { tingkatPrioritasKlien } from "@/domain/prioritas-klien";
+import { useTingkatPrioritas } from "@/components/ambang-prioritas";
 import { cn } from "@/lib/cn";
 import { EmptyState, Select } from "@/components/ui";
 import type { TugasAktif } from "@/server/dal/opd-tugas";
@@ -29,8 +29,8 @@ const LABEL_PRIORITAS: Record<TingkatPrioritas, string> = {
   rendah: "Rendah",
 };
 
-function warnaPrioritas(skor: number): string {
-  const t = tingkatPrioritasKlien(skor);
+function warnaPrioritas(skor: number, tingkatDari: (skor: number) => TingkatPrioritas): string {
+  const t = tingkatDari(skor);
   if (t === "kritis") return "#B91C1C";
   if (t === "tinggi") return "#9A3412";
   if (t === "sedang") return "#1D4ED8";
@@ -84,6 +84,7 @@ export function PetaTugasOpd({
   infoAduan: Record<string, InfoTampilanAduan>;
   opd: { nama: string; singkatan: string };
 }) {
+  const tingkatDari = useTingkatPrioritas();
   const [cari, setCari] = React.useState("");
   const [filterStatus, setFilterStatus] = React.useState<"aktif" | "menunggu_cek" | "semua">("aktif");
   const [filterPrioritas, setFilterPrioritas] = React.useState<string>("");
@@ -102,14 +103,14 @@ export function PetaTugasOpd({
           }
           return true;
         })
-        .filter((t) => !filterPrioritas || tingkatPrioritasKlien(t.skorPrioritas) === filterPrioritas)
+        .filter((t) => !filterPrioritas || tingkatDari(t.skorPrioritas) === filterPrioritas)
         .filter((t) => {
           if (!q) return true;
           const info = infoAduan[t.id];
           return [t.kode, t.kategoriNama, info?.jenisKerusakan, t.alamat, info?.kecamatanNama]
             .some((v) => v?.toLowerCase().includes(q));
         }),
-    [semuaTugas, filterStatus, filterPrioritas, q, infoAduan],
+    [semuaTugas, filterStatus, filterPrioritas, q, infoAduan, tingkatDari],
   );
 
   const rute = React.useMemo(() => susunRuteHariIni(tersaring), [tersaring]);
@@ -227,7 +228,7 @@ export function PetaTugasOpd({
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-[13.5px] font-semibold text-fg">{judul}</span>
                         <span className="block truncate text-[12px] text-fg-muted">
-                          {t.skorPrioritas} · {LABEL_PRIORITAS[tingkatPrioritasKlien(t.skorPrioritas)]} ·{" "}
+                          {t.skorPrioritas} · {LABEL_PRIORITAS[tingkatDari(t.skorPrioritas)]} ·{" "}
                           {jrk.toLocaleString("id-ID", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} km
                         </span>
                       </span>
@@ -292,6 +293,7 @@ function KanvasPetaRute({
   onTutupPopup: () => void;
 }) {
   const wadah = React.useRef<HTMLDivElement>(null);
+  const tingkatDari = useTingkatPrioritas();
   const petaRef = React.useRef<PetaMapLibre | null>(null);
   const markersRef = React.useRef<{ remove: () => void }[]>([]);
   const [siap, setSiap] = React.useState(false);
@@ -386,7 +388,7 @@ function KanvasPetaRute({
       // Marker tugas
       daftar.forEach((t) => {
         const idxRute = urutanRute.findIndex((r) => r.id === t.id);
-        const warna = warnaPrioritas(t.skorPrioritas);
+        const warna = warnaPrioritas(t.skorPrioritas, tingkatDari);
         const dipilihIni = dipilih?.id === t.id;
         const el = document.createElement("button");
         el.type = "button";
@@ -410,7 +412,7 @@ function KanvasPetaRute({
     return () => {
       aktif = false;
     };
-  }, [daftar, urutanRute, dipilih?.id, siap, singkatanOpd]);
+  }, [daftar, urutanRute, dipilih?.id, siap, singkatanOpd, tingkatDari]);
 
   // Fokus & proyeksi popup di samping titik terpilih
   React.useEffect(() => {

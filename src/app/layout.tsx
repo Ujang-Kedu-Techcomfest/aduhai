@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import localFont from "next/font/local";
 import { MotionConfig } from "motion/react";
 import { ToastProvider } from "@/components/ui";
-import { SinkronAmbang } from "@/components/sinkron-ambang";
+import { AmbangProvider } from "@/components/ambang-prioritas";
 import { AMBANG_BAWAAN } from "@/domain/prioritas";
 import { bacaAmbangTersimpan } from "@/server/ambang-prioritas";
 import "./globals.css";
@@ -31,14 +31,15 @@ export const metadata: Metadata = {
 };
 
 export default async function RootLayout({ children }: LayoutProps<"/">) {
-  // Hanya untuk komponen klien (SinkronAmbang); server tidak menyimpan state. Galat DB: bawaan untuk render ini saja.
+  // Diteruskan lewat konteks React (AmbangProvider) agar SSR dan hidrasi sama; tanpa state modul. Galat DB: bawaan untuk render ini saja.
   const ambang = await bacaAmbangTersimpan().catch(() => AMBANG_BAWAAN);
   return (
     <html lang="id" className={`${inter.variable} h-full antialiased`}>
       <body className="min-h-full flex flex-col bg-page text-fg font-sans">
         <MotionConfig reducedMotion="user">
-          <SinkronAmbang ambang={ambang} />
-          <ToastProvider>{children}</ToastProvider>
+          <AmbangProvider ambang={ambang}>
+            <ToastProvider>{children}</ToastProvider>
+          </AmbangProvider>
         </MotionConfig>
       </body>
     </html>

@@ -4,7 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Download, Search, Wrench } from "lucide-react";
-import { tingkatPrioritasKlien } from "@/domain/prioritas-klien";
+import { useTingkatPrioritas } from "@/components/ambang-prioritas";
 import { cn } from "@/lib/cn";
 import { getTampilanStatus } from "@/lib/status-tampilan";
 import { EmptyState, Pagination, Select } from "@/components/ui";
@@ -55,6 +55,7 @@ export function TugasAktifOpd({
   namaOpd: string;
   tabAwal: KelompokTugasAktif;
 }) {
+  const tingkatDari = useTingkatPrioritas();
   const router = useRouter();
   const [tab, setTab] = React.useState<KelompokTugasAktif>(tabAwal);
   const [cari, setCari] = React.useState("");
@@ -113,7 +114,7 @@ export function TugasAktifOpd({
         t.alamat ?? "",
         t.petugasNama ?? "",
         t.skorPrioritas,
-        tingkatPrioritasKlien(t.skorPrioritas),
+        tingkatDari(t.skorPrioritas),
         getTampilanStatus(t.status).label,
         t.targetSelesai ?? "",
         t.sisaHari ?? "",
