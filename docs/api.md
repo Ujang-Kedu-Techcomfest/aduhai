@@ -2027,6 +2027,31 @@ Semua fungsi menerima `SesiPengguna` dan hanya menyentuh baris `penerima_id = se
 | `bacaPrefNotifikasi(sesi)` | | Preferensi lengkap role sesi (`Record<string, boolean>`) |
 | `simpanPrefNotifikasi(sesi, masukan)`, `simpanPrefNotifikasiTx(klien, sesi, masukan)` | `{ kunci: boolean }` | Hanya kunci role yang boolean dan tidak wajib disimpan, **digabung** ke jsonb tersimpan (kunci lain tetap); mengembalikan preferensi lengkap |
 
+### Realtime: `src/lib/notifikasi-realtime.ts` (klien)
+
+Tabel `notifikasi` ada di publication `supabase_realtime`. Klien browser (`createClient()` dari `@supabase/ssr`) otomatis memakai JWT sesi untuk Realtime, jadi RLS `notifikasi_milik_sendiri` ikut menyaring event: pengguna lain tidak menerima baris orang lain, bahkan bila memasang filter `penerima_id` milik orang lain. Payload UPDATE membawa baris baru lengkap (tanpa `replica identity full`; `old` hanya berisi kunci utama dan tidak dipakai).
+
+| Ekspor | Isi |
+|---|---|
+| `useNotifikasiRealtime({ userId, onBaru?, onBerubah? })` | Hook. Satu kanal `notifikasi:<userId>` per mount, dilepas saat unmount atau `userId` berubah; callback boleh berganti tiap render tanpa berlangganan ulang. `userId` kosong = tidak berlangganan |
+| `berlanggananNotifikasi(klien, userId, pendengar, onStatus?)` | Versi non-React (dipakai hook dan test); mengembalikan fungsi berhenti. Memasang INSERT dan UPDATE dengan filter `penerima_id=eq.<userId>`, mengabaikan payload yang `penerima_id`-nya bukan `userId`, dan menelan galat callback |
+| `BarisNotifikasiRealtime` | Baris mentah (nama kolom DB, `penerima_id`, `dibuat_pada`, ...) |
+
+Cara pasang di shell (frontend; komponen tidak diubah oleh 07A). `userId` = id sesi yang sudah dikenal shell, lalu **muat ulang angka dari server**, jangan menambah/mengurangi dari payload (badge harus sama dengan `hitungBelumDibaca`):
+
+```tsx
+const router = useRouter();
+useNotifikasiRealtime({
+  userId: sesi.id,
+  onBaru: () => router.refresh(),     // atau panggil action ringan yang memanggil hitungBelumDibaca / ambilBadge*
+  onBerubah: () => router.refresh(),  // tandai dibaca di tab lain
+});
+```
+
+- Shell yang cocok: `admin-shell` (badge dari `ambilBadgeAdmin`), `navbar-warga` (`ambilBadgeWarga`), shell OPD (`ringkasShellOperator`), shell petugas. Di halaman daftar notifikasi, `onBaru` memuat ulang daftar (`muatNotifikasi*Aksi`) dan boleh menampilkan toast dengan `baris.judul`.
+- Untuk menghindari badai refresh saat banyak notifikasi masuk bersamaan (mis. cron), debounce 300-500 ms di callback.
+- Pasang sekali per shell (bukan per komponen) supaya satu kanal per tab.
+
 ### Pembungkus per role (bentuk lama tetap, field hanya ditambah)
 
 | Role | Fungsi | Catatan |
