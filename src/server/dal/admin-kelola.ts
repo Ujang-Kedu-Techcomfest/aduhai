@@ -7,6 +7,7 @@ import { KELURAHAN_SEMARANG } from "@/lib/wilayah-semarang";
 import type { SesiPengguna } from "@/server/auth";
 import { AksesDitolakError, STATUS_NONAKTIF } from "./aduan";
 import { hitungUlangSkorAktif } from "./laporan";
+import { adalahKonflikKunci } from "@/server/konflik-kunci";
 import { validasiDaftarLokasi, validasiLokasi } from "@/domain/lokasi-penting";
 import { aturAktifPetugas } from "./akun-dinas";
 import { ambangAiSah } from "@/domain/ambang-ai";
@@ -394,6 +395,17 @@ const LABEL_KUNCI: Record<keyof PengaturanLengkap, string> = {
   notifPelaporSelesai: "notifikasi pelapor",
 };
 
+/** Deadlock/serialisasi Postgres pada simpan pengaturan atau lokasi: pesan ramah, tanpa perubahan. */
+export const PESAN_DATA_SEDANG_DIUBAH = "Data sedang diubah. Coba lagi.";
+async function tanganiKonflik<T extends { ok: boolean }>(fn: () => Promise<T>): Promise<T | { ok: false; pesan: string }> {
+  try {
+    return await fn();
+  } catch (e) {
+    if (adalahKonflikKunci(e)) return { ok: false, pesan: PESAN_DATA_SEDANG_DIUBAH };
+    throw e;
+  }
+}
+
 export const PESAN_PENGATURAN_USANG = "Pengaturan sudah diubah admin lain. Muat ulang.";
 export type HasilSimpanPengaturan = { ok: true; kunciBerubah: (keyof PengaturanLengkap)[]; skorDihitungUlang: number } | { ok: false; pesan: string };
 
@@ -411,7 +423,7 @@ export async function simpanPengaturan(
   if (ubah.ambangKeyakinanAi !== undefined && !ambangAiSah(ubah.ambangKeyakinanAi)) {
     return { ok: false, pesan: "Ambang AI hanya Sedang (0,65), Tinggi (0,75), atau Sangat tinggi (0,85)." };
   }
-  return db.transaction(async (tx): Promise<HasilSimpanPengaturan> => {
+  return tanganiKonflik(() => db.transaction(async (tx): Promise<HasilSimpanPengaturan> => {
     await tx.insert(pengaturan).values({ id: true }).onConflictDoNothing();
     const [baris] = await tx.select().from(pengaturan).for("update").limit(1);
     const kini = lengkapDariBaris(baris);
@@ -431,7 +443,7 @@ export async function simpanPengaturan(
     // Bobot berubah: skor semua aduan aktif ikut dihitung ulang di transaksi yang sama (baris `pengaturan` terkunci).
     const skorDihitungUlang = berubah.some((k) => k.startsWith("bobot")) ? await hitungUlangSkorAktif(tx) : 0;
     return { ok: true, kunciBerubah: berubah, skorDihitungUlang };
-  });
+  }));
 }
 
 // ── Kategori ───────────────────────────────────────────────────────────
@@ -576,7 +588,7 @@ export async function tambahLokasiPenting(sesi: SesiPengguna, daftar: (InputLoka
   hanyaAdmin(sesi);
   const v = validasiDaftarLokasi(daftar);
   if (!v.ok) return v;
-  return db.transaction(async (tx): Promise<HasilLokasi> => {
+  return tanganiKonflik(() => db.transaction(async (tx): Promise<HasilLokasi> => {
     await tx.insert(lokasiPenting).values(
       v.data.map((l) => ({
         nama: l.nama, jenis: l.jenis, radiusM: l.radiusM, tambahanSkor: l.tambahanSkor, lokasi: { x: l.lng, y: l.lat },
@@ -588,7 +600,7 @@ export async function tambahLokasiPenting(sesi: SesiPengguna, daftar: (InputLoka
       ringkasan: v.data.length === 1 ? `Menambah lokasi ${v.data[0].nama}` : `Mengimpor ${v.data.length} lokasi penting`,
     });
     return { ok: true, dihitungUlang: await hitungUlangSkorAktif(tx) };
-  });
+  }));
 }
 
 export async function ubahLokasiPenting(sesi: SesiPengguna, id: string, input: InputLokasi): Promise<HasilLokasi> {
@@ -596,7 +608,7 @@ export async function ubahLokasiPenting(sesi: SesiPengguna, id: string, input: I
   const p = validasiLokasi(input);
   if (!p.ok) return p;
   const v = p.data;
-  return db.transaction(async (tx): Promise<HasilLokasi> => {
+  return tanganiKonflik(() => db.transaction(async (tx): Promise<HasilLokasi> => {
     const r = await tx
       .update(lokasiPenting)
       .set({ nama: v.nama, jenis: v.jenis, radiusM: v.radiusM, tambahanSkor: v.tambahanSkor, lokasi: { x: v.lng, y: v.lat } })
@@ -605,17 +617,17 @@ export async function ubahLokasiPenting(sesi: SesiPengguna, id: string, input: I
     if (!r.length) return { ok: false, pesan: "Lokasi tidak ditemukan." };
     await tx.insert(riwayatPengaturan).values({ bagian: "lokasi", oleh: sesi.id, ringkasan: `Mengubah lokasi ${v.nama}` });
     return { ok: true, dihitungUlang: await hitungUlangSkorAktif(tx) };
-  });
+  }));
 }
 
 export async function hapusLokasiPenting(sesi: SesiPengguna, id: string): Promise<HasilLokasi> {
   hanyaAdmin(sesi);
-  return db.transaction(async (tx): Promise<HasilLokasi> => {
+  return tanganiKonflik(() => db.transaction(async (tx): Promise<HasilLokasi> => {
     const r = await tx.delete(lokasiPenting).where(eq(lokasiPenting.id, id)).returning({ nama: lokasiPenting.nama });
     if (!r.length) return { ok: false, pesan: "Lokasi tidak ditemukan." };
     await tx.insert(riwayatPengaturan).values({ bagian: "lokasi", oleh: sesi.id, ringkasan: `Menghapus lokasi ${r[0].nama}` });
     return { ok: true, dihitungUlang: await hitungUlangSkorAktif(tx) };
-  });
+  }));
 }
 
 // ── Notifikasi (per akun) ──────────────────────────────────────────────

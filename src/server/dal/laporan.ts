@@ -107,10 +107,16 @@ export async function hitungUlangSkor(
  * Dipanggil di transaksi yang sama dengan perubahan bobot atau lokasi penting. Mengembalikan jumlah aduan yang skornya berubah.
  */
 export async function hitungUlangSkorAktif(tx: Transaksi): Promise<number> {
+  const nonaktif = sql.join(STATUS_NONAKTIF.map((st) => sql`${st}`), sql`, `);
+  // 1) Serialkan hitung ulang massal (simpan bobot vs ubah lokasi): tanpa ini bobot basi bisa menimpa yang baru.
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtext('aduhai:hitung-ulang-skor'))`);
+  // 2) Kunci baris aktif dalam urutan id (`for update`, sama dengan dukungAduan/ubahStatusAduan/gabungkanAduan): penulis
+  //    bersamaan (dukung, gabung, koreksi) selesai dulu, dan pernyataan UPDATE di bawah (snapshot baru) melihat hasilnya.
+  await tx.execute(sql`select id from aduan where status::text not in (${nonaktif}) order by id for update`);
+  // 3) Bobot dibaca SETELAH kunci.
   const { bobot } = await bacaPengaturan(tx);
   const total = bobot.keparahan + bobot.lokasiPenting + bobot.pelapor + bobot.umur;
   if (!(total > 0)) throw new Error("Jumlah bobot prioritas harus lebih dari 0");
-  const nonaktif = sql.join(STATUS_NONAKTIF.map((st) => sql`${st}`), sql`, `);
   const r = await tx.execute<{ n: number }>(sql`
     with hitung as (
       select b.id, floor(100::float8 * (

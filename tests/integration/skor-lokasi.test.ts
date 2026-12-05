@@ -1,6 +1,6 @@
 import { eq, inArray, like, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { aduan, lokasiPenting, pengaturan, profil } from "@/db/schema";
+import { aduan, laporan, lokasiPenting, pengaturan, profil } from "@/db/schema";
 import type { SesiPengguna } from "@/server/auth";
 import { db } from "@/db";
 import {
@@ -10,7 +10,7 @@ import {
   tambahLokasiPenting,
   ubahLokasiPenting,
 } from "@/server/dal/admin-kelola";
-import { hitungUlangSkor, hitungUlangSkorAktif, buatLaporanBaru, type InputLaporan } from "@/server/dal/laporan";
+import { hitungUlangSkor, hitungUlangSkorAktif, buatLaporanBaru, tambahPendukungTx, type InputLaporan } from "@/server/dal/laporan";
 import { bacaPengaturan } from "@/server/dal/pengaturan";
 import { hitungSkorPrioritas } from "@/domain/prioritas";
 import { AKUN_DEMO } from "@/lib/akun-demo";
@@ -166,5 +166,83 @@ describe("import CSV divalidasi di server, semua-atau-tidak", () => {
     const [l] = await testDb.select().from(lokasiPenting).where(like(lokasiPenting.nama, `${P}Impor%`)).limit(1);
     const h = await ubahLokasiPenting(admin, l.id, { nama: "Valid nama", jenis: "lainnya", lat: 50, lng: 10, radiusM: 100, tambahanSkor: 5 });
     expect(h.ok).toBe(false);
+  });
+});
+
+async function tambahPendukung(tx: Parameters<typeof tambahPendukungTx>[0], aduanId: string, pelaporId: string) {
+  const l = await tambahPendukungTx(tx, {
+    aduanId, pelaporId, lokasi: { x: TITIK.lng, y: TITIK.lat }, alamat: null, deskripsi: "Dukungan", fotoPath: "uji/skor.jpg", hasilAi: null,
+  });
+  kodeLaporan.push(l.kode);
+}
+
+describe("parity set-based vs per aduan vs rumus domain", () => {
+  it("banyak pelapor, umur 3 dan 20 hari, keparahan 1 dan 5", async () => {
+    await testDb.delete(lokasiPenting).where(like(lokasiPenting.nama, `${P}%`));
+    await lokasi("PAR", 0, 300, 20);
+    const pelapor = (await testDb.select({ id: profil.id }).from(profil).limit(8)).map((p) => p.id);
+    expect(pelapor.length).toBeGreaterThanOrEqual(6);
+    const ids: { id: string; kep: 1 | 5; umur: number; n: number }[] = [];
+    for (const kep of [1, 5] as const) {
+      for (const umur of [3, 20]) {
+        const id = await aduanBaru(geser(120));
+        await testDb.execute(sql`alter table aduan disable trigger user`);
+        await testDb.update(aduan).set({ keparahan: kep, dibuatPada: new Date(Date.now() - umur * 86_400_000 - 3_600_000) }).where(eq(aduan.id, id));
+        await testDb.execute(sql`alter table aduan enable trigger user`);
+        await db.transaction(async (tx) => {
+          for (const p of pelapor.slice(0, 6)) await tambahPendukung(tx, id, p);
+        });
+        ids.push({ id, kep, umur, n: 0 });
+      }
+    }
+    const { bobot } = await bacaPengaturan();
+    const perAduan = new Map<string, number>();
+    await db.transaction(async (tx) => {
+      for (const { id } of ids) perAduan.set(id, await hitungUlangSkor(tx, id));
+      await tx.update(aduan).set({ skorPrioritas: 0 }).where(inArray(aduan.id, ids.map((x) => x.id)));
+      await hitungUlangSkorAktif(tx);
+    });
+    for (const { id, kep, umur } of ids) {
+      const [{ n }] = await testDb.select({ n: sql<number>`count(distinct pelapor_id)::int` }).from(laporan).where(eq(laporan.aduanId, id));
+      expect(n).toBeGreaterThanOrEqual(5);
+      const domain = hitungSkorPrioritas({ keparahan: kep, faktorLokasi: 20 / 30, jumlahPelapor: n, umurHari: umur }, bobot);
+      expect(await skor(id)).toBe(perAduan.get(id));
+      expect(perAduan.get(id)).toBe(domain);
+    }
+  });
+});
+
+describe("konkurensi hitung ulang massal", () => {
+  it("hitung ulang massal yang berpacu dengan dukungan pada aduan yang sama berakhir dengan skor terbaru", async () => {
+    await testDb.delete(lokasiPenting).where(like(lokasiPenting.nama, `${P}%`));
+    await lokasi("RACE", 0, 300, 20);
+    const id = await aduanBaru(geser(120));
+    const pelapor = (await testDb.select({ id: profil.id }).from(profil).limit(8)).map((p) => p.id);
+    // Skor sengaja tidak sama dengan hasil hitung supaya hitung ulang massal ingin menulis baris ini (dan menunggu kunci).
+    await testDb.update(aduan).set({ skorPrioritas: 0 }).where(eq(aduan.id, id));
+    let bulk: Promise<number> | undefined;
+    await db.transaction(async (tx) => {
+      await tx.execute(sql`select id from aduan where id = ${id} for update`);
+      bulk = db.transaction((t2) => hitungUlangSkorAktif(t2));
+      await new Promise((r) => setTimeout(r, 400));
+      for (const p of pelapor.slice(0, 5)) await tambahPendukung(tx, id, p);
+    });
+    await bulk;
+    const [{ n }] = await testDb.select({ n: sql<number>`count(distinct pelapor_id)::int` }).from(laporan).where(eq(laporan.aduanId, id));
+    expect(n).toBeGreaterThanOrEqual(5);
+    const { bobot } = await bacaPengaturan();
+    const [r] = await testDb.select({ k: aduan.keparahan, t: sql<number>`floor(extract(epoch from now()-dibuat_pada)/86400)` }).from(aduan).where(eq(aduan.id, id));
+    expect(await skor(id)).toBe(hitungSkorPrioritas({ keparahan: r.k as 3, faktorLokasi: 20 / 30, jumlahPelapor: n, umurHari: Number(r.t) }, bobot));
+  });
+
+  it("dua gabungkanAduan silang dan hitung ulang massal tidak deadlock", async () => {
+    const [x, y] = [await aduanBaru(geser(7000)), await aduanBaru(geser(7100))];
+    const { gabungkanAduan } = await import("@/server/dal/duplikat");
+    const hasil = await Promise.all([
+      gabungkanAduan(admin, x, y),
+      gabungkanAduan(admin, y, x),
+      db.transaction((tx) => hitungUlangSkorAktif(tx)).then(() => ({ ok: true })),
+    ]);
+    expect(hasil.filter((h) => h.ok).length).toBeGreaterThanOrEqual(2);
   });
 });

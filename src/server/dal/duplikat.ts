@@ -7,7 +7,7 @@ import type { KodeKategori } from "@/domain/kategori";
 import type { StatusAduan } from "@/domain/status";
 import { TransisiTidakSahError } from "@/domain/status";
 import type { SesiPengguna } from "@/server/auth";
-import { AksesDitolakError, STATUS_NONAKTIF, ubahStatusAduan } from "@/server/dal/aduan";
+import { AksesDitolakError, STATUS_NONAKTIF, ubahStatusAduanTx } from "@/server/dal/aduan";
 import { hitungUlangSkor } from "@/server/dal/laporan";
 import { notifikasiLaporanDigabung } from "@/server/dal/notifikasi";
 import { PESAN_SEDANG_DIUBAH, adalahKonflikKunci } from "@/server/konflik-kunci";
@@ -207,9 +207,8 @@ function pastikanAdmin(sesi: SesiPengguna): void {
  * (catatan "Digabung ke {kode}" + catatan admin); kandidat duplikat pasangan ini (dua arah)
  * menjadi `digabung`; skor tujuan dihitung ulang.
  *
- * Penguncian: `ubahStatusAduan` mengunci baris sumber (`for update`), lalu `efek` mengunci tujuan.
- * Urutan selalu sumber lalu tujuan; cukup aman karena ini aksi admin tunggal (dua admin yang
- * menggabungkan silang pada saat yang sama dapat deadlock, dan salah satunya dibatalkan Postgres).
+ * Penguncian: sumber dan tujuan dikunci sekaligus dalam urutan id (`for update`), sama dengan kunci massal
+ * `hitungUlangSkorAktif`, sehingga tidak ada siklus kunci (juga antar dua gabung silang).
  * Pelanggaran aturan bisnis dikembalikan sebagai `{ ok:false, pesan }` tanpa perubahan.
  */
 export async function gabungkanAduan(
@@ -233,7 +232,11 @@ export async function gabungkanAduan(
   const catatanRiwayat = `Digabung ke ${kodeTujuan}${catatanAdmin ? `: ${catatanAdmin}` : ""}`;
   let dipindah = 0;
   try {
-    await ubahStatusAduan(
+    await db.transaction(async (tx0) => {
+    // Kunci sumber dan tujuan sekaligus dalam urutan id (sama dengan kunci massal `hitungUlangSkorAktif`): tanpa siklus.
+    await tx0.execute(sql`select id from aduan where id in (${sumberId}, ${tujuanId}) order by id for update`);
+    await ubahStatusAduanTx(
+      tx0,
       { sesi },
       sumberId,
       "ditolak",
@@ -281,6 +284,7 @@ export async function gabungkanAduan(
         await hitungUlangSkor(tx, tujuanId);
       },
     );
+    });
   } catch (e) {
     if (e instanceof TujuanDitutupError) return { ok: false, pesan: PESAN_TUJUAN_DITUTUP };
     if (e instanceof TujuanTidakAdaError) return { ok: false, pesan: "Aduan tujuan tidak ditemukan." };

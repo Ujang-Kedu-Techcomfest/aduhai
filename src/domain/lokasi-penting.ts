@@ -14,9 +14,12 @@ export type InputLokasiSah = {
   tambahanSkor: number;
 };
 
-/** Buang awalan `=`, `+`, `-`, `@` (dan spasi/tab/CR di depannya) agar nama tidak dibaca sebagai rumus di spreadsheet. */
+/**
+ * Buang awalan `=`, `+`, `-`, `@` (termasuk versi fullwidth ＝＋－＠), spasi/tab/CR, dan karakter tak terlihat
+ * (zero-width, BOM, tanda arah) di depan nama agar tidak dibaca sebagai rumus di spreadsheet.
+ */
 export function netralkanNama(nama: string): string {
-  return nama.replace(/^[\s=+\-@]+/, "").trim();
+  return nama.replace(/^[\s\u200B-\u200F\u202A-\u202E\u2060-\u2064\uFEFF=+\-@\uFF1D\uFF0B\uFF0D\uFF20]+/, "").trim();
 }
 
 const bulat = (min: number, max: number, pesan: string) =>
