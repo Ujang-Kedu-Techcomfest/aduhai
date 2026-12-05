@@ -2158,3 +2158,9 @@ Fungsi berikut belum dibuat. Kontraknya ditulis di sini saat sub-rencananya dike
 
 - `statusTanpaSisa(jamBerhentiSaatCek)` (`@/domain/status`, murni) menggantikan `STATUS_TANPA_SISA` dan `statusTanpaLewatBatas`; `sqlStatusTanpaSisa(jam)` (`@/server/dal/batas-waktu`) membuatnya jadi daftar SQL untuk `status::text not in (...)`. Dipakai: dashboard admin (`getDashboardAdmin`, halaman `/admin`), `getKinerjaOpd`/`bacaKinerjaMentah` (admin, operator, papan publik), `getBerandaOperator`, `listPetugasOpd` (`lewatBatas`), `listTugasAktif`, `listTugasPetugas` (urutan dan `sisaHari`), `getDetailTugasPetugas`, `ringkasanBerandaPetugas` (tugas menunggu cek ikut dihitung bila saklar mati), `muatNotifikasiAdmin`, dan cron `kirimNotifikasiTerjadwal`. Setiap panggilan DAL membaca pengaturan sekali, paralel dengan bacaan lain bila tidak ada ketergantungan.
 - `hariBatasDisposisi(batasKategoriHari, skor, ambangKritis)` (`@/domain/batas-waktu`, murni): Kritis = `max(1, ceil(hari/2))`, selain itu `hari`.
+
+### Cron terjadwal dari database (07B Task 5)
+
+- `internal.panggil_cron()` (SQL, `security definer`, `search_path=''`, `execute` dicabut dari public/anon/authenticated/service_role; hanya `postgres`/pg_cron) membaca Vault `aduhai_cron_url` dan `aduhai_cron_secret`, lalu mengantre `net.http_get(url, Authorization: Bearer <secret>, timeout 60000 ms)` dan mengembalikan id permintaan pg_net (`bigint`). Rahasia kosong/belum ada, atau URL bukan `https://` (kecuali `http://localhost`/`127.0.0.1`): mengembalikan `null` tanpa galat, hanya `raise notice` tanpa nilai rahasia.
+- Job pg_cron `aduhai-proses` (`*/10 * * * *`, `select internal.panggil_cron()`), dibuat idempoten oleh migrasi `cron_jadwal` (`cron.schedule` dengan nama sama = upsert). pg_net asinkron: DB tidak menunggu respons route; hasil di `net._http_response`. Timeout 60 detik = `maxDuration` route `GET /api/cron/proses-ai`.
+

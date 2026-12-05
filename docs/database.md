@@ -143,6 +143,10 @@ Nilai `status_aduan` dan artinya ada di [arsitektur.md](arsitektur.md#status-adu
 
 `public.kode_aduan_seq` dan `public.kode_laporan_seq` menghasilkan nomor urut untuk kode `ADU-<tahun>-NNNN` dan `ADH-NNNNNN`. Nilai awal dihitung di migrasi `kode_sequence_dan_bucket` dari angka terbesar di akhir kode yang sudah ada, jadi `nextval` pertama = angka terbesar + 1 (seed ADH-000014 berarti 15). Data contoh sub-rencana 05: n=8 `dikerjakan`, n=13 laporan ulang (`aduan_asal_id` = n=10, `jenis_ulang` = `belum_beres`, status `didisposisikan`, plus satu `tanggapan` "belum beres" pada n=10), dan aduan `perlu_tinjau_bukti` mendapat sengketa `bukti_ragu` terbuka (`bukti_id` null) bila belum punya sengketa. Baris seed yang sudah ada tidak diubah (seed hanya menambah), jadi database lama tidak berganti bentuk tanpa reset. `scripts/seed.ts` menyinkronkan ulang kedua sequence di akhir seed karena seed menyisipkan kode eksplisit.
 
+## Cron terjadwal (pg_cron + pg_net)
+
+Migrasi `cron_jadwal` mengaktifkan `pg_cron` (schema `pg_catalog`) dan `pg_net`, membuat schema `internal` (tanpa akses `anon`/`authenticated`) berisi `internal.panggil_cron()`, dan menjadwalkan job `aduhai-proses` tiap 10 menit. Rahasia berada di Supabase Vault (`aduhai_cron_url`, `aduhai_cron_secret`), bukan di migrasi atau tabel aplikasi. Tanpa kedua rahasia job berjalan tanpa efek. Cara mengisi, memeriksa, dan mematikan: [panduan-setup.md](panduan-setup.md#cron-terjadwal-dari-database-pg_cron--pg_net).
+
 ## Storage
 
 Bucket `laporan` (migrasi `kode_sequence_dan_bucket`, idempoten): `public = false`, `file_size_limit = 2097152` (2 MB), `allowed_mime_types = {image/jpeg,image/webp}`. Foto diakses lewat server (admin client / signed URL), bukan publik. Path foto baru: `{yyyy}/{mm}/{uuid}.{jpg|webp}` (Asia/Jakarta, tanpa id pelapor); path lama `{userId}/{uuid}` tetap valid.

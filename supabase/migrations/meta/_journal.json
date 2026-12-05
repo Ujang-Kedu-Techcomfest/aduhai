@@ -162,6 +162,13 @@
       "when": 1796483163225,
       "tag": "20261205150603_log_aktivitas",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1796488243881,
+      "tag": "20261205163043_cron_jadwal",
+      "breakpoints": true
     }
   ]
 }

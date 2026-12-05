@@ -79,6 +79,43 @@ Setelah menutup masa tanggapan, route juga mengirim notifikasi terjadwal (idempo
 
 Penjadwalan dipasang saat deploy (lihat bagian Deploy: Vercel Hobby hanya sekali sehari, pakai penjadwal eksternal). Panggilan yang tumpang tindih aman: run kedua dilewati.
 
+## Cron terjadwal dari database (pg_cron + pg_net)
+
+Migrasi `cron_jadwal` mengaktifkan `pg_cron` dan `pg_net` (keduanya tersedia di Supabase cloud; bila `db push` gagal pada `create extension`, aktifkan dulu di Database → Extensions) dan menjadwalkan job `aduhai-proses` tiap 10 menit yang memanggil `internal.panggil_cron()`. Fungsi itu mengantre `GET` ke route `/api/cron/proses-ai` lewat pg_net dengan header `Authorization: Bearer <CRON_SECRET>`. Tanpa rahasia Vault job tetap berjalan tetapi tidak melakukan apa pun (tidak galat), jadi aman di lokal dan di cloud sebelum diatur.
+
+Isi dua rahasia di SQL Editor Supabase cloud (ganti placeholder; jangan menaruh nilai asli di repo). `aduhai_cron_secret` harus sama dengan `CRON_SECRET` di Vercel. URL wajib `https://` (http hanya diterima untuk `localhost`/`127.0.0.1`); selain itu panggilan dilewati agar rahasia tidak terkirim ke alamat yang salah.
+
+```sql
+select vault.create_secret('https://<DOMAIN-VERCEL-ANDA>/api/cron/proses-ai', 'aduhai_cron_url');
+select vault.create_secret('<NILAI-CRON_SECRET>', 'aduhai_cron_secret');
+
+-- Mengganti nilai kemudian:
+select vault.update_secret(id, '<NILAI-BARU>') from vault.secrets where name = 'aduhai_cron_secret';
+```
+
+Memeriksa:
+
+```sql
+select jobid, jobname, schedule, active from cron.job where jobname = 'aduhai-proses';
+select status, return_message, start_time from cron.job_run_details
+  where jobid = (select jobid from cron.job where jobname = 'aduhai-proses')
+  order by start_time desc limit 10;
+-- Hasil HTTP (pg_net asinkron: pg_cron hanya mencatat bahwa permintaan diantre, bukan respons route)
+select id, status_code, left(content, 200) as isi, error_msg, created from net._http_response order by id desc limit 10;
+```
+
+`status_code` 200 = route berjalan, 401 = rahasia beda dengan `CRON_SECRET`, 503 = `CRON_SECRET` belum diatur di Vercel, kosong dengan `error_msg` = tidak terjangkau/timeout. Timeout permintaan 60 detik (sama dengan `maxDuration` route); DB tidak menunggu respons. `net._http_response` disimpan sementara (bersih otomatis sekitar 6 jam).
+
+Mematikan sementara atau permanen:
+
+```sql
+select cron.alter_job((select jobid from cron.job where jobname = 'aduhai-proses'), active := false);  -- jeda
+select cron.alter_job((select jobid from cron.job where jobname = 'aduhai-proses'), active := true);   -- lanjut
+select cron.unschedule('aduhai-proses');                                                               -- hapus
+```
+
+Menjalankan ulang migrasi menjadwalkan job lagi (`cron.schedule` dengan nama sama memperbarui job), jadi `unschedule` bersifat sementara sampai migrasi baru diterapkan; untuk jeda yang tahan lama, gunakan `active := false`. Di lokal job juga terpasang, tetapi tanpa rahasia Vault ia tidak melakukan apa pun. Lalu hapus rahasia dengan `delete from vault.secrets where name in ('aduhai_cron_url','aduhai_cron_secret');`.
+
 ## Mengubah skema database
 
 1. Ubah `src/db/schema.ts`.
@@ -96,7 +133,7 @@ Migrasi hanya diterapkan lewat Supabase CLI: `npx supabase db reset` (lokal) ata
 4. Set `DEMO_PASSWORD` yang kuat sebelum seed ke database cloud. Password bawaan (`aduhai-demo-2026`) tercatat di repo, dan `scripts/seed.ts` menolak berjalan ke Supabase non-lokal jika `DEMO_PASSWORD` kosong atau masih bawaan. `DEMO_LOGIN_ENABLED=false` hanya menyembunyikan tombol login cepat; akun demo tetap ada dan bisa login lewat email/password.
 5. Env build di Vercel harus mengarah ke database cloud: `npm run build` melakukan prerender halaman `/` yang membaca data publik.
 6. **Konfirmasi email:** Supabase cloud mengaktifkan "Confirm email" secara bawaan dengan SMTP bawaan yang sangat terbatas. Untuk demo, matikan di Authentication → Sign In / Providers → Email → Confirm email; `daftar` lalu langsung redirect ke `/warga`. Alternatifnya, pasang SMTP kustom.
-7. **Cron proses AI:** Vercel Hobby hanya menjalankan cron paling banyak sekali sehari. Gunakan penjadwal eksternal (misalnya cron-job.org) atau Supabase `pg_cron` + `pg_net` untuk memanggil `GET /api/cron/proses-ai` tiap 5 menit dengan header `Authorization: Bearer $CRON_SECRET`.
+7. **Cron proses AI:** Vercel Hobby hanya menjalankan cron paling banyak sekali sehari. Migrasi `cron_jadwal` sudah menjadwalkan Supabase `pg_cron` + `pg_net` (tiap 10 menit); tinggal mengisi dua rahasia Vault, lihat [Cron terjadwal dari database](#cron-terjadwal-dari-database-pg_cron--pg_net). Penjadwal eksternal (misalnya cron-job.org) tetap bisa dipakai sebagai alternatif.
 8. **Statistik pengunjung (opsional):** lihat bagian di bawah. Tanpa pengaturan ini blok pengunjung di beranda disembunyikan.
 9. **Checklist 07A (notifikasi, profil, log):**
    - Terapkan migrasi **sebelum** deploy kode (`npx supabase db push`): kode baru membaca kolom `notifikasi.kategori`/`kunci`, tabel `log_aktivitas`, dan publikasi Realtime.
