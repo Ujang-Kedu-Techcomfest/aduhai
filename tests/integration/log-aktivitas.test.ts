@@ -10,7 +10,8 @@ import { aturTangguhWarga } from "@/server/dal/admin-kelola";
 import { ajukanPerpanjangan, putuskanPerpanjangan } from "@/server/dal/perpanjangan";
 import { laporkanKendala, tindaklanjutiKendala } from "@/server/dal/kendala";
 import { aturAktifOpd } from "@/server/dal/opd";
-import { catatAktivitas, listLogAktivitas, listPelakuLog } from "@/server/dal/log-aktivitas";
+import { gantiPetugas } from "@/server/dal/opd-tugas";
+import { bersihkanRincian, catatAktivitas, listLogAktivitas, listPelakuLog } from "@/server/dal/log-aktivitas";
 import { seed } from "../../scripts/seed";
 import { adminAuthClient, closeTestDb, hapusAduanUji, testDb } from "./helpers";
 
@@ -29,6 +30,8 @@ let opDpu: SesiPengguna;
 let petDpu: SesiPengguna;
 let warga: SesiPengguna;
 let opdUjiId: string;
+let petLain: SesiPengguna;
+let opdDpuId: string;
 
 async function sesiDari(email: string): Promise<SesiPengguna> {
   const { data } = await auth.listUsers({ perPage: 1000 });
@@ -49,6 +52,9 @@ async function bersihLog() {
   await testDb.transaction(async (tx) => {
     await tx.execute(sql`alter table log_aktivitas disable trigger log_aktivitas_append_only`);
     await tx.execute(sql`delete from log_aktivitas where objek_label like 'ADH-UJL-%' or objek_label like 'UJL%'`);
+    // Baris akun/warga/OPD hasil aksi uji (label bukan berawalan UJL): hapus berdasar id yang dipakai uji.
+    const ids = [petDpu?.id, warga?.id, opdUjiId].filter((x): x is string => !!x);
+    if (ids.length > 0) await tx.execute(sql`delete from log_aktivitas where objek_id in (${sql.join(ids.map((x) => sql`${x}`), sql`, `)})`);
     await tx.execute(sql`alter table log_aktivitas enable trigger log_aktivitas_append_only`);
   });
   await testDb.execute(sql`delete from riwayat_pengaturan where ringkasan like 'UJL%'`);
@@ -63,11 +69,14 @@ beforeAll(async () => {
   opDpu = await sesiDari(AKUN_DEMO.operator.email);
   petDpu = await sesiDari(AKUN_DEMO.petugas.email);
   warga = await sesiDari(AKUN_DEMO.warga.email);
+  petLain = await sesiDari("petugas.dishub@demo.aduhai.id");
   sesiAktif = admin;
+  await bersihLog();
   const kats = await testDb.select().from(kategori);
   const jalan = kats.find((k) => k.kode === "jalan_jembatan")!;
   const lain = kats.find((k) => k.kode !== "jalan_jembatan")!;
   const dpu = (await testDb.select().from(opd)).find((o) => o.singkatan === "DPU")!;
+  opdDpuId = dpu.id;
   const sisip = async (kode: string, v: Partial<typeof aduan.$inferInsert>) => {
     const [a] = await testDb
       .insert(aduan)
@@ -133,6 +142,23 @@ describe("tabel log_aktivitas", () => {
     expect(r.rincian.catatan.length).toBeLessThanOrEqual(300);
   });
 
+  it("bersihkanRincian: menyaring objek bersarang dan array, kunci tanpa pandang huruf", () => {
+    const r = bersihkanRincian({
+      role: "petugas",
+      Detail: { NoHP: "08", alamat: "Jl. A", ok: "x".repeat(400), dalam: { Email: "a@b", nilai: 1 } },
+      daftar: [{ telp: "1", nama: "A" }, "y".repeat(400), 5],
+      phone: "1",
+      apiKey: "k",
+      kunci: "k",
+      secret: "s",
+    });
+    expect(r).toEqual({
+      role: "petugas",
+      Detail: { ok: "x".repeat(300), dalam: { nilai: 1 } },
+      daftar: [{ nama: "A" }, "y".repeat(300), 5],
+    });
+  });
+
   it("RLS aktif tanpa policy", async () => {
     const [r] = await testDb.execute<{ rls: boolean; n: number }>(sql`
       select c.relrowsecurity as rls, (select count(*)::int from pg_policies where tablename = 'log_aktivitas') as n
@@ -180,6 +206,27 @@ describe("aksi mencatat log di transaksi yang sama", () => {
     expect(log[1].rincian).toMatchObject({ setujui: true, tambahanHari: 3 });
   });
 
+  it("ganti petugas: tercatat hanya bila petugas berubah", async () => {
+    await testDb.update(profil).set({ opdId: opdDpuId }).where(eq(profil.id, petLain.id));
+    try {
+      expect(await gantiPetugas(opDpu, id[K.kerja], petDpu.id)).toEqual({ ok: true }); // sama
+      expect(await gantiPetugas(opDpu, id[K.kerja], petLain.id)).toEqual({ ok: true });
+      const rows = await testDb.execute<{ tindakan: string; peran: string; rincian: Record<string, string> }>(
+        sql`select tindakan, peran, rincian from log_aktivitas where tindakan = 'ganti_petugas' and objek_label = ${K.kerja}`,
+      );
+      expect(rows).toHaveLength(1);
+      expect(rows[0].peran).toBe("operator");
+      expect(rows[0].rincian).toEqual({ petugasLama: petDpu.nama, petugasBaru: petLain.nama });
+      // petugas tidak valid: tidak ada log tambahan
+      expect((await gantiPetugas(opDpu, id[K.kerja], warga.id)).ok).toBe(false);
+      const [n] = await testDb.execute<{ n: number }>(sql`select count(*)::int n from log_aktivitas where tindakan = 'ganti_petugas' and objek_label = ${K.kerja}`);
+      expect(n.n).toBe(1);
+    } finally {
+      await testDb.update(profil).set({ opdId: petLain.opdId }).where(eq(profil.id, petLain.id));
+      await testDb.update(aduan).set({ petugasId: petDpu.id }).where(eq(aduan.id, id[K.kerja]));
+    }
+  });
+
   it("akun petugas, tangguhkan warga, OPD", async () => {
     expect(await ubahPetugas(admin, petDpu.id, { nama: petDpu.nama })).toEqual({ ok: true });
     expect(await aturTangguhWarga(admin, warga.id, false, "UJL uji tangguh")).toEqual({ ok: true });
@@ -193,7 +240,9 @@ describe("aksi mencatat log di transaksi yang sama", () => {
       expect.arrayContaining(["ubah_petugas", "tangguhkan_warga", "pulihkan_warga", "nonaktifkan_opd", "aktifkan_opd"]),
     );
     // jangan ada NIK/HP/email di rincian
-    const bocor = await testDb.execute(sql`select 1 from log_aktivitas where rincian::text ~* '(nik|email|password|no_?hp)'`);
+    const bocor = await testDb.execute(
+      sql`select 1 from log_aktivitas where objek_id in (${petDpu.id}, ${warga.id}, ${opdUjiId}) and rincian::text ~* '(nik|email|password|no_?hp)'`,
+    );
     expect(bocor).toHaveLength(0);
     // bersihkan baris uji berdasar id (label tidak berawalan UJL pada akun sungguhan)
     await testDb.transaction(async (tx) => {

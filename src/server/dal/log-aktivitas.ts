@@ -55,17 +55,30 @@ export type InputCatatAktivitas = {
   rincian?: Record<string, unknown>;
 };
 
-const KUNCI_DILARANG = /nik|hp|telepon|email|sandi|password|token|secret|otp/i;
+const KUNCI_DILARANG = /nik|hp|telp|telepon|phone|email|alamat|sandi|password|token|secret|otp|kunci|key/i;
 const MAKS_TEKS = 300;
 
-/** Buang kunci data pribadi/rahasia dan potong teks panjang; `null` bila kosong. */
+function saring(v: unknown): unknown {
+  if (typeof v === "string") return v.slice(0, MAKS_TEKS);
+  if (Array.isArray(v)) return v.map(saring);
+  if (v && typeof v === "object" && !(v instanceof Date)) {
+    const hasil: Record<string, unknown> = {};
+    for (const [k, x] of Object.entries(v)) {
+      if (KUNCI_DILARANG.test(k) || x === undefined) continue;
+      hasil[k] = saring(x);
+    }
+    return hasil;
+  }
+  return v;
+}
+
+/**
+ * Buang (rekursif, termasuk objek bersarang dan isi array) kunci data pribadi/rahasia tanpa memedulikan huruf,
+ * dan potong teks panjang. Nilai teks bebas (mis. alasan/catatan) TIDAK disaring isinya. `null` bila kosong.
+ */
 export function bersihkanRincian(r: Record<string, unknown> | undefined): Record<string, unknown> | null {
   if (!r) return null;
-  const hasil: Record<string, unknown> = {};
-  for (const [k, v] of Object.entries(r)) {
-    if (KUNCI_DILARANG.test(k) || v === undefined) continue;
-    hasil[k] = typeof v === "string" ? v.slice(0, MAKS_TEKS) : v;
-  }
+  const hasil = saring(r) as Record<string, unknown>;
   return Object.keys(hasil).length > 0 ? hasil : null;
 }
 

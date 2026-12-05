@@ -114,7 +114,7 @@ export async function aturAktifAkunDinas(sesi: SesiPengguna, akunId: string, akt
       pelaku: sesi,
       tindakan: aktif ? "aktifkan_akun" : "nonaktifkan_akun",
       objek: { jenis: "akun", id: akunId, label: p.nama },
-      rincian: { role: "operator" },
+      rincian: { role: p.role },
     });
   });
   return { ok: true };

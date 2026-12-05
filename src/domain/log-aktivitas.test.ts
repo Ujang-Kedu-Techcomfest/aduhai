@@ -21,6 +21,7 @@ const SEMUA: KodeTindakan[] = [
   "tangguhkan_warga",
   "pulihkan_warga",
   "daftarkan_warga",
+  "ganti_petugas",
   "buat_opd",
   "ubah_opd",
   "aktifkan_opd",
@@ -43,6 +44,13 @@ describe("kalimatAktivitas", () => {
     expect(kalimatAktivitas("putuskan_perpanjangan", "ADH-1", { setujui: false, tambahanHari: 3 })).toBe(
       "Menolak perpanjangan 3 hari",
     );
+  });
+
+  it("ganti_petugas memakai rincian petugas lama dan baru", () => {
+    expect(kalimatAktivitas("ganti_petugas", "ADH-1", { petugasLama: "Budi", petugasBaru: "Sari" })).toBe(
+      "Mengganti petugas Budi dengan Sari",
+    );
+    expect(kalimatAktivitas("ganti_petugas", "ADH-1", null)).toBe("Mengganti petugas aduan");
   });
 
   it("kode tak dikenal tidak melempar", () => {

@@ -32,6 +32,7 @@ export type KodeTindakan =
   | "tangguhkan_warga"
   | "pulihkan_warga"
   | "daftarkan_warga"
+  | "ganti_petugas"
   | "buat_opd"
   | "ubah_opd"
   | "aktifkan_opd"
@@ -40,7 +41,7 @@ export type KodeTindakan =
 /** Jenis filter per kode tindakan `log_aktivitas`. Jenis `pengaturan` berasal dari `riwayat_pengaturan`. */
 export const TINDAKAN_PER_JENIS: Record<JenisTindakan, KodeTindakan[]> = {
   verifikasi: ["koreksi_aduan", "abaikan_kandidat_duplikat"],
-  pengerjaan: [],
+  pengerjaan: ["ganti_petugas"],
   bukti: [],
   tanggapan: [],
   perpanjangan: ["ajukan_perpanjangan", "putuskan_perpanjangan", "laporkan_kendala", "tindaklanjuti_kendala"],
@@ -79,6 +80,10 @@ export function kalimatAktivitas(tindakan: string, objekLabel: string | null, ri
       return `Menangguhkan akun warga${objekLabel ? ` ${objekLabel}` : ""}`;
     case "pulihkan_warga":
       return `Memulihkan akun warga${objekLabel ? ` ${objekLabel}` : ""}`;
+    case "ganti_petugas":
+      return typeof rincian?.petugasLama === "string" && typeof rincian?.petugasBaru === "string"
+        ? `Mengganti petugas ${rincian.petugasLama} dengan ${rincian.petugasBaru}`
+        : "Mengganti petugas aduan";
     case "daftarkan_warga":
       return "Mendaftarkan akun warga atas permintaan warga";
     case "buat_opd":

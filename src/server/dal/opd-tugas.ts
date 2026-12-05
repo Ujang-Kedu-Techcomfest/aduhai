@@ -8,6 +8,7 @@ import { PESAN_OPD_NONAKTIF, opdAktif } from "@/server/dal/akun-dinas";
 import { hitungSisaHari } from "@/server/dal/petugas";
 import { type AduanRingkas, AksesDitolakError, cakupan, type Transaksi, ubahStatusAduan } from "@/server/dal/aduan";
 import { notifikasiTugasPetugas } from "@/server/dal/notifikasi";
+import { catatAktivitas } from "@/server/dal/log-aktivitas";
 
 export type HasilTugas = { ok: true } | { ok: false; pesan: string };
 
@@ -211,7 +212,7 @@ export async function gantiPetugas(sesi: SesiPengguna, aduanId: string, petugasI
   const opdId = pastikanOperator(sesi);
   return db.transaction(async (tx): Promise<HasilTugas> => {
     const [a] = await tx
-      .select({ status: aduan.status, opdId: aduan.opdId, petugasId: aduan.petugasId })
+      .select({ status: aduan.status, opdId: aduan.opdId, petugasId: aduan.petugasId, kode: aduan.kode })
       .from(aduan)
       .where(eq(aduan.id, aduanId))
       .for("update");
@@ -233,7 +234,22 @@ export async function gantiPetugas(sesi: SesiPengguna, aduanId: string, petugasI
         diperbaruiPada: new Date(),
       })
       .where(eq(aduan.id, aduanId));
-    if (berubah) await notifikasiTugasPetugas(tx, aduanId, petugasIdBaru);
+    if (berubah) {
+      await notifikasiTugasPetugas(tx, aduanId, petugasIdBaru);
+      const nama = await tx
+        .select({ id: profil.id, nama: profil.nama })
+        .from(profil)
+        .where(inArray(profil.id, [petugasIdBaru, ...(a.petugasId ? [a.petugasId] : [])]));
+      await catatAktivitas(tx, {
+        pelaku: sesi,
+        tindakan: "ganti_petugas",
+        objek: { jenis: "aduan", id: aduanId, label: a.kode },
+        rincian: {
+          petugasLama: nama.find((n) => n.id === a.petugasId)?.nama,
+          petugasBaru: nama.find((n) => n.id === petugasIdBaru)?.nama,
+        },
+      });
+    }
     return { ok: true };
   });
 }
