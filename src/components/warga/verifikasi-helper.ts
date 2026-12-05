@@ -1,12 +1,9 @@
-import { hitungSkorPrioritas } from "@/domain/prioritas";
 import type {
   DetailVerifikasiPerbaikan,
   ItemVerifikasiPerbaikan,
   TanggapanSaya,
 } from "@/server/dal/tanggapan";
-import { CONTOH_SEMUA_ADUAN } from "./data-contoh-aduan";
 import {
-  ekstrakKecamatan,
   petakanJenisKerusakan,
   petakanOpdDariKategori,
 } from "./detail-aduan-helper";
@@ -180,92 +177,4 @@ export function petakanVerifikasiKeUi(
     laporanUlang: item.laporanUlang,
     isContoh: false,
   };
-}
-
-/** Fallback data contoh untuk pratinjau UI saat database belum terkoneksi. */
-export function buatContohVerifikasi(): ItemVerifikasiUi[] {
-  const sumber = CONTOH_SEMUA_ADUAN.filter(
-    (c) => c.status === "selesai" || c.status === "selesai_terverifikasi",
-  );
-
-  const hasil: ItemVerifikasiUi[] = [
-    {
-      aduanId: "contoh-verif-1",
-      kode: "ADH-009210",
-      kategori: "Jalan & Jembatan",
-      jenisKerusakan: "Jalan Berlubang",
-      alamat: "Jl. Wonodri, Kec. Semarang Selatan",
-      opdNama: "Dinas Pekerjaan Umum Kota Semarang",
-      opdSingkatan: "Dinas PU",
-      status: "selesai",
-      keparahan: 4,
-      skorPrioritas: 92,
-      jumlahPelapor: 7,
-      skorAi: 94,
-      jarakM: 3,
-      sisaHari: 12,
-      bolehMenilai: true,
-      fotoSebelumUrl: buatSvgBeforeAfter("Jalan & Jembatan", "before"),
-      fotoSesudahUrl: buatSvgBeforeAfter("Jalan & Jembatan", "after"),
-      deskripsiSebelum: "Lubang aspal lebar dan dalam (keparahan 4/5)",
-      deskripsiSesudah: "Tambalan aspal baru di titik lokasi. Jarak foto 3 m",
-      keaslianFoto: "Kamera Asli (3m)",
-      deteksiAi: "Tertutup Penuh",
-      tanggapanSaya: null,
-      laporanUlang: null,
-      isContoh: true,
-    },
-  ];
-
-  for (const [idx, c] of sumber.entries()) {
-    const opd = petakanOpdDariKategori(c.kategori);
-    const keparahan = (idx === 0 ? 4 : 3) as 1 | 2 | 3 | 4 | 5;
-    const jumlahPelapor = (idx % 4) + 4;
-    const status = c.status as "selesai" | "selesai_terverifikasi";
-    const kecamatan = ekstrakKecamatan(c.lokasi);
-    const skor = hitungSkorPrioritas({
-      keparahan,
-      dekatLokasiPenting: idx % 2 === 0,
-      jumlahPelapor,
-      umurHari: 5 + idx,
-    });
-    const jarakM = 3 + idx;
-
-    hasil.push({
-      aduanId: `contoh-verif-${c.id}`,
-      kode: c.kode,
-      kategori: c.kategori,
-      jenisKerusakan: petakanJenisKerusakan(c.kategori, c.deskripsi),
-      alamat: c.lokasi || `Kec. ${kecamatan}, Kota Semarang`,
-      opdNama: opd.nama,
-      opdSingkatan: opd.singkatan,
-      status,
-      keparahan,
-      skorPrioritas: skor,
-      jumlahPelapor,
-      skorAi: 91 + (idx % 6),
-      jarakM,
-      sisaHari: status === "selesai" ? 10 + idx : 0,
-      bolehMenilai: status === "selesai",
-      fotoSebelumUrl: buatSvgBeforeAfter(c.kategori, "before"),
-      fotoSesudahUrl: buatSvgBeforeAfter(c.kategori, "after"),
-      deskripsiSebelum: captionSebelum(c.kategori, keparahan),
-      deskripsiSesudah: captionSesudah(c.kategori, jarakM),
-      keaslianFoto: `Kamera Asli (${jarakM}m)`,
-      deteksiAi: deskripsiDeteksiDariKategori(c.kategori),
-      tanggapanSaya:
-        status === "selesai_terverifikasi"
-          ? {
-              nilai: "beres",
-              bintang: 5,
-              komentar: "Perbaikan sudah rapi dan akses jalan kembali aman.",
-              dibuatPada: new Date("2026-11-20T09:15:00+07:00"),
-            }
-          : null,
-      laporanUlang: null,
-      isContoh: true,
-    });
-  }
-
-  return hasil;
 }

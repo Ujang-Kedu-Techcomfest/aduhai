@@ -8,7 +8,6 @@ import {
 import { Skeleton } from "@/components/ui";
 import { FooterWarga, NavbarWarga } from "@/components/warga";
 import {
-  buatContohVerifikasi,
   petakanVerifikasiKeUi,
   type ItemVerifikasiUi,
 } from "@/components/warga/verifikasi-helper";
@@ -64,8 +63,9 @@ async function KontenVerifikasiPerbaikan({
       daftarVerifikasi = [];
     }
   } catch (e) {
-    console.warn("Gagal memuat daftar verifikasi perbaikan, memakai contoh", e);
-    daftarVerifikasi = buatContohVerifikasi();
+    // Tanpa data contoh: bila DB gagal, daftar kosong (halaman menampilkan keadaan kosong) dan galat dicatat.
+    console.error("Gagal memuat daftar verifikasi perbaikan", e);
+    daftarVerifikasi = [];
   }
 
   return (

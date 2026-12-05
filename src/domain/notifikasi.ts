@@ -65,6 +65,7 @@ const JENIS: { [R in Role]: Record<string, DefJenis<R>> } = {
     laporan_kritis: { kategori: "laporan", pref: "laporanKritis" },
     ringkasan_harian: { kategori: "laporan", pref: "ringkasanHarian" },
     aduan_dibuka_kembali: { kategori: "laporan" },
+    aduan_dikembalikan: { kategori: "laporan", pref: "laporanBaru" },
     bukti_ditinjau: { kategori: "verifikasi_bukti", pref: "buktiDitinjau" },
     perpanjangan: { kategori: "persetujuan", pref: "perpanjangan" },
     lewat_batas: { kategori: "batas_waktu", pref: "lewatBatas" },

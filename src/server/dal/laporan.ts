@@ -2,6 +2,7 @@ import "server-only";
 import { notifikasiAduanBaru, notifikasiLaporanDitolak } from "@/server/dal/notifikasi";
 import { type SQL, and, asc, count, countDistinct, desc, eq, gte, inArray, isNotNull, sql } from "drizzle-orm";
 import { db } from "@/db";
+import { catatanTimelineWarga } from "@/domain/timeline-warga";
 import { aduan, kategori, laporan, profil, riwayatStatus } from "@/db/schema";
 import type { KodeKategori } from "@/domain/kategori";
 import { formatKodeAduan, formatKodeLaporan } from "@/domain/kode";
@@ -514,13 +515,16 @@ export type LangkahTimeline = {
   dibuatPada: Date;
 };
 
-/** Riwayat status aduan (lama ke baru). `null` jika aduan di luar cakupan sesi. Tanpa id/nama pelaku. */
+/**
+ * Riwayat status aduan (lama ke baru). `null` jika aduan di luar cakupan sesi. Tanpa id/nama pelaku. Untuk warga,
+ * `catatan` disaring allowlist `catatanTimelineWarga` (catatan internal dinas tidak keluar dari server).
+ */
 export async function getTimelineAduan(
   sesi: SesiPengguna,
   aduanId: string,
 ): Promise<LangkahTimeline[] | null> {
   if (!(await getAduan(sesi, aduanId))) return null;
-  return db
+  const langkah = await db
     .select({
       dari: riwayatStatus.dari,
       ke: riwayatStatus.ke,
@@ -532,6 +536,7 @@ export async function getTimelineAduan(
     .leftJoin(profil, eq(profil.id, riwayatStatus.oleh))
     .where(eq(riwayatStatus.aduanId, aduanId))
     .orderBy(asc(riwayatStatus.dibuatPada), asc(riwayatStatus.ke));
+  return sesi.role === "warga" ? langkah.map((l) => ({ ...l, catatan: catatanTimelineWarga(l) })) : langkah;
 }
 
 /** Laporan `menunggu_ai` (terlama dulu) untuk diproses ulang oleh cron. Internal. */

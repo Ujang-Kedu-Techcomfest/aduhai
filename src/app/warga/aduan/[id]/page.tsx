@@ -2,10 +2,10 @@ import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { requireRole } from "@/server/auth";
-import { getAduan } from "@/server/dal/aduan";
+import { getAduan, getAduanWargaByKode } from "@/server/dal/aduan";
 import { getTimelineAduan } from "@/server/dal/laporan";
+import { getAduanPublikTanpaCache } from "@/server/dal/publik";
 import { bacaPengaturan } from "@/server/dal/pengaturan";
-import { listAduanPublikTanpaCache } from "@/server/dal/publik";
 import { Skeleton } from "@/components/ui";
 import { FooterWarga, NavbarWarga } from "@/components/warga";
 import {
@@ -32,31 +32,19 @@ async function KontenDetailAduan({
   const bersih = decodeURIComponent(id).trim();
   const [{ jumlahNotifikasi }, { ambang }] = await Promise.all([ambilBadgeWarga(sesi), bacaPengaturan()]);
 
-  let detail: DetailAduanData | null = null;
-
-  if (isUuid(bersih)) {
-    const [aduanDb, timelineDb] = await Promise.all([
-      getAduan(sesi, bersih),
-      getTimelineAduan(sesi, bersih),
-    ]);
-    if (!aduanDb) {
-      notFound();
-    }
-    detail = petakanDetailDariDb(aduanDb, timelineDb ?? [], ambang);
+  // Aduan milik warga ini (uuid atau kode ADH-/ADU-) dicari langsung di DB bersama timeline-nya. Aduan warga lain
+  // yang terbuka di peta publik (tautan dari "Semua laporan") dimuat satu per kode, tanpa timeline.
+  const milik = isUuid(bersih) ? await getAduan(sesi, bersih) : await getAduanWargaByKode(sesi, bersih);
+  let detail: DetailAduanData;
+  if (milik) {
+    detail = petakanDetailDariDb(milik, (await getTimelineAduan(sesi, milik.id)) ?? [], ambang);
   } else {
-    try {
-      const daftarPublik = await listAduanPublikTanpaCache(100);
-      const cocokDb = daftarPublik.find(
-        (a) => a.kode.toLowerCase() === bersih.toLowerCase(),
-      );
-      if (cocokDb) detail = petakanDetailDariDb(cocokDb, [], ambang);
-    } catch (e) {
+    const publik = isUuid(bersih) ? null : await getAduanPublikTanpaCache(bersih).catch((e) => {
       console.error("Gagal memuat aduan publik untuk detail", e);
-    }
-
-    if (!detail) {
-      notFound();
-    }
+      return null;
+    });
+    if (!publik) notFound();
+    detail = petakanDetailDariDb(publik, [], ambang);
   }
 
   return (

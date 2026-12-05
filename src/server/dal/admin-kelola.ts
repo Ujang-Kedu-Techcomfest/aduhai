@@ -113,6 +113,9 @@ export async function aturAktifAkunDinas(sesi: SesiPengguna, akunId: string, akt
   if (!p || (p.role !== "operator" && p.role !== "petugas")) return { ok: false, pesan: "Akun tidak ditemukan." };
   if (p.role === "petugas") return aturAktifPetugas(sesi, akunId, aktif);
   await db.transaction(async (tx) => {
+    // Kunci baris, lalu keluar bila nilainya sudah sama: tidak ada notifikasi atau log untuk aksi yang tidak mengubah apa pun.
+    const [saat] = await tx.select({ aktif: profil.aktif }).from(profil).where(eq(profil.id, akunId)).for("update");
+    if (!saat || saat.aktif === aktif) return;
     await tx.update(profil).set({ aktif }).where(eq(profil.id, akunId));
     await notifikasiAkun(tx, akunId, "operator", aktif);
     await catatAktivitas(tx, {
@@ -253,11 +256,12 @@ export async function aturTangguhWarga(sesi: SesiPengguna, wargaId: string, akti
   hanyaAdmin(sesi);
   return db.transaction(async (tx): Promise<Hasil> => {
     const [p] = await tx
-      .select({ role: profil.role })
+      .select({ role: profil.role, aktif: profil.aktif })
       .from(profil)
       .where(eq(profil.id, wargaId))
       .for("update");
     if (!p || p.role !== "warga") return { ok: false, pesan: "Warga tidak ditemukan." };
+    if (p.aktif === aktif) return { ok: true }; // tanpa perubahan: tanpa notifikasi dan log
     await tx.update(profil).set({ aktif }).where(eq(profil.id, wargaId));
     await notifikasiAkun(tx, wargaId, "warga", aktif, alasan);
     await catatAktivitas(tx, {

@@ -150,6 +150,14 @@ describe("tabel log_aktivitas", () => {
     expect(r).toEqual({ jumlahPelapor: 3, tahun: 2026, keyword: 1, kategoriId: 4, tokenisasi: 2 });
   });
 
+  it("bersihkanRincian: token KTP/WA/telpon dan token berakhiran angka ikut dibuang", () => {
+    const r = bersihkanRincian({
+      ktp: "1", nomorKtp: "1", nomorktp: "1", noKTP: "1", wa: "1", noWa: "1", nowa: "1", whatsapp: "1", telpon: "1",
+      handphone: "1", nik2: "1", nik_3: "1", email1: "a", hp2: "1", ok: 1, waktu: "08:00", kategori2: 3,
+    });
+    expect(r).toEqual({ ok: 1, waktu: "08:00", kategori2: 3 });
+  });
+
   it("bersihkanRincian: menyaring objek bersarang dan array, kunci tanpa pandang huruf", () => {
     const r = bersihkanRincian({
       role: "petugas",

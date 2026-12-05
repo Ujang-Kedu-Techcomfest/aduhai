@@ -1,6 +1,6 @@
 import "server-only";
 import { notifikasiStatusAduan } from "@/server/dal/notifikasi";
-import { and, asc, desc, eq, exists, inArray, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, exists, inArray, or, sql, type SQL } from "drizzle-orm";
 import { db } from "@/db";
 import { aduan, kategori, laporan, riwayatStatus } from "@/db/schema";
 import {
@@ -112,6 +112,37 @@ export async function getAduan(sesi: SesiPengguna, id: string): Promise<AduanRin
     .from(aduan)
     .innerJoin(kategori, eq(kategori.id, aduan.kategoriId))
     .where(and(eq(aduan.id, id), cakupan(sesi)))
+    .limit(1);
+  return baris ?? null;
+}
+
+/**
+ * Aduan milik warga pelapor menurut kode: kode aduan (`ADH-…`) atau kode laporannya sendiri (`ADU-…`), tanpa
+ * pandang huruf. Cakupan sama dengan `getAduan` untuk warga (hanya aduan yang punya laporan miliknya); role selain
+ * warga dan kode tak dikenal mengembalikan `null`. Satu query ber-indeks, menggantikan memuat daftar publik 100 item.
+ */
+export async function getAduanWargaByKode(sesi: SesiPengguna, kodeMasukan: string): Promise<AduanRingkas | null> {
+  if (sesi.role !== "warga") return null;
+  const kode = kodeMasukan.trim().toUpperCase();
+  if (!kode || kode.length > 40) return null;
+  const [baris] = await db
+    .select(kolomRingkas)
+    .from(aduan)
+    .innerJoin(kategori, eq(kategori.id, aduan.kategoriId))
+    .where(
+      and(
+        cakupan(sesi),
+        or(
+          eq(aduan.kode, kode),
+          exists(
+            db
+              .select({ x: sql`1` })
+              .from(laporan)
+              .where(and(eq(laporan.aduanId, aduan.id), eq(laporan.kode, kode), eq(laporan.pelaporId, sesi.id))),
+          ),
+        ),
+      ),
+    )
     .limit(1);
   return baris ?? null;
 }

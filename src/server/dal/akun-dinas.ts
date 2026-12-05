@@ -101,7 +101,7 @@ async function kunciPetugas(tx: Transaksi, sesi: SesiPengguna, petugasId: string
   const batas = cakupanPetugas(sesi);
   if (batas === null) return undefined;
   const [p] = await tx
-    .select({ id: profil.id, nama: profil.nama })
+    .select({ id: profil.id, nama: profil.nama, aktif: profil.aktif })
     .from(profil)
     .where(and(eq(profil.id, petugasId), eq(profil.role, "petugas"), batas))
     .for("update");
@@ -151,6 +151,7 @@ export async function aturAktifPetugas(sesi: SesiPengguna, petugasId: string, ak
   return db.transaction(async (tx): Promise<HasilAkun> => {
     const petugas = await kunciPetugas(tx, sesi, petugasId);
     if (!petugas) return { ok: false, pesan: PESAN_TIDAK_ADA };
+    if (petugas.aktif === aktif) return { ok: true }; // tanpa perubahan: tanpa notifikasi dan log
     if (!aktif) {
       const r = await tx.execute(
         sql`select count(*)::int as n from aduan where petugas_id = ${petugasId} and status::text in (${daftarStatus})`,

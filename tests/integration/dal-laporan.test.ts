@@ -4,6 +4,7 @@ import { aduan, laporan, profil, riwayatStatus } from "@/db/schema";
 import { AKUN_DEMO } from "@/lib/akun-demo";
 import { hitungSkorPrioritas } from "@/domain/prioritas";
 import { type SesiPengguna, getSesiDariUserId } from "@/server/auth";
+import { getAduanWargaByKode } from "@/server/dal/aduan";
 import {
   type InputLaporan,
   buatLaporanBaru,
@@ -299,6 +300,35 @@ describe("DAL laporan", () => {
       const tl2 = (await getTimelineAduan(sesi, r.aduan!.id))!;
       expect(tl2.map((x) => x.ke)).toEqual(["menunggu_verifikasi", "didisposisikan"]);
       expect(tl2[1].olehRole).toBe("warga");
+    });
+
+    it("getTimelineAduan (warga): hanya penolakan admin dan 'Digabung ke <kode>' yang membawa catatan", async () => {
+      const [adm] = await testDb.select({ id: profil.id }).from(profil).where(eq(profil.role, "admin")).limit(1);
+      const r = await buat(input(JAUH));
+      const id = r.aduan!.id;
+      const baris = [
+        { dari: "menunggu_verifikasi", ke: "didisposisikan", oleh: adm.id, catatan: "Hubungi Pak Budi 0812" },
+        { dari: "didisposisikan", ke: "menunggu_verifikasi", oleh: sesi.id, catatan: "Bukan kewenangan" },
+        { dari: "menunggu_verifikasi", ke: "ditolak", oleh: adm.id, catatan: "Digabung ke ADH-000001: internal" },
+      ] as const;
+      for (const b of baris) await testDb.insert(riwayatStatus).values({ aduanId: id, ...b });
+      const tl = (await getTimelineAduan(sesi, id))!;
+      expect(tl.map((x) => x.catatan)).toEqual([null, null, null, "Digabung ke ADH-000001"]);
+      // Admin melihat catatan utuh (jalur terpisah dari warga).
+      const tlAdmin = (await getTimelineAduan({ ...sesi, role: "admin" }, id))!;
+      expect(tlAdmin.map((x) => x.catatan)).toEqual([null, "Hubungi Pak Budi 0812", "Bukan kewenangan", "Digabung ke ADH-000001: internal"]);
+    });
+
+    it("getAduanWargaByKode: kode ADH-/ADU- tanpa pandang huruf, hanya aduan milik pelapor", async () => {
+      const r = await buat(input(JAUH));
+      const kode = r.aduan!.kode;
+      expect((await getAduanWargaByKode(sesi, kode))?.id).toBe(r.aduan!.id);
+      expect((await getAduanWargaByKode(sesi, ` ${kode.toLowerCase()} `))?.id).toBe(r.aduan!.id);
+      expect((await getAduanWargaByKode(sesi, r.laporanKode))?.id).toBe(r.aduan!.id);
+      expect(await getAduanWargaByKode(sesiB, kode)).toBeNull();
+      expect(await getAduanWargaByKode(sesi, "ADH-TIDAK-ADA")).toBeNull();
+      expect(await getAduanWargaByKode(sesi, "% OR 1=1")).toBeNull();
+      expect(await getAduanWargaByKode({ ...sesi, role: "operator" }, kode)).toBeNull();
     });
   });
 

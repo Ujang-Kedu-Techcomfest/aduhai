@@ -56,17 +56,18 @@ export type InputCatatAktivitas = {
 };
 
 const TOKEN_DILARANG = new Set([
-  "nik", "hp", "nohp", "telp", "telepon", "phone", "email", "alamat",
+  "nik", "ktp", "nomorktp", "noktp", "hp", "nohp", "wa", "nowa", "whatsapp", "telp", "telpon", "telepon", "handphone",
+  "phone", "email", "alamat",
   "sandi", "password", "token", "secret", "otp", "kunci", "key",
 ]);
 
-/** Pecah kunci di batas camelCase/snake/kebab menjadi token huruf kecil; blok bila ada token terlarang. */
+/** Pecah kunci di batas camelCase/snake/kebab menjadi token huruf kecil (angka di ujung token dibuang: `nik2` = `nik`); blok bila ada token terlarang. */
 function kunciDilarang(k: string): boolean {
   return k
     .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
     .replace(/([A-Z]+)([A-Z][a-z])/g, "$1 $2")
     .split(/[^A-Za-z0-9]+/)
-    .some((t) => TOKEN_DILARANG.has(t.toLowerCase()));
+    .some((t) => TOKEN_DILARANG.has(t.toLowerCase().replace(/\d+$/, "")));
 }
 const MAKS_TEKS = 300;
 

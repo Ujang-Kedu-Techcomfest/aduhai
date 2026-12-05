@@ -107,6 +107,16 @@ export async function notifikasiStatusAduan(
         if (dari === "menunggu_verifikasi")
           await kirim(t, "warga", pelapor(aduanId), { jenis: "laporan_diteruskan", judul: `Laporan Anda diteruskan ke OPD: ${nama}`, tautan: keWarga });
         return;
+      case "menunggu_verifikasi":
+        // Operator mengembalikan disposisi ke admin (satu-satunya jalan didisposisikan → menunggu_verifikasi): admin harus memverifikasi ulang.
+        if (dari === "didisposisikan")
+          await kirim(t, "admin", admin, {
+            jenis: "aduan_dikembalikan",
+            judul: `OPD mengembalikan aduan: ${nama}`,
+            isi: catatan?.trim() ? `Alasan OPD: ${catatan.trim()}` : "OPD mengembalikan disposisi; aduan menunggu verifikasi ulang.",
+            tautan: `/admin/laporan-masuk?id=${aduanId}`,
+          });
+        return;
       case "ditolak":
         await kirim(t, "warga", pelapor(aduanId), { jenis: "laporan_ditolak", judul: `Laporan Anda ditolak: ${nama}`, isi: catatan, tautan: keWarga });
         return;
@@ -153,6 +163,8 @@ export async function notifikasiStatusAduan(
             tautan: `/warga/verifikasi?kode=${encodeURIComponent(a.kode)}`,
           });
         if (a.opd_id) await kirim(t, "operator", operator(a.opd_id), { jenis: "aduan_selesai", judul: `Bukti lolos, aduan selesai: ${nama}`, tautan: `/opd/tugas/${aduanId}` });
+        if (a.petugas_id)
+          await kirim(t, "petugas", satu(a.petugas_id), { jenis: "aduan_selesai", judul: `Bukti Anda lolos, aduan selesai: ${nama}`, tautan: "/petugas" });
         return;
       }
       case "dibuka_kembali":

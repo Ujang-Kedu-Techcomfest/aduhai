@@ -25,7 +25,7 @@ import { gabungkanAduan } from "@/server/dal/duplikat";
 import { laporkanKendala, tindaklanjutiKendala } from "@/server/dal/kendala";
 import { buatLaporanBaru, jadikanAduanDariLaporan, tolakLaporanMenungguAi } from "@/server/dal/laporan";
 import { kirimNotifikasiTerjadwal, notifikasiKendala, notifikasiLaporanDigabung } from "@/server/dal/notifikasi";
-import { gantiPetugas } from "@/server/dal/opd-tugas";
+import { gantiPetugas, kembalikanDisposisi } from "@/server/dal/opd-tugas";
 import { ajukanPerpanjangan, putuskanPerpanjangan } from "@/server/dal/perpanjangan";
 import { tolakAduan } from "@/server/dal/admin-aduan";
 import { buatProfilWarga } from "@/server/dal/profil";
@@ -359,6 +359,59 @@ describe("event: bukti ditinjau, penilaian, laporan ulang", () => {
     const ad = (await rows(admin)).filter((n) => n.tautan === `/admin/laporan-masuk?id=${anak.aduanId}`);
     expect(ad).toHaveLength(1);
     expect(ad[0].judul).toMatch(/ulang/i);
+  });
+});
+
+describe("event: bukti lolos -> petugas, kembalikan -> admin", () => {
+  it("bukti lolos (sistem selesai) -> petugas aduan itu satu notifikasi hasil cek", async () => {
+    const a = await kerjakan("S1");
+    await ubahStatusAduan({ sesi: ptg }, a.id, "menunggu_cek_bukti");
+    await ubahStatusAduan("sistem", a.id, "selesai");
+    const p = (await rows(ptg, { jenis: "aduan_selesai" })).filter((n) => n.judul.includes(`(${a.kode})`));
+    expect(p).toHaveLength(1);
+    expect(p[0]).toMatchObject({ kategori: "hasil_cek", tautan: "/petugas", dibaca: false });
+    // selesai -> selesai_terverifikasi tidak mengulang.
+    await ubahStatusAduan("sistem", a.id, "selesai_terverifikasi");
+    expect((await rows(ptg, { jenis: "aduan_selesai" })).filter((n) => n.judul.includes(`(${a.kode})`))).toHaveLength(1);
+  });
+
+  it("operator mengembalikan disposisi -> admin mendapat satu notifikasi (kategori laporan), warga tidak", async () => {
+    const a = await aduanBaru("K1");
+    await ubahStatusAduan({ sesi: admin }, a.id, "didisposisikan", undefined, { opdId: opdDpu });
+    const sebelumW = (await rows(warga, { jenis: "aduan_dikembalikan" })).length;
+    expect((await kembalikanDisposisi(op, a.id, { alasan: "Bukan kewenangan kami" })).ok).toBe(true);
+    const ad = (await rows(admin, { jenis: "aduan_dikembalikan" })).filter((n) => n.judul.includes(`(${a.kode})`));
+    expect(ad).toHaveLength(1);
+    expect(ad[0]).toMatchObject({ kategori: "laporan", tautan: `/admin/laporan-masuk?id=${a.id}` });
+    expect(ad[0].isi).toContain("Bukan kewenangan kami");
+    expect((await rows(warga, { jenis: "aduan_dikembalikan" })).length).toBe(sebelumW);
+  });
+});
+
+describe("event: aksi yang tidak mengubah apa pun tidak menulis notifikasi/log", () => {
+  const logN = async (id: string) =>
+    Number((await testDb.execute<{ n: number }>(sql`select count(*)::int n from log_aktivitas where objek_id = ${id}::uuid`))[0].n);
+
+  it("aktif ke nilai yang sama (operator, petugas, warga): ok tanpa notifikasi dan tanpa log", async () => {
+    const sebelum = {
+      op: (await rows(op)).length,
+      ptg: (await rows(ptg2)).length,
+      warga: (await rows(warga2)).length,
+      logOp: await logN(op.id),
+      logPtg: await logN(ptg2.id),
+      logWarga: await logN(warga2.id),
+    };
+    expect((await aturAktifAkunDinas(admin, op.id, true)).ok).toBe(true);
+    expect((await aturAktifAkunDinas(admin, ptg2.id, true)).ok).toBe(true);
+    expect((await aturTangguhWarga(admin, warga2.id, true, "Sudah aktif")).ok).toBe(true);
+    expect({
+      op: (await rows(op)).length,
+      ptg: (await rows(ptg2)).length,
+      warga: (await rows(warga2)).length,
+      logOp: await logN(op.id),
+      logPtg: await logN(ptg2.id),
+      logWarga: await logN(warga2.id),
+    }).toEqual(sebelum);
   });
 });
 
