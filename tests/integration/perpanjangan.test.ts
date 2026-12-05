@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { aduan, kategori, kecamatan, opd, perpanjangan } from "@/db/schema";
+import { aduan, kategori, kecamatan, opd, pengaturan, perpanjangan } from "@/db/schema";
 import { AKUN_DEMO } from "@/lib/akun-demo";
 import { hariIniJakarta, tambahHari } from "@/lib/tanggal";
 import { type SesiPengguna, getSesiDariUserId } from "@/server/auth";
@@ -10,7 +10,7 @@ import { seed } from "../../scripts/seed";
 import { adminAuthClient, closeTestDb, hapusAduanUji, testDb } from "./helpers";
 
 const auth = adminAuthClient();
-const K = { a: "ADH-PJG-001", b: "ADH-PJG-002", dpu: "ADH-PJG-003", salah: "ADH-PJG-004", tanpaTarget: "ADH-PJG-005", c: "ADH-PJG-006" };
+const K = { a: "ADH-PJG-001", b: "ADH-PJG-002", dpu: "ADH-PJG-003", salah: "ADH-PJG-004", tanpaTarget: "ADH-PJG-005", c: "ADH-PJG-006", batas: "ADH-PJG-007", hariMaks: "ADH-PJG-008", cekUlang: "ADH-PJG-009" };
 const SEMUA = Object.values(K);
 const id: Record<string, string> = {};
 let admin: SesiPengguna;
@@ -28,13 +28,27 @@ async function sesiDari(email: string): Promise<SesiPengguna> {
 const target = async (k: string) =>
   (await testDb.select().from(aduan).where(eq(aduan.id, id[k])))[0].targetSelesai;
 
+let aturAsli: { maksPerpanjangan: number; maksTambahanHari: number } | undefined;
+const setAturan = (v: Partial<{ maksPerpanjangan: number; maksTambahanHari: number }>) =>
+  testDb.update(pengaturan).set(v);
+
 afterAll(async () => {
-  await hapusAduanUji(SEMUA);
-  await closeTestDb();
+  try {
+    if (aturAsli) await setAturan(aturAsli);
+  } finally {
+    try {
+      await hapusAduanUji(SEMUA);
+    } finally {
+      await closeTestDb();
+    }
+  }
 });
 
 describe("perpanjangan batas waktu", () => {
   beforeAll(async () => {
+    const [a0] = await testDb.select().from(pengaturan).limit(1);
+    aturAsli = { maksPerpanjangan: a0.maksPerpanjangan, maksTambahanHari: a0.maksTambahanHari };
+    await setAturan({ maksPerpanjangan: 2, maksTambahanHari: 7 });
     await seed(testDb, auth);
     await hapusAduanUji(SEMUA);
     admin = await sesiDari(AKUN_DEMO.admin.email);
@@ -55,7 +69,7 @@ describe("perpanjangan batas waktu", () => {
         .returning();
       id[kode] = a.id;
     };
-    for (const k of [K.a, K.b, K.dpu, K.c]) await sisip(k, {});
+    for (const k of [K.a, K.b, K.dpu, K.c, K.batas, K.hariMaks, K.cekUlang]) await sisip(k, {});
     await sisip(K.salah, { status: "menunggu_cek_bukti" });
     await sisip(K.tanpaTarget, { targetSelesai: null });
   }, 60000);
@@ -154,5 +168,52 @@ describe("perpanjangan batas waktu", () => {
   it("id tidak dikenal", async () => {
     const nol = "00000000-0000-4000-8000-000000000000";
     expect(await putuskanPerpanjangan(admin, nol, { setujui: true })).toEqual({ ok: false, pesan: "Pengajuan tidak ditemukan." });
+  });
+
+  it("batas jumlah perpanjangan tercapai: pengajuan ditolak dengan pesan batas", async () => {
+    await setAturan({ maksPerpanjangan: 1 });
+    try {
+      const r = await ajukanPerpanjangan(opDpu, id[K.batas], { tambahanHari: 1, alasan: "Pertama" });
+      if (!r.ok) throw new Error("gagal");
+      expect(await putuskanPerpanjangan(admin, r.id, { setujui: true })).toEqual({ ok: true });
+      expect(await ajukanPerpanjangan(opDpu, id[K.batas], { tambahanHari: 1, alasan: "Kedua" })).toEqual({
+        ok: false,
+        pesan: "Aduan ini sudah mencapai batas 1 kali perpanjangan.",
+      });
+    } finally {
+      await setAturan({ maksPerpanjangan: 2 });
+    }
+  });
+
+  it("total tambahan hari melebihi batas: ditolak dengan sisa hari", async () => {
+    const r = await ajukanPerpanjangan(opDpu, id[K.hariMaks], { tambahanHari: 5, alasan: "Pertama" });
+    if (!r.ok) throw new Error("gagal");
+    expect(await putuskanPerpanjangan(admin, r.id, { setujui: true })).toEqual({ ok: true });
+    expect(await ajukanPerpanjangan(opDpu, id[K.hariMaks], { tambahanHari: 3, alasan: "Kedua" })).toEqual({
+      ok: false,
+      pesan: "Total tambahan waktu maksimal 7 hari; sisa 2 hari.",
+    });
+    expect((await ajukanPerpanjangan(opDpu, id[K.hariMaks], { tambahanHari: 2, alasan: "Pas sisa" })).ok).toBe(true);
+  });
+
+  it("batas dicek ulang saat disetujui jika persetujuan lain terjadi sementara itu", async () => {
+    const r = await ajukanPerpanjangan(opDpu, id[K.cekUlang], { tambahanHari: 1, alasan: "Menunggu" });
+    if (!r.ok) throw new Error("gagal");
+    // persetujuan lain terjadi setelah pengajuan ini dibuat
+    await testDb.insert(perpanjangan).values({
+      aduanId: id[K.cekUlang], tambahanHari: 1, alasan: "Lain", status: "disetujui", diajukanOleh: opDpu.id,
+    });
+    await setAturan({ maksPerpanjangan: 1 });
+    try {
+      expect(await putuskanPerpanjangan(admin, r.id, { setujui: true })).toEqual({
+        ok: false,
+        pesan: "Aduan ini sudah mencapai batas 1 kali perpanjangan.",
+      });
+      expect(await target(K.cekUlang)).toBe(tambahHari(hari, 5));
+      const [p] = await testDb.select().from(perpanjangan).where(eq(perpanjangan.id, r.id));
+      expect(p.status).toBe("diajukan");
+    } finally {
+      await setAturan({ maksPerpanjangan: 2 });
+    }
   });
 });

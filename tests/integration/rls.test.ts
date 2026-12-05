@@ -23,6 +23,7 @@ const TABEL = [
   "cek_kemiripan",
   "kandidat_duplikat",
   "kendala",
+  "riwayat_pengaturan",
 ] as const;
 
 const KODE_KATEGORI = "rls-test";

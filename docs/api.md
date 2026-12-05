@@ -206,6 +206,20 @@ await getProfilSaya(sesi);
 // warga: { …, role: "warga", opd: null, kecamatanNama: null, aktif: true }
 ```
 
+### `getProfilWarga(sesi)`: profil lengkap warga
+
+- **Lokasi:** `@/server/dal/profil`, fungsi DAL. Membaca baris `sesi.id` saja.
+- **Hasil:** `ProfilWarga | null` = `{ id, nama, email, nik, noHp, kota, kecamatan, kelurahan, aktif, totalLaporan }`. `email` dari `auth.users`; `kota`/`kecamatan` dari join wilayah (`null` bila belum diisi); `totalLaporan` jumlah laporan milik warga. `null` bila profil tidak ada.
+
+### `perbaruiProfilWarga(sesi, data)` dan `perbaruiProfilWargaAksi(input)`: ubah profil warga
+
+- **Lokasi:** DAL `@/server/dal/profil` (`perbaruiProfilWarga`) dan server action `@/app/warga/profil/actions` (`perbaruiProfilWargaAksi`, role `warga`).
+- **DAL:** `perbaruiProfilWarga(sesi, { nama, nik, noHp, email, kecamatanId, kelurahan })` → `{ ok: true } | { ok: false, pesan }`. Melempar `AksesDitolakError` bila `sesi.role` bukan `warga`. Berjalan dalam satu transaksi dengan baris profil dikunci `for update`.
+- **Yang bisa diubah:** `nama`, `kecamatanId`, `kelurahan`.
+- **Terkunci sementara OTP belum ada (keputusan 07 no. 10):** `email`, `noHp`, `nik`. Nilai kiriman dibandingkan dengan data tersimpan setelah dinormalkan (`normalisasiNik`, `normalisasiHp`, email huruf kecil + trim), jadi nilai sama dengan format berbeda (`+62 812-…`, spasi pada NIK) diterima. Jika ada yang berbeda: `{ ok: false, pesan: "Email, nomor HP, dan NIK belum bisa diubah. Hubungi admin." }` dan tidak ada yang ditulis. Penegakan ada di DAL, jadi memanggil action langsung tidak bisa melewatinya. NIK/HP yang masih kosong di profil (akun lama) boleh diisi sekali.
+- **Action:** memvalidasi input (`validasiPembaruanProfilWarga`), mencari `kecamatanId`, memanggil DAL, lalu (hanya bila nama berubah) menyinkronkan `user_metadata.nama` ke Supabase Auth. Email dan nomor HP **tidak pernah** dikirim ke Supabase Auth. Hasil: `{ ok: true, profil: ProfilWarga } | { ok: false, pesan, field? }`; pelanggaran unik NIK/HP (hanya mungkin saat mengisi kolom kosong) dipetakan ke pesan per field.
+- **Frontend:** field email, nomor HP, dan NIK sebaiknya tampil sebagai teks terkunci dengan catatan "Hubungi admin untuk mengubah".
+
 ### `buatProfilWarga(id, nama)`: internal
 
 - **Lokasi:** `@/server/dal/profil`. Dipanggil `daftarWarga` setelah signUp berhasil. Frontend tidak memanggilnya.

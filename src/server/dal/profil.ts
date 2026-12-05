@@ -1,6 +1,7 @@
 import "server-only";
 import { and, eq, sql } from "drizzle-orm";
 import { db } from "@/db";
+import { normalisasiHp, normalisasiNik } from "@/domain/data-warga";
 import { kabupatenKota, kecamatan, opd, profil } from "@/db/schema";
 import type { Role } from "@/lib/role";
 import type { SesiPengguna } from "@/server/auth";
@@ -76,35 +77,65 @@ export async function cekDataWargaTerpakai(
   return null;
 }
 
-/** Perbarui data identitas & domisili warga yang sedang masuk pada tabel `profil`. */
+export const PESAN_IDENTITAS_TERKUNCI = "Email, nomor HP, dan NIK belum bisa diubah. Hubungi admin.";
+
+export type HasilPerbaruiProfilWarga = { ok: true } | { ok: false; pesan: string };
+
+/**
+ * Perbarui profil warga yang sedang masuk. Hanya `nama`, `kecamatanId`, dan `kelurahan` yang bisa berubah.
+ * Sementara OTP belum ada, `nik`, `noHp`, dan `email` harus sama dengan data tersimpan (dibandingkan setelah
+ * dinormalkan: spasi, "+62"/"0", huruf besar email diabaikan); kalau berbeda hasilnya
+ * `{ ok: false, pesan: PESAN_IDENTITAS_TERKUNCI }` dan tidak ada yang ditulis. Kolom NIK/HP yang masih kosong
+ * (akun lama tanpa data) boleh diisi sekali. Pengecekan di dalam transaksi dengan baris dikunci `for update`.
+ */
 export async function perbaruiProfilWarga(
   sesi: SesiPengguna,
   data: {
     nama: string;
     nik: string;
     noHp: string;
+    email: string;
     kecamatanId: string;
     kelurahan: string;
   },
-): Promise<void> {
+): Promise<HasilPerbaruiProfilWarga> {
   if (sesi.role !== "warga") {
     throw new AksesDitolakError("Hanya warga yang dapat memperbarui profil warga.");
   }
-  const diperbarui = await db
-    .update(profil)
-    .set({
-      nama: data.nama,
-      nik: data.nik,
-      noHp: data.noHp,
-      kecamatanId: data.kecamatanId,
-      kelurahan: data.kelurahan,
-    })
-    .where(and(eq(profil.id, sesi.id), eq(profil.role, "warga")))
-    .returning({ id: profil.id });
+  return db.transaction(async (tx): Promise<HasilPerbaruiProfilWarga> => {
+    const [lama] = await tx
+      .select({ nik: profil.nik, noHp: profil.noHp })
+      .from(profil)
+      .where(and(eq(profil.id, sesi.id), eq(profil.role, "warga")))
+      .for("update");
+    if (!lama) throw new Error(`Profil warga tidak ditemukan: ${sesi.id}`);
+    const [{ email }] = await tx.execute<{ email: string | null }>(
+      sql`select email from auth.users where id = ${sesi.id}`,
+    );
 
-  if (!diperbarui.length) {
-    throw new Error(`Profil warga tidak ditemukan: ${sesi.id}`);
-  }
+    const nikLama = lama.nik ? normalisasiNik(lama.nik) ?? lama.nik : null;
+    const hpLama = lama.noHp ? normalisasiHp(lama.noHp) ?? lama.noHp : null;
+    const nikBaru = normalisasiNik(data.nik);
+    const hpBaru = normalisasiHp(data.noHp);
+    const emailLama = (email ?? "").trim().toLowerCase();
+    const sama =
+      (nikLama === null || nikBaru === nikLama) &&
+      (hpLama === null || hpBaru === hpLama) &&
+      data.email.trim().toLowerCase() === emailLama;
+    if (!sama || !nikBaru || !hpBaru) return { ok: false, pesan: PESAN_IDENTITAS_TERKUNCI };
+
+    await tx
+      .update(profil)
+      .set({
+        nama: data.nama,
+        nik: nikBaru,
+        noHp: hpBaru,
+        kecamatanId: data.kecamatanId,
+        kelurahan: data.kelurahan,
+      })
+      .where(eq(profil.id, sesi.id));
+    return { ok: true };
+  });
 }
 
 /** Buat profil akun dinas (operator/petugas) untuk user auth yang baru dibuat. Melempar bila gagal. */

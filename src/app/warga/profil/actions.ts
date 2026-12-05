@@ -10,7 +10,6 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { requireRole } from "@/server/auth";
 import {
   cariKecamatanId,
-  cekDataWargaTerpakai,
   getProfilWarga,
   perbaruiProfilWarga,
   type ProfilWarga,
@@ -29,7 +28,7 @@ const PESAN_TERPAKAI: Record<"nik" | "noHp" | "email", string> = {
 
 /**
  * Perbarui profil warga yang sedang login (`nama`, `nik`, `noHp`, `email`, `kota`, `kecamatan`, `kelurahan`).
- * Menyinkronkan perubahan email/nomor HP/nama ke Supabase Auth serta tabel `profil`.
+ * Email, nomor HP, dan NIK terkunci sementara OTP belum ada (ditegakkan di DAL); nama dan wilayah bisa diubah.
  */
 export async function perbaruiProfilWargaAksi(
   input: InputPembaruanProfilWarga,
@@ -48,61 +47,28 @@ export async function perbaruiProfilWargaAksi(
       return { ok: false, pesan: "Data profil Anda tidak ditemukan." };
     }
 
-    const terpakai = await cekDataWargaTerpakai(
-      { nik: d.nik, noHp: d.noHp, email: d.email },
-      sesi.id,
-    );
-    if (terpakai) {
-      return { ok: false, field: terpakai, pesan: PESAN_TERPAKAI[terpakai] };
-    }
-
     const kecamatanId = await cariKecamatanId(d.kota, d.kecamatan);
     if (!kecamatanId) {
       return { ok: false, field: "kecamatan", pesan: "Kecamatan tidak ditemukan." };
     }
 
-    const emailBerubah = d.email !== (profilLama.email ?? "").trim().toLowerCase();
-    const hpBerubah = d.noHp !== (profilLama.noHp ?? "");
-    const namaBerubah = d.nama !== profilLama.nama;
-
-    if (emailBerubah || hpBerubah || namaBerubah) {
-      const { error } = await createAdminClient().auth.admin.updateUserById(
-        sesi.id,
-        {
-          ...(emailBerubah ? { email: d.email, email_confirm: true } : {}),
-          ...(hpBerubah ? { phone: d.noHp, phone_confirm: true } : {}),
-          user_metadata: { nama: d.nama },
-        },
-      );
-      if (error) {
-        const pesan = error.message ?? "";
-        if (
-          error.code === "email_exists" ||
-          /email.*(exist|registered|taken)/i.test(pesan)
-        ) {
-          return { ok: false, field: "email", pesan: PESAN_TERPAKAI.email };
-        }
-        if (
-          error.code === "phone_exists" ||
-          /phone.*(exist|registered|taken)/i.test(pesan)
-        ) {
-          return { ok: false, field: "noHp", pesan: PESAN_TERPAKAI.noHp };
-        }
-        console.error("[profil-warga] gagal update auth user", error);
-        return {
-          ok: false,
-          pesan: "Gagal menyinkronkan data akun autentikasi. Coba lagi.",
-        };
-      }
-    }
-
-    await perbaruiProfilWarga(sesi, {
+    // Penegakan kunci identitas ada di DAL (transaksi); Supabase Auth tidak disentuh untuk email/HP.
+    const hasil = await perbaruiProfilWarga(sesi, {
       nama: d.nama,
       nik: d.nik,
       noHp: d.noHp,
+      email: d.email,
       kecamatanId,
       kelurahan: d.kelurahan,
     });
+    if (!hasil.ok) return { ok: false, pesan: hasil.pesan };
+
+    if (d.nama !== profilLama.nama) {
+      const { error } = await createAdminClient().auth.admin.updateUserById(sesi.id, {
+        user_metadata: { nama: d.nama },
+      });
+      if (error) console.error("[profil-warga] gagal menyinkronkan nama ke auth", error);
+    }
 
     const terbaru = (await getProfilWarga(sesi)) ?? {
       ...profilLama,
