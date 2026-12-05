@@ -1,69 +1,82 @@
 import "server-only";
-import { sql } from "drizzle-orm";
-import { db } from "@/db";
-import type { FaktaKinerja } from "@/domain/kinerja-opd";
-import type { StatusAduan } from "@/domain/status";
 import type { SesiPengguna } from "@/server/auth";
-import { AksesDitolakError } from "./aduan";
-
-const iso = (v: Date | string | null) => (v === null ? null : new Date(v).toISOString());
+import {
+  getKinerjaSemuaOpd,
+  type ItemLaporanUlangOpd,
+  type KinerjaSemuaOpd,
+  type PeriodeBulan,
+} from "./kinerja";
 
 /**
- * Fakta kinerja setiap aduan yang pernah didisposisikan ke OPD. Semuanya diturunkan dari
- * riwayat status, bukti, dan tanggapan warga (DESIGN.md §4.1b: tidak dapat diubah manual).
+ * Adaptor tampilan halaman admin Kinerja OPD (`/admin/kinerja`). TIDAK menghitung apa pun: semua angka berasal
+ * dari `getKinerjaSemuaOpd` (kinerja.ts), rumus tunggal yang juga dipakai papan publik dan halaman OPD. Hanya
+ * mengganti nama field ke bentuk yang dirender halaman (`rataRespons`, `persenLolos`).
  */
-export async function listFaktaKinerja(sesi: SesiPengguna): Promise<FaktaKinerja[]> {
-  if (sesi.role !== "admin") throw new AksesDitolakError("Hanya admin.");
-  const baris = await db.execute<{
-    id: string;
-    kode: string;
-    opd_id: string;
-    kategori_nama: string;
-    alamat: string | null;
-    status: StatusAduan;
-    disposisi_pada: Date | string;
-    mulai_dikerjakan_pada: Date | string | null;
-    selesai_pada: Date | string | null;
-    target_selesai: string | null;
-    bukti_pertama: FaktaKinerja["buktiPertama"];
-    rata_bintang: number | null;
-    jumlah_bintang: number;
-    laporan_ulang_pada: Date | string | null;
-  }>(sql`
-    select * from (
-      select a.id, a.kode, a.opd_id, k.nama as kategori_nama, a.alamat, a.status,
-        a.target_selesai::text as target_selesai, a.mulai_dikerjakan_pada,
-        (select min(r.dibuat_pada) from riwayat_status r where r.aduan_id = a.id and r.ke = 'didisposisikan') as disposisi_pada,
-        (select min(r.dibuat_pada) from riwayat_status r where r.aduan_id = a.id and r.ke = 'selesai') as selesai_pada,
-        (select b.keputusan from bukti b where b.aduan_id = a.id and b.keputusan is not null
-          order by b.diambil_pada asc limit 1) as bukti_pertama,
-        (select avg(t.bintang)::float8 from tanggapan t where t.aduan_id = a.id and t.bintang is not null) as rata_bintang,
-        (select count(t.bintang)::int from tanggapan t where t.aduan_id = a.id) as jumlah_bintang,
-        least(
-          (select min(t.dibuat_pada) from tanggapan t where t.aduan_id = a.id and t.nilai = 'belum_beres'),
-          (select min(c.dibuat_pada) from aduan c where c.aduan_asal_id = a.id)
-        ) as laporan_ulang_pada
-      from aduan a
-      join kategori k on k.id = a.kategori_id
-      where a.opd_id is not null
-    ) x
-    where x.disposisi_pada is not null
-    order by x.disposisi_pada desc
-    limit 5000`);
-  return baris.map((r) => ({
-    id: r.id,
-    kode: r.kode,
-    opdId: r.opd_id,
-    kategoriNama: r.kategori_nama,
-    alamat: r.alamat,
-    status: r.status,
-    disposisiPada: iso(r.disposisi_pada)!,
-    mulaiDikerjakanPada: iso(r.mulai_dikerjakan_pada),
-    selesaiPada: iso(r.selesai_pada),
-    targetSelesai: r.target_selesai,
-    buktiPertama: r.bukti_pertama,
-    rataBintang: r.rata_bintang === null ? null : Number(r.rata_bintang),
-    jumlahBintang: Number(r.jumlah_bintang),
-    laporanUlangPada: iso(r.laporan_ulang_pada),
-  }));
+export type BarisKinerjaAdmin = {
+  opdId: string;
+  nama: string;
+  singkatan: string;
+  aktif: boolean;
+  /** `null` = belum cukup data (atau OPD nonaktif). */
+  peringkat: number | null;
+  cukupData: boolean;
+  ditangani: number;
+  selesai: number;
+  /** Hari rata-rata disposisi sampai diterima operator. */
+  rataRespons: number | null;
+  /** % bukti pertama lolos. */
+  persenLolos: number | null;
+  kepuasan: number | null;
+  laporanUlang: number;
+  lewatBatas: number;
+};
+
+export type KinerjaAdmin = {
+  periode: PeriodeBulan;
+  /** Urutan = peringkat papan publik (peringkat dulu, lalu nama). */
+  baris: BarisKinerjaAdmin[];
+  kpi: { rataRespons: number | null; persenLolos: number | null; laporanUlang: number; lewatBatas: number };
+  tren: { bulan: string[]; perOpd: { opdId: string; singkatan: string; titik: (number | null)[] }[] };
+  laporanUlang: ItemLaporanUlangOpd[];
+};
+
+export function ubahKeTampilanAdmin(h: KinerjaSemuaOpd, periode: PeriodeBulan): KinerjaAdmin {
+  return {
+    periode,
+    baris: h.baris.map((b) => ({
+      opdId: b.opd.id,
+      nama: b.opd.nama,
+      singkatan: b.opd.singkatan,
+      aktif: b.opd.aktif,
+      peringkat: b.peringkat,
+      cukupData: b.cukupData,
+      ditangani: b.ditangani,
+      selesai: b.selesai,
+      rataRespons: b.responsHari,
+      persenLolos: b.lolosPertama,
+      kepuasan: b.kepuasan,
+      laporanUlang: b.laporanUlang,
+      lewatBatas: b.lewatBatas,
+    })),
+    kpi: {
+      rataRespons: h.total.responsHari,
+      persenLolos: h.total.lolosPertama,
+      laporanUlang: h.total.laporanUlang,
+      lewatBatas: h.total.lewatBatas,
+    },
+    tren: {
+      bulan: h.trenRespons.bulan,
+      perOpd: h.trenRespons.perOpd.map((t) => ({ opdId: t.opd.id, singkatan: t.opd.singkatan, titik: t.titik })),
+    },
+    laporanUlang: h.laporanUlang,
+  };
+}
+
+/** Admin saja (ditegakkan `getKinerjaSemuaOpd`). `periode` 1|3|6|12 bulan, selain itu `PeriodeTidakSahError`. */
+export async function getKinerjaAdmin(
+  sesi: SesiPengguna,
+  periode: PeriodeBulan,
+  deps: { sekarang?: Date } = {},
+): Promise<KinerjaAdmin> {
+  return ubahKeTampilanAdmin(await getKinerjaSemuaOpd(sesi, periode, deps), periode);
 }

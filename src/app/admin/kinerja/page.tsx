@@ -2,28 +2,22 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { requireRole } from "@/server/auth";
-import { listFaktaKinerja } from "@/server/dal/kinerja-opd";
-import { listOpd } from "@/server/dal/opd";
+import { adalahPeriodeBulan, type PeriodeBulan } from "@/server/dal/kinerja";
+import { getKinerjaAdmin } from "@/server/dal/kinerja-opd";
 import { KinerjaOpd } from "@/components/admin/kinerja-opd";
 import { Skeleton } from "@/components/ui";
-import { hariIniJakarta } from "@/lib/tanggal";
 
 export const metadata: Metadata = { title: "Kinerja OPD | ADUHAI" };
 
-async function Isi() {
+async function Isi({ searchParams }: { searchParams: Promise<{ periode?: string }> }) {
   await connection();
   const sesi = await requireRole("admin");
-  const [fakta, opd] = await Promise.all([listFaktaKinerja(sesi), listOpd(sesi)]);
-  return (
-    <KinerjaOpd
-      fakta={fakta}
-      opd={opd.map((o) => ({ id: o.id, nama: o.nama, singkatan: o.singkatan }))}
-      hariIni={hariIniJakarta()}
-    />
-  );
+  const n = Number((await searchParams).periode);
+  const periode: PeriodeBulan = adalahPeriodeBulan(n) ? n : 3;
+  return <KinerjaOpd data={await getKinerjaAdmin(sesi, periode)} />;
 }
 
-export default function HalamanKinerjaOpd() {
+export default function HalamanKinerjaOpd(props: { searchParams: Promise<{ periode?: string }> }) {
   return (
     <Suspense
       fallback={
@@ -38,7 +32,7 @@ export default function HalamanKinerjaOpd() {
         </div>
       }
     >
-      <Isi />
+      <Isi searchParams={props.searchParams} />
     </Suspense>
   );
 }

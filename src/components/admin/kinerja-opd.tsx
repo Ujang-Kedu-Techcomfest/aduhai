@@ -11,26 +11,15 @@ import {
   TriangleAlert,
   TrendingUp,
 } from "lucide-react";
-import {
-  bulanTerakhir,
-  hitungKinerja,
-  ringkasKinerja,
-  trenRespons,
-  type BarisKinerjaOpd,
-  type FaktaKinerja,
-} from "@/domain/kinerja-opd";
+import { useRouter } from "next/navigation";
 import { cn } from "@/lib/cn";
 import { KELAS_BARIS, KELAS_HALAMAN_ADMIN, KELAS_KEPALA_TABEL, KELAS_TABEL, KepalaUrut, gayaBarisMasuk, KELAS_WADAH_TABEL } from "./halaman-admin";
 import { EmptyState, LencanaOpd, Select, type ArahSort } from "@/components/ui";
-import {
-  PilihPeriode,
-  dalamPeriode,
-  labelPeriode,
-  type Periode,
-} from "./pilih-periode";
+import type { BarisKinerjaAdmin, KinerjaAdmin } from "@/server/dal/kinerja-opd";
 
 type OpdRingkas = { id: string; nama: string; singkatan: string };
 type KolomSort =
+  | "peringkat"
   | "nama"
   | "ditangani"
   | "rataRespons"
@@ -38,7 +27,7 @@ type KolomSort =
   | "laporanUlang"
   | "kepuasan"
   | "lewatBatas";
-type Baris = BarisKinerjaOpd & { opd: OpdRingkas };
+type Baris = BarisKinerjaAdmin;
 
 const ANGKA_1 = new Intl.NumberFormat("id-ID", {
   minimumFractionDigits: 1,
@@ -65,78 +54,52 @@ function kelasLolos(persen: number) {
   return "bg-kinerja-rendah-bg text-kinerja-rendah-fg";
 }
 
+const LABEL_PERIODE = { 1: "Bulan ini", 3: "3 bulan terakhir", 6: "6 bulan terakhir", 12: "12 bulan terakhir" } as const;
+
 const hari = (n: number | null) =>
   n === null ? "–" : `${ANGKA_1.format(n)} hari`;
 
-export function KinerjaOpd({
-  fakta,
-  opd,
-  hariIni,
-}: {
-  fakta: FaktaKinerja[];
-  opd: OpdRingkas[];
-  hariIni: string;
-}) {
-  const [sekarang] = React.useState(() => Date.now());
-  const [periode, setPeriode] = React.useState<Periode>({
-    jenis: "preset",
-    hari: 90,
-  });
+export function KinerjaOpd({ data }: { data: KinerjaAdmin }) {
+  const router = useRouter();
+  const periode = data.periode;
   const [sort, setSort] = React.useState<{
     kolom: KolomSort;
     arah: Exclude<ArahSort, null>;
   }>({
-    kolom: "persenLolos",
-    arah: "desc",
+    kolom: "peringkat",
+    arah: "asc",
   });
   const [opdTren, setOpdTren] = React.useState("");
 
-  const faktaPeriode = React.useMemo(
-    () => fakta.filter((f) => dalamPeriode(f.disposisiPada, periode, sekarang)),
-    [fakta, periode, sekarang],
+  const kpi = data.kpi;
+  const opd = React.useMemo<OpdRingkas[]>(
+    () => data.baris.map((b) => ({ id: b.opdId, nama: b.nama, singkatan: b.singkatan })),
+    [data.baris],
   );
-  const kpi = React.useMemo(
-    () => ringkasKinerja(faktaPeriode, hariIni),
-    [faktaPeriode, hariIni],
-  );
+  const adaData = data.baris.some((b) => b.ditangani > 0);
 
   const baris = React.useMemo<Baris[]>(() => {
-    const peta = hitungKinerja(faktaPeriode, hariIni);
-    const hasil = opd
-      .map((o) => ({ ...(peta.get(o.id) ?? kosong(o.id)), opd: o }))
-      .filter((b) => b.ditangani > 0);
     const kali = sort.arah === "asc" ? 1 : -1;
-    return hasil.sort((a, b) => {
-      if (sort.kolom === "nama")
-        return kali * a.opd.nama.localeCompare(b.opd.nama, "id");
+    return [...data.baris].sort((a, b) => {
+      if (sort.kolom === "nama") return kali * a.nama.localeCompare(b.nama, "id");
       const x = a[sort.kolom];
       const y = b[sort.kolom];
       // Nilai kosong selalu di bawah apa pun arahnya.
       if (x === null) return y === null ? 0 : 1;
       if (y === null) return -1;
-      return kali * (x - y) || a.opd.nama.localeCompare(b.opd.nama, "id");
+      return kali * (x - y) || a.nama.localeCompare(b.nama, "id");
     });
-  }, [faktaPeriode, hariIni, opd, sort]);
+  }, [data.baris, sort]);
 
   const ubahSort = (kolom: KolomSort) =>
     setSort((s) =>
       s.kolom === kolom
         ? { kolom, arah: s.arah === "asc" ? "desc" : "asc" }
-        : { kolom, arah: kolom === "nama" ? "asc" : "desc" },
+        : { kolom, arah: kolom === "nama" || kolom === "peringkat" ? "asc" : "desc" },
     );
 
-  const laporanUlang = React.useMemo(
-    () =>
-      faktaPeriode
-        .filter((f) => f.laporanUlangPada)
-        .sort((a, b) => b.laporanUlangPada!.localeCompare(a.laporanUlangPada!))
-        .slice(0, 6),
-    [faktaPeriode],
-  );
-  const namaOpd = React.useMemo(
-    () => new Map(opd.map((o) => [o.id, o])),
-    [opd],
-  );
+  const laporanUlang = data.laporanUlang.slice(0, 6);
+  const labelPeriode = LABEL_PERIODE[periode];
 
   return (
     <div className={KELAS_HALAMAN_ADMIN}>
@@ -155,7 +118,13 @@ export function KinerjaOpd({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-3 print:hidden">
-          <PilihPeriode nilai={periode} onUbah={setPeriode} />
+          <div className="w-52">
+            <Select
+              value={String(periode)}
+              onValueChange={(v) => router.push(`/admin/kinerja?periode=${v}`)}
+              options={([1, 3, 6, 12] as const).map((n) => ({ value: String(n), label: `Periode: ${LABEL_PERIODE[n]}` }))}
+            />
+          </div>
           <button
             type="button"
             onClick={() => window.print()}
@@ -166,7 +135,7 @@ export function KinerjaOpd({
           </button>
         </div>
         <p className="hidden text-[13px] text-fg-muted print:block">
-          Periode: {labelPeriode(periode)}
+          Periode: {labelPeriode}
         </p>
       </header>
 
@@ -208,7 +177,7 @@ export function KinerjaOpd({
         aria-label="Peringkat OPD"
         className="overflow-hidden rounded-card border border-border bg-card"
       >
-        {baris.length === 0 ? (
+        {!adaData ? (
           <EmptyState
             ikon={
               <TrendingUp
@@ -218,16 +187,16 @@ export function KinerjaOpd({
               />
             }
             judul="Belum ada aduan yang didisposisikan"
-            deskripsi={`Tidak ada aduan yang didisposisikan ke OPD pada periode ${labelPeriode(periode).toLowerCase()}.`}
+            deskripsi={`Tidak ada aduan yang didisposisikan ke OPD pada periode ${labelPeriode.toLowerCase()}.`}
           />
         ) : (
           <div>
             <div className={KELAS_WADAH_TABEL}><table className={KELAS_TABEL}>
               <thead className={KELAS_KEPALA_TABEL}>
                 <tr>
-                  <th scope="col" className="w-12 px-3 py-3 font-semibold">
+                  <KepalaSort kolom="peringkat" sort={sort} onSort={ubahSort}>
                     #
-                  </th>
+                  </KepalaSort>
                   <KepalaSort kolom="nama" sort={sort} onSort={ubahSort}>
                     OPD
                   </KepalaSort>
@@ -269,13 +238,13 @@ export function KinerjaOpd({
                     style={gayaBarisMasuk(i)}
                   >
                     <td className="px-3 py-3 tabular-nums text-fg-muted-strong">
-                      {i + 1}
+                      {b.peringkat ?? <span className="text-fg-muted" title="Belum cukup data">–</span>}
                     </td>
                     <td className="px-3 py-3">
                       <span className="flex items-center gap-3">
-                        <LencanaOpd singkatan={b.opd.singkatan} />
+                        <LencanaOpd singkatan={b.singkatan} />
                         <span className="whitespace-nowrap font-medium text-fg">
-                          {b.opd.nama}
+                          {b.nama}
                         </span>
                       </span>
                     </td>
@@ -325,7 +294,7 @@ export function KinerjaOpd({
                       <Link
                         href={`/admin/aduan?opd=${b.opdId}`}
                         className="inline-block rounded-control px-2 py-1 font-semibold text-fg transition-[background-color,transform] duration-[var(--duration-cepat)] hover:bg-subtle active:scale-[0.96]"
-                        aria-label={`Lihat aduan ${b.opd.nama}`}
+                        aria-label={`Lihat aduan ${b.nama}`}
                       >
                         Detail
                       </Link>
@@ -356,21 +325,16 @@ export function KinerjaOpd({
               />
             </div>
           </div>
-          <GrafikTren
-            fakta={fakta}
-            opd={opd}
-            hariIni={hariIni}
-            hanya={opdTren}
-          />
+          <GrafikTren tren={data.tren} opd={opd} hanya={opdTren} />
         </section>
 
         <section className="rounded-card border border-border bg-card p-5">
           <div className="mb-3 flex items-baseline justify-between gap-3">
             <h2 className="text-[16px] font-semibold text-fg">
-              Laporan ulang (belum beres)
+              Laporan ulang
             </h2>
             <span className="text-[12.5px] text-fg-muted">
-              Tanda kualitas perbaikan buruk
+              Warga melapor lagi setelah Selesai
             </span>
           </div>
           {laporanUlang.length === 0 ? (
@@ -380,31 +344,21 @@ export function KinerjaOpd({
           ) : (
             <ul className="divide-y divide-border">
               {laporanUlang.map((f) => {
-                const o = namaOpd.get(f.opdId);
-                const jeda = f.selesaiPada
-                  ? Math.max(
-                      0,
-                      Math.round(
-                        (new Date(f.laporanUlangPada!).getTime() -
-                          new Date(f.selesaiPada).getTime()) /
-                          86_400_000,
-                      ),
-                    )
-                  : null;
+                const jeda = f.hariSetelahSelesai;
                 return (
-                  <li key={f.id}>
+                  <li key={f.aduanId}>
                     <Link
-                      href={`/admin/aduan/${f.id}`}
+                      href={`/admin/aduan/${f.aduanId}`}
                       className="-mx-2 flex items-center gap-3 rounded-control px-2 py-3 transition-colors hover:bg-subtle"
                     >
-                      {o && <LencanaOpd singkatan={o.singkatan} ukuran="sm" />}
+                      <LencanaOpd singkatan={f.opd.singkatan} ukuran="sm" />
                       <span className="min-w-0">
                         <span className="block truncate text-[14px] font-semibold text-fg">
                           {f.kategoriNama}
                           {f.alamat ? ` · ${f.alamat}` : ""}
                         </span>
                         <span className="block truncate text-[12.5px] text-fg-muted">
-                          {o?.nama ?? "OPD"} · {f.kode}
+                          {f.opd.nama} · {f.kode}
                           {jeda !== null
                             ? ` · dilaporkan lagi ${jeda} hari setelah selesai`
                             : " · dilaporkan lagi"}
@@ -420,18 +374,6 @@ export function KinerjaOpd({
       </div>
     </div>
   );
-}
-
-function kosong(opdId: string): BarisKinerjaOpd {
-  return {
-    opdId,
-    ditangani: 0,
-    rataRespons: null,
-    persenLolos: null,
-    laporanUlang: 0,
-    kepuasan: null,
-    lewatBatas: 0,
-  };
 }
 
 function KartuKpi({
@@ -488,24 +430,22 @@ function KepalaSort({
 
 /** Grafik garis SVG sederhana: rata-rata hari respons per bulan per OPD. */
 function GrafikTren({
-  fakta,
+  tren,
   opd,
-  hariIni,
   hanya,
 }: {
-  fakta: FaktaKinerja[];
+  tren: KinerjaAdmin["tren"];
   opd: OpdRingkas[];
-  hariIni: string;
   hanya: string;
 }) {
-  const bulan = React.useMemo(() => bulanTerakhir(hariIni, 6), [hariIni]);
-  const tren = React.useMemo(() => trenRespons(fakta, bulan), [fakta, bulan]);
+  const bulan = tren.bulan;
 
   const seri = React.useMemo(() => {
+    const peta = new Map(tren.perOpd.map((t) => [t.opdId, t.titik]));
     const ada = opd
-      .filter((o) => tren.has(o.id) && (!hanya || o.id === hanya))
+      .filter((o) => (!hanya || o.id === hanya) && peta.get(o.id)?.some((v) => v !== null))
       .map((o) => {
-        const nilai = tren.get(o.id)!;
+        const nilai = peta.get(o.id)!;
         const terisi = nilai.filter((v): v is number => v !== null);
         return {
           opd: o,

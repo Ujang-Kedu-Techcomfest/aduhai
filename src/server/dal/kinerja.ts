@@ -333,13 +333,14 @@ export type ItemLaporanUlang = {
   hariSetelahSelesai: number | null;
   jenis: "belum_beres" | "otomatis";
 };
-export type ItemLaporanUlangOpd = ItemLaporanUlang & { opd: { nama: string; singkatan: string } };
+/** `aduanId` = aduan laporan ulangnya (untuk tautan admin); dibuang di `getKinerjaOpd` (operator/petugas). */
+export type ItemLaporanUlangOpd = ItemLaporanUlang & { aduanId: string; opd: { nama: string; singkatan: string } };
 
 async function bacaLaporanUlang(r: Rentang, opdId?: string): Promise<ItemLaporanUlangOpd[]> {
   const rows = await db.execute<{
-    kode: string; kategori_nama: string; alamat: string | null; hari: number | null; jenis: "belum_beres" | "otomatis"; nama: string; singkatan: string;
+    id: string; kode: string; kategori_nama: string; alamat: string | null; hari: number | null; jenis: "belum_beres" | "otomatis"; nama: string; singkatan: string;
   }>(sql`
-    select u.kode, kat.nama as kategori_nama, u.alamat, u.jenis_ulang as jenis, o.nama, o.singkatan,
+    select u.id, u.kode, kat.nama as kategori_nama, u.alamat, u.jenis_ulang as jenis, o.nama, o.singkatan,
            (select floor(extract(epoch from (u.dibuat_pada - max(rs.dibuat_pada))) / 86400)::int
             from riwayat_status rs
             where rs.aduan_id = u.asal_id and rs.ke = 'selesai' and rs.dibuat_pada <= u.dibuat_pada) as hari
@@ -350,6 +351,7 @@ async function bacaLaporanUlang(r: Rentang, opdId?: string): Promise<ItemLaporan
     order by u.dibuat_pada desc, u.id desc
     limit ${LIMIT_ULANG}`);
   return rows.map((b) => ({
+    aduanId: b.id,
     kode: b.kode,
     kategoriNama: b.kategori_nama,
     alamat: b.alamat,
@@ -625,8 +627,9 @@ export async function getKinerjaOpd(
     peringkat,
     ringkasan,
     trenLolos,
-    laporanUlang: ulang.map(({ opd: _opd, ...u }) => {
+    laporanUlang: ulang.map(({ opd: _opd, aduanId: _id, ...u }) => {
       void _opd;
+      void _id;
       return u;
     }),
     perPetugas,
