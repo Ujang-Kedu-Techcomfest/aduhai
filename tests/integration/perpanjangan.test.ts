@@ -46,10 +46,10 @@ afterAll(async () => {
 
 describe("perpanjangan batas waktu", () => {
   beforeAll(async () => {
+    await seed(testDb, auth);
     const [a0] = await testDb.select().from(pengaturan).limit(1);
     aturAsli = { maksPerpanjangan: a0.maksPerpanjangan, maksTambahanHari: a0.maksTambahanHari };
     await setAturan({ maksPerpanjangan: 2, maksTambahanHari: 7 });
-    await seed(testDb, auth);
     await hapusAduanUji(SEMUA);
     admin = await sesiDari(AKUN_DEMO.admin.email);
     opDpu = await sesiDari(AKUN_DEMO.operator.email);

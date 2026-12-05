@@ -432,6 +432,21 @@ describe("cron terjadwal: idempoten dan sesuai preferensi", () => {
     expect(p[0]).toMatchObject({ jenis: "pengingat_batas", tautan: "/petugas" });
   });
 
+  it("pengingat: petugas nonaktif tidak diberi pengingat, operator tetap", async () => {
+    const a = await kerjakan("C2b");
+    const target = tambahHari(hari, 1);
+    await lagiAtur(a.id, target);
+    await testDb.update(profil).set({ aktif: false }).where(eq(profil.id, ptg.id));
+    try {
+      await kirimNotifikasiTerjadwal(sekarang);
+    } finally {
+      await testDb.update(profil).set({ aktif: true }).where(eq(profil.id, ptg.id));
+    }
+    const kunci = `pengingat_batas:${a.id}:${target}`;
+    expect(await testDb.select().from(notifikasi).where(and(eq(notifikasi.penerimaId, ptg.id), eq(notifikasi.kunci, kunci)))).toHaveLength(0);
+    expect(await testDb.select().from(notifikasi).where(and(eq(notifikasi.penerimaId, op.id), eq(notifikasi.kunci, kunci)))).toHaveLength(1);
+  });
+
   it("preferensi mati -> tidak ada baris untuk penerima itu, penerima lain tetap", async () => {
     const a = await kerjakan("C3");
     const target = tambahHari(hari, -4);

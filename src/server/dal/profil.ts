@@ -119,11 +119,13 @@ export async function perbaruiProfilWarga(
     const nikBaru = normalisasiNik(data.nik);
     const hpBaru = normalisasiHp(data.noHp);
     const emailLama = (email ?? "").trim().toLowerCase();
+    if (!nikBaru) return { ok: false, pesan: "NIK tidak valid." };
+    if (!hpBaru) return { ok: false, pesan: "Nomor HP tidak valid." };
     const sama =
       (nikLama === null || nikBaru === nikLama) &&
       (hpLama === null || hpBaru === hpLama) &&
       data.email.trim().toLowerCase() === emailLama;
-    if (!sama || !nikBaru || !hpBaru) return { ok: false, pesan: PESAN_IDENTITAS_TERKUNCI };
+    if (!sama) return { ok: false, pesan: PESAN_IDENTITAS_TERKUNCI };
 
     await tx
       .update(profil)

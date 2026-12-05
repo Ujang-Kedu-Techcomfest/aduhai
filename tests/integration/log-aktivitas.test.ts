@@ -142,6 +142,14 @@ describe("tabel log_aktivitas", () => {
     expect(r.rincian.catatan.length).toBeLessThanOrEqual(300);
   });
 
+  it("bersihkanRincian: cocokkan token kunci, bukan substring", () => {
+    const r = bersihkanRincian({
+      jumlahPelapor: 3, tahun: 2026, nik: "1", no_hp: "2", "no-telp": "3", userEmail: "a", NIK_pelapor: "x",
+      noHP: "9", password_baru: "p", ApiKey: "k", hpPelapor: "h", otp: "1", keyword: 1, kategoriId: 4, tokenisasi: 2,
+    });
+    expect(r).toEqual({ jumlahPelapor: 3, tahun: 2026, keyword: 1, kategoriId: 4, tokenisasi: 2 });
+  });
+
   it("bersihkanRincian: menyaring objek bersarang dan array, kunci tanpa pandang huruf", () => {
     const r = bersihkanRincian({
       role: "petugas",

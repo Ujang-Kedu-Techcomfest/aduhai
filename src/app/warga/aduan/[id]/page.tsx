@@ -8,7 +8,6 @@ import { listAduanPublikTanpaCache } from "@/server/dal/publik";
 import { Skeleton } from "@/components/ui";
 import { FooterWarga, NavbarWarga } from "@/components/warga";
 import {
-  cariDetailContohAduan,
   isUuid,
   petakanDetailDariDb,
   type DetailAduanData,
@@ -49,36 +48,9 @@ async function KontenDetailAduan({
       const cocokDb = daftarPublik.find(
         (a) => a.kode.toLowerCase() === bersih.toLowerCase(),
       );
-      if (cocokDb) {
-        const contoh = cariDetailContohAduan(cocokDb.kode);
-        detail = petakanDetailDariDb(cocokDb, []);
-        if (
-          contoh &&
-          contoh.kategori.toLowerCase() === cocokDb.kategoriNama.toLowerCase()
-        ) {
-          detail = {
-            ...detail,
-            judul: contoh.judul,
-            deskripsi: contoh.deskripsi,
-            jenisKerusakan: contoh.jenisKerusakan,
-            keparahan: contoh.keparahan,
-            jumlahPelapor: contoh.jumlahPelapor,
-            skorPrioritas: contoh.skorPrioritas,
-            tingkatPrioritas: contoh.tingkatPrioritas,
-            analisisAi: {
-              ...detail.analisisAi,
-              ringkasan: contoh.analisisAi.ringkasan,
-              dampak: contoh.analisisAi.dampak,
-            },
-          };
-        }
-      }
+      if (cocokDb) detail = petakanDetailDariDb(cocokDb, []);
     } catch (e) {
       console.error("Gagal memuat aduan publik untuk detail", e);
-    }
-
-    if (!detail) {
-      detail = cariDetailContohAduan(bersih);
     }
 
     if (!detail) {

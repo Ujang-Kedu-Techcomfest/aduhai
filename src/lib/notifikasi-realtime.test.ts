@@ -115,6 +115,13 @@ describe("kanal unik dan hook", () => {
 
   it("StrictMode: efek jalan, dibersihkan, jalan lagi -> tepat satu kanal hidup", () => {
     const { klien } = klienTiruan();
+    // Kanal berbeda per panggilan, supaya identitas kanal yang dilepas bisa diperiksa.
+    const kanalKe: object[] = [];
+    klien.channel.mockImplementation((() => {
+      const k = { on: () => k, subscribe: () => k };
+      kanalKe.push(k);
+      return k;
+    }) as never);
     h.fake = klien;
     h.refs = [];
     h.idx = 0;
@@ -126,7 +133,8 @@ describe("kanal unik dan hook", () => {
     jalankan();
     expect(klien.channel).toHaveBeenCalledTimes(2);
     expect(klien.removeChannel).toHaveBeenCalledTimes(1);
-    expect(klien.channel.mock.results[0].value).not.toBe(undefined);
+    expect(klien.removeChannel).toHaveBeenCalledWith(kanalKe[0]);
+    expect(klien.removeChannel).not.toHaveBeenCalledWith(kanalKe[1]);
   });
 
   it("userId kosong: efek tidak berlangganan", () => {

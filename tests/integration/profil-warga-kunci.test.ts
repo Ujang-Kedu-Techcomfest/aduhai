@@ -9,6 +9,10 @@ import { adminAuthClient, closeTestDb, testDb } from "./helpers";
 const m = vi.hoisted(() => ({
   sesi: null as unknown,
   updateUserById: vi.fn(async () => ({ error: null })),
+  getUserById: vi.fn(async (): Promise<{ data: { user: { user_metadata: Record<string, unknown> } | null }; error: null }> => ({
+    data: { user: { user_metadata: {} } },
+    error: null,
+  })),
 }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn(), revalidateTag: vi.fn() }));
 vi.mock("@/server/auth", async (impor) => ({
@@ -16,7 +20,7 @@ vi.mock("@/server/auth", async (impor) => ({
   requireRole: vi.fn(async () => m.sesi),
 }));
 vi.mock("@/lib/supabase/admin", () => ({
-  createAdminClient: () => ({ auth: { admin: { updateUserById: m.updateUserById } } }),
+  createAdminClient: () => ({ auth: { admin: { updateUserById: m.updateUserById, getUserById: m.getUserById } } }),
 }));
 
 import { perbaruiProfilWargaAksi } from "@/app/warga/profil/actions";
@@ -54,6 +58,7 @@ beforeAll(async () => {
 
 beforeEach(async () => {
   m.updateUserById.mockClear();
+  m.getUserById.mockClear();
   await testDb.update(profil).set({ nama: asli.nama, nik: NIK, noHp: HP, kecamatanId: asli.kecamatanId, kelurahan: asli.kelurahan }).where(eq(profil.id, sesi.id));
 });
 
@@ -99,6 +104,23 @@ describe("profil warga: identitas terkunci (aksi langsung)", () => {
   });
 });
 
+describe("sinkron nama ke Auth dibandingkan dengan user_metadata Auth", () => {
+  const metadata = (nama?: string) =>
+    m.getUserById.mockResolvedValueOnce({ data: { user: { user_metadata: nama ? { nama } : {} } }, error: null });
+
+  it("nama profil tidak berubah tetapi metadata Auth usang -> disinkronkan", async () => {
+    metadata("Nama Usang");
+    expect((await perbaruiProfilWargaAksi(input({ nama: asli.nama }))).ok).toBe(true);
+    expect(m.updateUserById).toHaveBeenCalledWith(sesi.id, { user_metadata: { nama: asli.nama } });
+  });
+
+  it("metadata Auth sudah sama -> tidak ada panggilan tulis", async () => {
+    metadata("Nama Baru");
+    expect((await perbaruiProfilWargaAksi(input({ nama: "Nama Baru" }))).ok).toBe(true);
+    expect(m.updateUserById).not.toHaveBeenCalled();
+  });
+});
+
 describe("perbaruiProfilWarga (DAL) menegakkan kunci sendiri", () => {
   it("menolak NIK/HP/email berbeda walau dipanggil langsung", async () => {
     const d = { nama: "X Y", nik: NIK, noHp: HP, email: AKUN_DEMO.warga.email, kecamatanId: kecId, kelurahan: "K1" };
@@ -107,5 +129,11 @@ describe("perbaruiProfilWarga (DAL) menegakkan kunci sendiri", () => {
     }
     expect((await baca()).nama).toBe(asli.nama);
     expect(await perbaruiProfilWarga(sesi, d)).toEqual({ ok: true });
+  });
+
+  it("NIK/HP tidak sah dijawab 'tidak valid', bukan 'terkunci'", async () => {
+    const d = { nama: "X Y", nik: NIK, noHp: HP, email: AKUN_DEMO.warga.email, kecamatanId: kecId, kelurahan: "K1" };
+    expect(await perbaruiProfilWarga(sesi, { ...d, nik: "123" })).toEqual({ ok: false, pesan: "NIK tidak valid." });
+    expect(await perbaruiProfilWarga(sesi, { ...d, noHp: "abc" })).toEqual({ ok: false, pesan: "Nomor HP tidak valid." });
   });
 });

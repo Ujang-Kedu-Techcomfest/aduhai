@@ -63,7 +63,9 @@ export async function perbaruiProfilWargaAksi(
     });
     if (!hasil.ok) return { ok: false, pesan: hasil.pesan };
 
-    if (d.nama !== profilLama.nama) {
+    // Bandingkan dengan nama di metadata Auth (bukan profil lama): menyembuhkan sinkron yang pernah gagal.
+    const { data: dataAuth } = await createAdminClient().auth.admin.getUserById(sesi.id);
+    if (dataAuth?.user?.user_metadata?.nama !== d.nama) {
       const { error } = await createAdminClient().auth.admin.updateUserById(sesi.id, {
         user_metadata: { nama: d.nama },
       });

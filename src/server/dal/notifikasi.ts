@@ -21,6 +21,8 @@ import { STATUS_BISA_DINILAI, batasTanggapanSql, selesaiPadaSql } from "@/server
 /*
  * Satu sumber notifikasi untuk semua role. Penulis: baris ditulis saat kejadian, di savepoint transaksi aksi
  * (`aman`), dengan `kategori` per role penerima dan saringan preferensi (`src/domain/notifikasi.ts`).
+ * Penerima: jalur kejadian (aksi) menulis ke pihak yang terkait aduan tanpa memeriksa `aktif`, jadi warga yang
+ * ditangguhkan tetap menerima notifikasinya dan melihatnya setelah dipulihkan; jalur cron (terjadwal) hanya ke akun aktif.
  * Pembaca: setiap baca/tandai dibatasi `penerima_id = sesi.id`. Badge semua role = `hitungBelumDibaca`.
  */
 
@@ -320,7 +322,7 @@ export async function notifikasiPenilaian(
   });
 }
 
-/** Akun ditangguhkan/dinonaktifkan atau dipulihkan: yang bersangkutan (warga, operator, atau petugas). */
+/** Akun ditangguhkan/dinonaktifkan atau dipulihkan: yang bersangkutan (warga, operator, atau petugas). Wajib: tidak ada kategori/preferensi yang bisa mematikannya (`notifikasiAkun`). */
 export async function notifikasiAkun(tx: Transaksi, profilId: string, peran: Role, aktif: boolean, alasan?: string): Promise<void> {
   await aman(tx, "akun", async (t) => {
     const warga = peran === "warga";
@@ -394,7 +396,7 @@ export async function kirimNotifikasiTerjadwal(sekarang = new Date(), klien: Pic
           join profil p on p.role = 'operator' and p.aktif and p.opd_id = l.opd_id and ${prefP("operator", "pengingat_batas")}
         union all
         select l.*, p.id, ${kategoriNotifikasi("petugas", "pengingat_batas")}::text, '/petugas' from l
-          join profil p on p.id = l.petugas_id and p.role = 'petugas' and ${prefP("petugas", "pengingat_batas")}
+          join profil p on p.id = l.petugas_id and p.role = 'petugas' and p.aktif and ${prefP("petugas", "pengingat_batas")}
       )
       select penerima_id, 'pengingat_batas', kat, 'Batas waktu segera tiba: ' || kategori || ' (' || kode || ')',
              'Target selesai ' || to_char(target_selesai, 'DD-MM-YYYY') || '.', tautan,

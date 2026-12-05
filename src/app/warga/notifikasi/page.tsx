@@ -2,12 +2,12 @@ import { Suspense } from "react";
 import { connection } from "next/server";
 import { requireRole } from "@/server/auth";
 import {
+  hitungNotifikasiBelumDibacaWarga,
   muatNotifikasiWarga,
   type NotifWargaItem,
 } from "@/server/dal/notifikasi-warga";
 import { Skeleton } from "@/components/ui";
 import { FooterWarga, NavbarWarga } from "@/components/warga";
-import { buatContohNotifikasiWarga } from "@/components/warga/notifikasi-helper";
 import { NotifikasiWargaClient } from "./notifikasi-client";
 
 export const metadata = {
@@ -21,15 +21,16 @@ async function KontenNotifikasiWarga() {
   const sesi = await requireRole("warga");
   const sekarang = new Date().getTime();
 
-  let daftarNotif: NotifWargaItem[];
+  let daftarNotif: NotifWargaItem[] = [];
+  let jumlahBelumDibaca = 0;
   try {
-    daftarNotif = await muatNotifikasiWarga(sesi);
+    [daftarNotif, jumlahBelumDibaca] = await Promise.all([
+      muatNotifikasiWarga(sesi),
+      hitungNotifikasiBelumDibacaWarga(sesi),
+    ]);
   } catch (e) {
-    console.warn("Gagal memuat notifikasi warga, memakai data contoh", e);
-    daftarNotif = buatContohNotifikasiWarga(sekarang);
+    console.error("Gagal memuat notifikasi warga", e);
   }
-
-  const jumlahBelumDibaca = daftarNotif.filter((n) => !n.dibaca).length;
 
   return (
     <div className="flex min-h-screen flex-col bg-page">

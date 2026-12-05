@@ -55,7 +55,19 @@ export type InputCatatAktivitas = {
   rincian?: Record<string, unknown>;
 };
 
-const KUNCI_DILARANG = /nik|hp|telp|telepon|phone|email|alamat|sandi|password|token|secret|otp|kunci|key/i;
+const TOKEN_DILARANG = new Set([
+  "nik", "hp", "nohp", "telp", "telepon", "phone", "email", "alamat",
+  "sandi", "password", "token", "secret", "otp", "kunci", "key",
+]);
+
+/** Pecah kunci di batas camelCase/snake/kebab menjadi token huruf kecil; blok bila ada token terlarang. */
+function kunciDilarang(k: string): boolean {
+  return k
+    .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+    .replace(/([A-Z]+)([A-Z][a-z])/g, "$1 $2")
+    .split(/[^A-Za-z0-9]+/)
+    .some((t) => TOKEN_DILARANG.has(t.toLowerCase()));
+}
 const MAKS_TEKS = 300;
 
 function saring(v: unknown): unknown {
@@ -64,7 +76,7 @@ function saring(v: unknown): unknown {
   if (v && typeof v === "object" && !(v instanceof Date)) {
     const hasil: Record<string, unknown> = {};
     for (const [k, x] of Object.entries(v)) {
-      if (KUNCI_DILARANG.test(k) || x === undefined) continue;
+      if (kunciDilarang(k) || x === undefined) continue;
       hasil[k] = saring(x);
     }
     return hasil;
