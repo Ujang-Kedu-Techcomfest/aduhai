@@ -1,11 +1,19 @@
 "use server";
 
 import { revalidateTag } from "next/cache";
-import type { ZodType } from "zod";
+import { redirect } from "next/navigation";
+import { z, type ZodType } from "zod";
+import { createClient } from "@/lib/supabase/server";
 import { requireRole } from "@/server/auth";
 import { type HasilAksi, jalankanAksi } from "@/server/aksi";
 import { aturAktifPetugas, tambahPetugasOpd, ubahPetugas } from "@/server/dal/akun-dinas";
 import { tindaklanjutiKendala } from "@/server/dal/kendala";
+import {
+  bacaPrefNotifOperator,
+  simpanPrefNotifOperator,
+  tandaiSemuaDibacaOperator,
+  type PrefNotifOperator,
+} from "@/server/dal/opd-tampilan";
 import { ajukanPerpanjangan } from "@/server/dal/perpanjangan";
 import { gantiPetugas, kembalikanDisposisi, terimaDanTugaskan } from "@/server/dal/opd-tugas";
 import {
@@ -112,4 +120,55 @@ export async function tindaklanjutiKendalaAksi(input: { kendalaId: string }): Pr
   const h = await jalankanAksi(() => tindaklanjutiKendala(sesi, p.data.kendalaId));
   if (!h.ok) return h;
   return h.data;
+}
+
+/** Tandai semua notifikasi tersimpan milik operator sebagai dibaca. */
+export async function tandaiSemuaDibacaOpdAksi(): Promise<HasilAksi<{ data: { jumlah: number } }>> {
+  const sesi = await requireRole("operator");
+  return jalankanAksi(async () => ({ jumlah: await tandaiSemuaDibacaOperator(sesi) }));
+}
+
+const skemaPrefNotifOpd = z.object({
+  tugasBaru: z.boolean(),
+  fotoUlang: z.boolean(),
+  hasilCek: z.boolean(),
+  batasWaktu: z.boolean(),
+  kendalaPetugas: z.boolean(),
+});
+
+/** Simpan preferensi notifikasi operator ke profilnya. */
+export async function simpanPrefNotifOpdAksi(input: PrefNotifOperator): Promise<HasilAksi> {
+  const sesi = await requireRole("operator");
+  const p = skemaPrefNotifOpd.safeParse(input);
+  if (!p.success) return { ok: false, pesan: "Preferensi notifikasi tidak valid." };
+  const h = await jalankanAksi(() => simpanPrefNotifOperator(sesi, p.data));
+  return h.ok ? { ok: true } : h;
+}
+void bacaPrefNotifOperator;
+
+/** Ubah kata sandi akun operator saat ini. */
+export async function ubahKataSandiOpdAksi(input: { lama: string; baru: string }): Promise<HasilAksi> {
+  const sesi = await requireRole("operator");
+  const p = z
+    .object({ lama: z.string().min(1, "Isi kata sandi saat ini"), baru: z.string().min(8, "Kata sandi baru minimal 8 karakter").max(72) })
+    .refine((v) => v.lama !== v.baru, { message: "Kata sandi baru harus berbeda" })
+    .safeParse(input);
+  if (!p.success) return { ok: false, pesan: p.error.issues[0].message };
+  const supabase = await createClient();
+  const { data } = await supabase.auth.getUser();
+  const email = data.user?.email;
+  if (!email || data.user?.id !== sesi.id) return { ok: false, pesan: "Sesi tidak valid, silakan masuk ulang." };
+  const cek = await supabase.auth.signInWithPassword({ email, password: p.data.lama });
+  if (cek.error) return { ok: false, pesan: "Kata sandi saat ini salah." };
+  const { error } = await supabase.auth.updateUser({ password: p.data.baru });
+  if (error) return { ok: false, pesan: "Gagal mengubah kata sandi. Coba lagi." };
+  return { ok: true };
+}
+
+/** Keluar dari semua perangkat untuk akun operator. */
+export async function keluarSemuaOpdAksi(): Promise<void> {
+  await requireRole("operator");
+  const supabase = await createClient();
+  await supabase.auth.signOut({ scope: "global" });
+  redirect("/masuk");
 }

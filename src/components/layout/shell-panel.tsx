@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
 import {
   Bell,
@@ -43,9 +43,37 @@ const LEBAR_SIDEBAR = 248;
 const LEBAR_RINGKAS = 72;
 const GERAK = { duration: 0.28, ease: [0.22, 1, 0.36, 1] as const };
 
-function isItemAktif(pathname: string, href: string, berandaHref: string): boolean {
-  if (href === berandaHref) return pathname === berandaHref;
-  return pathname === href || pathname.startsWith(`${href}/`);
+function isItemAktif(
+  pathname: string,
+  item: ItemNavigasi,
+  berandaHref: string,
+  dariId?: string | null,
+): boolean {
+  // Bila halaman detail dibuka dari menu tertentu (`?dari=<id-menu>`), sorot menu asal tersebut.
+  if (dariId) return item.id === dariId;
+  if (item.href === berandaHref) return pathname === berandaHref;
+  if (pathname === item.href || pathname.startsWith(`${item.href}/`)) return true;
+  return item.aktifAwalan?.some((awalan) => pathname.startsWith(awalan)) ?? false;
+}
+
+/** Baca query `?dari=` di dalam Suspense agar tidak memicu CSR bailout di layout Cache Components. */
+function SinkronDari({
+  grupMenu,
+  onDari,
+}: {
+  grupMenu: GrupNavigasi[];
+  onDari: (id: string | null) => void;
+}) {
+  const sp = useSearchParams();
+  const nilai = sp.get("dari");
+  const valid = React.useMemo(
+    () => (nilai && grupMenu.some((g) => g.items.some((i) => i.id === nilai)) ? nilai : null),
+    [nilai, grupMenu],
+  );
+  React.useEffect(() => {
+    onDari(valid);
+  }, [valid, onDari]);
+  return null;
 }
 
 /** Logo: lencana OPD (operator/petugas) atau perisai ADUHAI (admin). */
@@ -80,6 +108,8 @@ function IsiSidebar({
   grupMenu,
   berandaHref,
   pathname,
+  dariId,
+  hrefBantuan,
   ringkas,
   singkatanOpd,
   idIndikator,
@@ -91,6 +121,8 @@ function IsiSidebar({
   grupMenu: GrupNavigasi[];
   berandaHref: string;
   pathname: string;
+  dariId?: string | null;
+  hrefBantuan?: string;
   ringkas: boolean;
   singkatanOpd?: string | null;
   /** layoutId penanda aktif; dibedakan antara sidebar desktop dan drawer. */
@@ -100,6 +132,8 @@ function IsiSidebar({
   onKlikBantuan?: () => void;
 }) {
   const gelap = tema === "gelap";
+  const bantuanAktif =
+    !dariId && !!hrefBantuan && (pathname === hrefBantuan || pathname.startsWith(`${hrefBantuan}/`));
 
   return (
     <div
@@ -149,11 +183,12 @@ function IsiSidebar({
             onClick={onToggleRingkas}
             aria-label="Ciutkan sidebar"
             className={cn(
-              "hidden h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-control transition-colors lg:inline-flex",
+              "group relative hidden h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-control transition-colors lg:inline-flex",
               gelap ? "text-sidebar-dark-icon hover:bg-white/10 hover:text-fg-inverse" : "text-fg-muted hover:bg-subtle hover:text-fg",
             )}
           >
             <PanelLeftClose className="h-[18px] w-[18px]" strokeWidth={2} aria-hidden="true" />
+            <Tooltip teks="Ciutkan sidebar" />
           </button>
         )}
       </div>
@@ -193,7 +228,7 @@ function IsiSidebar({
             )}
             <ul className="flex flex-col gap-1.5">
               {grup.items.map((item) => {
-                const aktif = isItemAktif(pathname, item.href, berandaHref);
+                const aktif = isItemAktif(pathname, item, berandaHref, dariId);
                 const Ikon = item.ikon;
                 const adaBadge = typeof item.badge === "number" && item.badge > 0;
                 return (
@@ -278,14 +313,37 @@ function IsiSidebar({
           type="button"
           onClick={onKlikBantuan}
           aria-label={ringkas ? "Bantuan & Panduan" : undefined}
+          aria-current={bantuanAktif ? "page" : undefined}
           className={cn(
-            "group relative flex h-11 w-full cursor-pointer items-center gap-3 rounded-control text-[14px] font-medium transition-colors lg:h-10",
+            "group relative flex h-11 w-full cursor-pointer items-center gap-3 rounded-control text-[14px] transition-colors lg:h-10",
             ringkas ? "justify-center" : "px-3",
-            gelap ? "text-sidebar-dark-icon hover:bg-white/10 hover:text-fg-inverse" : "text-fg-muted-strong hover:bg-subtle hover:text-fg",
+            bantuanAktif
+              ? gelap
+                ? "font-semibold text-brand"
+                : "font-semibold text-fg-inverse"
+              : gelap
+                ? "font-medium text-sidebar-dark-icon hover:bg-white/10 hover:text-fg-inverse"
+                : "font-medium text-fg-muted-strong hover:bg-subtle hover:text-fg",
           )}
         >
-          <HelpCircle className="h-5 w-5 shrink-0 transition-transform duration-[var(--duration-cepat)] group-hover:rotate-12" strokeWidth={2} aria-hidden="true" />
-          {!ringkas && <span className="truncate">Bantuan &amp; Panduan</span>}
+          {bantuanAktif && (
+            <motion.span
+              layoutId={idIndikator}
+              transition={GERAK}
+              aria-hidden="true"
+              className={cn("absolute inset-0 rounded-control", gelap ? "bg-card" : "bg-brand")}
+            />
+          )}
+          <HelpCircle
+            className={cn(
+              "relative h-5 w-5 shrink-0 transition-transform duration-[var(--duration-cepat)]",
+              !bantuanAktif && "group-hover:rotate-12",
+              bantuanAktif && (gelap ? "text-brand" : "text-fg-inverse"),
+            )}
+            strokeWidth={2}
+            aria-hidden="true"
+          />
+          {!ringkas && <span className="relative truncate">Bantuan &amp; Panduan</span>}
           {ringkas && <Tooltip teks="Bantuan & Panduan" />}
         </button>
       </div>
@@ -318,7 +376,10 @@ export function ShellPanel({
   const { tampilkanToast } = useToast();
   const [ringkas, setRingkas] = React.useState(false);
   const [drawerTerbuka, setDrawerTerbuka] = React.useState(false);
+  const [dariId, setDariId] = React.useState<string | null>(null);
   const drawerRef = React.useRef<HTMLDivElement>(null);
+  const notifAktif = pathname === hrefNotifikasi || pathname.startsWith(`${hrefNotifikasi}/`);
+  const profilAktif = pathname === hrefProfil || pathname.startsWith(`${hrefProfil}/`);
 
   const router = useRouter();
   function bukaPanduan() {
@@ -354,6 +415,10 @@ export function ShellPanel({
 
   return (
     <div className="flex min-h-screen bg-page">
+      <React.Suspense fallback={null}>
+        <SinkronDari grupMenu={grupMenu} onDari={setDariId} />
+      </React.Suspense>
+
       {/* Sidebar desktop >= lg */}
       <motion.aside
         initial={false}
@@ -367,6 +432,8 @@ export function ShellPanel({
             grupMenu={grupMenu}
             berandaHref={berandaHref}
             pathname={pathname}
+            dariId={dariId}
+            hrefBantuan={hrefBantuan}
             ringkas={ringkas}
             singkatanOpd={singkatanOpd}
             idIndikator="indikator-menu-desktop"
@@ -412,6 +479,8 @@ export function ShellPanel({
                 grupMenu={grupMenu}
                 berandaHref={berandaHref}
                 pathname={pathname}
+                dariId={dariId}
+                hrefBantuan={hrefBantuan}
                 ringkas={false}
                 singkatanOpd={singkatanOpd}
                 idIndikator="indikator-menu-drawer"
@@ -448,8 +517,13 @@ export function ShellPanel({
           <div className="flex items-center gap-2 sm:gap-3">
             <Link
               href={hrefNotifikasi}
+              aria-current={notifAktif ? "page" : undefined}
               aria-label={jumlahNotifikasi > 0 ? `Notifikasi (${jumlahNotifikasi} belum dibaca)` : "Notifikasi"}
-              className={cn(kontrolTopbar, "group relative w-11 sm:w-10")}
+              className={cn(
+                kontrolTopbar,
+                "group relative w-11 sm:w-10",
+                notifAktif && "border-brand bg-selection-bg text-brand",
+              )}
             >
               <Bell className="h-5 w-5 origin-top group-hover:animate-[aduhai-lonceng_520ms_var(--ease-out)]" strokeWidth={2} aria-hidden="true" />
               {jumlahNotifikasi > 0 && (
@@ -478,7 +552,13 @@ export function ShellPanel({
             )}
 
 
-            <MenuProfil nama={namaPengguna} subjudul={subjudulPengguna} hrefProfil={hrefProfil} singkatanOpd={singkatanOpd} />
+            <MenuProfil
+              nama={namaPengguna}
+              subjudul={subjudulPengguna}
+              hrefProfil={hrefProfil}
+              singkatanOpd={singkatanOpd}
+              aktif={profilAktif}
+            />
           </div>
         </header>
 
@@ -493,12 +573,20 @@ export function ShellPanel({
         </main>
       </div>
 
-      {tampilkanBottomNavHp && <BottomNavPetugas pathname={pathname} items={BOTTOM_NAV_PETUGAS} />}
+      {tampilkanBottomNavHp && <BottomNavPetugas pathname={pathname} items={BOTTOM_NAV_PETUGAS} dariId={dariId} />}
     </div>
   );
 }
 
-function BottomNavPetugas({ pathname, items }: { pathname: string; items: ItemNavigasi[] }) {
+function BottomNavPetugas({
+  pathname,
+  items,
+  dariId,
+}: {
+  pathname: string;
+  items: ItemNavigasi[];
+  dariId?: string | null;
+}) {
   return (
     <nav
       aria-label="Navigasi bawah petugas"
@@ -506,7 +594,7 @@ function BottomNavPetugas({ pathname, items }: { pathname: string; items: ItemNa
     >
       <ul className="grid grid-cols-5 gap-1">
         {items.map((item) => {
-          const aktif = isItemAktif(pathname, item.href, "/petugas");
+          const aktif = isItemAktif(pathname, item, "/petugas", dariId);
           const Ikon = item.ikon;
           return (
             <li key={item.id}>

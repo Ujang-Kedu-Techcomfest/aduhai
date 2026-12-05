@@ -19,7 +19,17 @@ function lingkaran(lat: number, lng: number, radiusM: number) {
  * Peta OpenFreeMap (MapLibre) dengan titik laporan dan lingkaran radius gabung.
  * Dimuat di browser saja (MapLibre butuh WebGL).
  */
-export function PetaTitik({ lat, lng, radiusM = 20 }: { lat: number; lng: number; radiusM?: number }) {
+export function PetaTitik({
+  lat,
+  lng,
+  radiusM = 20,
+  labelRadius,
+}: {
+  lat: number;
+  lng: number;
+  radiusM?: number;
+  labelRadius?: string;
+}) {
   const wadah = React.useRef<HTMLDivElement>(null);
   const [galat, setGalat] = React.useState(false);
 
@@ -68,11 +78,13 @@ export function PetaTitik({ lat, lng, radiusM = 20 }: { lat: number; lng: number
     };
   }, [lat, lng, radiusM]);
 
+  const teksRadius = labelRadius ?? `Radius gabung ${radiusM} m`;
+
   return (
     <div className="relative h-full min-h-[220px] w-full overflow-hidden rounded-card border border-border bg-[#EAF0F7]">
-      <div ref={wadah} className="h-full min-h-[220px] w-full" aria-label={`Peta lokasi laporan, radius gabung ${radiusM} meter`} role="img" />
+      <div ref={wadah} className="h-full min-h-[220px] w-full" aria-label={`Peta lokasi, ${teksRadius}`} role="img" />
       <span className="pointer-events-none absolute left-2 top-2 rounded-full bg-card/90 px-2.5 py-1 text-[12px] font-medium text-fg-muted-strong shadow-sm">
-        Radius gabung {radiusM} m
+        {teksRadius}
       </span>
       {galat && (
         <p className="absolute inset-0 flex items-center justify-center p-4 text-center text-[13px] text-fg-muted">

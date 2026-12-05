@@ -28,6 +28,8 @@ export type ItemNavigasi = {
   href: string;
   ikon: LucideIcon;
   badge?: number;
+  /** Awalan pathname tambahan yang tetap menandai menu ini aktif (mis. `/opd/tugas/` -> `Tugas Aktif`). */
+  aktifAwalan?: string[];
   /** Halaman belum dibuat: tampil sebagai "Segera", bukan tautan (antislop R-24). */
   segera?: boolean;
 };
@@ -114,6 +116,7 @@ export const MENU_OPERATOR: GrupNavigasi[] = [
         id: "tugas-aktif",
         label: "Tugas Aktif",
         href: "/opd/tugas-aktif",
+        aktifAwalan: ["/opd/tugas/"],
         ikon: Wrench,
       },
       {
@@ -159,6 +162,7 @@ export const MENU_PETUGAS_DESKTOP: GrupNavigasi[] = [
         id: "tugas-saya",
         label: "Tugas Saya",
         href: "/petugas/tugas",
+        aktifAwalan: ["/petugas/aduan/", "/petugas/bukti/"],
         ikon: ListChecks,
       },
       {
@@ -190,7 +194,13 @@ export const MENU_PETUGAS_DESKTOP: GrupNavigasi[] = [
 
 export const BOTTOM_NAV_PETUGAS: ItemNavigasi[] = [
   { id: "beranda", label: "Beranda", href: "/petugas", ikon: Home },
-  { id: "tugas", label: "Tugas", href: "/petugas/tugas", ikon: ListChecks },
+  {
+    id: "tugas",
+    label: "Tugas",
+    href: "/petugas/tugas",
+    aktifAwalan: ["/petugas/aduan/", "/petugas/bukti/"],
+    ikon: ListChecks,
+  },
   {
     id: "tindak-lanjut",
     label: "Tindak Lanjut",
@@ -219,6 +229,7 @@ export const MENU_WARGA: ItemNavigasi[] = [
     id: "laporanku",
     label: "Laporanku",
     href: "/warga/laporanku",
+    aktifAwalan: ["/warga/aduan/"],
     ikon: ClipboardCheck,
     segera: true,
   },

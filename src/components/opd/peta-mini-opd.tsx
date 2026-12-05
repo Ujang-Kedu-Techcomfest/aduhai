@@ -1,0 +1,99 @@
+"use client";
+
+import * as React from "react";
+import "maplibre-gl/dist/maplibre-gl.css";
+import type { Map as PetaMapLibre } from "maplibre-gl";
+import { tingkatPrioritas } from "@/domain/prioritas";
+
+export type TitikMiniOpd = {
+  id: string;
+  lat: number;
+  lng: number;
+  skor: number;
+  urutan?: number;
+};
+
+const PUSAT_SEMARANG: [number, number] = [110.4203, -6.9932];
+
+function warnaSkor(skor: number): string {
+  const t = tingkatPrioritas(skor);
+  if (t === "kritis") return "#B91C1C";
+  if (t === "tinggi") return "#9A3412";
+  if (t === "sedang") return "#1D4ED8";
+  return "#475569";
+}
+
+/** Peta ringkas sebaran tugas aktif untuk kartu "Peta tugas" di Beranda Operator OPD (Figma 01). */
+export function PetaMiniOpd({ titik, onPilih }: { titik: TitikMiniOpd[]; onPilih?: (id: string) => void }) {
+  const wadah = React.useRef<HTMLDivElement>(null);
+  const petaRef = React.useRef<PetaMapLibre | null>(null);
+  const onPilihRef = React.useRef(onPilih);
+
+  React.useEffect(() => {
+    onPilihRef.current = onPilih;
+  });
+
+  React.useEffect(() => {
+    let batal = false;
+    const markers: { remove: () => void }[] = [];
+    import("maplibre-gl")
+      .then((maplibregl) => {
+        if (batal || !wadah.current) return;
+        maplibregl.setWorkerUrl("/maplibre/maplibre-gl-worker.mjs");
+        const pusat: [number, number] =
+          titik.length > 0 ? [titik[0].lng, titik[0].lat] : PUSAT_SEMARANG;
+        const p = new maplibregl.Map({
+          container: wadah.current,
+          style: "https://tiles.openfreemap.org/styles/positron",
+          center: pusat,
+          zoom: titik.length > 0 ? 12.2 : 11.4,
+          attributionControl: false,
+          dragRotate: false,
+        });
+        petaRef.current = p;
+
+        p.on("load", () => {
+          if (batal) return;
+          titik.slice(0, 12).forEach((t, idx) => {
+            const el = document.createElement("button");
+            el.type = "button";
+            const bernomor = idx < 3;
+            el.style.cssText = bernomor
+              ? `width:24px;height:24px;border-radius:999px;background:${warnaSkor(t.skor)};color:#fff;font:700 11px/1 var(--font-inter),sans-serif;border:2px solid #fff;box-shadow:0 2px 6px rgba(15,23,42,.28);cursor:pointer;display:flex;align-items:center;justify-content:center;`
+              : `width:13px;height:13px;border-radius:999px;background:${warnaSkor(t.skor)};border:2px solid #fff;box-shadow:0 1px 4px rgba(15,23,42,.25);cursor:pointer;`;
+            if (bernomor) el.textContent = String(idx + 1);
+            el.setAttribute("aria-label", `Tugas prioritas ${idx + 1}`);
+            el.addEventListener("click", () => onPilihRef.current?.(t.id));
+            const mk = new maplibregl.Marker({ element: el }).setLngLat([t.lng, t.lat]).addTo(p);
+            markers.push(mk);
+          });
+
+          if (titik.length >= 2) {
+            const lngs = titik.map((t) => t.lng);
+            const lats = titik.map((t) => t.lat);
+            p.fitBounds(
+              [
+                [Math.min(...lngs), Math.min(...lats)],
+                [Math.max(...lngs), Math.max(...lats)],
+              ],
+              { padding: 32, maxZoom: 13.8, duration: 0 },
+            );
+          }
+        });
+      })
+      .catch(() => {});
+
+    return () => {
+      batal = true;
+      markers.forEach((m) => m.remove());
+      petaRef.current?.remove();
+      petaRef.current = null;
+    };
+  }, [titik]);
+
+  return (
+    <div className="relative h-[168px] w-full overflow-hidden rounded-control border border-border bg-[#EAF0F7]">
+      <div ref={wadah} className="h-full w-full" role="region" aria-label="Pratinjau peta tugas aktif" />
+    </div>
+  );
+}

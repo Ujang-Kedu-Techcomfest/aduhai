@@ -17,11 +17,13 @@ export function MenuProfil({
   subjudul,
   hrefProfil,
   singkatanOpd,
+  aktif = false,
 }: {
   nama: string;
   subjudul: string;
   hrefProfil: string;
   singkatanOpd?: string | null;
+  aktif?: boolean;
 }) {
   const [terbuka, setTerbuka] = React.useState(false);
   const ref = React.useRef<HTMLDivElement>(null);
@@ -55,6 +57,7 @@ export function MenuProfil({
         className={cn(
           "group flex h-11 cursor-pointer items-center gap-2.5 rounded-control py-1 pl-1 pr-2 transition-colors duration-[var(--duration-cepat)] hover:bg-subtle sm:h-10",
           terbuka && "bg-subtle",
+          aktif && "bg-selection-bg ring-1 ring-inset ring-selection-border",
         )}
       >
         {singkatanOpd ? (
@@ -93,10 +96,22 @@ export function MenuProfil({
             <Link
               role="menuitem"
               href={hrefProfil}
+              aria-current={aktif ? "page" : undefined}
               onClick={() => setTerbuka(false)}
-              className={cn(kelasItem, "group/item text-fg hover:bg-subtle")}
+              className={cn(
+                kelasItem,
+                "group/item",
+                aktif ? "bg-selection-bg font-semibold text-brand" : "text-fg hover:bg-subtle",
+              )}
             >
-              <User className="h-[18px] w-[18px] text-fg-muted transition-colors group-hover/item:text-brand" strokeWidth={2} aria-hidden="true" />
+              <User
+                className={cn(
+                  "h-[18px] w-[18px] transition-colors",
+                  aktif ? "text-brand" : "text-fg-muted group-hover/item:text-brand",
+                )}
+                strokeWidth={2}
+                aria-hidden="true"
+              />
               Profil saya
             </Link>
             <form action={keluar}>

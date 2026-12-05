@@ -5,9 +5,10 @@ import { usePathname } from "next/navigation";
 import { cn } from "@/lib/cn";
 import type { ItemNavigasi } from "./navigasi-role";
 
-function isAktif(pathname: string, href: string, berandaHref: string): boolean {
-  if (href === berandaHref) return pathname === berandaHref;
-  return pathname === href || pathname.startsWith(`${href}/`);
+function isAktif(pathname: string, item: ItemNavigasi, berandaHref: string): boolean {
+  if (item.href === berandaHref) return pathname === berandaHref;
+  if (pathname === item.href || pathname.startsWith(`${item.href}/`)) return true;
+  return item.aktifAwalan?.some((awalan) => pathname.startsWith(awalan)) ?? false;
 }
 
 function LabelSegera() {
@@ -39,7 +40,7 @@ export function MenuUtamaDesktop({ items, berandaHref }: { items: ItemNavigasi[]
               </li>
             );
           }
-          const aktif = isAktif(pathname, item.href, berandaHref);
+          const aktif = isAktif(pathname, item, berandaHref);
           return (
             <li key={item.id} className="relative flex items-center">
               <Link
@@ -97,7 +98,7 @@ export function MenuUtamaHp({
               </li>
             );
           }
-          const aktif = isAktif(pathname, item.href, berandaHref);
+          const aktif = isAktif(pathname, item, berandaHref);
           return (
             <li key={item.id}>
               <Link
