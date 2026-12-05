@@ -4,6 +4,7 @@ import { db } from "@/db";
 import { aduan, kategori, kendala, profil } from "@/db/schema";
 import type { SesiPengguna } from "@/server/auth";
 import { AksesDitolakError, cakupan } from "@/server/dal/aduan";
+import { notifikasiKendala, notifikasiTindakLanjutKendala } from "@/server/dal/notifikasi";
 import { urlFoto } from "@/server/foto";
 
 export type AlasanKendala = "menunggu_material" | "cuaca" | "koordinasi_dinas" | "lainnya";
@@ -85,6 +86,7 @@ export async function laporkanKendala(sesi: SesiPengguna, input: InputKendala): 
         fotoPath: input.fotoPath ?? null,
       })
       .returning({ id: kendala.id });
+    await notifikasiKendala(tx, input.aduanId, input.alasan);
     return { ok: true, id: baru.id };
   });
 }
@@ -185,7 +187,7 @@ export async function tindaklanjutiKendala(
   if (sesi.role !== "operator" || !sesi.opdId) throw new AksesDitolakError();
   return db.transaction(async (tx): Promise<HasilTindaklanjutiKendala> => {
     const [k] = await tx
-      .select({ status: kendala.status, opdId: aduan.opdId })
+      .select({ status: kendala.status, opdId: aduan.opdId, aduanId: kendala.aduanId, petugasId: kendala.petugasId })
       .from(kendala)
       .innerJoin(aduan, eq(aduan.id, kendala.aduanId))
       .where(eq(kendala.id, kendalaId))
@@ -196,6 +198,7 @@ export async function tindaklanjutiKendala(
       .update(kendala)
       .set({ status: "ditindaklanjuti", ditindaklanjutiOleh: sesi.id, ditindaklanjutiPada: new Date() })
       .where(eq(kendala.id, kendalaId));
+    await notifikasiTindakLanjutKendala(tx, k.aduanId, k.petugasId);
     return { ok: true };
   });
 }

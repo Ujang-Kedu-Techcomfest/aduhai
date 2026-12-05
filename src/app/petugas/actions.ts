@@ -154,7 +154,7 @@ export async function tandaiDibacaPetugasAksi(input: { id: string }): Promise<Ha
 /** Tandai semua (atau satu kategori) notifikasi petugas dibaca. */
 export async function tandaiSemuaDibacaPetugasAksi(input: { kategori?: KategoriNotifPetugas }): Promise<HasilAksi<{ data: { jumlah: number } }>> {
   const sesi = await requireRole("petugas");
-  const p = skemaTandaiSemuaNotifikasi.safeParse(input);
+  const p = skemaTandaiSemuaNotifikasi("petugas").safeParse(input);
   if (!p.success) return { ok: false, pesan: "Kategori notifikasi tidak valid." };
   return jalankanAksi(async () => ({ jumlah: await tandaiSemuaDibacaPetugas(sesi, p.data.kategori as KategoriNotifPetugas | undefined) }));
 }

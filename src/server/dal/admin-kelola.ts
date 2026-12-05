@@ -1,13 +1,14 @@
 import "server-only";
 import { and, asc, eq, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { kategori, kecamatan, lokasiPenting, notifikasi, opd, opdKategori, pengaturan, profil, riwayatPengaturan } from "@/db/schema";
+import { kategori, kecamatan, lokasiPenting, opd, opdKategori, pengaturan, profil, riwayatPengaturan } from "@/db/schema";
 import { KELURAHAN_SEMARANG } from "@/lib/wilayah-semarang";
 import type { SesiPengguna } from "@/server/auth";
 import { AksesDitolakError, STATUS_NONAKTIF } from "./aduan";
 import { aturAktifPetugas } from "./akun-dinas";
 import { samarkanEmail, samarkanHp, samarkanNik } from "@/domain/samaran";
-import { kategoriNotifikasi, normalisasiPref } from "@/domain/notifikasi";
+import { normalisasiPref } from "@/domain/notifikasi";
+import { notifikasiAkun, simpanPrefNotifikasiTx } from "@/server/dal/notifikasi";
 
 export type Hasil = { ok: true } | { ok: false; pesan: string };
 
@@ -105,7 +106,10 @@ export async function aturAktifAkunDinas(sesi: SesiPengguna, akunId: string, akt
   const [p] = await db.select({ role: profil.role }).from(profil).where(eq(profil.id, akunId)).limit(1);
   if (!p || (p.role !== "operator" && p.role !== "petugas")) return { ok: false, pesan: "Akun tidak ditemukan." };
   if (p.role === "petugas") return aturAktifPetugas(sesi, akunId, aktif);
-  await db.update(profil).set({ aktif }).where(eq(profil.id, akunId));
+  await db.transaction(async (tx) => {
+    await tx.update(profil).set({ aktif }).where(eq(profil.id, akunId));
+    await notifikasiAkun(tx, akunId, "operator", aktif);
+  });
   return { ok: true };
 }
 
@@ -243,14 +247,7 @@ export async function aturTangguhWarga(sesi: SesiPengguna, wargaId: string, akti
       .for("update");
     if (!p || p.role !== "warga") return { ok: false, pesan: "Warga tidak ditemukan." };
     await tx.update(profil).set({ aktif }).where(eq(profil.id, wargaId));
-    const jenis = aktif ? "akun_dipulihkan" : "akun_ditangguhkan";
-    await tx.insert(notifikasi).values({
-      penerimaId: wargaId,
-      jenis,
-      kategori: kategoriNotifikasi("warga", jenis),
-      judul: aktif ? "Akun Anda dipulihkan" : "Akun Anda ditangguhkan",
-      isi: `Alasan dari admin: ${alasan}`,
-    });
+    await notifikasiAkun(tx, wargaId, "warga", aktif, alasan);
     return { ok: true };
   });
 }
@@ -601,7 +598,7 @@ export async function bacaPrefNotifikasi(sesi: SesiPengguna) {
 export async function simpanPrefNotifikasi(sesi: SesiPengguna, pref: PrefNotifikasi): Promise<Hasil> {
   hanyaAdmin(sesi);
   await db.transaction(async (tx) => {
-    await tx.update(profil).set({ prefNotifikasi: pref }).where(eq(profil.id, sesi.id));
+    await simpanPrefNotifikasiTx(tx, sesi, pref);
     await tx.insert(riwayatPengaturan).values({ bagian: "notifikasi", oleh: sesi.id, ringkasan: "Mengubah preferensi notifikasi akun" });
   });
   return { ok: true };

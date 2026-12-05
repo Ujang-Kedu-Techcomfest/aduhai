@@ -1,5 +1,5 @@
 import "server-only";
-import { notifikasiAduanBaru } from "@/server/notifikasi";
+import { notifikasiAduanBaru, notifikasiLaporanDitolak } from "@/server/dal/notifikasi";
 import { and, asc, count, countDistinct, desc, eq, gte, inArray, isNotNull, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { aduan, kategori, laporan, profil, riwayatStatus } from "@/db/schema";
@@ -555,6 +555,7 @@ export async function jadikanAduanDariLaporan(
         .update(laporan)
         .set({ statusLaporan: "ditolak", alasanTolak: hasil.alasanTolak ?? ALASAN_TOLAK_BAWAAN, hasilAi: hasil })
         .where(eq(laporan.id, laporanId));
+      await notifikasiLaporanDitolak(tx, laporanId, hasil.alasanTolak ?? ALASAN_TOLAK_BAWAAN);
       return { ditolak: true as const };
     }
 
@@ -594,12 +595,15 @@ export async function denganKunciCronAi<T>(fn: () => Promise<T>): Promise<T | nu
 
 /** Tolak laporan `menunggu_ai` yang tidak mungkin diproses (mis. foto hilang). Idempoten: `false` bila sudah bukan `menunggu_ai`. */
 export async function tolakLaporanMenungguAi(laporanId: string, alasan: string): Promise<boolean> {
-  const r = await db
-    .update(laporan)
-    .set({ statusLaporan: "ditolak", alasanTolak: alasan })
-    .where(and(eq(laporan.id, laporanId), eq(laporan.statusLaporan, "menunggu_ai")))
-    .returning({ id: laporan.id });
-  return r.length > 0;
+  return db.transaction(async (tx) => {
+    const r = await tx
+      .update(laporan)
+      .set({ statusLaporan: "ditolak", alasanTolak: alasan })
+      .where(and(eq(laporan.id, laporanId), eq(laporan.statusLaporan, "menunggu_ai")))
+      .returning({ id: laporan.id });
+    if (r.length > 0) await notifikasiLaporanDitolak(tx, laporanId, alasan);
+    return r.length > 0;
+  });
 }
 
 /** Catat satu percobaan analisis AI yang gagal; mengembalikan jumlah terbaru (null bila bukan `menunggu_ai`). */

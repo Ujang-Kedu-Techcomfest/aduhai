@@ -1267,7 +1267,7 @@ Admin: semua pengajuan; operator: OPD-nya (fail-closed tanpa `opdId`); role lain
 
 ### `putuskanPerpanjangan(sesi, perpanjanganId, { setujui, catatan? })` dan `putuskanPerpanjanganAksi(input)` (admin)
 
-Input action: `{ perpanjanganId: uuid, setujui: boolean, catatan?: maks 500 karakter }`. Hanya admin (`requireRole("admin")`; DAL melempar `AksesDitolakError` untuk role lain). Baris pengajuan dikunci `for update`. `setujui: true` menjadikan `status = disetujui` dan `aduan.target_selesai += tambahan_hari` (aritmetika tanggal di SQL, transaksi yang sama); `false` menjadikan `ditolak` dan target tetap. Untuk `setujui: true` baris aduan ikut dikunci dan statusnya harus masih `dikerjakan`, `foto_ulang`, atau `dibuka_kembali`; kalau tidak, ditolak dengan "Aduan sudah tidak dalam pengerjaan; pengajuan tidak dapat disetujui." (pengajuan tetap `diajukan`). Menolak (`setujui: false`) selalu boleh, jadi pengajuan basi bisa dibersihkan. Mengisi `diputuskan_oleh`, `diputuskan_pada`, `catatan_keputusan`. Saat sukses action memanggil `revalidateTag("aduan-publik", "max")` (`lewatBatas` di papan transparansi). Hasil: `{ ok: true }` atau `{ ok: false, pesan }`.
+Input action: `{ perpanjanganId: uuid, setujui: boolean, catatan?: maks 500 karakter }`. Hanya admin (`requireRole("admin")`; DAL melempar `AksesDitolakError` untuk role lain). Baris pengajuan dikunci `for update`. `setujui: true` menjadikan `status = disetujui` dan `aduan.target_selesai += tambahan_hari` (aritmetika tanggal di SQL, transaksi yang sama); `false` menjadikan `ditolak` dan target tetap. Untuk `setujui: true` baris aduan ikut dikunci dan statusnya harus masih `dikerjakan`, `foto_ulang`, atau `dibuka_kembali`; kalau tidak, ditolak dengan "Aduan sudah tidak dalam pengerjaan; pengajuan tidak dapat disetujui." (pengajuan tetap `diajukan`). Menolak (`setujui: false`) selalu boleh, jadi pengajuan basi bisa dibersihkan. Mengisi `diputuskan_oleh`, `diputuskan_pada`, `catatan_keputusan`. Operator OPD aduan mendapat notifikasi keputusan (`keputusan_perpanjangan`) di transaksi yang sama. Saat sukses action memanggil `revalidateTag("aduan-publik", "max")` (`lewatBatas` di papan transparansi). Hasil: `{ ok: true }` atau `{ ok: false, pesan }`.
 
 Pesan `{ ok: false }`: `Pengajuan tidak valid.` | `Keputusan tidak valid.` | `Catatan maksimal 500 karakter.` | `Pengajuan tidak ditemukan.` | `Pengajuan ini sudah diputuskan.` | `Aduan sudah tidak dalam pengerjaan; pengajuan tidak dapat disetujui.`
 
@@ -2002,7 +2002,16 @@ Format tersimpan tetap `profil.pref_notifikasi` = objek datar `{ kunci: boolean 
 | `notifikasiStatusAduan(tx, aduanId, dari, ke, catatan)` | Disposisi: operator OPD (`aduan_disposisi`, tugas, tautan `/opd/tugas-masuk`) + pelapor (`laporan_diteruskan`). Ditolak: pelapor. Dikerjakan: petugas (`tugas_baru`) + pelapor (`aduan_dikerjakan`). Perlu tinjau bukti: admin (`bukti_ditinjau`, wajib). Foto ulang: petugas + **operator OPD (`foto_ulang`, keputusan_admin; baru)**. Selesai: pelapor (`aduan_selesai`, penilaian, tautan `/warga/verifikasi?kode=…`, bila `notifPelaporSelesai`) + operator. Dibuka kembali: operator |
 | `notifikasiTugasPetugas(tx, aduanId, petugasId)` | **Baru**: `gantiPetugas` ke petugas lain → petugas baru (`tugas_baru`) |
 | `notifikasiPerpanjangan(tx, aduanId, hari, alasan)` | Admin (`perpanjangan`, persetujuan, wajib) |
-| `kirimNotifikasiTerjadwal(sekarang?, klien?)` | Cron: lewat batas (admin batas_waktu, operator tugas), pengingat (operator & petugas, tugas), ringkasan harian admin. Kini juga mengisi `kategori` dan menghormati prefs operator/petugas (`batasWaktu`). Dedupe masih lewat `tautan` (pindah ke `kunci` di Task 3) |
+| `notifikasiKeputusanPerpanjangan(tx, aduanId, setujui, hari, catatan?)` | **Baru** (dipanggil `putuskanPerpanjangan`): operator OPD aduan (`keputusan_perpanjangan`, keputusan_admin, tautan `/opd/tugas/<id>`) |
+| `notifikasiKendala(tx, aduanId, alasan)` | **Baru** (`laporkanKendala`): operator OPD (`kendala`, tugas, `/opd/tindak-lanjut`); catatan petugas tidak disalin |
+| `notifikasiTindakLanjutKendala(tx, aduanId, petugasId)` | **Baru** (`tindaklanjutiKendala`): petugas pelapor kendala (`tindak_lanjut_kendala`, tugas, `/petugas`) |
+| `notifikasiLaporanDigabung(tx, laporanIds, tujuanId)` | **Baru** (`gabungkanAduan`, dalam transaksi yang sama): pemilik tiap laporan yang dipindah (utama dan pendukung), satu per pemilik (`laporan_digabung`, status, `/warga/aduan/<tujuan>`) |
+| `notifikasiLaporanDitolak(tx, laporanId, alasan)` | **Baru** (`tolakLaporanMenungguAi`, `jadikanAduanDariLaporan` tidak relevan): pemilik laporan itu (`laporan_ditolak`, `/warga/laporanku`). Penolakan admin (`tolakAduan`) tetap lewat `notifikasiStatusAduan`: pemilik setiap laporan aduan itu |
+| `notifikasiPenilaian(tx, aduanId, nilai, tanpaOperator?)` | **Baru** (`catatTanggapan`): operator OPD dan petugas aduan (`tanggapan`, hasil_cek). `belum_beres` yang membuat aduan baru: operator hanya mendapat `laporan_ulang` (tidak dobel) |
+| `notifikasiAkun(tx, profilId, peran, aktif, alasan?)` | **Baru** (`aturTangguhWarga`, `aturAktifAkunDinas`, `aturAktifPetugas`): yang bersangkutan (`akun_ditangguhkan`/`akun_dinonaktifkan`/`akun_dipulihkan`) |
+| `notifikasiStatusAduan` (tambahan) | `perlu_tinjau_bukti`: petugas juga mendapat `bukti_ditinjau` ("sedang ditinjau admin", `/petugas`). Bukti yang gagal cek sistem dan tidak tersimpan tidak membuat notifikasi. Tautan operator `/opd/tugas/<id>` |
+| `notifikasiAduanBaru` (tambahan) | Laporan ulang: admin tetap satu notifikasi (judul "Laporan ulang", `laporan_baru`/`laporan_kritis`) dan operator OPD aduan asal satu (`laporan_ulang`, hasil_cek) |
+| `kirimNotifikasiTerjadwal(sekarang?, klien?)` | Cron, **idempoten lewat `kunci`** (unik per penerima, `on conflict do nothing`, urutan baris tetap supaya dua cron serempak tidak deadlock): `lewat_batas:<aduan>:<tgl target>` (admin `/admin/aduan/<id>`, operator `/opd/tugas/<id>`), `pengingat_batas:<aduan>:<tgl target>` (operator `/opd/tugas/<id>`, petugas `/petugas`), `ringkasan:<tgl Jakarta>` (admin `/admin`, menghitung **aduan berbeda**, ≥ 07.00 WIB), `masa_penilaian:<aduan>` (warga pelapor yang belum menilai, masa tinggal ≤ 3 hari menurut `selesaiPadaSql`/`batasTanggapanSql` di `tanggapan.ts`, `/warga/verifikasi?kode=`). Tanggal pada kunci = tanggal target, jadi perpanjangan memicu pemberitahuan baru. Menghormati prefs per role. Hasil `{ lewatBatas, pengingat, ringkasan, masaPenilaian }` (jumlah baris baru). Dedupe lama lewat `tautan` dihapus: baris lama tanpa `kunci` tidak dikenali, jadi aduan yang sudah lewat batas saat deploy bisa mendapat satu pemberitahuan lagi |
 
 ### Pembaca (DAL, semua role): `src/server/dal/notifikasi.ts`
 
@@ -2016,7 +2025,7 @@ Semua fungsi menerima `SesiPengguna` dan hanya menyentuh baris `penerima_id = se
 | `tandaiDibaca(sesi, id)` | id notifikasi | `true` bila milik sesi; id orang lain/tidak ada/bukan uuid → `false`, tidak mengubah apa pun |
 | `tandaiSemuaDibaca(sesi, kategori?)` | | Jumlah baris yang berubah |
 | `bacaPrefNotifikasi(sesi)` | | Preferensi lengkap role sesi (`Record<string, boolean>`) |
-| `simpanPrefNotifikasi(sesi, masukan)` | `{ kunci: boolean }` | Hanya kunci role yang boolean dan tidak wajib disimpan, **digabung** ke jsonb tersimpan (kunci lain tetap); mengembalikan preferensi lengkap |
+| `simpanPrefNotifikasi(sesi, masukan)`, `simpanPrefNotifikasiTx(klien, sesi, masukan)` | `{ kunci: boolean }` | Hanya kunci role yang boolean dan tidak wajib disimpan, **digabung** ke jsonb tersimpan (kunci lain tetap); mengembalikan preferensi lengkap |
 
 ### Pembungkus per role (bentuk lama tetap, field hanya ditambah)
 
@@ -2024,7 +2033,7 @@ Semua fungsi menerima `SesiPengguna` dan hanya menyentuh baris `penerima_id = se
 |---|---|---|
 | Admin | `muatNotifikasiAdmin(sesi)` (`notifikasi-admin.ts`) | `tersimpan` = 50 baris terbaru dari `listNotifikasi`, kini punya `kategori`. `perpanjangan`/`bukti`/`masuk`/`lewatBatas`/`dibukaKembali` tetap data antrean (bukan notifikasi, tidak masuk badge) |
 | Admin | `tandaiSemuaDibaca(sesi, kategori?)` (`notifikasi-admin.ts`), `hitungBadgeAdmin(sesi)` → `{ laporanMasuk, verifikasiBukti, belumDibaca }` | `ambilBadgeAdmin` (`src/app/admin/badge-admin.ts`) kini tanpa SQL: `jumlahNotifikasi = belumDibaca` |
-| Admin | `bacaPrefNotifikasi`/`simpanPrefNotifikasi` (`admin-kelola.ts`, bentuk `{ pref, email, hp }`) | Bawaan dari domain; `buktiDitinjau` dan `perpanjangan` selalu dibaca `true` |
+| Admin | `bacaPrefNotifikasi`/`simpanPrefNotifikasi` (`admin-kelola.ts`, bentuk `{ pref, email, hp }`) | Bawaan dari domain; `buktiDitinjau` dan `perpanjangan` selalu dibaca `true`. Simpan kini **menggabung** ke jsonb tersimpan (`simpanPrefNotifikasiTx`), kunci wajib tidak ditulis |
 | Operator | `muatNotifikasiOperator(sesi)` (`opd-tampilan.ts`) | 50 baris terbaru, `kategori` dari kolom. Item `masuk-*`, `foto-*`, `batas-*` dihapus |
 | Operator | `ringkasShellOperator(sesi)` | `jumlahNotifikasi` = belum dibaca saja (dulu + tugas masuk + foto ulang) |
 | Operator | `bacaPrefNotifOperator`, `simpanPrefNotifOperator` (kini digabung, dan **dipakai penulis**), `tandaiSemuaDibacaOperator(sesi, kategori?)`, `tandaiDibacaOperator(sesi, id)` | |
@@ -2037,7 +2046,7 @@ Id milik orang lain, tidak ada, atau bukan uuid → `{ ok: false, pesan: "Notifi
 
 | Action | File | Input → hasil |
 |---|---|---|
-| `tandaiSemuaDibacaAksi(input?)` | `src/app/admin/actions.ts` | `{ kategori? }` (boleh tanpa argumen) → `{ ok, jumlah }` |
+| `tandaiSemuaDibacaAksi(input?)` | `src/app/admin/actions.ts` | `{ kategori? }` (boleh tanpa argumen) → `{ ok, jumlah }`. Kategori di luar tab role (admin, operator, dan petugas masing-masing) → `{ ok: false, pesan: "Kategori notifikasi tidak valid." }` (`skemaTandaiSemuaNotifikasi(peran)`) |
 | `tandaiDibacaAksi({ id })` | `src/app/admin/actions.ts` | baru |
 | `tandaiSemuaDibacaOpdAksi(input?)`, `tandaiDibacaOpdAksi({ id })` | `src/app/opd/actions.ts` | `{ kategori? }` → `{ ok, data: { jumlah } }`; mark satu baru |
 | `simpanPrefNotifOpdAksi(pref)` | `src/app/opd/actions.ts` | tidak berubah; kini dihormati penulis |
@@ -2060,6 +2069,6 @@ Fungsi berikut belum dibuat. Kontraknya ditulis di sini saat sub-rencananya dike
 
 | Fitur | Sub-rencana |
 |---|---|
-| Notifikasi realtime (07A Task 4), event notifikasi tambahan dan cron `kunci` (07A Task 3), pengaturan admin (07B) | 07 |
+| Notifikasi realtime (07A Task 4), pengaturan admin (07B) | 07 |
 | Statistik pengunjung tampil di footer (fungsinya sudah ada; menunggu `<Analytics />`, token, dan deploy) | frontend/deploy |
 | Penjadwal cron produksi (Vercel Hobby sekali sehari; lihat `docs/panduan-setup.md`) | deploy |

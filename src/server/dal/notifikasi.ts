@@ -16,6 +16,7 @@ import type { Role } from "@/lib/role";
 import type { SesiPengguna } from "@/server/auth";
 import type { Transaksi } from "@/server/dal/aduan";
 import { bacaPengaturan } from "@/server/dal/pengaturan";
+import { STATUS_BISA_DINILAI, batasTanggapanSql, selesaiPadaSql } from "@/server/dal/tanggapan";
 
 /*
  * Satu sumber notifikasi untuk semua role. Penulis: baris ditulis saat kejadian, di savepoint transaksi aksi
@@ -70,6 +71,9 @@ async function infoAduan(tx: Transaksi, aduanId: string): Promise<InfoAduan | nu
 const admin = sql`select id from profil where role = 'admin' and aktif`;
 const pelapor = (aduanId: string) =>
   sql`select l.pelapor_id as id from laporan l where l.aduan_id = ${aduanId}::uuid and l.pelapor_id is not null`;
+/** Pemilik tiap laporan di `ids` (satu baris per pemilik; `kirim` men-distinct-kan). */
+const pemilikLaporan = (ids: string[]) =>
+  sql`select l.pelapor_id as id from laporan l where l.id in (${sql.join(ids.map((i) => sql`${i}::uuid`), sql`, `)}) and l.pelapor_id is not null`;
 const operator = (opdId: string) => sql`select id from profil where role = 'operator' and aktif and opd_id = ${opdId}::uuid`;
 const satu = (id: string) => sql`select ${id}::uuid as id`;
 
@@ -108,6 +112,13 @@ export async function notifikasiStatusAduan(
           await kirim(t, "warga", pelapor(aduanId), { jenis: "aduan_dikerjakan", judul: `Aduan Anda sedang dikerjakan: ${nama}`, tautan: keWarga });
         return;
       case "perlu_tinjau_bukti":
+        if (a.petugas_id)
+          await kirim(t, "petugas", satu(a.petugas_id), {
+            jenis: "bukti_ditinjau",
+            judul: `Bukti Anda sedang ditinjau admin: ${nama}`,
+            isi: "Admin memeriksa foto bukti Anda. Anda akan diberi tahu hasilnya.",
+            tautan: "/petugas",
+          });
         await kirim(t, "admin", admin, {
           jenis: "bukti_ditinjau",
           judul: `Bukti perlu ditinjau: ${nama}`,
@@ -136,18 +147,21 @@ export async function notifikasiStatusAduan(
             isi: "Cek hasilnya dan beri tanggapan: sudah beres atau belum.",
             tautan: `/warga/verifikasi?kode=${encodeURIComponent(a.kode)}`,
           });
-        if (a.opd_id) await kirim(t, "operator", operator(a.opd_id), { jenis: "aduan_selesai", judul: `Bukti lolos, aduan selesai: ${nama}`, tautan: "/opd" });
+        if (a.opd_id) await kirim(t, "operator", operator(a.opd_id), { jenis: "aduan_selesai", judul: `Bukti lolos, aduan selesai: ${nama}`, tautan: `/opd/tugas/${aduanId}` });
         return;
       }
       case "dibuka_kembali":
         if (a.opd_id)
-          await kirim(t, "operator", operator(a.opd_id), { jenis: "aduan_dibuka_kembali", judul: `Aduan dibuka kembali: ${nama}`, isi: catatan, tautan: "/opd" });
+          await kirim(t, "operator", operator(a.opd_id), { jenis: "aduan_dibuka_kembali", judul: `Aduan dibuka kembali: ${nama}`, isi: catatan, tautan: `/opd/tugas/${aduanId}` });
         return;
     }
   });
 }
 
-/** Aduan baru menunggu verifikasi (dipanggil `buatAduanBaru` setelah skor dihitung): admin + pelapor. */
+/**
+ * Aduan baru menunggu verifikasi (dipanggil `buatAduanBaru` setelah skor dihitung): admin + pelapor. Bila aduan ini
+ * laporan ulang, admin tetap mendapat satu notifikasi (judulnya menandai laporan ulang) dan operator OPD aduan asal satu.
+ */
 export async function notifikasiAduanBaru(tx: Transaksi, aduanId: string): Promise<void> {
   await aman(tx, "aduan baru", async (t) => {
     const a = await infoAduan(t, aduanId);
@@ -155,12 +169,22 @@ export async function notifikasiAduanBaru(tx: Transaksi, aduanId: string): Promi
     const { ambang } = await bacaPengaturan(t);
     const kritis = a.skor >= ambang.kritis;
     const nama = `${a.kategori} (${a.kode})`;
+    const [asal] = await t.execute<{ id: string; kode: string; opd_id: string | null }>(
+      sql`select x.id, x.kode, x.opd_id from aduan a join aduan x on x.id = a.aduan_asal_id where a.id = ${aduanId}::uuid`,
+    );
     await kirim(t, "admin", admin, {
       jenis: kritis ? "laporan_kritis" : "laporan_baru",
-      judul: `${kritis ? "Laporan Kritis" : "Laporan baru"}: ${nama}`,
-      isi: `Skor prioritas ${a.skor}/100 · menunggu verifikasi.`,
+      judul: `${asal ? "Laporan ulang" : kritis ? "Laporan Kritis" : "Laporan baru"}: ${nama}`,
+      isi: `Skor prioritas ${a.skor}/100 · menunggu verifikasi${asal ? ` · laporan ulang dari ${asal.kode}` : ""}.`,
       tautan: `/admin/laporan-masuk?id=${aduanId}`,
     });
+    if (asal?.opd_id)
+      await kirim(t, "operator", operator(asal.opd_id), {
+        jenis: "laporan_ulang",
+        judul: `Laporan ulang atas aduan Anda: ${nama} · aduan asal (${asal.kode})`,
+        isi: "Warga melaporkan masalah yang sama setelah aduan ditandai selesai.",
+        tautan: `/opd/tugas/${asal.id}`,
+      });
     await kirim(t, "warga", pelapor(aduanId), {
       jenis: "laporan_diterima",
       judul: `Laporan diterima dan menunggu verifikasi: ${nama}`,
@@ -193,14 +217,141 @@ export async function notifikasiPerpanjangan(tx: Transaksi, aduanId: string, tam
   });
 }
 
-export type HasilNotifTerjadwal = { lewatBatas: number; pengingat: number; ringkasan: number };
+/** Admin memutuskan perpanjangan: operator OPD aduan itu diberi tahu (setuju atau tolak). */
+export async function notifikasiKeputusanPerpanjangan(
+  tx: Transaksi,
+  aduanId: string,
+  setujui: boolean,
+  tambahanHari: number,
+  catatan?: string | null,
+): Promise<void> {
+  await aman(tx, "keputusan perpanjangan", async (t) => {
+    const a = await infoAduan(t, aduanId);
+    if (!a?.opd_id) return;
+    await kirim(t, "operator", operator(a.opd_id), {
+      jenis: "keputusan_perpanjangan",
+      judul: `Perpanjangan +${tambahanHari} hari ${setujui ? "disetujui" : "ditolak"}: ${a.kategori} (${a.kode})`,
+      isi: catatan?.trim() || null,
+      tautan: `/opd/tugas/${aduanId}`,
+    });
+  });
+}
+
+const LABEL_KENDALA: Record<string, string> = {
+  menunggu_material: "menunggu material",
+  cuaca: "cuaca",
+  koordinasi_dinas: "koordinasi dinas",
+  lainnya: "lainnya",
+};
+
+/** Petugas melapor kendala: operator OPD. Isi catatan petugas tidak disalin (bisa memuat data pribadi). */
+export async function notifikasiKendala(tx: Transaksi, aduanId: string, alasan: string): Promise<void> {
+  await aman(tx, "kendala", async (t) => {
+    const a = await infoAduan(t, aduanId);
+    if (!a?.opd_id) return;
+    await kirim(t, "operator", operator(a.opd_id), {
+      jenis: "kendala",
+      judul: `Petugas melaporkan kendala: ${a.kategori} (${a.kode})`,
+      isi: `Alasan: ${LABEL_KENDALA[alasan] ?? "lainnya"}.`,
+      tautan: "/opd/tindak-lanjut",
+    });
+  });
+}
+
+/** Operator menandai kendala ditindaklanjuti: petugas pelapor kendala itu. */
+export async function notifikasiTindakLanjutKendala(tx: Transaksi, aduanId: string, petugasId: string): Promise<void> {
+  await aman(tx, "tindak lanjut kendala", async (t) => {
+    const a = await infoAduan(t, aduanId);
+    if (!a) return;
+    await kirim(t, "petugas", satu(petugasId), {
+      jenis: "tindak_lanjut_kendala",
+      judul: `Kendala Anda ditindaklanjuti operator: ${a.kategori} (${a.kode})`,
+      tautan: "/petugas",
+    });
+  });
+}
+
+/** Laporan-laporan yang dipindah ke aduan `tujuanId` (penggabungan admin): pemilik tiap laporan, satu notifikasi. */
+export async function notifikasiLaporanDigabung(tx: Transaksi, laporanIds: string[], tujuanId: string): Promise<void> {
+  if (laporanIds.length === 0) return;
+  await aman(tx, "laporan digabung", async (t) => {
+    const a = await infoAduan(t, tujuanId);
+    if (!a) return;
+    await kirim(t, "warga", pemilikLaporan(laporanIds), {
+      jenis: "laporan_digabung",
+      judul: `Laporan Anda digabung dengan aduan yang sama: ${a.kategori} (${a.kode})`,
+      isi: "Laporan Anda tetap dihitung sebagai dukungan pada aduan ini.",
+      tautan: `/warga/aduan/${tujuanId}`,
+    });
+  });
+}
+
+/** Laporan ditolak sebelum menjadi aduan (AI): pemilik laporan itu saja. */
+export async function notifikasiLaporanDitolak(tx: Transaksi, laporanId: string, alasan: string | null): Promise<void> {
+  await aman(tx, "laporan ditolak", async (t) => {
+    const [l] = await t.execute<{ kode: string }>(sql`select kode from laporan where id = ${laporanId}::uuid`);
+    if (!l) return;
+    await kirim(t, "warga", pemilikLaporan([laporanId]), {
+      jenis: "laporan_ditolak",
+      judul: `Laporan Anda ditolak: ${l.kode}`,
+      isi: alasan,
+      tautan: "/warga/laporanku",
+    });
+  });
+}
+
+/**
+ * Warga menilai perbaikan: operator OPD dan petugas aduan itu. `tanpaOperator`: operator sudah diberi tahu lewat
+ * notifikasi laporan ulang (penilaian "belum beres" yang membuat aduan baru), jadi tidak dobel.
+ */
+export async function notifikasiPenilaian(
+  tx: Transaksi,
+  aduanId: string,
+  nilai: "beres" | "belum_beres",
+  tanpaOperator = false,
+): Promise<void> {
+  await aman(tx, "penilaian", async (t) => {
+    const a = await infoAduan(t, aduanId);
+    if (!a) return;
+    const judul = `Warga menilai perbaikan ${nilai === "beres" ? "sudah beres" : "belum beres"}: ${a.kategori} (${a.kode})`;
+    if (a.opd_id && !tanpaOperator)
+      await kirim(t, "operator", operator(a.opd_id), { jenis: "tanggapan", judul, tautan: `/opd/tugas/${aduanId}` });
+    if (a.petugas_id) await kirim(t, "petugas", satu(a.petugas_id), { jenis: "tanggapan", judul, tautan: "/petugas" });
+  });
+}
+
+/** Akun ditangguhkan/dinonaktifkan atau dipulihkan: yang bersangkutan (warga, operator, atau petugas). */
+export async function notifikasiAkun(tx: Transaksi, profilId: string, peran: Role, aktif: boolean, alasan?: string): Promise<void> {
+  await aman(tx, "akun", async (t) => {
+    const warga = peran === "warga";
+    await kirim(t, peran, satu(profilId), {
+      jenis: aktif ? "akun_dipulihkan" : warga ? "akun_ditangguhkan" : "akun_dinonaktifkan",
+      judul: aktif ? "Akun Anda dipulihkan" : warga ? "Akun Anda ditangguhkan" : "Akun Anda dinonaktifkan",
+      isi: alasan ? `Alasan dari admin: ${alasan}` : null,
+      tautan: warga ? "/warga/profil" : peran === "operator" ? "/opd/profil" : "/petugas",
+    });
+  });
+}
+
+export type HasilNotifTerjadwal = { lewatBatas: number; pengingat: number; ringkasan: number; masaPenilaian: number };
 
 const prefP = (peran: Role, jenis: string) => syaratPref(peran, jenis, sql`p.pref_notifikasi`);
 
+/** Sisipan massal idempoten: urutan baris tetap (hindari deadlock dua cron serempak) dan `kunci` unik per penerima. */
+const sisipTerjadwal = (kolom: SQL) => sql`
+  insert into notifikasi (penerima_id, jenis, kategori, judul, isi, tautan, kunci)
+  ${kolom}
+  on conflict (penerima_id, kunci) where kunci is not null do nothing
+  returning id`;
+
 /**
- * Tahap cron: aduan lewat batas (admin & operator, sekali per aduan per tanggal target), pengingat ke
- * OPD & petugas N hari sebelum batas (Pengaturan › pengingat), dan ringkasan harian admin (sekali sehari, ≥ 07.00 WIB).
- * Kategori dan preferensi per role penerima sama dengan `kirim`.
+ * Tahap cron, semuanya idempoten lewat `kunci` (`unique (penerima_id, kunci)` + `on conflict do nothing`), jadi dua
+ * cron serempak atau berulang tidak membuat notifikasi ganda:
+ * - lewat batas (admin & operator): `lewat_batas:<aduan>:<tanggal target>`; perpanjangan menggeser target, jadi target baru diberi tahu lagi.
+ * - pengingat N hari sebelum batas (operator & petugas; Pengaturan › pengingat): `pengingat_batas:<aduan>:<tanggal target>`.
+ * - ringkasan harian admin (≥ 07.00 WIB): `ringkasan:<tanggal Jakarta>`, menghitung aduan berbeda.
+ * - masa penilaian tinggal ≤ 3 hari: pelapor yang belum menilai (aturan jendela `src/server/dal/tanggapan.ts`): `masa_penilaian:<aduan>`.
+ * Kategori, tautan sesuai role, dan preferensi per role penerima sama dengan `kirim`.
  */
 export async function kirimNotifikasiTerjadwal(sekarang = new Date(), klien: Pick<typeof db, "execute" | "select"> = db): Promise<HasilNotifTerjadwal> {
   const atur = await bacaPengaturan(klien);
@@ -208,75 +359,94 @@ export async function kirimNotifikasiTerjadwal(sekarang = new Date(), klien: Pic
   const jam = Number(new Intl.DateTimeFormat("en-GB", { hour: "2-digit", hour12: false, timeZone: "Asia/Jakarta" }).format(sekarang));
   const beku = sql.join(statusTanpaLewatBatas(atur.jamBerhentiSaatCek).map((s) => sql`${s}`), sql`, `);
 
-  // Penanda unik per aduan + tanggal target: perpanjangan menggeser target, jadi pemberitahuan berikutnya tetap terkirim.
-  const lewat = await klien.execute(sql`
+  const lewat = await klien.execute(
+    sisipTerjadwal(sql`
     with l as (
       select a.id, a.kode, a.opd_id, a.target_selesai, k.nama as kategori,
-             (${hariIni}::date - a.target_selesai)::int as hari,
-             '/admin/aduan/' || a.id || '#' || a.target_selesai as penanda
+             (${hariIni}::date - a.target_selesai)::int as hari
       from aduan a join kategori k on k.id = a.kategori_id
       where a.target_selesai < ${hariIni}::date and a.status::text not in (${beku})
     ), penerima as (
-      select l.*, p.id as penerima_id, ${kategoriNotifikasi("admin", "lewat_batas")}::text as kat from l
+      select l.*, p.id as penerima_id, ${kategoriNotifikasi("admin", "lewat_batas")}::text as kat, '/admin/aduan/' || l.id as tautan from l
         join profil p on p.role = 'admin' and p.aktif and ${prefP("admin", "lewat_batas")}
       union all
-      select l.*, p.id, ${kategoriNotifikasi("operator", "lewat_batas")}::text from l
+      select l.*, p.id, ${kategoriNotifikasi("operator", "lewat_batas")}::text, '/opd/tugas/' || l.id from l
         join profil p on p.role = 'operator' and p.aktif and p.opd_id = l.opd_id and ${prefP("operator", "lewat_batas")}
     )
-    insert into notifikasi (penerima_id, jenis, kategori, judul, isi, tautan)
     select penerima_id, 'lewat_batas', kat, 'Aduan melewati batas waktu: ' || kategori || ' (' || kode || ')',
-           'Lewat ' || hari || ' hari dari target ' || to_char(target_selesai, 'DD-MM-YYYY') || '.', penanda
-    from penerima x
-    where not exists (select 1 from notifikasi n where n.penerima_id = x.penerima_id and n.jenis = 'lewat_batas' and n.tautan = x.penanda)
-    returning id`);
+           'Lewat ' || hari || ' hari dari target ' || to_char(target_selesai, 'DD-MM-YYYY') || '.', tautan,
+           'lewat_batas:' || id || ':' || target_selesai
+    from penerima x order by penerima_id, id`),
+  );
 
   let pengingat: unknown[] = [];
   if (atur.pengingatHari > 0) {
-    pengingat = await klien.execute(sql`
+    pengingat = await klien.execute(
+      sisipTerjadwal(sql`
       with l as (
-        select a.id, a.kode, a.opd_id, a.petugas_id, a.target_selesai, k.nama as kategori,
-               '/opd#' || a.id || '@' || a.target_selesai as penanda
+        select a.id, a.kode, a.opd_id, a.petugas_id, a.target_selesai, k.nama as kategori
         from aduan a join kategori k on k.id = a.kategori_id
         where a.target_selesai >= ${hariIni}::date
           and a.target_selesai - ${atur.pengingatHari}::int <= ${hariIni}::date
           and a.status::text not in (${beku})
       ), penerima as (
-        select l.*, p.id as penerima_id, ${kategoriNotifikasi("operator", "pengingat_batas")}::text as kat from l
+        select l.*, p.id as penerima_id, ${kategoriNotifikasi("operator", "pengingat_batas")}::text as kat, '/opd/tugas/' || l.id as tautan from l
           join profil p on p.role = 'operator' and p.aktif and p.opd_id = l.opd_id and ${prefP("operator", "pengingat_batas")}
         union all
-        select l.*, p.id, ${kategoriNotifikasi("petugas", "pengingat_batas")}::text from l
+        select l.*, p.id, ${kategoriNotifikasi("petugas", "pengingat_batas")}::text, '/petugas' from l
           join profil p on p.id = l.petugas_id and p.role = 'petugas' and ${prefP("petugas", "pengingat_batas")}
       )
-      insert into notifikasi (penerima_id, jenis, kategori, judul, isi, tautan)
       select penerima_id, 'pengingat_batas', kat, 'Batas waktu segera tiba: ' || kategori || ' (' || kode || ')',
-             'Target selesai ' || to_char(target_selesai, 'DD-MM-YYYY') || '.', penanda
-      from penerima x
-      where not exists (select 1 from notifikasi n where n.penerima_id = x.penerima_id and n.jenis = 'pengingat_batas' and n.tautan = x.penanda)
-      returning id`);
+             'Target selesai ' || to_char(target_selesai, 'DD-MM-YYYY') || '.', tautan,
+             'pengingat_batas:' || id || ':' || target_selesai
+      from penerima x order by penerima_id, id`),
+    );
   }
 
   let ringkasan: unknown[] = [];
   if (jam >= 7) {
-    ringkasan = await klien.execute(sql`
+    ringkasan = await klien.execute(
+      sisipTerjadwal(sql`
       with r as (
         select
-          (select count(*)::int from aduan where (dibuat_pada at time zone 'Asia/Jakarta')::date = ${hariIni}::date - 1) as masuk,
-          (select count(*)::int from riwayat_status where ke in ('selesai', 'selesai_terverifikasi')
+          (select count(distinct id)::int from aduan where (dibuat_pada at time zone 'Asia/Jakarta')::date = ${hariIni}::date - 1) as masuk,
+          (select count(distinct aduan_id)::int from riwayat_status where ke in ('selesai', 'selesai_terverifikasi')
              and (dibuat_pada at time zone 'Asia/Jakarta')::date = ${hariIni}::date - 1) as selesai,
           (select count(*)::int from aduan where status = 'menunggu_verifikasi') as menunggu
       )
-      insert into notifikasi (penerima_id, jenis, kategori, judul, isi, tautan)
-      select p.id, 'ringkasan_harian', ${kategoriNotifikasi("admin", "ringkasan_harian")},
+      select p.id, 'ringkasan_harian', ${kategoriNotifikasi("admin", "ringkasan_harian")}::text,
              'Ringkasan kemarin: ' || r.masuk || ' aduan masuk · ' || r.selesai || ' selesai',
-             r.menunggu || ' laporan masih menunggu verifikasi.', '/admin#ringkasan-' || ${hariIni}
+             r.menunggu || ' laporan masih menunggu verifikasi.', '/admin', 'ringkasan:' || ${hariIni}::text
       from profil p cross join r
       where p.role = 'admin' and p.aktif and ${prefP("admin", "ringkasan_harian")}
-        and not exists (select 1 from notifikasi n where n.penerima_id = p.id and n.jenis = 'ringkasan_harian'
-                        and n.tautan = '/admin#ringkasan-' || ${hariIni})
-      returning id`);
+      order by p.id`),
+    );
   }
 
-  return { lewatBatas: lewat.length, pengingat: pengingat.length, ringkasan: ringkasan.length };
+  // Jendela penilaian = aturan tunggal `tanggapan.ts` (jam DB): masih dalam masa, sisa ≤ 3 hari, pelapor belum menilai.
+  const selesaiPada = selesaiPadaSql(sql`a.id`);
+  const batas = batasTanggapanSql(selesaiPada, atur.masaTanggapanHari);
+  const dinilai = sql.join(STATUS_BISA_DINILAI.map((s) => sql`${s}`), sql`, `);
+  const masaPenilaian = await klien.execute(
+    sisipTerjadwal(sql`
+    with x as (
+      select a.id, a.kode, k.nama as kategori, ${batas} as batas
+      from aduan a join kategori k on k.id = a.kategori_id
+      where a.status::text in (${dinilai})
+        and now() <= ${batas} and ${batas} - now() <= interval '3 days'
+    )
+    select p.id, 'masa_penilaian', ${kategoriNotifikasi("warga", "masa_penilaian")}::text,
+           'Masa penilaian segera berakhir: ' || x.kategori || ' (' || x.kode || ')',
+           'Beri tanggapan sebelum ' || to_char(x.batas at time zone 'Asia/Jakarta', 'DD-MM-YYYY') || ': sudah beres atau belum.',
+           '/warga/verifikasi?kode=' || x.kode, 'masa_penilaian:' || x.id
+    from x
+    join lateral (select distinct l.pelapor_id as id from laporan l where l.aduan_id = x.id and l.pelapor_id is not null) w on true
+    join profil p on p.id = w.id and p.role = 'warga' and p.aktif and ${prefP("warga", "masa_penilaian")}
+    where not exists (select 1 from tanggapan t where t.aduan_id = x.id and t.warga_id = p.id)
+    order by p.id, x.id`),
+  );
+
+  return { lewatBatas: lewat.length, pengingat: pengingat.length, ringkasan: ringkasan.length, masaPenilaian: masaPenilaian.length };
 }
 
 // ── Pembaca ────────────────────────────────────────────────────────────
@@ -403,8 +573,17 @@ export async function bacaPrefNotifikasi(sesi: SesiPengguna): Promise<Record<str
  * ke jsonb tersimpan sehingga kunci lain (mis. saluran admin) tetap ada.
  */
 export async function simpanPrefNotifikasi(sesi: SesiPengguna, masukan: Record<string, boolean>): Promise<Record<string, boolean>> {
+  return simpanPrefNotifikasiTx(db, sesi, masukan);
+}
+
+/** Inti `simpanPrefNotifikasi` untuk dipakai di dalam transaksi pemanggil (mis. admin, yang juga mencatat riwayat pengaturan). */
+export async function simpanPrefNotifikasiTx(
+  klien: Pick<typeof db, "update">,
+  sesi: SesiPengguna,
+  masukan: Record<string, boolean>,
+): Promise<Record<string, boolean>> {
   const baru = saringPrefMasukan(sesi.role, masukan);
-  const [p] = await db
+  const [p] = await klien
     .update(profil)
     .set({
       prefNotifikasi: sql`(case when jsonb_typeof(${profil.prefNotifikasi}) = 'object' then ${profil.prefNotifikasi} else '{}'::jsonb end) || ${JSON.stringify(baru)}::jsonb`,

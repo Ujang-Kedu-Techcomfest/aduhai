@@ -43,7 +43,7 @@ describe("kategori notifikasi per role", () => {
     for (const peran of ["admin", "operator", "petugas", "warga"] as const)
       for (const k of KATEGORI_NOTIFIKASI[peran])
         for (const j of jenisDalamKategori(peran, k)) expect(kategoriNotifikasi(peran, j)).toBe(k);
-    expect(jenisDalamKategori("warga", "penilaian")).toEqual(["aduan_selesai"]);
+    expect(jenisDalamKategori("warga", "penilaian")).toEqual(["aduan_selesai", "masa_penilaian"]);
   });
 });
 
@@ -87,5 +87,18 @@ describe("preferensi notifikasi per role", () => {
     expect(harusDikirim("petugas", "tugas_baru", { tugasBaru: false })).toBe(true);
     expect(harusDikirim("warga", "aduan_selesai", { penilaian: false })).toBe(false);
     expect(harusDikirim("warga", "entah", { statusLaporan: false })).toBe(true);
+  });
+});
+
+describe("jenis event 07A", () => {
+  it("setiap jenis baru punya kategori dan pref sesuai role penerima", () => {
+    expect(kategoriNotifikasi("operator", "laporan_ulang")).toBe("hasil_cek");
+    expect(kategoriNotifikasi("operator", "keputusan_perpanjangan")).toBe("keputusan_admin");
+    expect(kategoriNotifikasi("petugas", "tindak_lanjut_kendala")).toBe("tugas");
+    expect(kategoriNotifikasi("petugas", "tanggapan")).toBe("hasil_cek");
+    expect(kategoriNotifikasi("warga", "laporan_digabung")).toBe("status");
+    expect(kategoriNotifikasi("warga", "masa_penilaian")).toBe("penilaian");
+    expect(harusDikirim("warga", "masa_penilaian", { penilaian: false })).toBe(false);
+    expect(harusDikirim("petugas", "akun_dinonaktifkan", { hasilCek: false })).toBe(true);
   });
 });

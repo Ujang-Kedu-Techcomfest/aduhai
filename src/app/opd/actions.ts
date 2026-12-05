@@ -132,7 +132,7 @@ export async function tandaiSemuaDibacaOpdAksi(
   input: { kategori?: KategoriNotifOpd } = {},
 ): Promise<HasilAksi<{ data: { jumlah: number } }>> {
   const sesi = await requireRole("operator");
-  const p = skemaTandaiSemuaNotifikasi.safeParse(input);
+  const p = skemaTandaiSemuaNotifikasi("operator").safeParse(input);
   if (!p.success) return { ok: false, pesan: "Kategori notifikasi tidak valid." };
   return jalankanAksi(async () => ({ jumlah: await tandaiSemuaDibacaOperator(sesi, p.data.kategori as KategoriNotifOpd | undefined) }));
 }

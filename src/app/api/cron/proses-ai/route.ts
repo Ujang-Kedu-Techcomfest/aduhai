@@ -6,7 +6,7 @@ import { prosesBuktiMenungguAi } from "@/server/bukti/proses-ai";
 import { unduhFoto, unduhFotoLaporan } from "@/server/foto";
 import { prosesLaporanMenungguAi } from "@/server/lapor/proses-ai";
 import { tutupMasaTanggapan } from "@/server/tanggapan/tutup";
-import { kirimNotifikasiTerjadwal } from "@/server/notifikasi";
+import { kirimNotifikasiTerjadwal } from "@/server/dal/notifikasi";
 
 const BATAS_PER_RUN = 10;
 const BATAS_TUTUP_PER_RUN = 100;
@@ -41,7 +41,7 @@ export async function GET(request: Request): Promise<Response> {
   // Notifikasi terjadwal (lewat batas, pengingat OPD, ringkasan harian): hanya DB, idempoten.
   try {
     const n = await kirimNotifikasiTerjadwal();
-    if (n.lewatBatas + n.pengingat + n.ringkasan > 0) console.info("[cron proses-ai] notifikasi", n);
+    if (n.lewatBatas + n.pengingat + n.ringkasan + n.masaPenilaian > 0) console.info("[cron proses-ai] notifikasi", n);
   } catch (e) {
     console.error(`[cron proses-ai] tahap notifikasi gagal: ${e instanceof Error ? e.name : typeof e}`);
   }

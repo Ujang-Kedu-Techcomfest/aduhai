@@ -1,5 +1,5 @@
 import "server-only";
-import { notifikasiStatusAduan } from "@/server/notifikasi";
+import { notifikasiStatusAduan } from "@/server/dal/notifikasi";
 import { and, asc, desc, eq, exists, inArray, sql, type SQL } from "drizzle-orm";
 import { db } from "@/db";
 import { aduan, kategori, laporan, riwayatStatus } from "@/db/schema";

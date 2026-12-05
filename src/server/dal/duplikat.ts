@@ -9,6 +9,7 @@ import { TransisiTidakSahError } from "@/domain/status";
 import type { SesiPengguna } from "@/server/auth";
 import { AksesDitolakError, STATUS_NONAKTIF, ubahStatusAduan } from "@/server/dal/aduan";
 import { hitungUlangSkor } from "@/server/dal/laporan";
+import { notifikasiLaporanDigabung } from "@/server/dal/notifikasi";
 import { PESAN_SEDANG_DIUBAH, adalahKonflikKunci } from "@/server/konflik-kunci";
 
 /** Ambang keyakinan AI "sama" untuk dicatat sebagai kandidat duplikat. */
@@ -251,6 +252,9 @@ export async function gabungkanAduan(
           .where(eq(laporan.aduanId, sumberId))
           .returning({ id: laporan.id });
         dipindah = pindah.length;
+        // Pemilik tiap laporan yang pindah (utama dan pendukung) diberi tahu; sumber tidak lagi punya laporan,
+        // jadi notifikasi "ditolak" status aduan tidak sampai ke mereka.
+        await notifikasiLaporanDigabung(tx, pindah.map((l) => l.id), tujuanId);
         await tx
           .update(kandidatDuplikat)
           .set({ status: "digabung", diputuskanOleh: sesi.id, diputuskanPada: new Date() })

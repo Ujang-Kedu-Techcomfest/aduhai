@@ -7,6 +7,7 @@ import { type HasilBukti, hasilBuktiSchema } from "@/server/ai/bandingkan-bukti"
 import type { SesiPengguna } from "@/server/auth";
 import { AksesDitolakError, STATUS_NONAKTIF, type Transaksi, ubahStatusAduanTx } from "@/server/dal/aduan";
 import { pathFotoSebelumAduan } from "@/server/dal/bukti";
+import { notifikasiPenilaian } from "@/server/dal/notifikasi";
 import { buatAduanDenganLaporanTx, laporanWargaDiAduanTx, tambahPendukungTx } from "@/server/dal/laporan";
 import { bacaPengaturan } from "@/server/dal/pengaturan";
 import { type BucketFoto, urlFoto } from "@/server/foto";
@@ -395,6 +396,8 @@ export async function catatTanggapan(sesi: SesiPengguna, input: InputTanggapan):
           fotoPath,
           laporanId: u.laporanId,
         });
+        // Laporan ulang baru sudah memberi tahu operator (laporan_ulang); jangan dobel.
+        await notifikasiPenilaian(tx, asal.id, "belum_beres", u.laporanUlang.baru);
         return { ok: true, status: hak.status, laporanUlang: u.laporanUlang, dataPublikBerubah: true };
       }
 
@@ -414,6 +417,7 @@ export async function catatTanggapan(sesi: SesiPengguna, input: InputTanggapan):
           .limit(1);
         tutup = !b;
       }
+      await notifikasiPenilaian(tx, asal.id, "beres");
       if (tutup) await ubahStatusAduanTx(tx, "sistem", asal.id, "selesai_terverifikasi", CATATAN_BERES_PELAPOR);
       return { ok: true, status: tutup ? "selesai_terverifikasi" : hak.status, laporanUlang: null, dataPublikBerubah: true };
     });

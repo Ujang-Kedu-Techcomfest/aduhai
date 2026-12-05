@@ -364,7 +364,7 @@ export async function daftarkanWargaAdminAksi(input: InputDataWarga & { otp: str
 
 /** Tandai semua (atau satu kategori) notifikasi milik admin dibaca. */
 export async function tandaiSemuaDibacaAksi(input: { kategori?: string } = {}): Promise<HasilAksi> {
-  return jalankanAdmin(skemaTandaiSemuaNotifikasi, input, async (s, v) => {
+  return jalankanAdmin(skemaTandaiSemuaNotifikasi("admin"), input, async (s, v) => {
     const n = await tandaiSemuaDibaca(s, v.kategori);
     return { ok: true, jumlah: n };
   });

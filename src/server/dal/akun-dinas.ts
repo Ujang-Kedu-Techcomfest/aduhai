@@ -7,6 +7,7 @@ import { hariIniJakarta } from "@/lib/tanggal";
 import type { SesiPengguna } from "@/server/auth";
 import { buatAkunDinas, type HasilAkunBaru, type InputAkunDinas } from "@/server/akun-dinas";
 import { AksesDitolakError, type Transaksi } from "@/server/dal/aduan";
+import { notifikasiAkun } from "@/server/dal/notifikasi";
 
 export type HasilAkun = { ok: true } | { ok: false; pesan: string };
 
@@ -145,6 +146,7 @@ export async function aturAktifPetugas(sesi: SesiPengguna, petugasId: string, ak
       if (n > 0) return { ok: false, pesan: `Petugas masih memiliki ${n} tugas aktif. Alihkan dulu ke petugas lain.` };
     }
     await tx.update(profil).set({ aktif }).where(eq(profil.id, petugasId));
+    await notifikasiAkun(tx, petugasId, "petugas", aktif);
     return { ok: true };
   });
 }

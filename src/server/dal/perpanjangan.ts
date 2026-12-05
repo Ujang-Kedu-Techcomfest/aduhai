@@ -5,7 +5,7 @@ import { aduan, kategori, opd, perpanjangan } from "@/db/schema";
 import type { SesiPengguna } from "@/server/auth";
 import { AksesDitolakError, cakupan } from "@/server/dal/aduan";
 import { bacaPengaturan, type DbAtauTx } from "@/server/dal/pengaturan";
-import { notifikasiPerpanjangan } from "@/server/notifikasi";
+import { notifikasiKeputusanPerpanjangan, notifikasiPerpanjangan } from "@/server/dal/notifikasi";
 
 export type StatusPerpanjangan = "diajukan" | "disetujui" | "ditolak";
 export type HasilAjukanPerpanjangan = { ok: true; id: string } | { ok: false; pesan: string };
@@ -172,6 +172,7 @@ export async function putuskanPerpanjangan(
         })
         .where(eq(aduan.id, p.aduanId));
     }
+    await notifikasiKeputusanPerpanjangan(tx, p.aduanId, input.setujui, p.tambahanHari, input.catatan);
     return { ok: true };
   });
 }

@@ -1,5 +1,7 @@
 import { z } from "zod";
 import { KODE_KATEGORI } from "@/domain/kategori";
+import { adalahKategori } from "@/domain/notifikasi";
+import type { Role } from "@/lib/role";
 import { bersihkanPeriode, pesanPeriodeTidakSah } from "@/domain/periode-dashboard";
 import { hariIniJakarta, tambahHari } from "@/lib/tanggal";
 
@@ -277,7 +279,15 @@ export const skemaListNotifikasi = z.object({
   ukuran: z.number().int().min(1).max(100).default(20),
 });
 
-export const skemaTandaiSemuaNotifikasi = z.object({ kategori: z.string().max(40).optional() });
+/** Kategori opsional yang harus salah satu kategori tab role itu (`src/domain/notifikasi.ts`); selain itu pesan validasi. */
+export const skemaTandaiSemuaNotifikasi = (peran: Role) =>
+  z.object({
+    kategori: z
+      .string()
+      .max(40)
+      .refine((k) => adalahKategori(peran, k), "Kategori notifikasi tidak valid.")
+      .optional(),
+  });
 
 export const skemaPrefNotifPetugas = z.object({
   tugasBaru: z.boolean(),
