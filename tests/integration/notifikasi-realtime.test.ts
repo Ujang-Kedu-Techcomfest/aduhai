@@ -47,6 +47,21 @@ async function realtimeTerjangkau() {
 
 const tunggu = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+/*
+ * Status SUBSCRIBED dari klien hanya berarti join kanal diterima; langganan postgres_changes di sisi server (slot
+ * replikasi tenant Realtime) bisa siap belakangan, terutama saat tenant dingin atau DB sibuk. INSERT yang terjadi di
+ * celah itu hilang tanpa jejak (dugaan penyebab uji ini kadang gagal di suite penuh dan lulus sendirian). Maka sebelum
+ * menyuntik data uji, kirim baris "probe" berulang sampai penerimanya benar-benar menerima event.
+ */
+async function pastikanSiap(penerimaId: string, sink: string[]) {
+  for (let i = 0; i < 40; i++) {
+    await testDb.insert(notifikasi).values({ penerimaId, jenis: "uji", judul: `probe-${i}` });
+    await tunggu(250);
+    if (sink.some((s) => s.startsWith("baru:probe-"))) return;
+  }
+  throw new Error("langganan Realtime tidak pernah siap (tidak ada event probe diterima)");
+}
+
 describe("notifikasi realtime", () => {
   beforeAll(async () => {
     await hapusUser();
@@ -139,14 +154,18 @@ describe("notifikasi realtime", () => {
         });
     });
 
+    await pastikanSiap(idA, diA);
+    await pastikanSiap(idB, diBAsli);
+    await tunggu(500); // biarkan event probe yang masih di perjalanan tiba, lalu abaikan lewat filter rt-1
     const [baris] = await testDb
       .insert(notifikasi)
       .values({ penerimaId: idA, jenis: "uji", judul: "rt-1" })
       .returning();
     await testDb.execute(sql`update notifikasi set dibaca = true where id = ${baris.id}`);
-    await vi.waitFor(() => expect(diA).toEqual(["baru:rt-1", "ubah:rt-1"]), { timeout: 10000, interval: 100 });
+    const hanyaUji = (sink: string[]) => sink.filter((s) => s.endsWith(":rt-1"));
+    await vi.waitFor(() => expect(hanyaUji(diA)).toEqual(["baru:rt-1", "ubah:rt-1"]), { timeout: 10000, interval: 100 });
     await tunggu(1500); // masa tenggang untuk yang negatif
-    expect(diBAsli).toEqual([]);
+    expect(hanyaUji(diBAsli)).toEqual([]);
     expect(diBSadap).toEqual([]);
     lepasA();
     lepasB();
