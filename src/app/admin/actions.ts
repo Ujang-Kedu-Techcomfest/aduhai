@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidateTag } from "next/cache";
+import { revalidateTag, updateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { z, type ZodType } from "zod";
@@ -288,7 +288,7 @@ export async function simpanPengaturanAksi(input: {
       const r = await simpanPengaturan(s, v.bagian, v.ubah, v.versi);
       if (!r.ok) return r;
       if (r.kunciBerubah.length > 0) {
-        revalidateTag("pengaturan", "max");
+        updateTag("pengaturan");
         // Ambang/bobot/jam berhenti mengubah tingkat, skor, dan hitungan lewat batas di halaman publik ter-cache.
         if (memengaruhiTampilanPublik(r.kunciBerubah)) revalidateTag("aduan-publik", "max");
       }
@@ -308,7 +308,7 @@ const skemaKategori = z.object({
 /** Kategori tampil di halaman publik ter-cache (nama, batas waktu, aktif) dan dibaca bersama pengaturan. */
 function segarkanKategori(r: HasilDal): HasilDal {
   if (r.ok) {
-    revalidateTag("pengaturan", "max");
+    updateTag("pengaturan");
     revalidateTag("aduan-publik", "max");
   }
   return r;

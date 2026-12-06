@@ -80,7 +80,7 @@ Bentuk respons berubah dari sub-rencana 04: ringkasan laporan kini di `laporan`,
 
 Setelah menutup masa tanggapan, route juga mengirim notifikasi terjadwal (idempoten, aman dipanggil berkali-kali): aduan lewat batas waktu ke admin & operator OPD, pengingat ke OPD & petugas N hari sebelum batas (Pengaturan › Prioritas), dan ringkasan harian admin sekali sehari mulai 07.00 WIB. Makin sering cron dipanggil, makin cepat notifikasi ini muncul (disarankan tiap 10–15 menit).
 
-Penjadwalan dipasang saat deploy (lihat bagian Deploy: Vercel Hobby hanya sekali sehari, pakai penjadwal eksternal). Panggilan yang tumpang tindih aman: run kedua dilewati.
+Penjadwalan memakai pg_cron dari database (lihat [Cron terjadwal dari database](#cron-terjadwal-dari-database-pg_cron--pg_net)); Vercel Hobby hanya mendukung cron sekali sehari. Panggilan yang tumpang tindih aman: run kedua dilewati.
 
 ## Cron terjadwal dari database (pg_cron + pg_net)
 
@@ -148,11 +148,12 @@ Semua migrasi yang sudah ada di `main` (termasuk 07A: publikasi Realtime `notifi
 
 - Authentication -> Sign In / Providers -> Email: aktifkan **Secure email change**.
 - Ganti nomor HP wajib **OTP** (Phone). Tanpa dua pengaturan ini, pengguna bisa memanggil `auth.updateUser` dari browser dan mengubah email/HP sendiri, melewati kunci identitas profil.
+- Authentication -> URL Configuration: isi **Site URL** dan redirect URL dengan domain produksi.
 - **Confirm email:** bawaan aktif dengan SMTP bawaan yang sangat terbatas. Untuk demo, matikan di Email -> Confirm email (`daftar` lalu langsung redirect ke `/warga`), atau pasang SMTP kustom.
 
 ### 3. Rahasia cron di Vault
 
-Isi `aduhai_cron_url` dan `aduhai_cron_secret` di SQL Editor sesuai [Cron terjadwal dari database](#cron-terjadwal-dari-database-pg_cron--pg_net). `aduhai_cron_secret` harus sama dengan `CRON_SECRET` di Vercel. Catatan keamanan: header `Authorization: Bearer ...` sempat melewati tabel antrean `net.http_request_queue` milik pg_net sebelum dikirim, jadi **schema `net` tidak boleh pernah diekspos lewat API** (Settings -> API -> Exposed schemas hanya `public`). Selama rahasia belum diisi, job tetap berjalan tetapi tidak melakukan apa pun. Penjadwal eksternal (misalnya cron-job.org) tetap bisa dipakai sebagai alternatif; Vercel Hobby hanya mengizinkan cron sekali sehari.
+Lakukan **setelah deploy pertama ke Vercel** (langkah 4), karena `aduhai_cron_url` harus domain produksi, bukan URL preview. Isi `aduhai_cron_url` dan `aduhai_cron_secret` di SQL Editor sesuai [Cron terjadwal dari database](#cron-terjadwal-dari-database-pg_cron--pg_net). `aduhai_cron_secret` harus sama dengan `CRON_SECRET` di Vercel. Catatan keamanan: header `Authorization: Bearer ...` sempat melewati tabel antrean `net.http_request_queue` milik pg_net sebelum dikirim, jadi **schema `net` tidak boleh pernah diekspos lewat API** (Settings -> API -> Exposed schemas hanya `public`). Selama rahasia belum diisi, job tetap berjalan tetapi tidak melakukan apa pun. Penjadwal eksternal (misalnya cron-job.org) tetap bisa dipakai sebagai alternatif; Vercel Hobby hanya mengizinkan cron sekali sehari.
 
 ### 4. Environment variable di Vercel
 
@@ -166,7 +167,7 @@ Hubungkan repo ke Vercel (root directory = root repo; region function `sin1` sud
 | `CRON_SECRET` | Wajib di produksi; sama dengan `aduhai_cron_secret` di Vault |
 | `VERCEL_ANALYTICS_TOKEN`, `VERCEL_PROJECT_ID` (`VERCEL_TEAM_ID` untuk project Team) | Statistik pengunjung, lihat bagian di bawah; opsional |
 | `DEMO_LOGIN_ENABLED` | `true` **hanya** selama penjurian. `false` hanya menyembunyikan tombol login cepat; akun demo tetap bisa login lewat email/password |
-| `DEMO_PASSWORD` | Kuat, untuk seed cloud |
+| `DEMO_PASSWORD` | Kuat; nilai yang **sama** dipakai untuk seed cloud dan di Vercel (login cepat memakainya; tanpa variabel ini dipakai password bawaan dan login cepat gagal ke DB cloud) |
 
 ### 5. Setelah deploy
 

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const m = vi.hoisted(() => ({ revalidateTag: vi.fn(), simpan: vi.fn(), tambahKat: vi.fn(), ubahKat: vi.fn() }));
-vi.mock("next/cache", async (impor) => ({ ...(await impor<typeof import("next/cache")>()), revalidateTag: m.revalidateTag }));
+const m = vi.hoisted(() => ({ revalidateTag: vi.fn(), updateTag: vi.fn(), simpan: vi.fn(), tambahKat: vi.fn(), ubahKat: vi.fn() }));
+vi.mock("next/cache", async (impor) => ({ ...(await impor<typeof import("next/cache")>()), revalidateTag: m.revalidateTag, updateTag: m.updateTag }));
 vi.mock("@/server/auth", async (impor) => ({
   ...(await impor<typeof import("@/server/auth")>()),
   requireRole: vi.fn(async () => ({ id: "00000000-0000-0000-0000-000000000001", role: "admin" })),
@@ -15,7 +15,8 @@ vi.mock("@/server/dal/admin-kelola", async (impor) => ({
 
 import { simpanPengaturanAksi, tambahKategoriAksi, ubahKategoriAksi } from "@/app/admin/actions";
 
-const tags = () => m.revalidateTag.mock.calls.map((c) => c[0]);
+// `pengaturan` memakai updateTag (baca-tulis sendiri langsung segar), `aduan-publik` memakai revalidateTag.
+const tags = () => [...m.updateTag.mock.calls, ...m.revalidateTag.mock.calls].map((c) => c[0]);
 beforeEach(() => {
   for (const f of Object.values(m)) f.mockReset();
 });
@@ -24,6 +25,7 @@ describe("revalidasi pengaturan", () => {
   it("ambang/bobot/jam berhenti berubah: pengaturan + aduan-publik", async () => {
     for (const k of ["ambangKritis", "bobotUmur", "jamBerhentiSaatCek"]) {
       m.revalidateTag.mockClear();
+      m.updateTag.mockClear();
       m.simpan.mockResolvedValue({ ok: true, kunciBerubah: [k] });
       expect((await simpanPengaturanAksi({ bagian: "prioritas", ubah: {}, versi: "v" })).ok).toBe(true);
       expect(tags()).toEqual(expect.arrayContaining(["pengaturan", "aduan-publik"]));
