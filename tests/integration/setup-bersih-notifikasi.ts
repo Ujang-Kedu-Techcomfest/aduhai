@@ -1,5 +1,6 @@
 import postgres from "postgres";
 import { afterAll, beforeAll } from "vitest";
+import { adalahDatabaseLokal } from "../../src/lib/db-lokal";
 
 /*
  * Dijalankan untuk setiap berkas test integrasi (setupFiles): notifikasi yang dibuat selama berkas itu berjalan untuk
@@ -7,11 +8,17 @@ import { afterAll, beforeAll } from "vitest";
  * akun demo (email *@demo.aduhai.id) dan hanya baris yang dibuat sejak berkas mulai. Baris `log_aktivitas` dengan pelaku akun demo
  * dibersihkan dengan cara yang sama. Memakai koneksi sendiri karena
  * test menutup koneksi bersamanya di afterAll mereka. Test yang membuat akun sendiri membersihkan akun itu sendiri.
+ * Catatan: pemakaian manual aplikasi dengan akun demo selama test berjalan juga ikut terhapus (kriterianya akun demo + waktu,
+ * bukan asal baris). Menolak berjalan bila DATABASE_URL bukan database lokal.
  */
 let mulai: string | null = null;
 const url = () => process.env.DATABASE_URL!;
 
 beforeAll(async () => {
+  // Pagar: pembersih ini menghapus data, jadi menolak (test gagal) bila DATABASE_URL bukan database lokal.
+  if (!adalahDatabaseLokal(process.env.DATABASE_URL)) {
+    throw new Error("Test integrasi ditolak: DATABASE_URL harus mengarah ke 127.0.0.1, localhost, atau [::1] tanpa parameter host/port.");
+  }
   const c = postgres(url(), { prepare: false, max: 1 });
   try {
     mulai = (await c`select clock_timestamp()::text as t`)[0].t as string;

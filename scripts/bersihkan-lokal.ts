@@ -2,6 +2,7 @@ import { pathToFileURL } from "node:url";
 import { sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
+import { adalahDatabaseLokal } from "../src/lib/db-lokal";
 import * as schema from "../src/db/schema";
 import { AKUN_DEMO, AKUN_DEMO_TAMBAHAN } from "../src/lib/akun-demo";
 
@@ -10,20 +11,10 @@ import { AKUN_DEMO, AKUN_DEMO_TAMBAHAN } from "../src/lib/akun-demo";
  * yang pelaku atau objeknya akun demo. Seed tidak membuat notifikasi/log, jadi baris-baris ini hanya berasal dari
  * test integrasi atau dari mencoba aplikasi dengan akun demo. Data akun lain, aduan, dan baris log lain tidak disentuh.
  *
- * Menolak berjalan kecuali host DATABASE_URL adalah 127.0.0.1 atau localhost. `--dry-run`: hanya menghitung.
+ * Menolak berjalan kecuali host DATABASE_URL lokal (`src/lib/db-lokal.ts`). `--dry-run`: hanya menghitung.
  * `log_aktivitas` append-only: trigger dimatikan hanya di dalam transaksi ini.
  */
-const HOST_DIIZINKAN = new Set(["127.0.0.1", "localhost"]);
-
-export function adalahDatabaseLokal(url: string | undefined): boolean {
-  if (!url) return false;
-  try {
-    return HOST_DIIZINKAN.has(new URL(url).hostname);
-  } catch {
-    return false;
-  }
-}
-
+export { adalahDatabaseLokal };
 export const EMAIL_DEMO = [...new Set([...Object.values(AKUN_DEMO).map((a) => a.email), ...AKUN_DEMO_TAMBAHAN.map((a) => a.email)])];
 
 async function main() {

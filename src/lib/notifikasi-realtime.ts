@@ -24,8 +24,9 @@ export type PendengarNotifikasi = {
   /** Baris berubah (mis. ditandai dibaca di tab lain). */
   onBerubah?: (baris: BarisNotifikasiRealtime) => void;
   /**
-   * Dipanggil saat kanal SUBSCRIBED lagi setelah terputus (bukan sambungan pertama). Event selama
-   * putus hilang, jadi muat ulang badge/daftar dari server di sini.
+   * Dipanggil setiap kali kanal SUBSCRIBED: pada sambungan pertama dan setelah terputus. SUBSCRIBED bisa datang
+   * sebelum postgres_changes di server benar-benar aktif dan event selama putus hilang, jadi muat ulang
+   * badge/daftar dari server di sini (satu kali setelah berlangganan, lalu setiap sambung ulang).
    */
   onTersambung?: () => void;
 };
@@ -61,7 +62,6 @@ export function berlanggananNotifikasi(
         // galat di callback UI tidak boleh mematikan langganan
       }
     };
-  let pernahTersambung = false;
   const safe = (fn?: () => void) => {
     try {
       fn?.();
@@ -74,10 +74,7 @@ export function berlanggananNotifikasi(
     .on("postgres_changes", { event: "INSERT", schema: "public", table: "notifikasi", filter }, teruskan("onBaru"))
     .on("postgres_changes", { event: "UPDATE", schema: "public", table: "notifikasi", filter }, teruskan("onBerubah"))
     .subscribe((status) => {
-      if (status === "SUBSCRIBED") {
-        if (pernahTersambung) safe(pendengar.onTersambung);
-        pernahTersambung = true;
-      }
+      if (status === "SUBSCRIBED") safe(pendengar.onTersambung);
       onStatus?.(status);
     });
   let aktif = true;

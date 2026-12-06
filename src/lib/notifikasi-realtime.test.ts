@@ -148,15 +148,15 @@ describe("kanal unik dan hook", () => {
     expect(klien.channel).not.toHaveBeenCalled();
   });
 
-  it("onTersambung hanya dipanggil pada SUBSCRIBED setelah sambung ulang", () => {
+  it("onTersambung dipanggil pada SUBSCRIBED pertama dan setiap sambung ulang", () => {
     const { klien, kanal } = klienTiruan();
     const onTersambung = vi.fn();
     berlanggananNotifikasi(klien as never, USER, { onTersambung });
     const status = (kanal.subscribe.mock.calls[0] as unknown as [(s: string) => void])[0];
     status("SUBSCRIBED");
-    expect(onTersambung).not.toHaveBeenCalled();
+    expect(onTersambung).toHaveBeenCalledTimes(1); // event tepat setelah mount bisa terlewat: muat ulang sekali
     status("CHANNEL_ERROR");
     status("SUBSCRIBED");
-    expect(onTersambung).toHaveBeenCalledTimes(1);
+    expect(onTersambung).toHaveBeenCalledTimes(2);
   });
 });

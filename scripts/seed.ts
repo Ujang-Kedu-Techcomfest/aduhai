@@ -7,6 +7,7 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import * as schema from "../src/db/schema";
 import { BOBOT_BAWAAN, hitungSkorPrioritas } from "../src/domain/prioritas";
 import { formatKodeAduan, formatKodeLaporan } from "../src/domain/kode";
+import { adalahDatabaseLokal } from "../src/lib/db-lokal";
 import { AKUN_DEMO, AKUN_DEMO_TAMBAHAN, PASSWORD_DEMO_BAWAAN } from "../src/lib/akun-demo";
 import {
   ADUAN_CONTOH,
@@ -303,20 +304,17 @@ export async function seed(db: Db, authAdmin: AuthAdmin): Promise<void> {
   }
 }
 
-const HOST_LOKAL = new Set(["127.0.0.1", "localhost"]);
-
 /**
  * Seed ke database non-lokal wajib memakai DEMO_PASSWORD sendiri, bukan
  * password bawaan yang tercatat di repo.
  */
 export function bolehSeedDenganPassword(url: string, password: string | undefined): boolean {
-  let host: string;
   try {
-    host = new URL(url).hostname;
+    new URL(url);
   } catch {
     return false;
   }
-  if (HOST_LOKAL.has(host)) return true;
+  if (adalahDatabaseLokal(url)) return true;
   return !!password && password !== PASSWORD_DEMO_BAWAAN;
 }
 
