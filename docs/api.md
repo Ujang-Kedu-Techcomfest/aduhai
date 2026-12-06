@@ -42,7 +42,9 @@ Frontend dan backend ADUHAI ada di satu project Next.js, jadi tidak ada REST API
 34a. [Notifikasi (semua role)](#notifikasi-semua-role)
 34b. [Log Aktivitas (admin)](#log-aktivitas-admin)
 34c. [Catatan frontend: sub-rencana 07A](#catatan-frontend-sub-rencana-07a)
-35. [Belum tersedia](#belum-tersedia)
+35. [Pengaturan, prioritas, dan cron (sub-rencana 07B)](#pengaturan-prioritas-dan-cron-sub-rencana-07b)
+36. [Catatan frontend: sub-rencana 07B](#catatan-frontend-sub-rencana-07b)
+37. [Belum tersedia](#belum-tersedia)
 
 ## Tiga jenis fungsi
 
@@ -2137,16 +2139,7 @@ Tiga sumber digabung di SQL oleh `listLogAktivitas`: `riwayat_status` (perubahan
 - **Warga:** daftar notifikasi warga sebaiknya dikelompokkan memakai field `kategori` (`status` | `penilaian`) dari DAL, bukan menurunkannya lagi dari `jenis` di klien.
 - **Log aktivitas:** UI filter admin perlu kolom tanggal `dari` / `sampai` (diteruskan ke `listLogAktivitas` dan ke URL `/admin/log/csv`).
 
-## Belum tersedia
-
-Fungsi berikut belum dibuat. Kontraknya ditulis di sini saat sub-rencananya dikerjakan.
-
-| Fitur | Sub-rencana |
-|---|---|
-| Pengaturan admin dan deploy (07B). 07A (notifikasi, log aktivitas, profil terkunci) selesai | 07B |
-| Statistik pengunjung tampil di footer (fungsinya sudah ada; menunggu `<Analytics />`, token, dan deploy) | frontend/deploy |
-| Penjadwal cron produksi (Vercel Hobby sekali sehari; lihat `docs/panduan-setup.md`) | deploy |
-
+## Pengaturan, prioritas, dan cron (sub-rencana 07B)
 
 ### Pengaturan: versi dan simpan aman (07B Task 1)
 
@@ -2171,3 +2164,26 @@ Fungsi berikut belum dibuat. Kontraknya ditulis di sini saat sub-rencananya dike
 - `internal.panggil_cron()` (SQL, `security definer`, `search_path=''`, `execute` dicabut dari public/anon/authenticated/service_role; hanya `postgres`/pg_cron) membaca Vault `aduhai_cron_url` dan `aduhai_cron_secret`, lalu mengantre `net.http_get(url, Authorization: Bearer <secret>, timeout 60000 ms)` dan mengembalikan id permintaan pg_net (`bigint`). Rahasia kosong/belum ada, atau URL bukan `https://` (kecuali `http://localhost`/`127.0.0.1`): mengembalikan `null` tanpa galat, hanya `raise notice` tanpa nilai rahasia.
 - Job pg_cron `aduhai-proses` (`*/10 * * * *`, `select internal.panggil_cron()`), dibuat idempoten oleh migrasi `cron_jadwal` (`cron.schedule` dengan nama sama = upsert). pg_net asinkron: DB tidak menunggu respons route; hasil di `net._http_response`. Timeout 60 detik = `maxDuration` route `GET /api/cron/proses-ai`.
 
+
+## Catatan frontend: sub-rencana 07B
+
+- **Ambang prioritas lewat context.** `AmbangProvider` (`src/components/ambang-prioritas.tsx`, dipasang di `layout.tsx` dengan ambang dari server) menggantikan state modul `prioritas-klien`. Komponen client memakai `useTingkatPrioritas()` (fungsi `skor -> tingkat`) atau `useAmbangPrioritas()`; jangan mengimpor ambang bawaan langsung supaya SSR dan hidrasi sama dengan nilai tersimpan. Helper murni (`infoPrioritas`, `warnaPrioritas`, `warnaSkor`) menerima fungsi `tingkatDari` sebagai parameter.
+- **Kinerja admin.** `/admin/kinerja` memakai rumus tunggal `getKinerjaAdmin` (sama dengan papan publik dan `/opd/kinerja`). Pemilih periode berupa Select `?periode=1|3|6|12` bulan (bawaan 3, bulan kalender Jakarta). Pemilih lama (hari ini, 7/30/90 hari, semua, rentang tanggal) dihapus; padanan terdekat 30 hari = 1, 90 hari = 3, semua = 12. Komponen `src/components/admin/kinerja-opd.tsx` kini merender data teragregasi dari server, bukan menghitung ulang di klien.
+- **Halaman pengaturan.** Kirim `pengaturan.versi` (dari `bacaPengaturanLengkap`) bersama setiap simpan. Pesan konflik `"Pengaturan sudah diubah admin lain. Muat ulang."` ditampilkan apa adanya (bukan galat umum) dan tombol/aksi muat ulang disediakan; tidak ada yang tersimpan sebagian. Ambang AI hanya tiga pilihan: Sedang 0,65, Tinggi 0,75, Sangat tinggi 0,85. Saklar jam berhenti memengaruhi semua halaman (admin, OPD, petugas, kinerja) dengan aturan yang sama.
+- **Impor CSV lokasi penting.** Maksimal 500 baris, semua-atau-tidak. Bila ada baris rusak, galat server berisi pesan per baris (`Baris N: ...`); tampilkan seluruh daftarnya, jangan hanya yang pertama. Koordinat di luar Indonesia (lat -11..6, lng 95..141) dan nilai berawalan rumus (`=`, `+`, `-`, `@`) ditolak atau dinetralkan di server; validasi klien hanya kemudahan.
+- **Timeline warga.** Catatan pada timeline warga disaring di server (allowlist `catatanTimelineWarga`). Tampilkan `catatan` bila tidak `null`, selain itu teks bawaan per status. Jangan mengambil catatan dari sumber lain.
+- **Detail aduan warga menurut kode.** `/warga/aduan/[kode]` memakai `getAduanWargaByKode(sesi, kode)` (menerima `ADH-` atau `ADU-` milik sendiri), bukan memuat daftar publik 100 item. Bila `null`, coba `getAduanPublikTanpaCache(kode)` untuk aduan publik milik orang lain (tanpa timeline); bila tetap kosong, 404.
+- **Shell petugas.** Badge lonceng belum dipasang: panggil `hitungBelumDibaca(sesi)` di layout/shell petugas dan pasang `useNotifikasiRealtime`, lalu muat ulang angka dari server (tanpa menambah/mengurangi dari payload).
+- **Notifikasi warga.** Kelompokkan memakai field `kategori` (`status` | `penilaian`) dari DAL, bukan menurunkannya dari `jenis` di klien.
+- **Log aktivitas.** Filter tanggal `dari` / `sampai` diteruskan ke `listLogAktivitas` dan URL `/admin/log/csv`.
+
+## Belum tersedia
+
+Semua fungsi inti sudah ada. Yang tersisa hanya opsional dan di luar cakupan lomba:
+
+| Fitur | Catatan |
+|---|---|
+| Notifikasi WhatsApp, email, dan push browser | Opsional; notifikasi dalam aplikasi (Realtime) sudah tersedia. Saklar WhatsApp/email di UI masih state lokal |
+| OTP (masuk dengan nomor HP, verifikasi ganti email/HP) | Menunggu penyedia SMS; sementara email, HP, dan NIK warga terkunci di profil |
+
+Pekerjaan deploy (migrasi cloud, rahasia Vault, env Vercel, Analytics) ada di [panduan-setup.md](panduan-setup.md#deploy).

@@ -117,7 +117,9 @@ select cron.alter_job((select jobid from cron.job where jobname = 'aduhai-proses
 select cron.unschedule('aduhai-proses');                                                               -- hapus
 ```
 
-Menjalankan ulang migrasi menjadwalkan job lagi (`cron.schedule` dengan nama sama memperbarui job), jadi `unschedule` bersifat sementara sampai migrasi baru diterapkan; untuk jeda yang tahan lama, gunakan `active := false`. Di lokal job juga terpasang, tetapi tanpa rahasia Vault ia tidak melakukan apa pun. Lalu hapus rahasia dengan `delete from vault.secrets where name in ('aduhai_cron_url','aduhai_cron_secret');`.
+Menjalankan ulang migrasi menjadwalkan ulang job dengan nama sama: job yang dijeda (`active := false`) atau dihapus (`unschedule`) aktif kembali. Jadi jeda/hapus ini bersifat sementara sampai migrasi diterapkan lagi; setelah `db push` berikutnya, periksa `cron.job` dan jeda ulang bila perlu. Di lokal job juga terpasang, tetapi tanpa rahasia Vault ia tidak melakukan apa pun. Untuk menghapus rahasia: `delete from vault.secrets where name in ('aduhai_cron_url','aduhai_cron_secret');`.
+
+Catatan keamanan pg_net: permintaan diantre di `net.http_request_queue` (header termasuk Bearer sempat tersimpan di sana sebentar) dan hasilnya di `net._http_response`. Schema `net` tidak boleh diekspos lewat API Supabase.
 
 ## Mengubah skema database
 
@@ -130,20 +132,53 @@ Migrasi hanya diterapkan lewat Supabase CLI: `npx supabase db reset` (lokal) ata
 
 ## Deploy
 
-1. Buat project Supabase di region **Singapore**. Terapkan migrasi dengan `npx supabase link` lalu `npx supabase db push`.
-2. Hubungkan repo ke Vercel (root directory = root repo). Region function sudah diatur `sin1` lewat `vercel.json`.
-3. Isi environment variable di Vercel. Untuk `DATABASE_URL`, pakai connection string **Transaction pooler** (port 6543).
-4. Set `DEMO_PASSWORD` yang kuat sebelum seed ke database cloud. Password bawaan (`aduhai-demo-2026`) tercatat di repo, dan `scripts/seed.ts` menolak berjalan ke Supabase non-lokal jika `DEMO_PASSWORD` kosong atau masih bawaan. `DEMO_LOGIN_ENABLED=false` hanya menyembunyikan tombol login cepat; akun demo tetap ada dan bisa login lewat email/password.
-5. Env build di Vercel harus mengarah ke database cloud: `npm run build` melakukan prerender halaman `/` yang membaca data publik.
-6. **Konfirmasi email:** Supabase cloud mengaktifkan "Confirm email" secara bawaan dengan SMTP bawaan yang sangat terbatas. Untuk demo, matikan di Authentication → Sign In / Providers → Email → Confirm email; `daftar` lalu langsung redirect ke `/warga`. Alternatifnya, pasang SMTP kustom.
-7. **Cron proses AI:** Vercel Hobby hanya menjalankan cron paling banyak sekali sehari. Migrasi `cron_jadwal` sudah menjadwalkan Supabase `pg_cron` + `pg_net` (tiap 10 menit); tinggal mengisi dua rahasia Vault, lihat [Cron terjadwal dari database](#cron-terjadwal-dari-database-pg_cron--pg_net). Penjadwal eksternal (misalnya cron-job.org) tetap bisa dipakai sebagai alternatif.
-8. **Statistik pengunjung (opsional):** lihat bagian di bawah. Tanpa pengaturan ini blok pengunjung di beranda disembunyikan.
-9. **Checklist 07A (notifikasi, profil, log):**
-   - Terapkan migrasi **sebelum** deploy kode (`npx supabase db push`): kode baru membaca kolom `notifikasi.kategori`/`kunci`, tabel `log_aktivitas`, dan publikasi Realtime.
-   - Realtime: pastikan tabel `notifikasi` ada di publikasi `supabase_realtime` (migrasi `notifikasi_realtime`; cek di Database → Publications) dan Realtime menyala untuk project.
-   - Supabase Auth: aktifkan **Secure email change** dan wajibkan OTP untuk ganti nomor HP (Authentication → Sign In / Providers dan Email/Phone). Tanpa ini, pengguna bisa memanggil `auth.updateUser` dari browser dan mengubah email/HP sendiri, melewati kunci identitas profil.
-   - Pastikan `CRON_SECRET` terisi dan penjadwal memanggil `/api/cron/proses-ai` tiap 10-15 menit (notifikasi terjadwal ikut berjalan).
-10. Setelah deploy, ukur performa sesuai [performa.md](performa.md) dan catat hasilnya.
+Kerjakan berurutan. Urutan penting: migrasi cloud harus sudah diterapkan sebelum kode baru berjalan.
+
+### 1. Terapkan migrasi ke Supabase cloud (sebelum deploy kode)
+
+Buat project Supabase di region **Singapore**, lalu `npx supabase link` dan `npx supabase db push`. Jangan memakai `db reset` ke cloud. Daftar migrasi sejak `main` (sub-rencana 07B):
+
+| Migrasi | Isi |
+|---|---|
+| `20261205163043_cron_jadwal` | Ekstensi `pg_cron` dan `pg_net`, fungsi `internal.panggil_cron()`, job `aduhai-proses` tiap 10 menit |
+
+Semua migrasi yang sudah ada di `main` (termasuk 07A: publikasi Realtime `notifikasi`, kolom `notifikasi.kategori`/`kunci`, tabel `log_aktivitas`) ikut terpasang oleh `db push`; urutan sebelum deploy tetap wajib: kode membaca kolom, tabel, dan publikasi Realtime itu. Bila `db push` gagal pada `create extension`, aktifkan `pg_cron` dan `pg_net` dulu di Database -> Extensions, lalu ulangi. Cek hasilnya dengan `npx supabase migration list`. Setelah itu isi data awal bila perlu: set `DEMO_PASSWORD` yang kuat sebelum `npm run seed` ke cloud (password bawaan `aduhai-demo-2026` tercatat di repo; `scripts/seed.ts` menolak berjalan ke Supabase non-lokal bila kosong atau masih bawaan).
+
+### 2. Supabase Auth
+
+- Authentication -> Sign In / Providers -> Email: aktifkan **Secure email change**.
+- Ganti nomor HP wajib **OTP** (Phone). Tanpa dua pengaturan ini, pengguna bisa memanggil `auth.updateUser` dari browser dan mengubah email/HP sendiri, melewati kunci identitas profil.
+- **Confirm email:** bawaan aktif dengan SMTP bawaan yang sangat terbatas. Untuk demo, matikan di Email -> Confirm email (`daftar` lalu langsung redirect ke `/warga`), atau pasang SMTP kustom.
+
+### 3. Rahasia cron di Vault
+
+Isi `aduhai_cron_url` dan `aduhai_cron_secret` di SQL Editor sesuai [Cron terjadwal dari database](#cron-terjadwal-dari-database-pg_cron--pg_net). `aduhai_cron_secret` harus sama dengan `CRON_SECRET` di Vercel. Catatan keamanan: header `Authorization: Bearer ...` sempat melewati tabel antrean `net.http_request_queue` milik pg_net sebelum dikirim, jadi **schema `net` tidak boleh pernah diekspos lewat API** (Settings -> API -> Exposed schemas hanya `public`). Selama rahasia belum diisi, job tetap berjalan tetapi tidak melakukan apa pun. Penjadwal eksternal (misalnya cron-job.org) tetap bisa dipakai sebagai alternatif; Vercel Hobby hanya mengizinkan cron sekali sehari.
+
+### 4. Environment variable di Vercel
+
+Hubungkan repo ke Vercel (root directory = root repo; region function `sin1` sudah diatur di `vercel.json`). Env build juga harus mengarah ke database cloud, karena `npm run build` melakukan prerender halaman `/` yang membaca data publik.
+
+| Variabel | Catatan |
+|---|---|
+| `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY` | Dari project cloud |
+| `DATABASE_URL` | Connection string **Transaction pooler** (port 6543) |
+| `GEMINI_API_KEY` | Dari Google AI Studio; `GEMINI_MODEL` opsional |
+| `CRON_SECRET` | Wajib di produksi; sama dengan `aduhai_cron_secret` di Vault |
+| `VERCEL_ANALYTICS_TOKEN`, `VERCEL_PROJECT_ID` (`VERCEL_TEAM_ID` untuk project Team) | Statistik pengunjung, lihat bagian di bawah; opsional |
+| `DEMO_LOGIN_ENABLED` | `true` **hanya** selama penjurian. `false` hanya menyembunyikan tombol login cepat; akun demo tetap bisa login lewat email/password |
+| `DEMO_PASSWORD` | Kuat, untuk seed cloud |
+
+### 5. Setelah deploy
+
+- **Foto publik:** buka satu aduan publik dan pastikan foto tampil lewat `GET /api/foto-publik/[kode]/[jenis]` (route ini membaca `params` sebagai Promise; bila gambar 404, periksa dulu pembacaan params dan aksesnya ke bucket).
+- **Realtime:** tabel `notifikasi` ada di publikasi `supabase_realtime` (Database -> Publications). Masuk sebagai dua akun berbeda dan pastikan notifikasi baru muncul real-time hanya di akun penerimanya.
+- **Cron:** tunggu 10 menit lalu jalankan query pemeriksaan di bagian cron (`cron.job_run_details` dan `net._http_response`); `status_code` harus 200.
+- **Web Analytics:** aktifkan di dashboard Vercel dan pastikan `<Analytics />` terpasang; angka pengunjung muncul setelah ada kunjungan.
+- Ukur performa sesuai [performa.md](performa.md) dan catat hasilnya.
+
+### 6. Hanya untuk lokal
+
+`npm run bersihkan:lokal` membersihkan sisa notifikasi dan log akun demo di database **lokal**. Skrip menolak berjalan bila `DATABASE_URL` bukan 127.0.0.1/localhost. Jangan dijalankan untuk cloud.
 
 ## Statistik pengunjung (Vercel Web Analytics)
 
