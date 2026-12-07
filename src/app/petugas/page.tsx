@@ -1,54 +1,63 @@
 import { Suspense } from "react";
+import { connection } from "next/server";
 import { requireRole } from "@/server/auth";
-import { MENU_PETUGAS_DESKTOP, ShellPanel } from "@/components/layout";
-import { Card, CardContent, CardHeader, CardTitle, Skeleton } from "@/components/ui";
+import { listTugasPetugas, ringkasanBerandaPetugas } from "@/server/dal/petugas";
+import {
+  infoTampilanTugasPetugas,
+  kinerjaLengkapPetugasBulanIni,
+  ringkasShellPetugas,
+} from "@/server/dal/petugas-tampilan";
+import { BerandaPetugasClient } from "@/components/petugas/beranda-petugas";
+import { sapaanWaktuJakarta } from "@/components/petugas/jenis-label";
+import { Skeleton } from "@/components/ui";
 
-// Guard ada di page (bukan hanya layout): layout tidak mengontrol render segmen page.
-// Komponen yang membaca sesi harus di dalam Suspense (Cache Components).
-async function Isi() {
+async function IsiBerandaPetugas() {
+  await connection();
   const sesi = await requireRole("petugas");
+  const sekarang = new Date();
+  const [shell, ringkasan, kinerja, semuaAktif] = await Promise.all([
+    ringkasShellPetugas(sesi),
+    ringkasanBerandaPetugas(sesi),
+    kinerjaLengkapPetugasBulanIni(sesi, sekarang),
+    listTugasPetugas(sesi, { tab: "aktif" }),
+  ]);
+
+  const ids = [
+    ...ringkasan.kerjakanDulu.map((t) => t.id),
+    ...ringkasan.perluPerhatian.map((p) => p.aduanId),
+  ];
+  const infoAduan = await infoTampilanTugasPetugas(sesi, ids);
 
   return (
-    <ShellPanel
-      tema="gelap"
-      grupMenu={MENU_PETUGAS_DESKTOP}
-      berandaHref="/petugas"
-      namaPengguna={sesi.nama}
-      subjudulPengguna="Petugas Lapangan"
-      hrefProfil="/petugas/profil"
-      hrefNotifikasi="/petugas/notifikasi"
-      tampilkanBottomNavHp
-    >
-      <div className="mx-auto max-w-5xl space-y-6">
-        <h1 className="text-[28px] font-bold tracking-tight text-fg">
-          Beranda Petugas Lapangan
-        </h1>
-        <Card>
-          <CardHeader>
-            <CardTitle>Daftar Tugas Hari Ini</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className="text-[14px] text-fg-muted">
-              Selamat datang, {sesi.nama}. Shell Petugas Lapangan (Desktop +
-              Bottom Nav HP) sudah aktif.
-            </p>
-          </CardContent>
-        </Card>
-      </div>
-    </ShellPanel>
+    <BerandaPetugasClient
+      sapaan={sapaanWaktuJakarta(sekarang)}
+      nama={sesi.nama}
+      opd={shell.opd}
+      wilayahNama={shell.wilayahNama}
+      ringkasan={ringkasan}
+      kinerja={kinerja}
+      semuaAktif={semuaAktif}
+      infoAduan={infoAduan}
+    />
   );
 }
 
-export default function BerandaPetugas() {
+export default function HalamanBerandaPetugas() {
   return (
-    <Suspense
-      fallback={
-        <div className="p-8">
-          <Skeleton className="h-32 w-full" />
-        </div>
-      }
-    >
-      <Isi />
+    <Suspense fallback={<KerangkaBeranda />}>
+      <IsiBerandaPetugas />
     </Suspense>
+  );
+}
+
+function KerangkaBeranda() {
+  return (
+    <div className="space-y-5 px-4 py-4 lg:px-0">
+      <Skeleton className="h-56 rounded-card lg:h-28" />
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
+        <Skeleton className="h-80 rounded-card lg:col-span-2" />
+        <Skeleton className="h-80 rounded-card" />
+      </div>
+    </div>
   );
 }

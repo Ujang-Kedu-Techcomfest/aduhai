@@ -2,10 +2,13 @@
 
 import { revalidateTag } from "next/cache";
 import { headers } from "next/headers";
+import { redirect } from "next/navigation";
 import { adalahPerangkatMobile } from "@/lib/perangkat";
+import { createClient } from "@/lib/supabase/server";
 import { requireRole } from "@/server/auth";
 import { type HasilAksi, jalankanAksi } from "@/server/aksi";
 import { mulaiKerjakan } from "@/server/dal/petugas";
+import { ringkasShellPetugas, type ShellPetugasData } from "@/server/dal/petugas-tampilan";
 import { bandingkanBukti } from "@/server/ai/bandingkan-bukti";
 import { type HasilCekAwal, type HasilKirimBukti, cekAwalBukti, prosesKirimBukti } from "@/server/bukti/kirim";
 import { prosesLaporkanKendala } from "@/server/kendala/lapor";
@@ -171,4 +174,27 @@ export async function simpanPrefNotifPetugasAksi(input: PrefNotifPetugas): Promi
   if (!p.success) return { ok: false, pesan: "Preferensi notifikasi tidak valid." };
   const h = await jalankanAksi(() => simpanPrefNotifPetugas(sesi, p.data));
   return h.ok ? { ok: true } : h;
+}
+
+/** Muat ulang angka badge menu & lonceng untuk langganan Realtime di Shell Petugas. */
+export async function bacaRingkasShellPetugasAksi(): Promise<HasilAksi<{ data: ShellPetugasData }>> {
+  const sesi = await requireRole("petugas");
+  return jalankanAksi(() => ringkasShellPetugas(sesi));
+}
+
+/** Keluarkan sesi di perangkat lain (HP ini tetap masuk — sesuai M18 Profil & Notifikasi). */
+export async function keluarPerangkatLainPetugasAksi(): Promise<HasilAksi> {
+  await requireRole("petugas");
+  const supabase = await createClient();
+  const { error } = await supabase.auth.signOut({ scope: "others" });
+  if (error) return { ok: false, pesan: "Gagal mengeluarkan perangkat lain. Coba lagi." };
+  return { ok: true };
+}
+
+/** Keluar dari semua perangkat (sesuai D09 Profil). */
+export async function keluarSemuaPetugasAksi(): Promise<void> {
+  await requireRole("petugas");
+  const supabase = await createClient();
+  await supabase.auth.signOut({ scope: "global" });
+  redirect("/masuk");
 }

@@ -11,9 +11,10 @@ import {
   Home,
   Inbox,
   LayoutDashboard,
+  LayoutGrid,
   ListChecks,
+  Map,
   MapPin,
-  MoreHorizontal,
   RotateCcw,
   Scale,
   ShieldCheck,
@@ -155,11 +156,11 @@ export const MENU_OPERATOR: GrupNavigasi[] = [
 
 export const MENU_PETUGAS_DESKTOP: GrupNavigasi[] = [
   {
-    judul: "Tugas",
+    judul: "Tugas Saya",
     items: [
       { id: "beranda", label: "Beranda", href: "/petugas", ikon: Home },
       {
-        id: "tugas-saya",
+        id: "tugas",
         label: "Tugas Saya",
         href: "/petugas/tugas",
         aktifAwalan: ["/petugas/aduan/", "/petugas/bukti/"],
@@ -172,15 +173,15 @@ export const MENU_PETUGAS_DESKTOP: GrupNavigasi[] = [
         ikon: RotateCcw,
       },
       {
-        id: "peta-tugas",
+        id: "peta",
         label: "Peta Tugas",
         href: "/petugas/peta",
-        ikon: MapPin,
+        ikon: Map,
       },
     ],
   },
   {
-    judul: "Pemantauan",
+    judul: "Pekerjaan",
     items: [
       {
         id: "riwayat",
@@ -207,12 +208,13 @@ export const BOTTOM_NAV_PETUGAS: ItemNavigasi[] = [
     href: "/petugas/tindak-lanjut",
     ikon: RotateCcw,
   },
-  { id: "peta", label: "Peta", href: "/petugas/peta", ikon: MapPin },
+  { id: "peta", label: "Peta", href: "/petugas/peta", ikon: Map },
   {
     id: "lainnya",
     label: "Lainnya",
     href: "/petugas/lainnya",
-    ikon: MoreHorizontal,
+    aktifAwalan: ["/petugas/riwayat", "/petugas/profil", "/petugas/bantuan"],
+    ikon: LayoutGrid,
   },
 ];
 

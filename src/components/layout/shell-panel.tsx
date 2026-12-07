@@ -33,6 +33,16 @@ export interface ShellPanelProps {
   /** Halaman Bantuan & Panduan; tanpa ini tombol menampilkan ringkasan singkat. */
   hrefBantuan?: string;
   singkatanOpd?: string | null;
+  /** Pakai avatar inisial pribadi di MenuProfil topbar (mis. Petugas Lapangan), walau sidebar tetap memakai lencana OPD. */
+  pakaiInisialProfil?: boolean;
+  /** Sembunyikan topbar standar di bawah `lg` ketika layar HP punya header khusus sesuai Figma. */
+  sembunyikanTopbarHp?: boolean;
+  /** Sembunyikan bottom nav HP di layar alur penuh (mis. kamera bukti / bar aksi bawah menempel). */
+  sembunyikanBottomNavHp?: boolean;
+  /** Daftar item kustom untuk bottom nav HP (mis. dengan angka badge dinamis). */
+  itemBottomNavHp?: ItemNavigasi[];
+  /** Subjudul khusus di bawah logo sidebar (bawaan: `subjudulPengguna`). */
+  subjudulSidebar?: string;
   tampilkanPapanPublik?: boolean;
   tampilkanBottomNavHp?: boolean;
   children: React.ReactNode;
@@ -59,16 +69,23 @@ function isItemAktif(
 /** Baca query `?dari=` di dalam Suspense agar tidak memicu CSR bailout di layout Cache Components. */
 function SinkronDari({
   grupMenu,
+  itemTambahan,
   onDari,
 }: {
   grupMenu: GrupNavigasi[];
+  itemTambahan?: ItemNavigasi[];
   onDari: (id: string | null) => void;
 }) {
   const sp = useSearchParams();
   const nilai = sp.get("dari");
   const valid = React.useMemo(
-    () => (nilai && grupMenu.some((g) => g.items.some((i) => i.id === nilai)) ? nilai : null),
-    [nilai, grupMenu],
+    () =>
+      nilai &&
+      (grupMenu.some((g) => g.items.some((i) => i.id === nilai)) ||
+        (itemTambahan?.some((i) => i.id === nilai) ?? false))
+        ? nilai
+        : null,
+    [nilai, grupMenu, itemTambahan],
   );
   React.useEffect(() => {
     onDari(valid);
@@ -112,6 +129,7 @@ function IsiSidebar({
   hrefBantuan,
   ringkas,
   singkatanOpd,
+  subjudulSidebar,
   idIndikator,
   onToggleRingkas,
   onPilihItem,
@@ -125,6 +143,7 @@ function IsiSidebar({
   hrefBantuan?: string;
   ringkas: boolean;
   singkatanOpd?: string | null;
+  subjudulSidebar?: string;
   /** layoutId penanda aktif; dibedakan antara sidebar desktop dan drawer. */
   idIndikator: string;
   onToggleRingkas?: () => void;
@@ -171,7 +190,7 @@ function IsiSidebar({
                   ADUHAI
                 </span>
                 <span className={cn("block truncate text-[12px]", gelap ? "text-sidebar-dark-icon" : "text-fg-muted")}>
-                  {singkatanOpd ? `Portal ${singkatanOpd}` : "Kota Semarang"}
+                  {subjudulSidebar ?? (singkatanOpd ? `Portal ${singkatanOpd}` : "Kota Semarang")}
                 </span>
               </motion.span>
             )}
@@ -368,6 +387,11 @@ export function ShellPanel({
   jumlahNotifikasi = 0,
   hrefBantuan,
   singkatanOpd,
+  pakaiInisialProfil = false,
+  sembunyikanTopbarHp = false,
+  sembunyikanBottomNavHp = false,
+  itemBottomNavHp,
+  subjudulSidebar,
   tampilkanPapanPublik = false,
   tampilkanBottomNavHp = false,
   children,
@@ -416,7 +440,7 @@ export function ShellPanel({
   return (
     <div className="flex min-h-screen bg-page">
       <React.Suspense fallback={null}>
-        <SinkronDari grupMenu={grupMenu} onDari={setDariId} />
+        <SinkronDari grupMenu={grupMenu} itemTambahan={itemBottomNavHp ?? BOTTOM_NAV_PETUGAS} onDari={setDariId} />
       </React.Suspense>
 
       {/* Sidebar desktop >= lg */}
@@ -436,6 +460,7 @@ export function ShellPanel({
             hrefBantuan={hrefBantuan}
             ringkas={ringkas}
             singkatanOpd={singkatanOpd}
+            subjudulSidebar={subjudulSidebar}
             idIndikator="indikator-menu-desktop"
             onToggleRingkas={() => setRingkas((v) => !v)}
             onKlikBantuan={bukaPanduan}
@@ -494,7 +519,12 @@ export function ShellPanel({
 
       {/* Kolom utama */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between gap-3 border-b border-border bg-card/95 px-4 backdrop-blur-sm md:px-6 lg:px-8">
+        <header
+          className={cn(
+            "sticky top-0 z-30 h-16 shrink-0 items-center justify-between gap-3 border-b border-border bg-card/95 px-4 backdrop-blur-sm md:px-6 lg:px-8",
+            sembunyikanTopbarHp ? "hidden lg:flex" : "flex",
+          )}
+        >
           <div className="flex items-center gap-2">
             {!tampilkanBottomNavHp && (
               <button
@@ -551,12 +581,11 @@ export function ShellPanel({
               </Link>
             )}
 
-
             <MenuProfil
               nama={namaPengguna}
               subjudul={subjudulPengguna}
               hrefProfil={hrefProfil}
-              singkatanOpd={singkatanOpd}
+              singkatanOpd={pakaiInisialProfil ? null : singkatanOpd}
               aktif={profilAktif}
             />
           </div>
@@ -565,15 +594,20 @@ export function ShellPanel({
         {/* Area kerja: padding 32px (atas 24) sesuai DESIGN.md §2.3 */}
         <main
           className={cn(
-            "min-w-0 flex-1 px-4 py-5 md:px-6 md:py-6 lg:px-8 lg:pb-8 lg:pt-6",
-            tampilkanBottomNavHp && "pb-24 md:pb-6 lg:pb-8",
+            "min-w-0 flex-1",
+            sembunyikanTopbarHp
+              ? "px-0 py-0 lg:px-8 lg:pb-8 lg:pt-6"
+              : "px-4 py-5 md:px-6 md:py-6 lg:px-8 lg:pb-8 lg:pt-6",
+            tampilkanBottomNavHp && !sembunyikanBottomNavHp && "pb-24 lg:pb-8",
           )}
         >
           {children}
         </main>
       </div>
 
-      {tampilkanBottomNavHp && <BottomNavPetugas pathname={pathname} items={BOTTOM_NAV_PETUGAS} dariId={dariId} />}
+      {tampilkanBottomNavHp && !sembunyikanBottomNavHp && (
+        <BottomNavPetugas pathname={pathname} items={itemBottomNavHp ?? BOTTOM_NAV_PETUGAS} dariId={dariId} />
+      )}
     </div>
   );
 }
@@ -590,27 +624,49 @@ function BottomNavPetugas({
   return (
     <nav
       aria-label="Navigasi bawah petugas"
-      className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card px-2 pb-[calc(0.375rem+env(safe-area-inset-bottom))] pt-1.5 md:hidden"
+      className="fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-40 mx-auto max-w-md rounded-full bg-gradient-to-b from-[#173A73] to-[#0B1F3F] p-1.5 shadow-[0_12px_28px_-6px_rgb(11_31_63/0.48)] ring-1 ring-white/10 lg:hidden"
     >
-      <ul className="grid grid-cols-5 gap-1">
+      <ul className="flex items-center justify-between gap-1">
         {items.map((item) => {
           const aktif = isItemAktif(pathname, item, "/petugas", dariId);
           const Ikon = item.ikon;
+          const adaBadge = typeof item.badge === "number" && item.badge > 0;
           return (
-            <li key={item.id}>
+            <li key={item.id} className={cn(aktif ? "shrink-0" : "min-w-0 flex-1")}>
               <Link
                 href={item.href}
                 aria-current={aktif ? "page" : undefined}
+                aria-label={aktif ? undefined : adaBadge ? `${item.label} (${item.badge})` : item.label}
                 className={cn(
-                  "relative flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-control py-1 text-[11px] font-medium transition-colors",
-                  aktif ? "text-fg-inverse" : "text-fg-muted hover:bg-subtle hover:text-fg",
+                  "relative flex h-11 cursor-pointer items-center justify-center gap-1.5 rounded-full transition-colors",
+                  aktif ? "px-3.5 text-[13px] font-semibold text-brand" : "min-w-11 text-sidebar-dark-icon hover:text-fg-inverse",
                 )}
               >
                 {aktif && (
-                  <motion.span layoutId="indikator-bottom-nav" transition={GERAK} aria-hidden="true" className="absolute inset-0 rounded-control bg-brand" />
+                  <motion.span
+                    layoutId="indikator-bottom-nav"
+                    transition={GERAK}
+                    aria-hidden="true"
+                    className="absolute inset-0 rounded-full bg-card shadow-xs"
+                  />
                 )}
-                <Ikon className="relative h-5 w-5" strokeWidth={2} aria-hidden="true" />
-                <span className="relative max-w-full truncate px-1">{item.label}</span>
+                <span className="relative inline-flex items-center justify-center">
+                  <Ikon className="h-5 w-5 shrink-0" strokeWidth={2} aria-hidden="true" />
+                  {adaBadge && (
+                    <span
+                      aria-hidden="true"
+                      className={cn(
+                        "absolute -right-2.5 -top-1.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-bold leading-none tabular-nums",
+                        aktif
+                          ? "bg-badge-champagne-bg text-badge-champagne-fg ring-1 ring-card"
+                          : "bg-badge-champagne-bg text-badge-champagne-fg ring-2 ring-[#112A56]",
+                      )}
+                    >
+                      {item.badge}
+                    </span>
+                  )}
+                </span>
+                {aktif && <span className="relative whitespace-nowrap">{item.label}</span>}
               </Link>
             </li>
           );
