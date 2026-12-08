@@ -82,6 +82,10 @@ export const skemaPutuskanPerpanjangan = z.object({
   catatan: z.string().trim().max(500, "Catatan maksimal 500 karakter.").optional(),
 });
 
+export const skemaUbahDisposisi = skemaDisposisi.omit({ catatan: true }).extend({
+  alasan: z.string().trim().min(5, "Alasan minimal 5 karakter.").max(500, "Alasan maksimal 500 karakter."),
+});
+
 export type InputDisposisi = z.infer<typeof skemaDisposisi>;
 export type InputTolak = z.infer<typeof skemaTolak>;
 export type InputKoreksi = z.infer<typeof skemaKoreksi>;

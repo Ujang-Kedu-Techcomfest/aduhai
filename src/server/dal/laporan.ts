@@ -538,7 +538,10 @@ export async function getTimelineAduan(
     .leftJoin(profil, eq(profil.id, riwayatStatus.oleh))
     .where(eq(riwayatStatus.aduanId, aduanId))
     .orderBy(asc(riwayatStatus.dibuatPada), asc(riwayatStatus.ke));
-  return sesi.role === "warga" ? langkah.map((l) => ({ ...l, catatan: catatanTimelineWarga(l) })) : langkah;
+  // Warga tidak melihat langkah internal yang tidak mengubah status (mis. admin memindahkan disposisi antar-OPD).
+  return sesi.role === "warga"
+    ? langkah.filter((l) => l.dari !== l.ke).map((l) => ({ ...l, catatan: catatanTimelineWarga(l) }))
+    : langkah;
 }
 
 /** Laporan `menunggu_ai` (terlama dulu) untuk diproses ulang oleh cron. Internal. */

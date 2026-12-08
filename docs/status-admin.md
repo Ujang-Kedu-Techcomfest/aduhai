@@ -49,8 +49,10 @@ Per 3 Desember 2026. Semua halaman admin (19 halaman + 6 tab Pengaturan) sudah d
 - [x] **`09 Detail OPD` (`src/components/admin/detail-opd.tsx` — `TabelAkun`)**: tabel daftar Petugas Lapangan di dalam Detail OPD belum punya pencarian cepat & `Tampilkan [10 / 25 / 50] baris` + `Pagination` saat jumlah petugas dinas banyak.
 
 ### F. Aksi Sekunder Opsional Sesuai `GAMBARAN.md`
-- [ ] **`04 Detail Aduan` (`src/components/admin/detail-aduan.tsx`)**: opsi tombol **Pisahkan** laporan pendukung yang salah digabung & **Ubah disposisi** selama status masih `didisposisikan`.
-- [ ] **`10a Detail Warga` (`src/components/admin/detail-warga.tsx`)**: opsi aksi **Hapus data pribadi (UU PDP)** bila disepakati masuk cakupan lomba.
+- [x] **Ubah disposisi** (`04 Detail Aduan`): tombol muncul hanya selama status `didisposisikan` (OPD belum menerima). Pilih OPD baru + target + alasan wajib; dicek ulang di server (bila OPD keburu menerima → ditolak), tercatat di riwayat & Log Aktivitas, kedua OPD dinotifikasi, tidak tampil di timeline warga.
+- [x] **Laporan dikembalikan OPD** (`Laporan Masuk`): badge "Dikembalikan" di antrean, kotak alasan OPD di detail, OPD yang mengembalikan ditandai di pilihan disposisi dan tidak jadi pilihan bawaan.
+- [ ] ~~**Pisahkan** laporan pendukung~~ — **ditunda**: kasus pinggiran (penggabungan berupa saran yang dicek admin), implementasinya berisiko (skor, foto, riwayat). Pengembangan berikutnya.
+- [ ] ~~**Hapus data pribadi (UU PDP)**~~ — **ditunda**: aksi tak bisa dibatalkan; cukup dijelaskan sebagai kebijakan di proposal (permintaan diproses Diskominfo, riwayat aduan dianonimkan). Data pribadi sudah disamarkan untuk admin & publik.
 
 ## Belum selesai (di luar bagian admin / lintas-role)
 

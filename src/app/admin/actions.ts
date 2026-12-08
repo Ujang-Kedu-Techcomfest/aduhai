@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidateTag, updateTag } from "next/cache";
+import { revalidatePath, revalidateTag, updateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { z, type ZodType } from "zod";
@@ -30,6 +30,7 @@ import type { HasilDaftar } from "@/server/lapor/daftar";
 import { type HasilAksi, jalankanAksi } from "@/server/aksi";
 import {
   disposisikanAduan,
+  ubahDisposisiAduan,
   koreksiAduan,
   tolakAduan,
 } from "@/server/dal/admin-aduan";
@@ -43,6 +44,7 @@ import { abaikanKandidatDuplikat, gabungkanAduan } from "@/server/dal/duplikat";
 import {
   skemaAbaikanDuplikat,
   skemaDisposisi,
+  skemaUbahDisposisi,
   skemaGabung,
   skemaKoreksi,
   skemaAturAktifOpd,
@@ -84,6 +86,19 @@ export async function disposisikan(input: {
   return jalankan(skemaDisposisi, input, (s, v) =>
     disposisikanAduan(s, v.aduanId, { opdId: v.opdId, targetSelesai: v.targetSelesai, catatan: v.catatan }),
   );
+}
+
+export async function ubahDisposisi(input: {
+  aduanId: string;
+  opdId: string;
+  targetSelesai?: string;
+  alasan: string;
+}): Promise<HasilAksi> {
+  const h = await jalankan(skemaUbahDisposisi, input, (s, v) =>
+    ubahDisposisiAduan(s, v.aduanId, { opdId: v.opdId, targetSelesai: v.targetSelesai, alasan: v.alasan }),
+  );
+  if (h.ok) revalidatePath(`/admin/aduan/${input.aduanId}`);
+  return h;
 }
 
 export async function tolak(input: { aduanId: string; alasan: string }): Promise<HasilAksi> {

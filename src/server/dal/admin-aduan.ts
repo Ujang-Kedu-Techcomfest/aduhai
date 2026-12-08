@@ -1,7 +1,7 @@
 import "server-only";
 import { and, asc, countDistinct, desc, eq, gte, inArray, sql, type SQL } from "drizzle-orm";
 import { db } from "@/db";
-import { aduan, kandidatDuplikat, kategori, kecamatan, laporan, opd, opdKategori, profil } from "@/db/schema";
+import { aduan, kandidatDuplikat, kategori, kecamatan, laporan, opd, opdKategori, profil, riwayatStatus } from "@/db/schema";
 import { hariBatasDisposisi } from "@/domain/batas-waktu";
 import type { KodeKategori } from "@/domain/kategori";
 import type { StatusAduan } from "@/domain/status";
@@ -21,12 +21,15 @@ import { ringkasanTanggapan, type RingkasanTanggapan } from "@/server/dal/tangga
 import { urlFotoLaporan } from "@/server/foto";
 import { MAKS_HARI_TARGET, PESAN_TARGET_JAUH } from "@/server/skema-aksi";
 import { catatAktivitas } from "@/server/dal/log-aktivitas";
+import { notifikasiDisposisiDipindah, notifikasiStatusAduan } from "@/server/dal/notifikasi";
 
 export type AduanMasuk = AduanRingkas & {
   keparahan: number;
   jumlahPelapor: number;
   kecamatanNama: string | null;
   kemungkinanDuplikat: boolean;
+  /** Status terakhirnya adalah pengembalian dari OPD (didisposisikan -> menunggu_verifikasi). */
+  dikembalikanOpd: boolean;
 };
 
 export type TabLaporanMasuk = "semua" | "prioritas_tinggi" | "kemungkinan_duplikat";
@@ -101,6 +104,9 @@ export async function listLaporanMasuk(
       keparahan: aduan.keparahan,
       kecamatanNama: kecamatan.nama,
       kemungkinanDuplikat: duplikat,
+      dikembalikanOpd: sql<boolean>`coalesce((
+        select r.dari = 'didisposisikan' from riwayat_status r
+        where r.aduan_id = ${aduan.id} order by r.dibuat_pada desc limit 1), false)`,
     })
     .from(aduan)
     .innerJoin(kategori, eq(kategori.id, aduan.kategoriId))
@@ -162,6 +168,8 @@ export type DetailAduan = {
   laporanUlang: Array<{ id: string; kode: string; status: StatusAduan; jenisUlang: "belum_beres" | "otomatis" | null }>;
   /** Ringkasan penilaian warga (angka saja). */
   tanggapan: RingkasanTanggapan;
+  /** Pengembalian terakhir oleh OPD bila aduan kembali ke antrean verifikasi karena itu; selain itu null. */
+  dikembalikan: { opdId: string | null; opdNama: string | null; alasan: string | null; pada: Date } | null;
   /** Kendala dari petugas. Hanya untuk operator (OPD-nya) dan admin; petugas tidak mendapat field ini. */
   kendala?: ItemKendala[];
 };
@@ -291,7 +299,20 @@ export async function getDetailAduan(
     where ST_DWithin(${titikAduan}::geography, lp.lokasi::geography, lp.radius_m)
     order by lp.tambahan_skor desc, jarak_m asc limit 1`)) as unknown as Array<{ nama: string; tambahan_skor: number; jarak_m: number }>;
 
+  const [kembali] = (await db.execute(sql`
+    select r.dari, r.catatan, r.dibuat_pada, p.opd_id, o.nama as opd_nama
+    from riwayat_status r
+    left join profil p on p.id = r.oleh
+    left join opd o on o.id = p.opd_id
+    where r.aduan_id = ${a.id}::uuid
+    order by r.dibuat_pada desc limit 1`)) as unknown as Array<{ dari: string | null; catatan: string | null; dibuat_pada: string | Date; opd_id: string | null; opd_nama: string | null }>;
+  const dikembalikan =
+    a.status === "menunggu_verifikasi" && kembali?.dari === "didisposisikan"
+      ? { opdId: kembali.opd_id, opdNama: kembali.opd_nama, alasan: kembali.catatan, pada: new Date(kembali.dibuat_pada) }
+      : null;
+
   return {
+    dikembalikan,
     id: a.id,
     kode: a.kode,
     status: a.status,
@@ -403,6 +424,55 @@ export async function disposisikanAduan(
     throw e;
   }
   return { ok: true };
+}
+
+export const PESAN_SUDAH_DITERIMA = "OPD sudah menerima tugas ini, disposisi tidak bisa diubah. Minta OPD mengembalikannya bila salah tujuan.";
+
+/**
+ * Ubah disposisi: pindahkan aduan `didisposisikan` ke OPD lain SEBELUM OPD menerima tugas. Status dicek ulang di
+ * transaksi setelah baris dikunci (`for update`), jadi balapan dengan operator yang menekan "terima" aman: yang
+ * duluan menang. Riwayat dicatat sebagai didisposisikan -> didisposisikan (alasan wajib) agar muncul di timeline dan
+ * Log Aktivitas. Target kosong = dihitung ulang seperti disposisi pertama. Admin saja.
+ */
+export async function ubahDisposisiAduan(
+  sesi: SesiPengguna,
+  aduanId: string,
+  input: { opdId: string; targetSelesai?: string; alasan: string },
+): Promise<HasilDalAdmin> {
+  pastikanAdmin(sesi);
+  const alasan = input.alasan.trim();
+  if (alasan.length < 5) return { ok: false, pesan: "Alasan wajib diisi (minimal 5 karakter)." };
+  const hariIni = hariIniJakarta();
+  const target = input.targetSelesai;
+  if (target !== undefined) {
+    if (target < hariIni) return { ok: false, pesan: "Target selesai tidak boleh di masa lalu." };
+    if (target > tambahHari(hariIni, MAKS_HARI_TARGET)) return { ok: false, pesan: PESAN_TARGET_JAUH };
+  }
+  return db.transaction(async (tx) => {
+    const [a] = await tx
+      .select({ status: aduan.status, opdId: aduan.opdId, skor: aduan.skorPrioritas, batas: kategori.batasWaktuHari })
+      .from(aduan)
+      .innerJoin(kategori, eq(kategori.id, aduan.kategoriId))
+      .where(eq(aduan.id, aduanId))
+      .for("update", { of: aduan });
+    if (!a) return { ok: false, pesan: "Aduan tidak ditemukan." } as const;
+    if (a.status !== "didisposisikan" || !a.opdId) return { ok: false, pesan: PESAN_SUDAH_DITERIMA } as const;
+    if (a.opdId === input.opdId) return { ok: false, pesan: "Pilih OPD yang berbeda dari OPD saat ini." } as const;
+    const [baru] = await tx.select({ aktif: opd.aktif, nama: opd.nama }).from(opd).where(eq(opd.id, input.opdId)).for("share");
+    if (!baru?.aktif) return { ok: false, pesan: "OPD tidak ditemukan atau nonaktif." } as const;
+    const [lama] = await tx.select({ nama: opd.nama }).from(opd).where(eq(opd.id, a.opdId));
+    const atur = target === undefined ? await bacaPengaturan(tx) : null;
+    const targetAkhir = target ?? tambahHari(hariIni, hariBatasDisposisi(a.batas, a.skor, atur!.ambang.kritis));
+    const catatan = `Disposisi dipindah dari ${lama?.nama ?? "OPD sebelumnya"} ke ${baru.nama}. Alasan: ${alasan}`;
+    await tx
+      .update(aduan)
+      .set({ opdId: input.opdId, targetSelesai: targetAkhir, diperbaruiPada: new Date() })
+      .where(eq(aduan.id, aduanId));
+    await tx.insert(riwayatStatus).values({ aduanId, dari: "didisposisikan", ke: "didisposisikan", oleh: sesi.id, catatan });
+    await notifikasiDisposisiDipindah(tx, aduanId, a.opdId, alasan);
+    await notifikasiStatusAduan(tx, aduanId, "didisposisikan", "didisposisikan", catatan);
+    return { ok: true } as const;
+  });
 }
 
 /** Tolak aduan: status `ditolak` dan semua laporannya `ditolak` dalam satu transaksi. Admin saja. */

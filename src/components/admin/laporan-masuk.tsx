@@ -14,6 +14,7 @@ import {
   Sparkles,
   Users,
   XCircle,
+  Undo2,
 } from "lucide-react";
 import type { AduanMasuk, DetailAduan } from "@/server/dal/admin-aduan";
 import { abaikanDuplikat, disposisikan, gabungkan, koreksi, tolak } from "@/app/admin/actions";
@@ -115,6 +116,12 @@ function KartuAntrean({ a, foto, terpilih, onPilih }: { a: AduanMasuk; foto: str
           <span className="shrink-0 rounded-full border border-border bg-card px-1.5 py-px font-medium text-fg-muted-strong">
             {a.jumlahPelapor} pelapor
           </span>
+          {a.dikembalikanOpd && (
+            <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-status-bahaya-bg px-1.5 py-px font-medium text-status-bahaya-fg" title="Dikembalikan oleh OPD">
+              <Undo2 className="h-3 w-3" strokeWidth={2.25} aria-hidden="true" />
+              Dikembalikan
+            </span>
+          )}
           {a.kemungkinanDuplikat && (
             <span className="shrink-0 rounded-full bg-attention-bg px-1.5 py-px font-medium text-attention-fg">Serupa</span>
           )}
@@ -182,11 +189,15 @@ function DetailLaporan({
 
   // Disposisi
   const saranId = new Set(d.saranOpd.map((o) => o.id));
+  // OPD yang baru saja mengembalikan laporan ini ditandai dan tidak dijadikan pilihan bawaan.
+  const opdKembali = d.dikembalikan?.opdId ?? null;
+  const labelOpd = (id: string, nama: string, saran: boolean) =>
+    id === opdKembali ? `${nama} (mengembalikan laporan ini)` : saran ? `${nama} (saran)` : nama;
   const opsiOpd = [
-    ...d.saranOpd.map((o) => ({ value: o.id, label: `${o.nama} (saran)` })),
-    ...opdAktif.filter((o) => !saranId.has(o.id)).map((o) => ({ value: o.id, label: o.nama })),
+    ...d.saranOpd.map((o) => ({ value: o.id, label: labelOpd(o.id, o.nama, true) })),
+    ...opdAktif.filter((o) => !saranId.has(o.id)).map((o) => ({ value: o.id, label: labelOpd(o.id, o.nama, false) })),
   ];
-  const [opdId, setOpdId] = React.useState(d.saranOpd[0]?.id ?? "");
+  const [opdId, setOpdId] = React.useState(d.saranOpd.find((o) => o.id !== opdKembali)?.id ?? "");
   const hariIniIso = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" });
   // Bawaan: hari ini + batas waktu kategori (SLA); admin boleh mengubahnya.
   const [target, setTarget] = React.useState(() => {
@@ -234,6 +245,22 @@ function DetailLaporan({
         </div>
         <StatusBadge status={d.status} />
       </header>
+
+      {d.dikembalikan && (
+        <div role="note" className="flex gap-3 rounded-card border border-status-bahaya-fg/20 bg-status-bahaya-bg px-4 py-3 text-[13.5px]">
+          <Undo2 className="mt-0.5 h-4 w-4 shrink-0 text-status-bahaya-fg" strokeWidth={2.25} aria-hidden="true" />
+          <div className="min-w-0">
+            <p className="font-semibold text-status-bahaya-fg">
+              Dikembalikan oleh {d.dikembalikan.opdNama ?? "OPD"} · {waktuRelatif(d.dikembalikan.pada).replace(" yang lalu", " lalu")}
+            </p>
+            <p className="mt-0.5 text-fg">
+              <span className="text-fg-muted-strong">Alasan OPD: </span>
+              {d.dikembalikan.alasan?.trim() || "Tidak ada alasan tertulis."}
+            </p>
+            <p className="mt-1 text-[12.5px] text-fg-muted">Periksa ulang lalu disposisikan ke OPD yang tepat, atau tolak laporan.</p>
+          </div>
+        </div>
+      )}
 
       <div className="grid gap-4 md:grid-cols-2">
         <figure className="relative aspect-[4/3] overflow-hidden rounded-card border border-border bg-subtle">

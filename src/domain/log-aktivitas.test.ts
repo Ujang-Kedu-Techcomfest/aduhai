@@ -64,3 +64,10 @@ describe("kalimatTindakan gabung", () => {
     expect(kalimatTindakan("menunggu_verifikasi", "ditolak", null, "Foto buram")).toBe("Menolak aduan");
   });
 });
+
+describe("kalimatTindakan ubah disposisi", () => {
+  it("membedakan disposisi pertama dan perpindahan OPD", () => {
+    expect(kalimatTindakan("menunggu_verifikasi", "didisposisikan", "DPU")).toBe("Mendisposisikan aduan ke DPU");
+    expect(kalimatTindakan("didisposisikan", "didisposisikan", "Dishub")).toBe("Mengubah disposisi aduan ke Dishub");
+  });
+});

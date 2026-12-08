@@ -82,6 +82,23 @@ const pemilikLaporan = (ids: string[]) =>
 const operator = (opdId: string) => sql`select id from profil where role = 'operator' and aktif and opd_id = ${opdId}::uuid`;
 const satu = (id: string) => sql`select ${id}::uuid as id`;
 
+/**
+ * Admin memindahkan disposisi sebelum OPD menerima tugas: kabari operator OPD lama (tugas ditarik).
+ * OPD baru dikabari lewat `notifikasiStatusAduan` (didisposisikan -> didisposisikan).
+ */
+export async function notifikasiDisposisiDipindah(tx: Transaksi, aduanId: string, opdLamaId: string, alasan: string): Promise<void> {
+  await aman(tx, "disposisi dipindah", async (t) => {
+    const a = await infoAduan(t, aduanId);
+    if (!a) return;
+    await kirim(t, "operator", operator(opdLamaId), {
+      jenis: "disposisi_dipindah",
+      judul: `Aduan dipindahkan admin ke OPD lain: ${a.kategori} (${a.kode})`,
+      isi: `Alasan admin: ${alasan}`,
+      tautan: "/opd/tugas-masuk",
+    });
+  });
+}
+
 /** Dipanggil `ubahStatusAduanTx` setelah status & riwayat tercatat. */
 export async function notifikasiStatusAduan(
   tx: Transaksi,

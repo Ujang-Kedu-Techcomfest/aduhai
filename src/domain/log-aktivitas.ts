@@ -119,6 +119,7 @@ export function kalimatTindakan(dari: StatusAduan | null, ke: StatusAduan, opd: 
     case "menunggu_verifikasi":
       return dari === null ? "Membuat aduan dari laporan warga" : "Mengembalikan aduan ke admin";
     case "didisposisikan":
+      if (dari === "didisposisikan") return opd ? `Mengubah disposisi aduan ke ${opd}` : "Mengubah disposisi aduan";
       return opd ? `Mendisposisikan aduan ke ${opd}` : "Mendisposisikan aduan";
     case "ditolak":
       return catatan?.startsWith("Digabung ke ") ? "Menggabungkan aduan ke aduan lain" : "Menolak aduan";

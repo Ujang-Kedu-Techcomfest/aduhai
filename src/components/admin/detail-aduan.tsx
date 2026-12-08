@@ -3,6 +3,7 @@ import { CheckCircle2, ImageOff, ShieldCheck, Star, XCircle } from "lucide-react
 import { cn } from "@/lib/cn";
 import { getTampilanStatus } from "@/lib/status-tampilan";
 import { Badge, PrioritasBadge, StatusBadge } from "@/components/ui";
+import { UbahDisposisi } from "./ubah-disposisi";
 import type { DetailAduan as Data } from "@/server/dal/admin-aduan";
 import type { BuktiAduan } from "@/server/dal/verifikasi-bukti";
 import { HalamanAdmin, KELAS_KARTU, KepalaHalaman } from "./halaman-admin";
@@ -63,7 +64,15 @@ function Info({ label, children }: { label: string; children: React.ReactNode })
 }
 
 /** 04 Detail Aduan (admin): ringkasan lengkap satu aduan, hanya-baca. */
-export function DetailAduan({ d, bukti }: { d: Data; bukti: BuktiAduan | null }) {
+export function DetailAduan({
+  d,
+  bukti,
+  opdAktif = [],
+}: {
+  d: Data;
+  bukti: BuktiAduan | null;
+  opdAktif?: Array<{ id: string; nama: string }>;
+}) {
   const utama = d.laporan.find((l) => l.peran === "utama") ?? d.laporan[0];
   const pendukung = d.laporan.filter((l) => l.peran === "pendukung");
   const lolos = bukti?.keputusan === "lolos" || d.status === "selesai_terverifikasi" || d.status === "selesai";
@@ -83,7 +92,21 @@ export function DetailAduan({ d, bukti }: { d: Data; bukti: BuktiAduan | null })
         ]
           .filter(Boolean)
           .join(" · ")}
-        aksi={<StatusBadge status={d.status} />}
+        aksi={
+          <div className="flex flex-wrap items-center gap-2">
+            {/* Hanya sebelum OPD menerima tugas; setelah itu OPD yang mengembalikan bila salah tujuan. */}
+            {d.status === "didisposisikan" && d.opd && (
+              <UbahDisposisi
+                aduanId={d.id}
+                kode={d.kode}
+                opdSekarang={{ id: d.opd.id, nama: d.opd.nama }}
+                opdAktif={opdAktif}
+                batasWaktuHari={d.kategori.batasWaktuHari}
+              />
+            )}
+            <StatusBadge status={d.status} />
+          </div>
+        }
       />
 
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_400px]">

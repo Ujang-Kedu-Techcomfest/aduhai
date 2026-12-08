@@ -72,6 +72,8 @@ const JENIS: { [R in Role]: Record<string, DefJenis<R>> } = {
   },
   operator: {
     aduan_disposisi: { kategori: "tugas", pref: "tugasBaru" },
+    // Admin memindahkan aduan ke OPD lain sebelum diterima: selalu dikirim (tugas hilang dari daftar OPD).
+    disposisi_dipindah: { kategori: "keputusan_admin" },
     lewat_batas: { kategori: "tugas", pref: "batasWaktu" },
     pengingat_batas: { kategori: "tugas", pref: "batasWaktu" },
     kendala: { kategori: "tugas", pref: "kendalaPetugas" },
