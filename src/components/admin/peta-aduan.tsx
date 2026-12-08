@@ -5,17 +5,11 @@ import { createPortal } from "react-dom";
 import "maplibre-gl/dist/maplibre-gl.css";
 import type { Map as PetaMapLibre, GeoJSONSource, Popup as PopupMapLibre } from "maplibre-gl";
 import type { AduanAdmin } from "@/server/dal/admin-daftar";
-import { getTampilanStatus, type VarianStatus } from "@/lib/status-tampilan";
+import { getTampilanStatus } from "@/lib/status-tampilan";
 
-/** Warna titik = warna teks status (DESIGN.md §2.1). */
-export const WARNA_VARIAN: Record<VarianStatus, string> = {
-  menunggu: "#A16207",
-  info: "#0F2C59",
-  dikerjakan: "#1D4ED8",
-  sukses: "#15803D",
-  bahaya: "#B91C1C",
-  eskalasi: "#7F1D1D",
-};
+import { WARNA_VARIAN } from "./warna-peta";
+
+export { WARNA_VARIAN };
 
 const PUSAT_SEMARANG: [number, number] = [110.4203, -6.9932];
 
@@ -24,7 +18,7 @@ function keGeoJson(aduan: AduanAdmin[]) {
     type: "FeatureCollection" as const,
     features: aduan.map((a) => ({
       type: "Feature" as const,
-      properties: { id: a.id, warna: WARNA_VARIAN[getTampilanStatus(a.status).varian] },
+      properties: { id: a.id, warna: WARNA_VARIAN[getTampilanStatus(a.status).varian], laporan: Math.max(1, a.jumlahLaporan ?? 1) },
       geometry: { type: "Point" as const, coordinates: [a.titik.lng, a.titik.lat] },
     })),
   };
@@ -104,17 +98,40 @@ export function PetaAduan({
 
         p.on("load", () => {
           termuat = true;
-          p.addSource("aduan", { type: "geojson", data: keGeoJson(data.current), cluster: true, clusterRadius: 42, clusterMaxZoom: 15 });
+          // Klaster menjumlahkan LAPORAN warga (utama + pendukung), bukan banyaknya aduan.
+          p.addSource("aduan", {
+            type: "geojson",
+            data: keGeoJson(data.current),
+            cluster: true,
+            clusterRadius: 42,
+            clusterMaxZoom: 15,
+            clusterProperties: { laporan: ["+", ["get", "laporan"]] },
+          });
+          // Skala panas: makin banyak laporan makin merah (kuning → oranye → merah → merah tua).
+          const warnaPanas = ["interpolate", ["linear"], ["get", "laporan"], 2, "#F2B53A", 6, "#F08A24", 12, "#E5484D", 24, "#B4232A"];
+          const jariKlaster = ["interpolate", ["linear"], ["get", "laporan"], 2, 15, 8, 20, 20, 26, 40, 32];
+          p.addLayer({
+            id: "klaster-halo",
+            type: "circle",
+            source: "aduan",
+            filter: ["has", "point_count"],
+            paint: {
+              "circle-color": warnaPanas as never,
+              "circle-opacity": 0.22,
+              "circle-radius": ["+", jariKlaster, 9] as never,
+              "circle-blur": 0.35,
+            },
+          });
           p.addLayer({
             id: "klaster",
             type: "circle",
             source: "aduan",
             filter: ["has", "point_count"],
             paint: {
-              "circle-color": "#0F2C59",
-              "circle-radius": ["step", ["get", "point_count"], 16, 5, 20, 15, 24],
-              "circle-stroke-width": 6,
-              "circle-stroke-color": "rgba(15,44,89,0.18)",
+              "circle-color": warnaPanas as never,
+              "circle-radius": jariKlaster as never,
+              "circle-stroke-width": 2.5,
+              "circle-stroke-color": "#FFFFFF",
             },
           });
           p.addLayer({
@@ -122,8 +139,8 @@ export function PetaAduan({
             type: "symbol",
             source: "aduan",
             filter: ["has", "point_count"],
-            layout: { "text-field": ["get", "point_count_abbreviated"], "text-size": 13, "text-font": ["Noto Sans Bold"] },
-            paint: { "text-color": "#FFFFFF" },
+            layout: { "text-field": ["to-string", ["get", "laporan"]], "text-size": 13, "text-font": ["Noto Sans Bold"], "text-allow-overlap": true },
+            paint: { "text-color": "#FFFFFF", "text-halo-color": "rgba(0,0,0,0.18)", "text-halo-width": 0.6 },
           });
           p.addLayer({
             id: "titik",
@@ -132,7 +149,7 @@ export function PetaAduan({
             filter: ["!", ["has", "point_count"]],
             paint: {
               "circle-color": ["get", "warna"],
-              "circle-radius": 7,
+              "circle-radius": ["interpolate", ["linear"], ["get", "laporan"], 1, 7, 4, 10],
               "circle-stroke-width": 2.5,
               "circle-stroke-color": "#FFFFFF",
             },
@@ -191,9 +208,11 @@ export function PetaAduan({
     const a = aduan.find((x) => x.id === dipilih);
     if (!a) return;
     // Dengan popup: titik diletakkan agak ke bawah agar popup (di atas titik) muat di dalam peta.
-    const geser: [number, number] = adaPopupRef.current ? [0, Math.min(120, p.getContainer().clientHeight * 0.3)] : [0, 0];
+    // Titik ditaruh ~24 px dari dasar peta: ruang di atasnya maksimal untuk popup (kartu ringkasan ±260 px).
+    const geser: [number, number] = adaPopupRef.current ? [0, Math.max(0, p.getContainer().clientHeight / 2 - 40)] : [0, 0];
     p.easeTo({ center: [a.titik.lng, a.titik.lat], zoom: Math.max(p.getZoom(), 15), offset: geser, duration: 600 });
-    p.setPaintProperty("titik", "circle-radius", ["case", ["==", ["get", "id"], dipilih], 10, 7]);
+    const jari = ["interpolate", ["linear"], ["get", "laporan"], 1, 7, 4, 10];
+    p.setPaintProperty("titik", "circle-radius", ["case", ["==", ["get", "id"], dipilih], ["+", jari, 3], jari] as never);
     p.setPaintProperty("titik", "circle-stroke-width", ["case", ["==", ["get", "id"], dipilih], 4, 2.5]);
   }, [dipilih, siap, aduan]);
 
@@ -207,7 +226,7 @@ export function PetaAduan({
     const a = aduan.find((x) => x.id === dipilih);
     if (!a) return;
     const el = document.createElement("div");
-    const pp = new ml.Popup({ offset: 14, closeButton: false, maxWidth: "280px", className: "aduhai-popup", anchor: "bottom" })
+    const pp = new ml.Popup({ offset: 14, closeButton: false, maxWidth: "300px", className: "aduhai-popup", anchor: "bottom" })
       .setLngLat([a.titik.lng, a.titik.lat])
       .setDOMContent(el);
     pp.on("open", () => setWadahPopup(el));

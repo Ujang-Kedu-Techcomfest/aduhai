@@ -78,6 +78,20 @@ export async function cekDataWargaTerpakai(
   return null;
 }
 
+/**
+ * Id user auth berstatus "pendaftaran tertunda" untuk email ini: email belum dikonfirmasi OTP dan belum punya profil.
+ * Dipakai agar warga yang mengulang pendaftaran (OTP kedaluwarsa, salah ketik sandi) tidak terkunci "email sudah dipakai".
+ */
+export async function cariPendaftaranTertunda(email: string): Promise<string | null> {
+  const [b] = await db.execute<{ id: string }>(sql`
+    select u.id from auth.users u
+    where lower(u.email) = ${email.toLowerCase()} and u.email_confirmed_at is null
+      and not exists (select 1 from profil p where p.id = u.id)
+    limit 1
+  `);
+  return b?.id ?? null;
+}
+
 export const PESAN_IDENTITAS_TERKUNCI = "Email, nomor HP, dan NIK belum bisa diubah. Hubungi admin.";
 
 export type HasilPerbaruiProfilWarga = { ok: true } | { ok: false; pesan: string };

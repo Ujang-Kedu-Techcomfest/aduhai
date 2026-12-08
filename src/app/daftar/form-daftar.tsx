@@ -2,8 +2,20 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { AlertCircle, Check, CircleCheckBig, Lock } from "lucide-react";
-import { daftar, periksaDataWargaAksi } from "./actions";
+import {
+  AlertCircle,
+  Check,
+  CircleCheckBig,
+  Eye,
+  EyeOff,
+  Lock,
+} from "lucide-react";
+import {
+  kirimOtpDaftarAksi,
+  kirimUlangOtpDaftarAksi,
+  verifikasiDaftarAksi,
+} from "./actions";
+import { validasiKataSandi } from "@/domain/kata-sandi";
 import {
   normalisasiNik,
   validasiDataWarga,
@@ -11,16 +23,34 @@ import {
   type InputDataWarga,
   type KecamatanSemarang,
 } from "@/domain/data-warga";
-import { KECAMATAN_SEMARANG, KELURAHAN_SEMARANG, KOTA_KABUPATEN } from "@/lib/wilayah-semarang";
+import {
+  KECAMATAN_SEMARANG,
+  KELURAHAN_SEMARANG,
+  KOTA_KABUPATEN,
+} from "@/lib/wilayah-semarang";
 import { Button, Select } from "@/components/ui";
 import { KartuAuth } from "@/components/auth/kerangka-auth";
 import { GantiLayar } from "@/components/auth/ganti-layar";
 import { InputHp } from "@/components/auth/input-hp";
 import { InputOtp, useHitungMundur } from "@/components/auth/input-otp";
-import { CatatanKeamanan, KotakCentang, LogoWhatsApp, Pemisah, PesanGalat, StepperDaftar, TombolGoogle } from "@/components/auth/bagian-auth";
+import {
+  CatatanKeamanan,
+  KotakCentang,
+  Pemisah,
+  PesanGalat,
+  StepperDaftar,
+  TombolGoogle,
+} from "@/components/auth/bagian-auth";
 import { TeksDokumenLegal } from "@/components/auth/dokumen-legal";
 import { cn } from "@/lib/cn";
-import { INPUT_AUTH, INPUT_GALAT, KETERANGAN, LABEL, TAUTAN, TOMBOL_UTAMA } from "@/components/auth/gaya";
+import {
+  INPUT_AUTH,
+  INPUT_GALAT,
+  KETERANGAN,
+  LABEL,
+  TAUTAN,
+  TOMBOL_UTAMA,
+} from "@/components/auth/gaya";
 
 type Layar = "data" | "otp" | "berhasil";
 
@@ -37,12 +67,10 @@ const KOSONG: InputDataWarga = {
 
 /** "3374012345670021" → "3374 0123 4567 0021" saat diketik. */
 function formatNik(teks: string) {
-  return teks.replace(/\D/g, "").slice(0, 16).replace(/(\d{4})(?=\d)/g, "$1 ");
-}
-
-function samarkanHp(hp: string) {
-  const d = hp.replace(/\D/g, "");
-  return `+62 ${d.slice(0, 3)}-••••-${d.slice(-4)}`;
+  return teks
+    .replace(/\D/g, "")
+    .slice(0, 16)
+    .replace(/(\d{4})(?=\d)/g, "$1 ");
 }
 
 const kelasTautan = TAUTAN;
@@ -72,7 +100,8 @@ function Field({
           id={`${id}-ket`}
           className={cn(
             KETERANGAN,
-            galat && "flex items-start gap-1.5 font-medium text-status-bahaya-fg",
+            galat &&
+              "flex items-start gap-1.5 font-medium text-status-bahaya-fg",
           )}
         >
           {galat && (
@@ -94,19 +123,32 @@ export function FormDaftar() {
   const [arah, setArah] = React.useState<1 | -1>(1);
   const [google, setGoogle] = React.useState(false);
   const [data, setData] = React.useState<InputDataWarga>(KOSONG);
-  const [galatField, setGalatField] = React.useState<{ field: FieldDataWarga; pesan: string } | null>(null);
+  const [galatField, setGalatField] = React.useState<{
+    field: FieldDataWarga;
+    pesan: string;
+  } | null>(null);
   const [galatUmum, setGalatUmum] = React.useState<string | null>(null);
   const [otp, setOtp] = React.useState("");
   const [getar, setGetar] = React.useState(0);
   const [proses, setProses] = React.useState(false);
+  const [sandi, setSandi] = React.useState("");
+  const [ulangSandi, setUlangSandi] = React.useState("");
+  const [tampilSandi, setTampilSandi] = React.useState(false);
+  const [galatSandi, setGalatSandi] = React.useState<string | null>(null);
   const mundur = useHitungMundur(45);
 
   const ubah = <K extends keyof InputDataWarga>(k: K, v: InputDataWarga[K]) => {
-    setData((d) => ({ ...d, [k]: v, ...(k === "kecamatan" ? { kelurahan: "" } : {}) }));
+    setData((d) => ({
+      ...d,
+      [k]: v,
+      ...(k === "kecamatan" ? { kelurahan: "" } : {}),
+    }));
     if (galatField?.field === k) setGalatField(null);
   };
-  const galatDari = (f: FieldDataWarga) => (galatField?.field === f ? galatField.pesan : undefined);
-  const kelurahanPilihan = KELURAHAN_SEMARANG[data.kecamatan as KecamatanSemarang];
+  const galatDari = (f: FieldDataWarga) =>
+    galatField?.field === f ? galatField.pesan : undefined;
+  const kelurahanPilihan =
+    KELURAHAN_SEMARANG[data.kecamatan as KecamatanSemarang];
 
   function pindah(ke: Layar, a: 1 | -1 = 1) {
     setGalatUmum(null);
@@ -122,19 +164,30 @@ export function FormDaftar() {
       setGalatField({ field: lokal.field, pesan: lokal.pesan });
       setGetar((g) => g + 1);
       // Fokus setelah form di-render ulang (getaran galat), supaya pembaca layar langsung ke field salah.
-      setTimeout(() => document.getElementById(`daftar-${lokal.field}`)?.focus(), 30);
+      setTimeout(
+        () => document.getElementById(`daftar-${lokal.field}`)?.focus(),
+        30,
+      );
       return;
     }
+    const vs = validasiKataSandi(sandi, ulangSandi);
+    if (!vs.ok) {
+      setGalatSandi(vs.pesan);
+      setGetar((g) => g + 1);
+      setTimeout(() => document.getElementById("daftar-sandi")?.focus(), 30);
+      return;
+    }
+    setGalatSandi(null);
     setProses(true);
-    const hasil = await periksaDataWargaAksi(data);
+    const hasil = await kirimOtpDaftarAksi(data, sandi, ulangSandi);
     setProses(false);
     if (!hasil.ok) {
-      if (hasil.field) setGalatField({ field: hasil.field, pesan: hasil.pesan });
+      if (hasil.field)
+        setGalatField({ field: hasil.field, pesan: hasil.pesan });
       else setGalatUmum(hasil.pesan);
       setGetar((g) => g + 1);
       return;
     }
-    // TODO(hamim): kirim OTP SMS ke data.noHp.
     setOtp("");
     mundur.ulang();
     pindah("otp");
@@ -143,13 +196,12 @@ export function FormDaftar() {
   async function selesaikan(e: React.FormEvent) {
     e.preventDefault();
     if (otp.length < 6) {
-      setGalatUmum("Masukkan 6 digit kode OTP.");
+      setGalatUmum("Masukkan 6 digit kode dari email.");
       setGetar((g) => g + 1);
       return;
     }
-    // TODO(hamim): verifikasi OTP dulu; `daftar` hanya dipanggil bila kode benar.
     setProses(true);
-    const hasil = await daftar(data);
+    const hasil = await verifikasiDaftarAksi(data, otp);
     setProses(false);
     if (!hasil.ok) {
       if (hasil.field) {
@@ -164,6 +216,13 @@ export function FormDaftar() {
     pindah("berhasil");
   }
 
+  async function kirimUlang() {
+    setGalatUmum(null);
+    mundur.ulang();
+    const hasil = await kirimUlangOtpDaftarAksi(data.email);
+    if (!hasil.ok) setGalatUmum(hasil.pesan);
+  }
+
   return (
     <KartuAuth>
       <GantiLayar kunci={layar} arah={arah}>
@@ -171,29 +230,40 @@ export function FormDaftar() {
           <form onSubmit={kirimData} noValidate key={getar}>
             <StepperDaftar langkah={1} />
             <h1 className="mt-5 text-[26px] font-bold tracking-tight text-fg">
-              {google ? "Lengkapi data Anda" : "Daftar sebagai warga"}
+              {google ? "Lengkapi data Anda" : "Buat akun"}
             </h1>
             <p className="mt-1.5 text-[14.5px] leading-relaxed text-fg-muted-strong">
               {google
                 ? "Akun Google sudah terhubung. Lengkapi NIK, nomor HP, dan wilayah untuk mengaktifkan akun."
-                : "Satu NIK dan satu nomor HP untuk satu akun. Data pribadi Anda tidak tampil di papan publik."}
+                : "Satu NIK untuk satu akun. Data pribadi Anda tidak tampil di papan publik."}
             </p>
 
             <div className="mt-5">
               {google ? (
                 <div className="flex items-center justify-between gap-3 rounded-control border border-border bg-subtle px-4 py-3">
                   <span className="text-[14px]">
-                    <span className="block font-semibold text-fg">Terhubung dengan Google</span>
-                    <span className="block text-[13px] text-fg-muted-strong">Email diisi dari akun Google</span>
+                    <span className="block font-semibold text-fg">
+                      Terhubung dengan Google
+                    </span>
+                    <span className="block text-[13px] text-fg-muted-strong">
+                      Email diisi dari akun Google
+                    </span>
                   </span>
-                  <button type="button" onClick={() => setGoogle(false)} className={cn(kelasTautan, "min-h-11 text-[14px] text-fg")}>
+                  <button
+                    type="button"
+                    onClick={() => setGoogle(false)}
+                    className={cn(kelasTautan, "min-h-11 text-[14px] text-fg")}
+                  >
                     Ganti akun
                   </button>
                 </div>
               ) : (
                 <>
                   {/* TODO(hamim): Supabase signInWithOAuth({ provider: "google" }), lalu kembali ke mode lengkapi. */}
-                  <TombolGoogle label="Daftar dengan Google" onClick={() => setGoogle(true)} />
+                  <TombolGoogle
+                    label="Daftar dengan Google"
+                    onClick={() => setGoogle(true)}
+                  />
                   <div className="mt-5">
                     <Pemisah teks="atau isi data" />
                   </div>
@@ -202,10 +272,16 @@ export function FormDaftar() {
             </div>
 
             <div className="mt-6 space-y-5">
-              <Field id="daftar-nama" label="Nama lengkap" ket="Sesuai KTP." galat={galatDari("nama")}>
+              <Field
+                id="daftar-nama"
+                label="Nama lengkap"
+                ket="Sesuai KTP."
+                galat={galatDari("nama")}
+              >
                 <input
                   id="daftar-nama"
                   autoComplete="name"
+                  placeholder="Contoh: Budi Santoso"
                   value={data.nama}
                   onChange={(e) => ubah("nama", e.target.value)}
                   aria-invalid={!!galatDari("nama") || undefined}
@@ -214,7 +290,12 @@ export function FormDaftar() {
                 />
               </Field>
 
-              <Field id="daftar-nik" label="NIK" ket="16 digit, dicocokkan dengan data Dukcapil." galat={galatDari("nik")}>
+              <Field
+                id="daftar-nik"
+                label="NIK"
+                ket="16 digit, dicocokkan dengan data Dukcapil."
+                galat={galatDari("nik")}
+              >
                 <div className="relative">
                   <input
                     id="daftar-nik"
@@ -244,7 +325,7 @@ export function FormDaftar() {
               <Field
                 id="daftar-noHp"
                 label="Nomor HP"
-                ket="Kode OTP dikirim ke nomor ini. Nomor ini dipakai untuk masuk."
+                ket="Untuk dihubungi petugas bila diperlukan."
                 galat={galatDari("noHp")}
               >
                 <InputHp
@@ -259,7 +340,11 @@ export function FormDaftar() {
               <Field
                 id="daftar-email"
                 label="Email"
-                ket={google ? "Gunakan email akun Google Anda." : "Untuk notifikasi dan memulihkan akun bila nomor HP berganti."}
+                ket={
+                  google
+                    ? "Gunakan email akun Google Anda."
+                    : "Kode verifikasi dikirim ke email ini. Email dipakai untuk masuk."
+                }
                 galat={galatDari("email")}
               >
                 <div className="relative">
@@ -268,6 +353,7 @@ export function FormDaftar() {
                     type="email"
                     inputMode="email"
                     autoComplete="email"
+                    placeholder="nama@email.com"
                     value={data.email}
                     onChange={(e) => ubah("email", e.target.value)}
                     aria-invalid={!!galatDari("email") || undefined}
@@ -279,12 +365,91 @@ export function FormDaftar() {
                     )}
                   />
                   {google && (
-                    <Lock className="absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-fg-muted" strokeWidth={2} aria-hidden="true" />
+                    <Lock
+                      className="absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-fg-muted"
+                      strokeWidth={2}
+                      aria-hidden="true"
+                    />
                   )}
                 </div>
               </Field>
 
-              <Field id="daftar-kota" label="Kota/Kabupaten" ket="Pilih sesuai alamat KTP atau domisili saat ini." galat={galatDari("kota")}>
+              {!google && (
+                <div className="grid gap-5 sm:grid-cols-2 sm:gap-4">
+                  <Field
+                    id="daftar-sandi"
+                    label="Kata sandi"
+                    ket="Minimal 8 karakter, huruf dan angka."
+                    galat={galatSandi ?? undefined}
+                  >
+                    <div className="relative">
+                      <input
+                        id="daftar-sandi"
+                        type={tampilSandi ? "text" : "password"}
+                        autoComplete="new-password"
+                        placeholder="Buat kata sandi"
+                        value={sandi}
+                        onChange={(e) => {
+                          setSandi(e.target.value);
+                          setGalatSandi(null);
+                        }}
+                        aria-invalid={!!galatSandi || undefined}
+                        aria-describedby="daftar-sandi-ket"
+                        className={cn(
+                          INPUT_AUTH,
+                          "pr-12",
+                          galatSandi && INPUT_GALAT,
+                        )}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setTampilSandi((v) => !v)}
+                        aria-label={
+                          tampilSandi
+                            ? "Sembunyikan kata sandi"
+                            : "Tampilkan kata sandi"
+                        }
+                        className="absolute right-1 top-1/2 inline-flex h-10 w-10 -translate-y-1/2 cursor-pointer items-center justify-center rounded-control text-fg-muted transition-colors hover:bg-subtle hover:text-fg"
+                      >
+                        {tampilSandi ? (
+                          <EyeOff
+                            className="h-[18px] w-[18px]"
+                            strokeWidth={2}
+                            aria-hidden="true"
+                          />
+                        ) : (
+                          <Eye
+                            className="h-[18px] w-[18px]"
+                            strokeWidth={2}
+                            aria-hidden="true"
+                          />
+                        )}
+                      </button>
+                    </div>
+                  </Field>
+                  <Field id="daftar-ulang-sandi" label="Ulangi kata sandi">
+                    <input
+                      id="daftar-ulang-sandi"
+                      type={tampilSandi ? "text" : "password"}
+                      autoComplete="new-password"
+                      placeholder="Ketik ulang kata sandi"
+                      value={ulangSandi}
+                      onChange={(e) => {
+                        setUlangSandi(e.target.value);
+                        setGalatSandi(null);
+                      }}
+                      className={cn(INPUT_AUTH, galatSandi && INPUT_GALAT)}
+                    />
+                  </Field>
+                </div>
+              )}
+
+              <Field
+                id="daftar-kota"
+                label="Kota/Kabupaten"
+                ket="Pilih sesuai alamat KTP atau domisili saat ini."
+                galat={galatDari("kota")}
+              >
                 <Select
                   className="[&>button]:h-12 [&>button]:text-[16px] md:[&>button]:text-[14px]"
                   id="daftar-kota"
@@ -298,7 +463,11 @@ export function FormDaftar() {
               </Field>
 
               <div className="grid gap-5 sm:grid-cols-2 sm:gap-4">
-                <Field id="daftar-kecamatan" label="Kecamatan" galat={galatDari("kecamatan")}>
+                <Field
+                  id="daftar-kecamatan"
+                  label="Kecamatan"
+                  galat={galatDari("kecamatan")}
+                >
                   <Select
                     className="[&>button]:h-12 [&>button]:text-[16px] md:[&>button]:text-[14px]"
                     id="daftar-kecamatan"
@@ -306,11 +475,18 @@ export function FormDaftar() {
                     value={data.kecamatan}
                     onValueChange={(v) => ubah("kecamatan", v)}
                     placeholder="Pilih kecamatan"
-                    options={KECAMATAN_SEMARANG.map((k) => ({ value: k, label: k }))}
+                    options={KECAMATAN_SEMARANG.map((k) => ({
+                      value: k,
+                      label: k,
+                    }))}
                     hasError={!!galatDari("kecamatan")}
                   />
                 </Field>
-                <Field id="daftar-kelurahan" label="Kelurahan" galat={galatDari("kelurahan")}>
+                <Field
+                  id="daftar-kelurahan"
+                  label="Kelurahan"
+                  galat={galatDari("kelurahan")}
+                >
                   <Select
                     className="[&>button]:h-12 [&>button]:text-[16px] md:[&>button]:text-[14px]"
                     id="daftar-kelurahan"
@@ -318,14 +494,23 @@ export function FormDaftar() {
                     disabled={!kelurahanPilihan}
                     value={data.kelurahan}
                     onValueChange={(v) => ubah("kelurahan", v)}
-                    placeholder={data.kecamatan ? "Pilih kelurahan" : "Pilih kecamatan dulu"}
-                    options={(kelurahanPilihan ?? []).map((k) => ({ value: k, label: k }))}
+                    placeholder={
+                      data.kecamatan
+                        ? "Pilih kelurahan"
+                        : "Pilih kecamatan dulu"
+                    }
+                    options={(kelurahanPilihan ?? []).map((k) => ({
+                      value: k,
+                      label: k,
+                    }))}
                     hasError={!!galatDari("kelurahan")}
                   />
                 </Field>
               </div>
 
-              <div className={cn("pt-1", galatDari("setuju") && "animate-shake")}>
+              <div
+                className={cn("pt-1", galatDari("setuju") && "animate-shake")}
+              >
                 <KotakCentang
                   id="daftar-setuju"
                   checked={data.setuju}
@@ -355,8 +540,12 @@ export function FormDaftar() {
                 <PesanGalat pesan={galatUmum} />
               </div>
             )}
-            <Button type="submit" className={cn(TOMBOL_UTAMA, "mt-7")} loading={proses}>
-              Daftar &amp; kirim kode OTP
+            <Button
+              type="submit"
+              className={cn(TOMBOL_UTAMA, "mt-7")}
+              loading={proses}
+            >
+              Daftar &amp; kirim kode verifikasi
             </Button>
             <p className="mt-5 text-center text-[14px] text-fg-muted-strong">
               Sudah punya akun?{" "}
@@ -370,51 +559,62 @@ export function FormDaftar() {
         {layar === "otp" && (
           <form onSubmit={selesaikan} noValidate>
             <StepperDaftar langkah={2} />
-            <h1 className="mt-5 text-[26px] font-bold tracking-tight text-fg">Verifikasi nomor HP</h1>
+            <h1 className="mt-5 text-[26px] font-bold tracking-tight text-fg">
+              Verifikasi email
+            </h1>
             <p className="mt-1.5 text-[14.5px] leading-relaxed text-fg-muted-strong">
-              Kode 6 digit sudah dikirim lewat SMS ke nomor {samarkanHp(data.noHp)}.
+              Kode 6 digit sudah dikirim ke{" "}
+              <span className="font-semibold text-fg">
+                {data.email.trim().toLowerCase()}
+              </span>
+              . Periksa juga folder Spam bila belum masuk.
             </p>
             <p id="label-otp-daftar" className="sr-only">
               Kode OTP
             </p>
             <div className="mt-6" key={getar}>
-              <InputOtp value={otp} onChange={setOtp} invalid={!!galatUmum} idAwal="daftar-otp" labelledBy="label-otp-daftar" />
+              <InputOtp
+                value={otp}
+                onChange={setOtp}
+                invalid={!!galatUmum}
+                idAwal="daftar-otp"
+                labelledBy="label-otp-daftar"
+              />
             </div>
             <p className="mt-3 text-[13.5px] text-fg-muted">
               Belum menerima kode?{" "}
               {mundur.sisa > 0 ? (
-                <span className="tabular-nums">Kirim ulang dalam {mundur.teks}</span>
+                <span className="tabular-nums">
+                  Kirim ulang dalam {mundur.teks}
+                </span>
               ) : (
-                <button type="button" onClick={mundur.ulang} className={kelasTautan}>
+                <button
+                  type="button"
+                  onClick={kirimUlang}
+                  className={kelasTautan}
+                >
                   Kirim ulang
                 </button>
               )}
             </p>
-            <div className="mt-5">
-              <KotakCentang>
-                Ingat perangkat ini selama 30 hari
-                <span className="block text-[12.5px] text-fg-muted">Jangan centang di HP atau komputer milik orang lain.</span>
-              </KotakCentang>
-            </div>
             {galatUmum && (
               <div className="mt-4">
                 <PesanGalat pesan={galatUmum} />
               </div>
             )}
-            <Button type="submit" className={cn(TOMBOL_UTAMA, "mt-5")} loading={proses}>
+            <Button
+              type="submit"
+              className={cn(TOMBOL_UTAMA, "mt-5")}
+              loading={proses}
+            >
               Selesaikan pendaftaran
             </Button>
-            <div className="mt-3 flex items-center justify-between text-[14px]">
-              {/* TODO(hamim): kirim OTP lewat WhatsApp. */}
+            <div className="mt-3 flex justify-end text-[14px]">
               <button
                 type="button"
-                onClick={mundur.ulang}
-                className="inline-flex min-h-11 cursor-pointer items-center gap-2 font-semibold text-[#15803D] transition-transform duration-[var(--duration-cepat)] hover:underline active:scale-[0.97]"
+                onClick={() => pindah("data", -1)}
+                className={cn(kelasTautan, "min-h-11 text-fg")}
               >
-                <LogoWhatsApp />
-                Kirim lewat WhatsApp
-              </button>
-              <button type="button" onClick={() => pindah("data", -1)} className={cn(kelasTautan, "min-h-11 text-fg")}>
                 Ubah data
               </button>
             </div>
@@ -427,18 +627,28 @@ export function FormDaftar() {
         {layar === "berhasil" && (
           <div className="py-4 text-center">
             <span className="auth-muncul mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-status-sukses-bg text-status-sukses-fg">
-              <CircleCheckBig className="h-8 w-8" strokeWidth={2} aria-hidden="true" />
+              <CircleCheckBig
+                className="h-8 w-8"
+                strokeWidth={2}
+                aria-hidden="true"
+              />
             </span>
-            <h1 className="mt-5 text-[26px] font-bold tracking-tight text-fg">Pendaftaran berhasil</h1>
+            <h1 className="mt-5 text-[26px] font-bold tracking-tight text-fg">
+              Pendaftaran berhasil
+            </h1>
             <p className="mx-auto mt-2 max-w-sm text-[15px] leading-relaxed text-fg-muted-strong">
-              Akun warga atas nama <strong className="text-fg">{data.nama.trim()}</strong> sudah dibuat. Masuk dengan
-              nomor {samarkanHp(data.noHp)}.
+              Akun atas nama{" "}
+              <strong className="text-fg">{data.nama.trim()}</strong> sudah
+              aktif dan Anda sudah masuk.
             </p>
             <Link
-              href="/masuk"
-              className={cn(TOMBOL_UTAMA, "mt-6 inline-flex items-center justify-center rounded-control bg-brand text-fg-inverse hover:bg-brand-hover")}
+              href="/warga"
+              className={cn(
+                TOMBOL_UTAMA,
+                "mt-6 inline-flex items-center justify-center rounded-control bg-brand text-fg-inverse hover:bg-brand-hover",
+              )}
             >
-              Masuk sekarang
+              Mulai melapor
             </Link>
           </div>
         )}

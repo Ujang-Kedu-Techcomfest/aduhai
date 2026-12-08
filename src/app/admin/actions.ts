@@ -4,6 +4,7 @@ import { revalidatePath, revalidateTag, updateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { z, type ZodType } from "zod";
+import { fotoAduanAdmin } from "@/server/dal/admin-daftar";
 import {
   aturAktifAkunDinas,
   aturTangguhWarga,
@@ -22,7 +23,9 @@ import {
 } from "@/server/dal/admin-kelola";
 import { requireRole } from "@/server/auth";
 import { catatAktivitasMandiri } from "@/server/dal/log-aktivitas";
-import { daftar, periksaDataWargaAksi } from "@/app/daftar/actions";
+import { randomBytes } from "node:crypto";
+import { createClientTanpaSesi } from "@/lib/supabase/admin";
+import { kirimUlangOtpDaftar, mulaiDaftarWarga, selesaikanDaftarWarga } from "@/server/daftar-warga";
 import { ambangAiSah } from "@/domain/ambang-ai";
 import { memengaruhiTampilanPublik } from "@/domain/pengaturan-publik";
 import type { InputDataWarga } from "@/domain/data-warga";
@@ -234,6 +237,14 @@ export async function muatDashboardAksi(periode: unknown): Promise<HasilAksi<{ d
   return jalankanAksi(() => getDashboardAdmin(sesi, p.data));
 }
 
+/** Foto laporan utama untuk popup peta dashboard (dimuat saat popup dibuka agar dashboard tetap cepat). */
+export async function fotoAduanAksi(aduanId: unknown): Promise<string | null> {
+  const sesi = await requireRole("admin");
+  const id = z.string().uuid().safeParse(aduanId);
+  if (!id.success) return null;
+  return fotoAduanAdmin(sesi, id.data).catch(() => null);
+}
+
 // ── Administrasi: akun dinas, warga, pengaturan (tidak memengaruhi data publik) ──
 
 async function jalankanAdmin<T>(
@@ -390,22 +401,28 @@ export async function simpanPrefNotifikasiAksi(input: PrefNotifikasi): Promise<H
   );
 }
 
-/** 10b Daftarkan Warga, langkah 1: cek format & keunikan data (sama dengan pendaftaran mandiri). */
+/**
+ * 10b Daftarkan Warga, langkah 1: periksa data lalu kirim kode verifikasi ke email warga.
+ * Kata sandi awal acak (tidak diketahui siapa pun); warga mengaturnya sendiri lewat "Lupa kata sandi".
+ * Client tanpa sesi: pendaftaran ini tidak menimpa sesi admin.
+ */
 export async function periksaWargaAdminAksi(input: InputDataWarga): Promise<HasilDaftar> {
   await requireRole("admin");
-  return periksaDataWargaAksi(input);
+  const sandi = `${randomBytes(18).toString("base64url")}a1`;
+  return mulaiDaftarWarga(createClientTanpaSesi(), input, sandi, sandi);
 }
 
-/**
- * 10b Daftarkan Warga, langkah 2: buat akun warga biasa atas permintaan warga.
- * TODO(hamim): verifikasi kode OTP yang dibacakan warga sebelum akun dibuat (sama seperti /daftar).
- */
+/** 10b Daftarkan Warga: kirim ulang kode ke email warga. */
+export async function kirimUlangOtpWargaAdminAksi(email: string): Promise<HasilDaftar> {
+  await requireRole("admin");
+  return kirimUlangOtpDaftar(createClientTanpaSesi(), email);
+}
+
+/** 10b Daftarkan Warga, langkah 2: cocokkan kode yang dibacakan warga, lalu buat profil warga. */
 export async function daftarkanWargaAdminAksi(input: InputDataWarga & { otp: string }): Promise<HasilDaftar> {
   const sesi = await requireRole("admin");
-  if (!/^\d{6}$/.test(input.otp)) return { ok: false, pesan: "Masukkan 6 digit kode OTP." };
-  const { otp: _otp, ...data } = input;
-  void _otp;
-  const hasil = await daftar(data);
+  const { otp, ...data } = input;
+  const hasil = await selesaikanDaftarWarga(createClientTanpaSesi(), data, otp);
   if (hasil.ok) {
     // Akun dibuat lewat Supabase Auth (bukan transaksi DB), jadi log ditulis setelah berhasil. Tanpa data warga.
     try {

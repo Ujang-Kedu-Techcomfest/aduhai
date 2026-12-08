@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import {
@@ -17,6 +18,7 @@ import {
   Users,
   XCircle,
   Undo2,
+  ChevronRight,
 } from "lucide-react";
 import type { AduanMasuk, DetailAduan } from "@/server/dal/admin-aduan";
 import { abaikanDuplikat, disposisikan, gabungkan, koreksi, tolak } from "@/app/admin/actions";
@@ -38,7 +40,7 @@ import { cn } from "@/lib/cn";
 import { Thumbnail } from "./thumbnail";
 import { KELAS_HALAMAN_ADMIN } from "./halaman-admin";
 import { InputTanggal, formatTanggalPendek } from "@/components/ui/input-tanggal";
-import { rapikanJenisPetugas } from "@/components/petugas/jenis-label";
+import { Bagian, DetailLaporanPendukung, FORMAT_TANGGAL, RincianLaporan, bacaAi, waktuRelatif } from "./laporan-pendukung";
 
 const PetaTitik = dynamic(() => import("./peta-titik").then((m) => m.PetaTitik), {
   ssr: false,
@@ -48,7 +50,6 @@ const PetaTitik = dynamic(() => import("./peta-titik").then((m) => m.PetaTitik),
 type OpdRingkas = { id: string; nama: string; singkatan: string };
 type Tab = "semua" | "tinggi" | "serupa";
 
-const RELATIF = new Intl.RelativeTimeFormat("id-ID", { numeric: "auto" });
 /** Cadangan pilihan jenis kerusakan bila kategori belum punya daftar di Pengaturan › Kategori. */
 const JENIS_PER_KATEGORI: Record<string, string[]> = {
   jalan_jembatan: ["Jalan berlubang", "Jalan amblas", "Jalan retak", "Jembatan rusak"],
@@ -60,40 +61,6 @@ const JENIS_PER_KATEGORI: Record<string, string[]> = {
   halte: ["Halte rusak", "Atap halte bocor", "Bangku halte rusak"],
   taman_bermain: ["Wahana bermain rusak", "Fasilitas taman bermain berbahaya"],
 };
-
-function waktuRelatif(d: Date | string) {
-  const detik = (new Date(d).getTime() - Date.now()) / 1000;
-  const satuan: [Intl.RelativeTimeFormatUnit, number][] = [
-    ["day", 86400],
-    ["hour", 3600],
-    ["minute", 60],
-  ];
-  for (const [u, s] of satuan) if (Math.abs(detik) >= s) return RELATIF.format(Math.round(detik / s), u);
-  return "baru saja";
-}
-
-const FORMAT_TANGGAL = new Intl.DateTimeFormat("id-ID", {
-  day: "numeric",
-  month: "short",
-  year: "numeric",
-  hour: "2-digit",
-  minute: "2-digit",
-  hour12: false,
-  timeZone: "Asia/Jakarta",
-});
-
-/** Hasil AI tersimpan sebagai JSON bebas; ambil field yang dikenal saja. */
-function bacaAi(x: unknown) {
-  const o = x && typeof x === "object" ? (x as Record<string, unknown>) : {};
-  return {
-    // Hasil AI baru memakai camelCase (HasilAi); data seed lama memakai snake_case.
-    jenis: rapikanJenisPetugas(
-      typeof o.jenisKerusakan === "string" ? o.jenisKerusakan : typeof o.jenis_kerusakan === "string" ? o.jenis_kerusakan : null,
-    ),
-    deskripsi: typeof o.deskripsi === "string" ? o.deskripsi : null,
-    relevan: typeof o.relevan === "boolean" ? o.relevan : null,
-  };
-}
 
 /* ───────────────────────── Antrean ───────────────────────── */
 
@@ -148,21 +115,6 @@ function KartuAntrean({ a, foto, terpilih, onPilih }: { a: AduanMasuk; foto: str
 }
 
 /* ───────────────────────── Detail ───────────────────────── */
-
-function Bagian({ judul, ikon: Ikon, aksi, children }: { judul: string; ikon?: typeof Sparkles; aksi?: React.ReactNode; children: React.ReactNode }) {
-  return (
-    <section className="border-t border-border pt-5">
-      <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2">
-        <h3 className="flex items-center gap-2 text-[16px] font-semibold text-fg">
-          {Ikon && <Ikon className="h-[18px] w-[18px] text-brand" strokeWidth={2} aria-hidden="true" />}
-          {judul}
-        </h3>
-        {aksi}
-      </div>
-      {children}
-    </section>
-  );
-}
 
 function BarSkor({ label, nilai, keterangan }: { label: string; nilai: number; keterangan: string }) {
   return (
@@ -241,6 +193,7 @@ function DetailLaporan({
 
   // Dialog
   const [dialogTolak, setDialogTolak] = React.useState(false);
+  const [lihatLaporan, setLihatLaporan] = React.useState<(typeof d.laporan)[number] | null>(null);
   const [alasan, setAlasan] = React.useState("");
   const [gabungKe, setGabungKe] = React.useState<DetailAduan["kandidatDuplikat"][number] | null>(null);
 
@@ -262,6 +215,12 @@ function DetailLaporan({
         router.refresh();
       }
     });
+  }
+
+  // Tampilan satu laporan pendukung menggantikan isi panel; kode dicocokkan agar ganti aduan otomatis kembali.
+  const laporanDilihat = lihatLaporan ? d.laporan.find((l) => l.kode === lihatLaporan.kode) : undefined;
+  if (laporanDilihat) {
+    return <DetailLaporanPendukung l={laporanDilihat} d={d} onKembali={() => setLihatLaporan(null)} />;
   }
 
   return (
@@ -311,7 +270,7 @@ function DetailLaporan({
           )}
         </figure>
         <div className="aspect-[4/3]">
-          <PetaTitik lat={d.titik.lat} lng={d.titik.lng} />
+          <PetaTitik lat={d.titik.lat} lng={d.titik.lng} titikPendukung={pendukung.map((x) => ({ ...x.titik, label: x.kode }))} />
         </div>
       </div>
       <p className="-mt-1 flex items-start gap-2 text-[13.5px] text-fg-muted-strong">
@@ -319,6 +278,7 @@ function DetailLaporan({
         {d.alamat ?? "Alamat belum terisi"}
         {d.kecamatanNama ? `, Kec. ${d.kecamatanNama}` : ""}
       </p>
+      {utama && <RincianLaporan l={utama} />}
 
       <Bagian
         judul="Hasil analisis AI"
@@ -416,7 +376,14 @@ function DetailLaporan({
                 </span>
                 <div className="min-w-0 flex-1">
                   <p className="text-[14px] font-medium text-fg">
-                    {k.aduanMirip.kode} · kemiripan {Math.round(k.keyakinan * 100)}%
+                    <Link
+                      href={k.aduanMirip.status === "menunggu_verifikasi" ? `/admin/laporan-masuk?id=${k.aduanMirip.id}` : `/admin/aduan/${k.aduanMirip.id}`}
+                      target="_blank"
+                      className="text-brand underline-offset-2 hover:underline"
+                    >
+                      {k.aduanMirip.kode}
+                    </Link>{" "}
+                    · kemiripan {Math.round(k.keyakinan * 100)}%
                   </p>
                   <p className="truncate text-[13px] text-fg-muted">{k.alasan}</p>
                 </div>
@@ -432,16 +399,26 @@ function DetailLaporan({
               </li>
             ))}
             {pendukung.map((l) => (
-              <li key={l.kode} className="flex items-center gap-3 py-3">
-                <span className="h-11 w-11 shrink-0 overflow-hidden rounded-control bg-subtle">
-                  {l.fotoUrl && (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={l.fotoUrl} alt="" className="h-full w-full object-cover" />
-                  )}
-                </span>
-                <p className="flex-1 text-[14px] text-fg">
-                  {l.kode} <span className="text-fg-muted">· laporan pendukung · {waktuRelatif(l.dibuatPada)}</span>
-                </p>
+              <li key={l.kode}>
+                <button
+                  type="button"
+                  onClick={() => setLihatLaporan(l)}
+                  className="-mx-2 flex w-[calc(100%+1rem)] items-center gap-3 rounded-control px-2 py-3 text-left transition-colors hover:bg-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+                >
+                  <span className="h-11 w-11 shrink-0 overflow-hidden rounded-control bg-subtle">
+                    {l.fotoUrl && (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={l.fotoUrl} alt="" className="h-full w-full object-cover" />
+                    )}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-[14px] text-fg">
+                      {l.kode} <span className="text-fg-muted">· laporan pendukung · {waktuRelatif(l.dibuatPada)}</span>
+                    </span>
+                    {l.deskripsi && <span className="block truncate text-[13px] text-fg-muted">{l.deskripsi}</span>}
+                  </span>
+                  <ChevronRight className="h-4 w-4 shrink-0 text-fg-muted" aria-hidden="true" />
+                </button>
               </li>
             ))}
           </ul>

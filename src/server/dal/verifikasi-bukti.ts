@@ -312,6 +312,9 @@ export type BuktiAduan = {
   fotoSebelumUrl: string | null;
   petugasNama: string | null;
   jarakM: number | null;
+  /** Titik GPS saat petugas memotret bukti, beserta akurasinya (meter). */
+  titik: { lat: number; lng: number };
+  akurasiM: number | null;
   diambilPada: Date;
   catatan: string | null;
   keputusan: string | null;
@@ -331,6 +334,8 @@ export async function getBuktiTerbaruAduan(
     .select({
       fotoPath: bukti.fotoPath,
       jarakM: bukti.jarakM,
+      lokasi: bukti.lokasi,
+      akurasiM: bukti.akurasiM,
       diambilPada: bukti.diambilPada,
       catatan: bukti.catatan,
       hasilCek: bukti.hasilCek,
@@ -354,6 +359,8 @@ export async function getBuktiTerbaruAduan(
     fotoSebelumUrl,
     petugasNama: bkt.petugasNama,
     jarakM: bkt.jarakM,
+    titik: { lat: bkt.lokasi.y, lng: bkt.lokasi.x },
+    akurasiM: bkt.akurasiM,
     diambilPada: bkt.diambilPada,
     catatan: bkt.catatan,
     keputusan: bkt.keputusan ? String(bkt.keputusan) : null,

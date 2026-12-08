@@ -24,12 +24,20 @@ export function PetaTitik({
   lng,
   radiusM = 20,
   labelRadius,
+  titikPendukung = [],
+  titikPetugas,
 }: {
   lat: number;
   lng: number;
   radiusM?: number;
   labelRadius?: string;
+  /** Titik laporan pendukung (biru); `aktif` = laporan yang sedang dibuka, ditonjolkan. Titik utama tetap merah. */
+  titikPendukung?: { lat: number; lng: number; label: string; aktif?: boolean }[];
+  /** Lokasi GPS saat petugas memotret bukti perbaikan (hijau). */
+  titikPetugas?: { lat: number; lng: number; akurasiM?: number | null } | null;
 }) {
+  const kunciPetugas = titikPetugas ? `${titikPetugas.lat},${titikPetugas.lng},${titikPetugas.akurasiM ?? ""}` : "";
+  const kunciPendukung = JSON.stringify(titikPendukung);
   const wadah = React.useRef<HTMLDivElement>(null);
   const [galat, setGalat] = React.useState(false);
 
@@ -64,7 +72,36 @@ export function PetaTitik({
           });
           const el = document.createElement("span");
           el.className = "block h-4 w-4 rounded-full border-[3px] border-white bg-[#B91C1C] shadow-[0_0_0_4px_rgb(185_28_28/0.25)]";
+          el.title = "Lokasi aduan utama";
+          const daftar = JSON.parse(kunciPendukung) as { lat: number; lng: number; label: string; aktif?: boolean }[];
+          for (const t of daftar) {
+            const m = document.createElement("span");
+            m.title = t.label;
+            m.className = t.aktif
+              ? "block h-4 w-4 rounded-full border-[3px] border-white bg-[#1D4ED8] shadow-[0_0_0_5px_rgb(29_78_216/0.3)]"
+              : "block h-3 w-3 rounded-full border-2 border-white bg-[#1D4ED8] shadow-[0_1px_3px_rgb(0_0_0/0.3)]";
+            new maplibregl.Marker({ element: m }).setLngLat([t.lng, t.lat]).addTo(p);
+          }
+          if (kunciPetugas) {
+            const [pLat, pLng, pAk] = kunciPetugas.split(",");
+            const ptg: [number, number] = [Number(pLng), Number(pLat)];
+            if (pAk) {
+              p.addSource("akurasi", { type: "geojson", data: lingkaran(ptg[1], ptg[0], Number(pAk)) });
+              p.addLayer({ id: "akurasi-isi", type: "fill", source: "akurasi", paint: { "fill-color": "#15803D", "fill-opacity": 0.1 } });
+            }
+            const m = document.createElement("span");
+            m.title = "Lokasi petugas saat memotret bukti";
+            m.className = "block h-4 w-4 rotate-45 rounded-[3px] border-[3px] border-white bg-[#15803D] shadow-[0_0_0_4px_rgb(21_128_61/0.25)]";
+            new maplibregl.Marker({ element: m }).setLngLat(ptg).addTo(p);
+            daftar.push({ lat: ptg[1], lng: ptg[0], label: "petugas" });
+          }
+          // Utama di atas pendukung.
           new maplibregl.Marker({ element: el }).setLngLat([lng, lat]).addTo(p);
+          if (daftar.length) {
+            const b = new maplibregl.LngLatBounds([lng, lat], [lng, lat]);
+            for (const t of daftar) b.extend([t.lng, t.lat]);
+            p.fitBounds(b, { padding: 56, maxZoom: 18, duration: 0 });
+          }
         });
         // Galat kecil (satu tile/ikon) tidak menggagalkan peta; tampilkan pesan hanya bila peta gagal dimuat.
         p.on("error", () => {
@@ -76,7 +113,7 @@ export function PetaTitik({
       batal = true;
       peta?.remove();
     };
-  }, [lat, lng, radiusM]);
+  }, [lat, lng, radiusM, kunciPendukung, kunciPetugas]);
 
   const teksRadius = labelRadius ?? `Radius gabung ${radiusM} m`;
 
@@ -86,6 +123,26 @@ export function PetaTitik({
       <span className="pointer-events-none absolute left-2 top-2 rounded-full bg-card/90 px-2.5 py-1 text-[12px] font-medium text-fg-muted-strong shadow-sm">
         {teksRadius}
       </span>
+      {(titikPendukung.length > 0 || titikPetugas) && (
+        <span className="pointer-events-none absolute left-2 top-10 flex items-center gap-3 rounded-full bg-card/90 px-2.5 py-1 text-[11.5px] font-medium text-fg-muted-strong shadow-sm">
+          <span className="flex items-center gap-1.5">
+            <span className="h-2.5 w-2.5 rounded-full bg-[#B91C1C]" aria-hidden="true" />
+            Utama
+          </span>
+          {titikPendukung.length > 0 && (
+            <span className="flex items-center gap-1.5">
+              <span className="h-2.5 w-2.5 rounded-full bg-[#1D4ED8]" aria-hidden="true" />
+              Pendukung ({titikPendukung.length})
+            </span>
+          )}
+          {titikPetugas && (
+            <span className="flex items-center gap-1.5">
+              <span className="h-2.5 w-2.5 rotate-45 rounded-[2px] bg-[#15803D]" aria-hidden="true" />
+              Petugas
+            </span>
+          )}
+        </span>
+      )}
       {galat && (
         <p className="absolute inset-0 flex items-center justify-center p-4 text-center text-[13px] text-fg-muted">
           Peta tidak dapat dimuat. Koordinat: {lat.toFixed(5)}, {lng.toFixed(5)}

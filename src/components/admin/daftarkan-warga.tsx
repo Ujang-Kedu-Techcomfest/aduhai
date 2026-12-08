@@ -4,7 +4,7 @@ import * as React from "react";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
 import { Check, Info } from "lucide-react";
-import { daftarkanWargaAdminAksi, periksaWargaAdminAksi } from "@/app/admin/actions";
+import { daftarkanWargaAdminAksi, kirimUlangOtpWargaAdminAksi, periksaWargaAdminAksi } from "@/app/admin/actions";
 import { InputOtp, useHitungMundur } from "@/components/auth/input-otp";
 import { cn } from "@/lib/cn";
 import { Button, FormField, Input, Select, useToast } from "@/components/ui";
@@ -64,11 +64,17 @@ export function DaftarkanWarga({ namaAdmin }: { namaAdmin: string }) {
         if (!h.field) tampilkanToast({ jenis: "gagal", pesan: h.pesan });
         return;
       }
-      // TODO(hamim): kirim OTP SMS ke data.noHp (sama seperti pendaftaran mandiri).
       setGalat(null);
       setOtp("");
       hitung.ulang();
       setLangkah("otp");
+    });
+
+  const kirimUlang = () =>
+    mulai(async () => {
+      hitung.ulang();
+      const h = await kirimUlangOtpWargaAdminAksi(data.email);
+      if (!h.ok) tampilkanToast({ jenis: "gagal", pesan: h.pesan });
     });
 
   const daftarkan = () =>
@@ -90,7 +96,7 @@ export function DaftarkanWarga({ namaAdmin }: { namaAdmin: string }) {
       <KepalaHalaman
         kembali={{ href: "/admin/warga", label: "Warga" }}
         judul="Daftarkan Warga"
-        deskripsi="Bantu warga yang kesulitan mendaftar sendiri. Akunnya akun warga biasa dan wajib diverifikasi dengan kode OTP."
+        deskripsi="Bantu warga yang kesulitan mendaftar sendiri. Akunnya akun warga biasa dan wajib diverifikasi dengan kode yang dikirim ke email warga."
       />
 
       <Langkah no={1} judul="Data warga" aktif>
@@ -101,10 +107,10 @@ export function DaftarkanWarga({ namaAdmin }: { namaAdmin: string }) {
           <FormField label="NIK" htmlFor="dw-nik" required error={galatDari("nik")} hint="16 digit sesuai KTP. Satu NIK hanya untuk satu akun; ditampilkan tersamar kepada admin.">
             <Input id="dw-nik" inputMode="numeric" value={data.nik} maxLength={20} onChange={(e) => ubah("nik", e.target.value)} placeholder="3374 0123 4567 0021" />
           </FormField>
-          <FormField label="Nomor HP" htmlFor="dw-hp" required error={galatDari("noHp")} hint="Harus HP milik warga. Laporan wajib foto, jadi warga memotret sendiri dari HP ini.">
+          <FormField label="Nomor HP" htmlFor="dw-hp" required error={galatDari("noHp")} hint="Nomor HP milik warga, untuk dihubungi petugas bila diperlukan.">
             <Input id="dw-hp" inputMode="tel" value={data.noHp} maxLength={20} onChange={(e) => ubah("noHp", e.target.value)} placeholder="0812-3456-7890" />
           </FormField>
-          <FormField label="Email" htmlFor="dw-email" required error={galatDari("email")} hint="Wajib. Untuk notifikasi dan memulihkan akun bila nomor HP berganti.">
+          <FormField label="Email" htmlFor="dw-email" required error={galatDari("email")} hint="Harus email milik warga. Kode verifikasi dikirim ke sini, dan email ini dipakai warga untuk masuk.">
             <Input id="dw-email" type="email" value={data.email} maxLength={120} onChange={(e) => ubah("email", e.target.value)} placeholder="nama@gmail.com" />
           </FormField>
           <div className="grid gap-4 sm:grid-cols-2">
@@ -133,20 +139,20 @@ export function DaftarkanWarga({ namaAdmin }: { namaAdmin: string }) {
           {langkah === "data" && (
             <div className="flex justify-end">
               <Button onClick={kirimKode} loading={memproses}>
-                Kirim kode OTP
+                Kirim kode verifikasi
               </Button>
             </div>
           )}
         </div>
       </Langkah>
 
-      <Langkah no={2} judul="Verifikasi kode OTP" aktif={langkah === "otp"}>
+      <Langkah no={2} judul="Verifikasi email warga" aktif={langkah === "otp"}>
         <AnimatePresence mode="wait" initial={false}>
           {langkah === "otp" ? (
             <motion.div key="otp" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="flex flex-col gap-4">
               <p className="flex items-center gap-2 rounded-control bg-status-sukses-bg px-3 py-2.5 text-[13.5px] text-status-sukses-fg">
                 <Check className="h-4 w-4 shrink-0" strokeWidth={2.25} aria-hidden="true" />
-                Kode 6 digit sudah dikirim lewat SMS ke {data.noHp}.
+                Kode 6 digit sudah dikirim ke email {data.email.trim().toLowerCase()}.
               </p>
               <div>
                 <p id="label-otp-admin" className="mb-2 text-[13.5px] font-medium text-fg">
@@ -158,7 +164,7 @@ export function DaftarkanWarga({ namaAdmin }: { namaAdmin: string }) {
                   {hitung.sisa > 0 ? (
                     <>Kirim ulang dalam {hitung.teks}</>
                   ) : (
-                    <button type="button" onClick={kirimKode} className="cursor-pointer font-semibold text-brand hover:underline">
+                    <button type="button" onClick={kirimUlang} className="cursor-pointer font-semibold text-brand hover:underline">
                       Kirim ulang
                     </button>
                   )}
@@ -166,13 +172,13 @@ export function DaftarkanWarga({ namaAdmin }: { namaAdmin: string }) {
               </div>
               <p className="flex gap-2 rounded-control bg-status-info-bg px-3 py-2.5 text-[13px] text-status-info-fg">
                 <Info className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={2} aria-hidden="true" />
-                Kode membuktikan nomor ini milik warga dan warga setuju didaftarkan. Setelah terdaftar, warga masuk sendiri di HP-nya dengan nomor
-                yang sama. Kode berlaku 5 menit.
+                Kode membuktikan email ini milik warga dan warga setuju didaftarkan. Setelah terdaftar, warga mengatur kata sandinya sendiri lewat
+                &ldquo;Lupa kata sandi&rdquo; di halaman masuk, lalu masuk dengan email tersebut.
               </p>
             </motion.div>
           ) : (
             <motion.p key="tunggu" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="text-[13.5px] text-fg-muted">
-              Lengkapi data warga lalu kirim kode OTP ke nomor HP warga.
+              Lengkapi data warga lalu kirim kode verifikasi ke email warga.
             </motion.p>
           )}
         </AnimatePresence>

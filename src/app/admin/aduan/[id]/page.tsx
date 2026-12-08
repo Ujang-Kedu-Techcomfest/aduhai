@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
 import { z } from "zod";
 import { requireRole } from "@/server/auth";
@@ -23,6 +23,8 @@ async function Isi({ params }: { params: Promise<{ id: string }> }) {
     listOpd(sesi),
   ]);
   if (!d) notFound();
+  // Belum diverifikasi: semua aksinya (koreksi, gabung, disposisi, tolak) ada di Laporan Masuk.
+  if (d.status === "menunggu_verifikasi") redirect(`/admin/laporan-masuk?id=${d.id}`);
   const opdAktif = opd.filter((o) => o.aktif).map((o) => ({ id: o.id, nama: o.nama }));
   return <DetailAduan d={d} bukti={bukti} opdAktif={opdAktif} />;
 }

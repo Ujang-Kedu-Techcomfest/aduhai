@@ -14,7 +14,7 @@ import { Badge, EmptyState, Pagination, PrioritasBadge, Select, Skeleton, Status
 import { cn } from "@/lib/cn";
 import { Thumbnail } from "./thumbnail";
 import { PilihPeriode, dalamPeriode, labelPeriode, type Periode } from "./pilih-periode";
-import { WARNA_VARIAN } from "./peta-aduan";
+import { WARNA_VARIAN } from "./warna-peta";
 import { KELAS_HALAMAN_ADMIN, KELAS_KEPALA_TABEL, KELAS_TABEL, KepalaKolom, KepalaUrut, useUrutan, KELAS_WADAH_TABEL } from "./halaman-admin";
 import { useKlikBaris } from "./klik-baris";
 

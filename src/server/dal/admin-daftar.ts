@@ -1,5 +1,5 @@
 import "server-only";
-import { asc, desc, eq, sql } from "drizzle-orm";
+import { and, asc, desc, eq, isNotNull, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { aduan, kategori, kecamatan, laporan } from "@/db/schema";
 import type { StatusAduan } from "@/domain/status";
@@ -49,6 +49,19 @@ async function petaFoto(paths: (string | null)[], deps: DepsFoto): Promise<Recor
 
 function hanyaAdmin(sesi: SesiPengguna) {
   if (sesi.role !== "admin") throw new AksesDitolakError("Hanya admin.");
+}
+
+/** Signed URL foto laporan utama satu aduan (popup peta dashboard memuat foto saat dibuka). Hanya admin. */
+export async function fotoAduanAdmin(sesi: SesiPengguna, aduanId: string, deps: DepsFoto = {}): Promise<string | null> {
+  hanyaAdmin(sesi);
+  const [b] = await db
+    .select({ fotoPath: laporan.fotoPath })
+    .from(laporan)
+    .where(and(eq(laporan.aduanId, aduanId), isNotNull(laporan.fotoPath)))
+    .orderBy(sql`(${laporan.peran} = 'utama') desc`, asc(laporan.dibuatPada))
+    .limit(1);
+  if (!b?.fotoPath) return null;
+  return (await petaFoto([b.fotoPath], deps))[b.fotoPath] ?? null;
 }
 
 /** Semua aduan untuk Daftar Aduan admin (mode tabel & peta). Hanya admin. Urut skor menurun lalu tertua. */

@@ -329,7 +329,7 @@ export async function seed(db: Db, authAdmin: AuthAdmin, storage?: StorageAdmin)
           ke,
           // Kembali ke menunggu_verifikasi setelah disposisi = operator OPD mengembalikan.
           oleh: ke === "menunggu_verifikasi" && i > 0 && opdSingkatan ? (operatorPerOpd.get(opdSingkatan) ?? null) : pelaku(ke),
-          catatan: ke === "menunggu_verifikasi" && i > 0 ? (c.alasanKembali ?? "Dikembalikan OPD") : "Data contoh seed",
+          catatan: ke === "menunggu_verifikasi" && i > 0 ? (c.alasanKembali ?? "Dikembalikan OPD") : null,
           dibuatPada: new Date(dibuat.getTime() + i * 3_600_000),
         })),
       );

@@ -30,8 +30,9 @@ import type { AduanRingkas } from "@/server/dal/aduan";
 import type { AduanAdmin } from "@/server/dal/admin-daftar";
 import type { AngkaKpi, DashboardAdmin as DataDashboard, TitikTren } from "@/server/dal/dashboard-admin";
 import type { PeriodeDashboard } from "@/domain/periode-dashboard";
-import { muatDashboardAksi } from "@/app/admin/actions";
+import { fotoAduanAksi, muatDashboardAksi } from "@/app/admin/actions";
 import { getTampilanStatus } from "@/lib/status-tampilan";
+import { WARNA_VARIAN } from "./warna-peta";
 import { KELAS_HALAMAN_ADMIN } from "./halaman-admin";
 
 // MapLibre dimuat dinamis hanya saat dashboard dibuka (docs/performa.md).
@@ -303,30 +304,91 @@ function GrafikKategori({ data }: { data: DataDashboard["tren"]["perKategori"] }
   );
 }
 
-function PopupAduan({ a, tingkatDari }: { a: AduanAdmin; tingkatDari: (skor: number) => TingkatPrioritas }) {
+function umurLaporan(d: Date | string): string {
+  const hari = Math.floor((Date.now() - new Date(d).getTime()) / 86_400_000);
+  if (hari <= 0) return "Hari ini";
+  if (hari === 1) return "Kemarin";
+  return `${hari} hari lalu`;
+}
+
+/** Ringkasan aduan di popup peta: foto laporan, prioritas, status, pelapor, OPD, umur. */
+function PopupAduan({
+  a,
+  tingkatDari,
+  opdNama,
+}: {
+  a: AduanAdmin;
+  tingkatDari: (skor: number) => TingkatPrioritas;
+  opdNama: string | null;
+}) {
   const tingkat = LABEL_PRIORITAS[tingkatDari(a.skorPrioritas)];
   const st = getTampilanStatus(a.status);
-  const href = a.status === "menunggu_verifikasi" ? `/admin/laporan-masuk?id=${a.id}` : `/admin/aduan/${a.id}`;
+  const menunggu = a.status === "menunggu_verifikasi";
+  // Dashboard tidak membuat signed URL untuk semua titik (lambat); foto diambil saat popup dibuka.
+  const [foto, setFoto] = React.useState<{ id: string; url: string | null } | null>(null);
+  React.useEffect(() => {
+    if (a.fotoUrl) return;
+    let batal = false;
+    fotoAduanAksi(a.id).then((url) => {
+      if (!batal) setFoto({ id: a.id, url });
+    });
+    return () => {
+      batal = true;
+    };
+  }, [a.id, a.fotoUrl]);
+  const fotoUrl = a.fotoUrl ?? (foto?.id === a.id ? foto.url : undefined);
+  const href = menunggu ? `/admin/laporan-masuk?id=${a.id}` : `/admin/aduan/${a.id}`;
   return (
-    <div className="w-[248px] p-3.5 text-left">
-      <p className="text-[14px] font-semibold leading-snug text-fg">{a.kategoriNama ?? "Aduan"}</p>
-      <p className="mt-0.5 line-clamp-2 text-[12.5px] leading-snug text-fg-muted-strong">{a.alamat ?? "Lokasi tanpa alamat"}</p>
-      <p className="mt-1 text-[12px] text-fg-muted">
-        {a.kode}
-        {a.kecamatanNama ? ` · Kec. ${a.kecamatanNama}` : ""}
-      </p>
+    <div className="w-[284px] p-3 text-left">
+      {/* Peta hanya ~310 px: foto sebagai thumbnail di samping judul agar popup selalu muat di dalam peta. */}
+      <div className="flex gap-3">
+        <div className="relative h-[76px] w-[76px] shrink-0 overflow-hidden rounded-[8px] bg-subtle">
+          {fotoUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element -- signed URL Supabase, tidak lewat next/image
+            <img src={fotoUrl} alt={`Foto laporan ${a.kode}`} className="h-full w-full object-cover" />
+          ) : fotoUrl === undefined ? (
+            <div className="h-full w-full animate-pulse bg-border/60" aria-label="Memuat foto" />
+          ) : (
+            <div className="grid h-full place-items-center px-1 text-center text-[10.5px] leading-tight text-fg-muted">Belum ada foto</div>
+          )}
+        </div>
+        <div className="min-w-0 flex-1">
+          <p className="text-[11.5px] font-medium text-fg-muted">{a.kode}</p>
+          <p className="text-[14px] font-semibold leading-snug text-fg">{a.kategoriNama ?? "Aduan"}</p>
+          <p className="mt-0.5 line-clamp-2 text-[12px] leading-snug text-fg-muted-strong">
+            {a.alamat ?? "Lokasi tanpa alamat"}
+            {a.kecamatanNama ? `, Kec. ${a.kecamatanNama}` : ""}
+          </p>
+        </div>
+      </div>
       <div className="mt-2.5 flex flex-wrap gap-1.5">
         <span className={cn("rounded-full px-2 py-0.5 text-[11.5px] font-semibold", tingkat.kelas)}>
           {tingkat.label} · {a.skorPrioritas}
         </span>
-        <span className="rounded-full bg-subtle px-2 py-0.5 text-[11.5px] font-medium text-fg-muted-strong">{st.label}</span>
+        <span className="rounded-full bg-subtle px-2 py-0.5 text-[11.5px] font-medium text-fg-muted-strong">
+          {a.jumlahLaporan} pelapor
+        </span>
       </div>
-      <Link
-        href={href}
-        className="mt-3 flex h-8 items-center justify-center rounded-control bg-brand text-[13px] font-semibold text-fg-inverse transition-colors hover:bg-brand-hover"
-      >
-        {a.status === "menunggu_verifikasi" ? "Verifikasi laporan" : "Buka detail"}
-      </Link>
+      <div>
+        <dl className="mt-2.5 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 border-t border-border pt-2.5 text-[12.5px]">
+          <dt className="text-fg-muted">Status</dt>
+          <dd className="flex items-center gap-1.5 font-medium text-fg">
+            <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: WARNA_VARIAN[st.varian] }} aria-hidden="true" />
+            {st.label}
+          </dd>
+          <dt className="text-fg-muted">OPD</dt>
+          <dd className="truncate font-medium text-fg">{opdNama ?? "Belum didisposisikan"}</dd>
+          <dt className="text-fg-muted">Dilaporkan</dt>
+          <dd className="font-medium text-fg">{umurLaporan(a.dibuatPada)}</dd>
+        </dl>
+        <Link
+          href={href}
+          className="mt-3 flex h-9 items-center justify-center gap-1.5 rounded-control bg-brand text-[13px] font-semibold text-fg-inverse transition-colors hover:bg-brand-hover"
+        >
+          {menunggu ? "Verifikasi laporan" : "Buka detail"}
+          <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+        </Link>
+      </div>
     </div>
   );
 }
@@ -347,6 +409,7 @@ export function DashboardAdmin({
   opd: { id: string; nama: string }[];
 }) {
   const tingkatDari = useTingkatPrioritas();
+  const namaOpd = React.useMemo(() => new Map(opd.map((o) => [o.id, o.nama])), [opd]);
   const { tampilkanToast } = useToast();
   const [periode, setPeriode] = React.useState<Periode>({ jenis: "preset", hari: 7 });
   const [filterStatusPeta, setFilterStatusPeta] = React.useState("semua");
@@ -712,7 +775,7 @@ export function DashboardAdmin({
           </div>
 
           {/* Peta sebaran Semarang: MapLibre + OpenFreeMap (docs/tech-stack.md), sama dengan Daftar Aduan */}
-          <div className="relative h-[280px] w-full overflow-hidden rounded-[8px] bg-[#EEF3F8] sm:h-[312px]">
+          <div className="relative h-[340px] w-full overflow-hidden rounded-[8px] bg-[#EEF3F8] sm:h-[380px]">
             <PetaAduan
               aduan={titikPeta}
               dipilih={dipilihPeta}
@@ -720,7 +783,7 @@ export function DashboardAdmin({
               onAreaBerubah={abaikanArea}
               onTutupPopup={() => setDipilihPeta(null)}
               kelasTinggi="min-h-0"
-              renderPopup={(a) => <PopupAduan a={a} tingkatDari={tingkatDari} />}
+              renderPopup={(a) => <PopupAduan a={a} tingkatDari={tingkatDari} opdNama={a.opdId ? (namaOpd.get(a.opdId) ?? null) : null} />}
             />
           </div>
 

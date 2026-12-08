@@ -69,9 +69,9 @@ export function Pemisah({ teks }: { teks: string }) {
   );
 }
 
-/** Stepper dua langkah pendaftaran: Data diri lalu Verifikasi HP. */
+/** Stepper dua langkah pendaftaran: Data diri lalu Verifikasi email. */
 export function StepperDaftar({ langkah }: { langkah: 1 | 2 }) {
-  const item = ["Data diri", "Verifikasi HP"];
+  const item = ["Data diri", "Verifikasi email"];
   return (
     <ol
       className="grid w-full grid-cols-2 gap-3 text-[13px]"

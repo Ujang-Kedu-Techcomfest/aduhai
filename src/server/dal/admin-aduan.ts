@@ -152,6 +152,12 @@ export type DetailAduan = {
     fotoUrl: string | null;
     hasilAi: unknown;
     dibuatPada: Date;
+    /** Titik & alamat yang dikirim warga untuk laporan ini (bisa beda beberapa meter dari titik aduan). */
+    titik: { lat: number; lng: number };
+    alamat: string | null;
+    /** Pilihan warga saat melapor; null untuk data lama. */
+    keparahan: number | null;
+    kategoriNama: string | null;
   }>;
   riwayat: LangkahTimeline[];
   saranOpd: Array<{ id: string; nama: string; singkatan: string }>;
@@ -223,8 +229,13 @@ export async function getDetailAduan(
         fotoPath: laporan.fotoPath,
         hasilAi: laporan.hasilAi,
         dibuatPada: laporan.dibuatPada,
+        lokasi: laporan.lokasi,
+        alamat: laporan.alamat,
+        keparahan: laporan.keparahan,
+        kategoriNama: kategori.nama,
       })
       .from(laporan)
+      .leftJoin(kategori, eq(kategori.id, laporan.kategoriId))
       .where(eq(laporan.aduanId, aduanId))
       .orderBy(asc(laporan.dibuatPada), asc(laporan.kode)),
     getTimelineAduan(sesi, aduanId),
@@ -331,7 +342,11 @@ export async function getDetailAduan(
     petugas: a.petugasId && a.petugasNama ? { id: a.petugasId, nama: a.petugasNama } : null,
     targetSelesai: a.targetSelesai,
     dibuatPada: a.dibuatPada,
-    laporan: lap.map(({ fotoPath, ...l }) => ({ ...l, fotoUrl: fotoPath ? (urls[fotoPath] ?? null) : null })),
+    laporan: lap.map(({ fotoPath, lokasi, ...l }) => ({
+      ...l,
+      titik: { lat: lokasi.y, lng: lokasi.x },
+      fotoUrl: fotoPath ? (urls[fotoPath] ?? null) : null,
+    })),
     riwayat: riwayat ?? [],
     saranOpd: saran,
     kandidatDuplikat: kandidat.map((k) => ({
