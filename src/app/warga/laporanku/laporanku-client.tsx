@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Image from "next/image";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -12,6 +13,7 @@ import {
   FileText,
   Hourglass,
   LampFloor,
+  Loader2,
   Search,
   ShieldAlert,
   Trees,
@@ -26,6 +28,7 @@ import {
 } from "@/components/ui";
 import { cn } from "@/lib/cn";
 import type { ItemLaporanku } from "@/components/warga/laporanku-helper";
+import { muatDetailLaporankuAksi } from "./actions";
 
 const OPSI_FILTER_STATUS = [
   { value: "semua", label: "Semua" },
@@ -90,23 +93,54 @@ function ThumbnailLaporan({
   );
 }
 
+function FotoLaporanLaporanku({
+  src,
+  kategori,
+  ringkas = false,
+}: {
+  src?: string | null;
+  kategori: string;
+  ringkas?: boolean;
+}) {
+  const [gagalSrc, setGagalSrc] = React.useState<string | null>(null);
+  if (src && gagalSrc !== src) {
+    return (
+      <div className="relative h-full w-full bg-subtle">
+        <Image
+          src={src}
+          alt={`Foto laporan ${kategori}`}
+          fill
+          unoptimized
+          className="object-cover"
+          onError={() => setGagalSrc(src)}
+        />
+      </div>
+    );
+  }
+  return <ThumbnailLaporan kategori={kategori} mode="sebelum" ringkas={ringkas} />;
+}
+
 export function LaporankuClient({
   daftarLaporan,
   kueriAwal = "",
+  gagalMuat = false,
 }: {
   daftarLaporan: ItemLaporanku[];
   kueriAwal?: string;
+  gagalMuat?: boolean;
 }) {
+  const [daftarItem, setDaftarItem] = React.useState<ItemLaporanku[]>(daftarLaporan);
   const [inputCari, setInputCari] = React.useState(kueriAwal);
   const [kataKunci, setKataKunci] = React.useState(kueriAwal);
   const [statusFilter, setStatusFilter] = React.useState("semua");
   const [terpilihId, setTerpilihId] = React.useState<string>(
     daftarLaporan[0]?.id ?? "",
   );
+  const [memuatDetailId, setMemuatDetailId] = React.useState<string | null>(null);
 
   const laporanTersaring = React.useMemo(() => {
     const q = kataKunci.trim().toLowerCase();
-    return daftarLaporan.filter((item) => {
+    return daftarItem.filter((item) => {
       const cocokQ =
         !q ||
         item.aduanKode.toLowerCase().includes(q) ||
@@ -118,12 +152,35 @@ export function LaporankuClient({
         statusFilter === "semua" || item.status === statusFilter;
       return cocokQ && cocokStatus;
     });
-  }, [daftarLaporan, kataKunci, statusFilter]);
+  }, [daftarItem, kataKunci, statusFilter]);
 
   const itemAktif =
     laporanTersaring.find((i) => i.id === terpilihId) ??
     laporanTersaring[0] ??
     null;
+
+  async function pilihLaporan(item: ItemLaporanku) {
+    setTerpilihId(item.id);
+    if (item.aduanId && !item.detailDimuat) {
+      setMemuatDetailId(item.id);
+      try {
+        const detail = await muatDetailLaporankuAksi(
+          item.kodeLaporan,
+          item.aduanId,
+          item.aduanKode,
+        );
+        if (detail) {
+          setDaftarItem((prev) =>
+            prev.map((it) => (it.id === item.id ? detail : it)),
+          );
+        }
+      } catch {
+        // Pertahankan ringkasan daftar bila detail tambahan gagal dimuat.
+      } finally {
+        setMemuatDetailId((cur) => (cur === item.id ? null : cur));
+      }
+    }
+  }
 
   function handleCariSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -195,7 +252,14 @@ export function LaporankuClient({
       </div>
 
       {/* Master-Detail Panel Putih (Frame 29 Figma) */}
-      {laporanTersaring.length === 0 ? (
+      {gagalMuat ? (
+        <div
+          role="alert"
+          className="rounded-card border border-status-bahaya-fg/30 bg-status-bahaya-bg px-5 py-4 text-sm text-status-bahaya-fg"
+        >
+          Daftar laporan Anda tidak dapat dimuat dari server saat ini. Muat ulang halaman beberapa saat lagi.
+        </div>
+      ) : laporanTersaring.length === 0 ? (
         <div className="rounded-large border border-border bg-card p-6 sm:p-10 shadow-card">
           <EmptyState
             ikon={<FileText className="h-5 w-5" aria-hidden="true" />}
@@ -244,7 +308,7 @@ export function LaporankuClient({
                   <button
                     key={item.id}
                     type="button"
-                    onClick={() => setTerpilihId(item.id)}
+                    onClick={() => pilihLaporan(item)}
                     aria-pressed={terpilih}
                     className={cn(
                       "w-full cursor-pointer rounded-card border p-4 text-left transition-all",
@@ -343,12 +407,23 @@ export function LaporankuClient({
                 {/* Foto Bukti & Box Ringkasan (Frame 42 + Frame 44) */}
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-12">
                   <div className="h-44 overflow-hidden rounded-card border border-border sm:col-span-5">
-                    <ThumbnailLaporan kategori={itemAktif.kategori} mode="sebelum" />
+                    <FotoLaporanLaporanku
+                      src={itemAktif.fotoSebelumUrl}
+                      kategori={itemAktif.kategori}
+                    />
                   </div>
                   <div className="flex flex-col justify-center rounded-card border border-border bg-subtle p-4 sm:col-span-7">
-                    <span className="text-xs font-bold uppercase tracking-wide text-fg-muted-strong">
-                      Ringkasan
-                    </span>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-bold uppercase tracking-wide text-fg-muted-strong">
+                        Ringkasan
+                      </span>
+                      {memuatDetailId === itemAktif.id && (
+                        <span className="inline-flex items-center gap-1 text-[11px] text-fg-muted">
+                          <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
+                          Memuat detail...
+                        </span>
+                      )}
+                    </div>
                     <p className="mt-1.5 text-[13.5px] leading-relaxed text-fg">
                       {itemAktif.ringkasan}
                     </p>
@@ -419,25 +494,27 @@ export function LaporankuClient({
                     </span>
                   </div>
 
-                  {/* Galeri Semua Foto Laporan */}
+                  {/* Galeri Foto Laporan & Bukti */}
                   <div className="space-y-2">
                     <div className="text-xs font-semibold text-fg-muted-strong">
-                      Galeri Semua Foto Laporan
+                      Dokumentasi Laporan
                     </div>
                     <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-                      {Array.from(
-                        { length: Math.min(4, Math.max(1, itemAktif.jumlahPelapor)) },
-                        (_, i) => (
-                          <div
-                            key={i}
-                            className="h-16 overflow-hidden rounded-control border border-border bg-card"
-                          >
-                            <ThumbnailLaporan
-                              kategori={itemAktif.kategori}
-                              ringkas
-                            />
-                          </div>
-                        ),
+                      <div className="h-20 overflow-hidden rounded-control border border-border bg-card">
+                        <FotoLaporanLaporanku
+                          src={itemAktif.fotoSebelumUrl}
+                          kategori={itemAktif.kategori}
+                          ringkas
+                        />
+                      </div>
+                      {itemAktif.fotoSesudahUrl && (
+                        <div className="h-20 overflow-hidden rounded-control border border-border bg-card">
+                          <FotoLaporanLaporanku
+                            src={itemAktif.fotoSesudahUrl}
+                            kategori={itemAktif.kategori}
+                            ringkas
+                          />
+                        </div>
                       )}
                     </div>
                   </div>

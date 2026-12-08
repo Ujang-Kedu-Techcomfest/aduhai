@@ -3,10 +3,10 @@ import { connection } from "next/server";
 import { requireRole } from "@/server/auth";
 import { getAduan } from "@/server/dal/aduan";
 import { getTimelineAduan, listLaporanSaya } from "@/server/dal/laporan";
+import { getAduanPublikTanpaCache } from "@/server/dal/publik";
 import { Skeleton } from "@/components/ui";
 import { FooterWarga, NavbarWarga } from "@/components/warga";
 import {
-  buatContohLaporanku,
   petakanLaporanSayaKeItem,
   type ItemLaporanku,
 } from "@/components/warga/laporanku-helper";
@@ -29,19 +29,24 @@ async function KontenLaporanku({
   const kueriAwal = typeof sp.q === "string" ? sp.q : "";
   const { jumlahNotifikasi } = await ambilBadgeWarga(sesi);
 
-  let daftarLaporan: ItemLaporanku[];
+  let daftarLaporan: ItemLaporanku[] = [];
+  let gagalMuat = false;
 
   try {
     const laporanSaya = await listLaporanSaya(sesi);
     if (laporanSaya.length > 0) {
-      // Ambil detail & timeline secara berurutan hanya untuk item pertama agar tidak memicu lonjakan koneksi N+1 ke Postgres.
       const pertama = laporanSaya[0];
       let aduanPertama: Awaited<ReturnType<typeof getAduan>> = null;
       let timelinePertama: Awaited<ReturnType<typeof getTimelineAduan>> = null;
+      let publikPertama: Awaited<ReturnType<typeof getAduanPublikTanpaCache>> = null;
+
       if (pertama.aduan?.id) {
         try {
-          aduanPertama = await getAduan(sesi, pertama.aduan.id);
-          timelinePertama = await getTimelineAduan(sesi, pertama.aduan.id);
+          [aduanPertama, timelinePertama, publikPertama] = await Promise.all([
+            getAduan(sesi, pertama.aduan.id),
+            getTimelineAduan(sesi, pertama.aduan.id),
+            getAduanPublikTanpaCache(pertama.aduan.kode).catch(() => null),
+          ]);
         } catch (errDetail) {
           console.warn("Gagal memuat detail tambahan laporan pertama", errDetail);
         }
@@ -52,14 +57,13 @@ async function KontenLaporanku({
           lap,
           idx === 0 ? aduanPertama : null,
           idx === 0 ? (timelinePertama ?? []) : [],
+          idx === 0 ? publikPertama : null,
         ),
       );
-    } else {
-      daftarLaporan = [];
     }
   } catch (e) {
-    console.warn("Gagal memuat daftar laporan warga, memakai data contoh", e);
-    daftarLaporan = buatContohLaporanku();
+    console.error("Gagal memuat daftar laporan warga", e);
+    gagalMuat = true;
   }
 
   return (
@@ -70,6 +74,7 @@ async function KontenLaporanku({
         <LaporankuClient
           daftarLaporan={daftarLaporan}
           kueriAwal={kueriAwal}
+          gagalMuat={gagalMuat}
         />
       </main>
 

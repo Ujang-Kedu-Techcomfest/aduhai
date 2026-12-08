@@ -32,6 +32,7 @@ export interface ItemVerifikasiUi {
   deteksiAi: string;
   tanggapanSaya: TanggapanSaya | null;
   laporanUlang: { id: string; kode: string; status: string } | null;
+  detailDimuat?: boolean;
   isContoh: boolean;
 }
 
@@ -175,6 +176,7 @@ export function petakanVerifikasiKeUi(
     deteksiAi: deskripsiDeteksiDariKategori(item.kategoriNama),
     tanggapanSaya: item.tanggapanSaya,
     laporanUlang: item.laporanUlang,
+    detailDimuat: Boolean(detail),
     isContoh: false,
   };
 }

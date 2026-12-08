@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { requireRole } from "@/server/auth";
+import { bacaPengaturan } from "@/server/dal/pengaturan";
 import { Skeleton } from "@/components/ui";
 import { FooterWarga, NavbarWarga } from "@/components/warga";
 import { buatDataLaporUlangAwal } from "@/components/warga/lapor-helper";
@@ -30,7 +31,10 @@ async function KontenBuatLaporan({
 }) {
   await connection();
   const [sesi, sp] = await Promise.all([requireRole("warga"), searchParams]);
-  const { jumlahNotifikasi } = await ambilBadgeWarga(sesi);
+  const [{ jumlahNotifikasi }, pengaturan] = await Promise.all([
+    ambilBadgeWarga(sesi),
+    bacaPengaturan().catch(() => ({ izinGaleriWarga: true })),
+  ]);
   const ulangAwal = sp.step === "3" ? buatDataLaporUlangAwal(sp) : null;
 
   return (
@@ -38,7 +42,10 @@ async function KontenBuatLaporan({
       <NavbarWarga namaWarga={sesi.nama} jumlahNotifikasi={jumlahNotifikasi} />
 
       <main className="flex-1 pb-12">
-        <BuatLaporanClient ulangAwal={ulangAwal} />
+        <BuatLaporanClient
+          ulangAwal={ulangAwal}
+          izinGaleri={pengaturan.izinGaleriWarga}
+        />
       </main>
 
       <FooterWarga />

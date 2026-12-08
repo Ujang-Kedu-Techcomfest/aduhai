@@ -31,9 +31,11 @@ import { cn } from "@/lib/cn";
 import { PetaPilihLokasi } from "@/components/warga/peta-pilih-lokasi";
 import { ModalPilihLokasi } from "@/components/warga/modal-pilih-lokasi";
 import {
-  CONTOH_GALERI_PERANGKAT,
+  siapkanFileFoto,
+  tangkapKameraSebagaiFile,
+} from "@/components/warga/kompres-foto";
+import {
   DAFTAR_KATEGORI_LAPORAN,
-  cariKandidatLaporanSerupa,
   cariKategoriByKode,
   formatTimestampSekarang,
   keparahanDariPreset,
@@ -42,9 +44,9 @@ import {
   presetDariKeparahan,
   reverseGeocodeKoordinat,
   type DataAwalLaporUlang,
-  type ItemGaleriContoh,
-  type KandidatDuplikat,
 } from "@/components/warga/lapor-helper";
+import type { KandidatCek } from "@/server/lapor/cek-duplikat";
+import { analisisFoto, cekDuplikat, kirimLaporan } from "./actions";
 
 type LangkahWizard = 1 | 2 | 3;
 type ModeLangkah1 = "ringkas" | "kamera";
@@ -52,10 +54,10 @@ type ModePilihanStep3 = "duplikat" | "dukung" | "baru";
 
 interface FotoTerlampir {
   url: string;
+  file: File | null;
   nama: string;
   sumber: "kamera" | "galeri";
   waktu: string;
-  galeriContoh?: ItemGaleriContoh;
 }
 
 const LANGKAH_STEPPER: Array<{ nomor: LangkahWizard; judul: string }> = [
@@ -101,8 +103,10 @@ function PratinjauPetaKlik({
 
 export function BuatLaporanClient({
   ulangAwal = null,
+  izinGaleri = true,
 }: {
   ulangAwal?: DataAwalLaporUlang | null;
+  izinGaleri?: boolean;
 }) {
   const { tampilkanToast } = useToast();
 
@@ -117,6 +121,7 @@ export function BuatLaporanClient({
     ulangAwal
       ? {
           url: ulangAwal.fotoUrl,
+          file: null,
           nama: `Foto Aduan #${ulangAwal.kodeAsal}`,
           sumber: "kamera",
           waktu: "Data laporan sebelumnya",
@@ -162,12 +167,17 @@ export function BuatLaporanClient({
   // State Langkah 3 (Analisis AI, Duplikat, Anonim, Kirim)
   const [sedangAnalisisStep3, setSedangAnalisisStep3] =
     React.useState<boolean>(false);
+  const [sedangKirim, setSedangKirim] = React.useState<boolean>(false);
+  const [kandidatServer, setKandidatServer] = React.useState<KandidatCek[]>([]);
+  const [pesanCekAi, setPesanCekAi] = React.useState<string | null>(null);
   const [modeStep3, setModeStep3] = React.useState<ModePilihanStep3>(
     ulangAwal ? "baru" : "duplikat",
   );
   const [kirimAnonim, setKirimAnonim] = React.useState<boolean>(false);
   const [terkirim, setTerkirim] = React.useState<{
     kode: string;
+    laporanKode: string;
+    menungguAi: boolean;
     sebagaiPendukung: boolean;
     anonim: boolean;
   } | null>(null);
@@ -193,14 +203,9 @@ export function BuatLaporanClient({
 
   // Baca GPS perangkat secara aman dengan fallback Semarang bila izin ditolak
   const bacaLokasiPerangkat = React.useCallback(
-    (sumber: "gps_kamera" | "lokasi_terkini", fallbackItem?: ItemGaleriContoh) => {
+    (sumber: "gps_kamera" | "lokasi_terkini") => {
       setSumberLokasi(sumber);
       if (typeof navigator === "undefined" || !("geolocation" in navigator)) {
-        if (fallbackItem) {
-          setLat(fallbackItem.lat);
-          setLng(fallbackItem.lng);
-          if (!alamatDieditManual) setAlamat(fallbackItem.lokasiDefault);
-        }
         return;
       }
 
@@ -219,15 +224,10 @@ export function BuatLaporanClient({
           setSedangBacaGps(false);
         },
         () => {
-          const defaultLat = fallbackItem?.lat ?? -7.0014;
-          const defaultLng = fallbackItem?.lng ?? 110.4281;
-          setLat(defaultLat);
-          setLng(defaultLng);
+          setLat(-7.0014);
+          setLng(110.4281);
           if (!alamatDieditManual) {
-            setAlamat(
-              fallbackItem?.lokasiDefault ??
-                "Jl. Pandanaran No.45, Pekunden, Kec. Semarang Tengah",
-            );
+            setAlamat("Jl. Pandanaran No.45, Pekunden, Kec. Semarang Tengah");
           }
           setSedangBacaGps(false);
         },
@@ -300,54 +300,70 @@ export function BuatLaporanClient({
     });
   }
 
-  function handleAmbilFotoKamera() {
-    let urlHasil = CONTOH_GALERI_PERANGKAT[0].dataUrl;
-    if (kameraSiap && videoRef.current && videoRef.current.videoWidth > 0) {
-      const canvas = document.createElement("canvas");
-      canvas.width = videoRef.current.videoWidth;
-      canvas.height = videoRef.current.videoHeight;
-      const ctx = canvas.getContext("2d");
-      if (ctx) {
-        ctx.drawImage(videoRef.current, 0, 0, canvas.width, canvas.height);
-        urlHasil = canvas.toDataURL("image/jpeg", 0.9);
-      }
+  async function handleAmbilFotoKamera() {
+    if (!kameraSiap || !videoRef.current || videoRef.current.videoWidth === 0) {
+      tampilkanToast({
+        jenis: "gagal",
+        pesan: izinGaleri
+          ? "Kamera belum tersedia di perangkat ini. Gunakan Unggah Galeri untuk melampirkan foto kerusakan."
+          : "Kamera belum aktif. Izinkan akses kamera untuk mengambil foto kerusakan.",
+      });
+      return;
     }
 
-    const waktu = formatTimestampSekarang();
-    setFoto({
-      url: urlHasil,
-      nama: "Foto Kamera Langsung",
-      sumber: "kamera",
-      waktu,
-      galeriContoh: kameraSiap ? undefined : CONTOH_GALERI_PERANGKAT[0],
-    });
-    bacaLokasiPerangkat("gps_kamera", CONTOH_GALERI_PERANGKAT[0]);
-    hentikanStreamKamera();
-    setModeLangkah1("ringkas");
-    tampilkanToast({
-      jenis: "sukses",
-      pesan: "Foto kamera berhasil diambil dan lokasi GPS otomatis direkam.",
-    });
+    try {
+      const file = await tangkapKameraSebagaiFile(videoRef.current);
+      const urlHasil = URL.createObjectURL(file);
+      const waktu = formatTimestampSekarang();
+      setFoto({
+        url: urlHasil,
+        file,
+        nama: file.name,
+        sumber: "kamera",
+        waktu,
+      });
+      bacaLokasiPerangkat("gps_kamera");
+      hentikanStreamKamera();
+      setModeLangkah1("ringkas");
+      tampilkanToast({
+        jenis: "sukses",
+        pesan: "Foto kamera berhasil diambil dan lokasi GPS otomatis direkam.",
+      });
+    } catch {
+      tampilkanToast({
+        jenis: "gagal",
+        pesan: "Gagal menangkap gambar dari kamera. Coba lagi.",
+      });
+    }
   }
 
   function bukaGaleriLokal() {
+    if (!izinGaleri) {
+      tampilkanToast({
+        jenis: "gagal",
+        pesan: "Pengaturan sistem mewajibkan pengambilan foto langsung dari kamera.",
+      });
+      return;
+    }
     fileInputRef.current?.click();
   }
 
-  function handleUnggahFilePerangkat(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  async function handleUnggahFilePerangkat(
+    e: React.ChangeEvent<HTMLInputElement>,
+  ) {
+    const mentah = e.target.files?.[0];
+    e.target.value = "";
+    if (!mentah) return;
 
-    const reader = new FileReader();
-    reader.onload = () => {
-      const dataUrl = typeof reader.result === "string" ? reader.result : "";
-      if (!dataUrl) return;
-
+    try {
+      const file = await siapkanFileFoto(mentah);
+      const urlHasil = URL.createObjectURL(file);
       hentikanStreamKamera();
       setModeLangkah1("ringkas");
       setFoto({
-        url: dataUrl,
-        nama: file.name,
+        url: urlHasil,
+        file,
+        nama: mentah.name,
         sumber: "galeri",
         waktu: formatTimestampSekarang(),
       });
@@ -357,9 +373,12 @@ export function BuatLaporanClient({
         pesan:
           "Foto dari penyimpanan perangkat berhasil diunggah. Lokasi terkini otomatis terbaca dan dapat disesuaikan.",
       });
-    };
-    reader.readAsDataURL(file);
-    e.target.value = "";
+    } catch {
+      tampilkanToast({
+        jenis: "gagal",
+        pesan: "Berkas gambar tidak valid atau gagal diproses. Gunakan format JPEG/PNG/WebP.",
+      });
+    }
   }
 
   function handleUbahKategori(kodeBaru: string) {
@@ -368,28 +387,51 @@ export function BuatLaporanClient({
     setJenisKerusakan(kat.jenisKerusakan[0]);
   }
 
-  function handleIsiOtomatisAi() {
-    setSedangIsiAi(true);
-    window.setTimeout(() => {
-      const ref = foto?.galeriContoh;
-      if (ref) {
-        setKategoriKode(ref.kategoriKode);
-        setJenisKerusakan(ref.jenisKerusakan);
-        setKeparahan(ref.tingkatKeparahan);
-        setDeskripsi(ref.deskripsiAi);
-      } else {
-        const kat = cariKategoriByKode(kategoriKode);
-        setJenisKerusakan(kat.jenisKerusakan[0]);
-        setKeparahan(4);
-        setDeskripsi(kat.contohDeskripsi);
-      }
-      setModeIsiAi(true);
-      setSedangIsiAi(false);
+  async function handleIsiOtomatisAi() {
+    if (!foto?.file) {
       tampilkanToast({
-        jenis: "sukses",
-        pesan: "Identifikasi kerusakan berhasil diisi otomatis oleh AI.",
+        jenis: "gagal",
+        pesan: "Lampirkan foto kerusakan asli terlebih dahulu agar dapat dianalisis AI.",
       });
-    }, 450);
+      return;
+    }
+
+    setSedangIsiAi(true);
+    try {
+      const fd = new FormData();
+      fd.set("foto", foto.file);
+      const res = await analisisFoto(fd);
+      if (!res.ok) {
+        tampilkanToast({ jenis: "gagal", pesan: res.pesan });
+        return;
+      }
+      if (res.ai) {
+        setKategoriKode(res.ai.kategoriKode);
+        setJenisKerusakan(res.ai.jenisKerusakan);
+        setKeparahan(res.ai.keparahan);
+        setDeskripsi(res.ai.deskripsi);
+        setModeIsiAi(true);
+        tampilkanToast({
+          jenis: "sukses",
+          pesan: "Identifikasi kerusakan berhasil diisi otomatis oleh AI.",
+        });
+      } else {
+        setModeIsiAi(false);
+        tampilkanToast({
+          jenis: "gagal",
+          pesan:
+            res.pesanAi ??
+            "Analisis AI sedang tidak tersedia. Silakan isi data laporan secara manual.",
+        });
+      }
+    } catch {
+      tampilkanToast({
+        jenis: "gagal",
+        pesan: "Gagal menghubungi layanan analisis AI. Anda dapat mengisi laporan secara manual.",
+      });
+    } finally {
+      setSedangIsiAi(false);
+    }
   }
 
   function handleIsiManual() {
@@ -403,66 +445,125 @@ export function BuatLaporanClient({
   const kategoriAktif = cariKategoriByKode(kategoriKode);
 
   function lanjutKeLangkah2() {
-    if (!foto) return;
-    if (!deskripsi.trim()) {
-      const ref = foto.galeriContoh;
-      if (ref) {
-        setKategoriKode(ref.kategoriKode);
-        setJenisKerusakan(ref.jenisKerusakan);
-        setKeparahan(ref.tingkatKeparahan);
-        setDeskripsi(ref.deskripsiAi);
-        setModeIsiAi(true);
-      } else {
-        setDeskripsi(kategoriAktif.contohDeskripsi);
-      }
+    if (!foto?.file) {
+      tampilkanToast({
+        jenis: "gagal",
+        pesan: "Lampirkan foto kerusakan terlebih dahulu sebelum melanjutkan.",
+      });
+      return;
     }
     setLangkah(2);
   }
 
-  const kandidatDuplikat: KandidatDuplikat | null = React.useMemo(
-    () =>
-      cariKandidatLaporanSerupa({
-        kategoriKode,
-        alamat,
-        lat,
-        lng,
-      }),
-    [kategoriKode, alamat, lat, lng],
-  );
+  const kandidatDuplikat = kandidatServer[0] ?? null;
 
-  function lanjutKeLangkah3() {
-    if (!deskripsi.trim()) {
+  async function lanjutKeLangkah3() {
+    const isi = deskripsi.trim();
+    if (isi.length < 10 || isi.length > 500) {
       tampilkanToast({
         jenis: "gagal",
-        pesan: "Mohon isi deskripsi kerusakan sebelum melanjutkan.",
+        pesan: "Deskripsi kerusakan wajib diisi 10–500 karakter.",
       });
       return;
     }
-    setSedangAnalisisStep3(true);
+    if (!foto?.file) {
+      tampilkanToast({
+        jenis: "gagal",
+        pesan: "Foto kerusakan wajib dilampirkan pada Langkah 1.",
+      });
+      setLangkah(1);
+      return;
+    }
+
     setLangkah(3);
-    setModeStep3(kandidatDuplikat ? "duplikat" : "baru");
-    window.setTimeout(() => {
+    setSedangAnalisisStep3(true);
+    try {
+      const fd = new FormData();
+      fd.set("foto", foto.file);
+      fd.set("lat", String(lat));
+      fd.set("lng", String(lng));
+      fd.set("kategoriKode", kategoriKode);
+      const res = await cekDuplikat(fd);
+      if (res.ok) {
+        setKandidatServer(res.kandidat);
+        setPesanCekAi(res.pesanAi);
+        setModeStep3(res.kandidat.length > 0 ? "duplikat" : "baru");
+      } else {
+        setKandidatServer([]);
+        setPesanCekAi(res.pesan);
+        setModeStep3("baru");
+      }
+    } catch {
+      setKandidatServer([]);
+      setPesanCekAi("Pemeriksaan laporan serupa gagal dijalankan. Anda tetap dapat mengirim sebagai laporan baru.");
+      setModeStep3("baru");
+    } finally {
       setSedangAnalisisStep3(false);
-    }, 500);
+    }
   }
 
-  function handleKirimLaporan() {
-    const sebagaiPendukung = modeStep3 === "dukung" && kandidatDuplikat !== null;
-    const kodeHasil = sebagaiPendukung
-      ? kandidatDuplikat.kode
-      : `ADU-2026-${String(Math.floor(415 + (Math.abs(lat * 1000) % 500))).padStart(4, "0")}`;
+  async function handleKirimLaporan() {
+    if (!foto?.file) {
+      tampilkanToast({
+        jenis: "gagal",
+        pesan: "Silakan ambil atau unggah foto kondisi terbaru terlebih dahulu.",
+      });
+      setLangkah(1);
+      return;
+    }
+    const isi = deskripsi.trim();
+    if (isi.length < 10 || isi.length > 500) {
+      tampilkanToast({
+        jenis: "gagal",
+        pesan: "Deskripsi kerusakan wajib diisi 10–500 karakter.",
+      });
+      return;
+    }
 
-    setTerkirim({
-      kode: kodeHasil,
-      sebagaiPendukung,
-      anonim: kirimAnonim,
-    });
-    tampilkanToast({
-      jenis: "sukses",
-      pesan: sebagaiPendukung
-        ? `Dukungan Anda pada laporan #${kodeHasil} berhasil dikirim.`
-        : `Laporan #${kodeHasil} berhasil dikirim ke sistem ADUHAI.`,
-    });
+    const sebagaiPendukung = modeStep3 === "dukung" && kandidatDuplikat !== null;
+    setSedangKirim(true);
+    try {
+      const fd = new FormData();
+      fd.set("foto", foto.file);
+      fd.set("lat", String(lat));
+      fd.set("lng", String(lng));
+      fd.set("alamat", alamat.trim());
+      fd.set("deskripsi", isi);
+      fd.set("kategoriKode", kategoriKode);
+      fd.set("keparahan", String(keparahan));
+      fd.set("dariAi", String(modeIsiAi));
+      if (sebagaiPendukung && kandidatDuplikat) {
+        fd.set("dukungAduanId", kandidatDuplikat.aduanId);
+      }
+
+      const res = await kirimLaporan(null, fd);
+      if (!res.ok) {
+        tampilkanToast({ jenis: "gagal", pesan: res.pesan });
+        return;
+      }
+
+      const kodeTampil = res.aduanKode ?? res.laporanKode;
+      setTerkirim({
+        kode: kodeTampil,
+        laporanKode: res.laporanKode,
+        menungguAi: res.menungguAi,
+        sebagaiPendukung,
+        anonim: kirimAnonim,
+      });
+      tampilkanToast({
+        jenis: "sukses",
+        pesan: sebagaiPendukung
+          ? `Dukungan Anda pada aduan #${kodeTampil} berhasil dikirim.`
+          : `Laporan #${res.laporanKode} berhasil dikirim ke sistem ADUHAI.`,
+      });
+    } catch {
+      tampilkanToast({
+        jenis: "gagal",
+        pesan: "Terjadi kesalahan jaringan saat mengirim laporan. Coba lagi.",
+      });
+    } finally {
+      setSedangKirim(false);
+    }
   }
 
   function handleResetFormulir() {
@@ -479,6 +580,8 @@ export function BuatLaporanClient({
     setKeparahan(4);
     setDeskripsi("");
     setModeIsiAi(false);
+    setKandidatServer([]);
+    setPesanCekAi(null);
     setKirimAnonim(false);
     setModeStep3("duplikat");
   }
@@ -510,11 +613,16 @@ export function BuatLaporanClient({
 
           <div className="mt-6 rounded-card border border-border bg-subtle p-4 text-left text-sm space-y-2">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-fg-muted-strong">Kode Aduan</span>
+              <span className="text-fg-muted-strong">Kode Laporan / Aduan</span>
               <span className="font-bold text-brand tabular-nums">
-                #{terkirim.kode}
+                #{terkirim.kode} ({terkirim.laporanKode})
               </span>
             </div>
+            {terkirim.menungguAi && (
+              <p className="rounded-control bg-card px-3 py-2 text-xs text-fg-muted-strong">
+                Laporan masuk antrean analisis AI otomatis sebelum ditampilkan di papan aduan.
+              </p>
+            )}
             <div className="flex items-center justify-between gap-2">
               <span className="text-fg-muted-strong">Kategori &amp; Jenis</span>
               <span className="font-semibold text-fg">
@@ -692,12 +800,17 @@ export function BuatLaporanClient({
                       )}
                     />
                     {!kameraSiap && (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        src={CONTOH_GALERI_PERANGKAT[0].dataUrl}
-                        alt="Pratinjau kamera kerusakan jalan"
-                        className="h-full w-full object-cover"
-                      />
+                      <div className="flex h-full w-full flex-col items-center justify-center gap-2 p-6 text-center text-white">
+                        <Camera className="h-9 w-9 text-white/75" aria-hidden="true" />
+                        <p className="text-sm font-semibold">
+                          Kamera tidak aktif atau tidak terdeteksi
+                        </p>
+                        <p className="max-w-sm text-xs text-white/75">
+                          {izinGaleri
+                            ? "Izinkan akses kamera pada browser atau pilih Unggah Galeri untuk melampirkan foto kerusakan (JPEG/PNG/WebP)."
+                            : "Izinkan akses kamera pada browser Anda untuk memotret kerusakan langsung."}
+                        </p>
+                      </div>
                     )}
 
                     {/* Overlay koordinat GPS di viewfinder (sesuai referensi) */}
@@ -724,17 +837,20 @@ export function BuatLaporanClient({
                     >
                       Batal
                     </Button>
-                    <Button
-                      variant="sekunder"
-                      onClick={bukaGaleriLokal}
-                    >
-                      <ImagePlus className="h-4 w-4" aria-hidden="true" />
-                      Unggah Galeri
-                    </Button>
+                    {izinGaleri && (
+                      <Button
+                        variant="sekunder"
+                        onClick={bukaGaleriLokal}
+                      >
+                        <ImagePlus className="h-4 w-4" aria-hidden="true" />
+                        Unggah Galeri
+                      </Button>
+                    )}
                     <button
                       type="button"
+                      disabled={!kameraSiap}
                       onClick={handleAmbilFotoKamera}
-                      className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-control bg-brand px-4 text-sm font-semibold text-fg-inverse shadow-xs transition-colors hover:bg-brand-hover"
+                      className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-control bg-brand px-4 text-sm font-semibold text-fg-inverse shadow-xs transition-colors hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       <Camera className="h-4 w-4" aria-hidden="true" />
                       <span>Ambil Foto dan Gunakan</span>
@@ -773,7 +889,7 @@ export function BuatLaporanClient({
                             className="h-full w-full object-cover"
                           />
                         </div>
-                        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                        <div className={cn("grid grid-cols-1 gap-2.5", izinGaleri && "sm:grid-cols-2")}>
                           <button
                             type="button"
                             onClick={bukaModeKamera}
@@ -782,13 +898,15 @@ export function BuatLaporanClient({
                             <Camera className="h-4 w-4" aria-hidden="true" />
                             <span>Ambil Ulang Foto</span>
                           </button>
-                          <Button
-                            variant="sekunder"
-                            onClick={bukaGaleriLokal}
-                          >
-                            <ImagePlus className="h-4 w-4" aria-hidden="true" />
-                            <span>Unggah Galeri</span>
-                          </Button>
+                          {izinGaleri && (
+                            <Button
+                              variant="sekunder"
+                              onClick={bukaGaleriLokal}
+                            >
+                              <ImagePlus className="h-4 w-4" aria-hidden="true" />
+                              <span>Unggah Galeri</span>
+                            </Button>
+                          )}
                         </div>
                       </>
                     ) : (
@@ -812,13 +930,15 @@ export function BuatLaporanClient({
                             <Camera className="h-4 w-4" aria-hidden="true" />
                             <span>Ambil Foto</span>
                           </button>
-                          <Button
-                            variant="sekunder"
-                            onClick={bukaGaleriLokal}
-                          >
-                            <ImagePlus className="h-4 w-4" aria-hidden="true" />
-                            <span>Unggah Galeri</span>
-                          </Button>
+                          {izinGaleri && (
+                            <Button
+                              variant="sekunder"
+                              onClick={bukaGaleriLokal}
+                            >
+                              <ImagePlus className="h-4 w-4" aria-hidden="true" />
+                              <span>Unggah Galeri</span>
+                            </Button>
+                          )}
                         </div>
                       </div>
                     )}
@@ -1160,7 +1280,7 @@ export function BuatLaporanClient({
                         <span>1. Foto Kerusakan</span>
                       </div>
                       <span className="rounded-full bg-status-sukses-bg px-3 py-0.5 text-xs font-semibold text-status-sukses-fg">
-                        Lolos Validasi AI
+                        {foto?.file ? "Siap Diverifikasi" : "Perlu Foto Baru"}
                       </span>
                     </div>
 
@@ -1195,14 +1315,16 @@ export function BuatLaporanClient({
                         <Camera className="h-3.5 w-3.5" aria-hidden="true" />
                         <span>Ambil Ulang Foto</span>
                       </button>
-                      <Button
-                        variant="sekunder"
-                        className="h-9 text-xs"
-                        onClick={bukaGaleriLokal}
-                      >
-                        <ImagePlus className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>Unggah Galeri</span>
-                      </Button>
+                      {izinGaleri && (
+                        <Button
+                          variant="sekunder"
+                          className="h-9 text-xs"
+                          onClick={bukaGaleriLokal}
+                        >
+                          <ImagePlus className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>Unggah Galeri</span>
+                        </Button>
+                      )}
                     </div>
                   </div>
 
@@ -1264,13 +1386,13 @@ export function BuatLaporanClient({
                         </div>
 
                         <p className="text-xs sm:text-[13px] leading-relaxed text-[#78350F]">
-                          Laporan{" "}
+                          Aduan{" "}
                           <strong className="tabular-nums">
                             #{kandidatDuplikat.kode}
                           </strong>{" "}
                           berada sekitar{" "}
                           <strong className="tabular-nums">
-                            {kandidatDuplikat.jarakMeter} meter
+                            {Math.round(kandidatDuplikat.jarakM)} meter
                           </strong>{" "}
                           dari lokasi yang Anda tandai dan telah didukung oleh{" "}
                           <strong className="tabular-nums">
@@ -1280,20 +1402,31 @@ export function BuatLaporanClient({
                         </p>
 
                         <div className="flex items-center gap-3 rounded-card border border-[#FDE68A] bg-card p-3">
-                          {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img
-                            src={kandidatDuplikat.fotoPreviewUrl}
-                            alt={`Foto ${kandidatDuplikat.kode}`}
-                            className="h-14 w-20 shrink-0 rounded-control object-cover border border-border"
-                          />
+                          {kandidatDuplikat.fotoUrl ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img
+                              src={kandidatDuplikat.fotoUrl}
+                              alt={`Foto ${kandidatDuplikat.kode}`}
+                              className="h-14 w-20 shrink-0 rounded-control object-cover border border-border"
+                            />
+                          ) : (
+                            <div className="flex h-14 w-20 shrink-0 items-center justify-center rounded-control border border-border bg-subtle text-fg-muted">
+                              <Camera className="h-5 w-5" aria-hidden="true" />
+                            </div>
+                          )}
                           <div className="min-w-0 flex-1 text-xs">
-                            <div className="font-bold text-fg">Laporan Induk</div>
+                            <div className="font-bold text-fg">
+                              Aduan #{kandidatDuplikat.kode}
+                            </div>
                             <div className="truncate text-fg-muted-strong">
-                              {kandidatDuplikat.alamat}
+                              {kandidatDuplikat.alamat ?? "Kota Semarang"}
                             </div>
-                            <div className="mt-0.5 text-[11px] text-fg-muted tabular-nums">
-                              Dilaporkan {kandidatDuplikat.dilaporkanPada}
-                            </div>
+                            {kandidatDuplikat.ai && (
+                              <div className="mt-0.5 text-[11px] text-fg-muted">
+                                AI ({Math.round(kandidatDuplikat.ai.keyakinan * 100)}%):{" "}
+                                {kandidatDuplikat.ai.alasan}
+                              </div>
+                            )}
                           </div>
                         </div>
 
@@ -1326,6 +1459,12 @@ export function BuatLaporanClient({
                         </div>
                       </div>
                     )}
+
+                  {pesanCekAi && (
+                    <div className="rounded-control border border-border bg-subtle px-3.5 py-2.5 text-xs text-fg-muted-strong">
+                      {pesanCekAi}
+                    </div>
+                  )}
 
                   {/* Alert 2: Belum Ada Laporan Serupa (Laporanku-Warga 12) */}
                   {(modeStep3 === "baru" || !kandidatDuplikat) && (
@@ -1475,17 +1614,25 @@ export function BuatLaporanClient({
 
                     <button
                       type="button"
+                      disabled={sedangKirim}
                       onClick={handleKirimLaporan}
                       className={cn(
-                        "inline-flex h-11 w-full cursor-pointer items-center justify-center rounded-control text-sm font-semibold text-white shadow-xs transition-colors",
+                        "inline-flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-control text-sm font-semibold text-white shadow-xs transition-colors disabled:cursor-not-allowed disabled:opacity-60",
                         modeStep3 === "dukung"
                           ? "bg-oranye hover:bg-oranye-strong"
                           : "bg-brand hover:bg-brand-hover",
                       )}
                     >
-                      {modeStep3 === "dukung" && kandidatDuplikat
-                        ? `Kirim Dukungan Laporan (#${kandidatDuplikat.kode})`
-                        : "Kirim Laporan"}
+                      {sedangKirim && (
+                        <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                      )}
+                      <span>
+                        {sedangKirim
+                          ? "Mengirim..."
+                          : modeStep3 === "dukung" && kandidatDuplikat
+                            ? `Kirim Dukungan Laporan (#${kandidatDuplikat.kode})`
+                            : "Kirim Laporan"}
+                      </span>
                     </button>
 
                     <p className="text-xs leading-relaxed text-fg-muted-strong">

@@ -129,19 +129,36 @@ async function listAduanPublikCache(limit: number): Promise<AduanPublik[]> {
 // Id filter yang dikenal (membatasi ruang kunci cache)
 // ---------------------------------------------------------------------------------------------------------
 
-async function idFilterDikenalTanpaCache(): Promise<{ kategori: string[]; kecamatan: string[] }> {
+export type OpsiFilterPublik = {
+  kategori: { id: string; nama: string }[];
+  kecamatan: { id: string; nama: string }[];
+};
+
+async function listFilterPublikTanpaCache(): Promise<OpsiFilterPublik> {
   const [k, c] = await Promise.all([
-    db.execute<{ id: string }>(sql`select id from kategori`),
-    db.execute<{ id: string }>(sql`select id from kecamatan`),
+    db.execute<{ id: string; nama: string }>(sql`select id, nama from kategori order by nama asc`),
+    db.execute<{ id: string; nama: string }>(sql`select id, nama from kecamatan order by nama asc`),
   ]);
-  return { kategori: Array.from(k, (r) => r.id), kecamatan: Array.from(c, (r) => r.id) };
+  return {
+    kategori: Array.from(k, (r) => ({ id: r.id, nama: r.nama })),
+    kecamatan: Array.from(c, (r) => ({ id: r.id, nama: r.nama })),
+  };
 }
 
-async function idFilterDikenal(): Promise<{ kategori: string[]; kecamatan: string[] }> {
+/** Daftar kategori & kecamatan untuk dropdown filter halaman publik. Ter-cache. */
+export async function listFilterPublik(): Promise<OpsiFilterPublik> {
   "use cache";
   cacheTag("aduan-publik");
   cacheLife("minutes");
-  return idFilterDikenalTanpaCache();
+  return listFilterPublikTanpaCache();
+}
+
+async function idFilterDikenal(): Promise<{ kategori: string[]; kecamatan: string[] }> {
+  const opsi = await listFilterPublik();
+  return {
+    kategori: opsi.kategori.map((r) => r.id),
+    kecamatan: opsi.kecamatan.map((r) => r.id),
+  };
 }
 
 /** Normalisasi + pastikan uuid filter benar-benar ada. `null` = hasil pasti kosong, jangan menyentuh cache. */

@@ -1,4 +1,5 @@
 import "server-only";
+import { cacheLife, cacheTag } from "next/cache";
 import { db } from "@/db";
 import { pengaturan } from "@/db/schema";
 import { AMBANG_BAWAAN, BOBOT_BAWAAN, type AmbangTingkat, type BobotPrioritas } from "@/domain/prioritas";
@@ -79,5 +80,25 @@ export async function bacaPengaturan(
     izinGaleriWarga: p.izinGaleriWarga,
     tolakOtomatisTidakRelevan: p.tolakOtomatisTidakRelevan,
     notifPelaporSelesai: p.notifPelaporSelesai,
+  };
+}
+
+export type PengaturanTransparansiPublik = Pick<
+  PengaturanSistem,
+  "radiusDuplikatM" | "radiusBuktiM" | "masaTanggapanHari" | "bobot" | "ambang"
+>;
+
+/** Parameter transparansi sistem untuk halaman publik (bobot prioritas, ambang, radius, masa tanggapan). Ter-cache. */
+export async function bacaPengaturanPublik(): Promise<PengaturanTransparansiPublik> {
+  "use cache";
+  cacheTag("pengaturan");
+  cacheLife("minutes");
+  const p = await bacaPengaturan();
+  return {
+    radiusDuplikatM: p.radiusDuplikatM,
+    radiusBuktiM: p.radiusBuktiM,
+    masaTanggapanHari: p.masaTanggapanHari,
+    bobot: p.bobot,
+    ambang: p.ambang,
   };
 }

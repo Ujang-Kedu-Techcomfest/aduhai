@@ -25,7 +25,7 @@ export function NavbarWarga({
 
   return (
     <header className="sticky top-0 z-40 border-b border-border bg-[#F8FAFC]/95 backdrop-blur-md">
-      <div className="wadah grid h-[72px] grid-cols-[1fr_auto] items-center gap-4 md:grid-cols-[1fr_auto_1fr]">
+      <div className="wadah flex h-[72px] items-center justify-between gap-4 lg:grid lg:grid-cols-[1fr_auto_1fr]">
         {/* Brand & Logo */}
         <div className="flex items-center gap-6 justify-self-start">
           <Link

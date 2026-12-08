@@ -33,18 +33,45 @@ async function KontenDetailAduan({
   const [{ jumlahNotifikasi }, { ambang }] = await Promise.all([ambilBadgeWarga(sesi), bacaPengaturan()]);
 
   // Aduan milik warga ini (uuid atau kode ADH-/ADU-) dicari langsung di DB bersama timeline-nya. Aduan warga lain
-  // yang terbuka di peta publik (tautan dari "Semua laporan") dimuat satu per kode, tanpa timeline.
+  // yang terbuka di peta publik (tautan dari "Semua laporan") dimuat lewat `getAduanPublikTanpaCache`.
   const milik = isUuid(bersih) ? await getAduan(sesi, bersih) : await getAduanWargaByKode(sesi, bersih);
   let detail: DetailAduanData;
   if (milik) {
-    detail = petakanDetailDariDb(milik, (await getTimelineAduan(sesi, milik.id)) ?? [], ambang);
+    const [timelineMilik, publikMilik] = await Promise.all([
+      getTimelineAduan(sesi, milik.id),
+      getAduanPublikTanpaCache(milik.kode).catch(() => null),
+    ]);
+    detail = petakanDetailDariDb(
+      {
+        ...milik,
+        keparahan: publikMilik?.keparahan,
+        jumlahPelapor: publikMilik?.jumlahPelapor,
+        deskripsi: publikMilik?.deskripsi,
+        titik: publikMilik?.titik,
+        opd: publikMilik?.opd,
+        fotoSebelumUrl: publikMilik?.fotoSebelumUrl,
+        fotoSesudahUrl: publikMilik?.fotoSesudahUrl,
+        skorAi: publikMilik?.skorAi,
+      },
+      timelineMilik ?? [],
+      ambang,
+    );
   } else {
-    const publik = isUuid(bersih) ? null : await getAduanPublikTanpaCache(bersih).catch((e) => {
-      console.error("Gagal memuat aduan publik untuk detail", e);
-      return null;
-    });
+    const publik = isUuid(bersih)
+      ? null
+      : await getAduanPublikTanpaCache(bersih).catch((e) => {
+          console.error("Gagal memuat aduan publik untuk detail", e);
+          return null;
+        });
     if (!publik) notFound();
-    detail = petakanDetailDariDb(publik, [], ambang);
+    const timelinePublik = publik.timeline.map((t, idx) => ({
+      dari: idx > 0 ? publik.timeline[idx - 1].ke : null,
+      ke: t.ke,
+      catatan: null,
+      olehRole: null,
+      dibuatPada: t.dibuatPada,
+    }));
+    detail = petakanDetailDariDb(publik, timelinePublik, ambang);
   }
 
   return (

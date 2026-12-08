@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Image from "next/image";
 import Link from "next/link";
 import {
   ArrowLeft,
@@ -9,7 +10,9 @@ import {
   ClipboardCheck,
   Construction,
   FileCheck2,
+  ImagePlus,
   LampFloor,
+  Loader2,
   MapPin,
   ShieldAlert,
   Sparkles,
@@ -17,17 +20,39 @@ import {
   Trees,
   TriangleAlert,
 } from "lucide-react";
-import { AvatarInisial, StatusBadge } from "@/components/ui";
+import { AvatarInisial, Button, StatusBadge, Textarea, useToast } from "@/components/ui";
 import type { DetailAduanData } from "@/components/warga/detail-aduan-helper";
+import { siapkanFileFoto } from "@/components/warga/kompres-foto";
+import { PetaPilihLokasi } from "@/components/warga/peta-pilih-lokasi";
 import type { StatusAduan } from "@/domain/status";
+import { dukungAduanWargaAksi } from "./actions";
 
 function VisualFotoAduan({
   kategori,
   mode = "sebelum",
+  src,
 }: {
   kategori: string;
   mode?: "sebelum" | "sesudah";
+  src?: string | null;
 }) {
+  const [gagalSrc, setGagalSrc] = React.useState<string | null>(null);
+
+  if (src && gagalSrc !== src) {
+    return (
+      <div className="relative h-full w-full bg-[#1E293B]">
+        <Image
+          src={src}
+          alt={mode === "sesudah" ? `Bukti perbaikan ${kategori}` : `Foto kerusakan ${kategori}`}
+          fill
+          unoptimized
+          className="object-cover"
+          onError={() => setGagalSrc(src)}
+        />
+      </div>
+    );
+  }
+
   const k = kategori.toLowerCase();
 
   if (mode === "sesudah") {
@@ -116,11 +141,86 @@ function ikonLangkahTimeline(statusKode: StatusAduan, aktif: boolean) {
 }
 
 export function DetailAduanClient({ detail }: { detail: DetailAduanData }) {
+  const { tampilkanToast } = useToast();
   const [didukung, setDidukung] = React.useState(false);
+  const [panelDukungTerbuka, setPanelDukungTerbuka] = React.useState(false);
+  const [fotoDukung, setFotoDukung] = React.useState<File | null>(null);
+  const [deskripsiDukung, setDeskripsiDukung] = React.useState(
+    `Saya juga mengalami ${detail.kategori.toLowerCase()} di ${detail.alamatLengkap.split(",")[0]} dan membutuhkan penanganan segera.`,
+  );
+  const [sedangKirimDukung, setSedangKirimDukung] = React.useState(false);
+  const [laporanDukungKode, setLaporanDukungKode] = React.useState<string | null>(null);
 
   const jumlahPelaporTampil = didukung
     ? detail.jumlahPelapor + 1
     : detail.jumlahPelapor;
+
+  async function handlePilihFotoDukung(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    try {
+      const siap = await siapkanFileFoto(file);
+      setFotoDukung(siap);
+    } catch {
+      tampilkanToast({
+        jenis: "gagal",
+        pesan: "Berkas gambar tidak valid. Gunakan format JPEG, PNG, atau WebP.",
+      });
+    }
+  }
+
+  async function handleKirimDukung(e: React.FormEvent) {
+    e.preventDefault();
+    if (!fotoDukung) {
+      tampilkanToast({
+        jenis: "gagal",
+        pesan: "Foto kondisi kerusakan wajib dilampirkan untuk mendukung laporan.",
+      });
+      return;
+    }
+    const isi = deskripsiDukung.trim();
+    if (isi.length < 10 || isi.length > 500) {
+      tampilkanToast({
+        jenis: "gagal",
+        pesan: "Deskripsi dukungan wajib diisi 10–500 karakter.",
+      });
+      return;
+    }
+
+    setSedangKirimDukung(true);
+    try {
+      const fd = new FormData();
+      fd.set("aduanId", detail.id);
+      fd.set("kode", detail.kode);
+      fd.set("foto", fotoDukung);
+      fd.set("lat", String(detail.koordinat.lat));
+      fd.set("lng", String(detail.koordinat.lng));
+      fd.set("alamat", detail.alamatLengkap);
+      fd.set("deskripsi", isi);
+
+      const res = await dukungAduanWargaAksi(fd);
+      if (!res.ok) {
+        tampilkanToast({ jenis: "gagal", pesan: res.pesan });
+        return;
+      }
+
+      setDidukung(true);
+      setPanelDukungTerbuka(false);
+      setLaporanDukungKode(res.laporanKode);
+      tampilkanToast({
+        jenis: "sukses",
+        pesan: `Dukungan Anda berhasil tercatat (${res.laporanKode}).`,
+      });
+    } catch {
+      tampilkanToast({
+        jenis: "gagal",
+        pesan: "Terjadi gangguan jaringan saat mengirim dukungan.",
+      });
+    } finally {
+      setSedangKirimDukung(false);
+    }
+  }
 
   const labelUrgensi =
     detail.tingkatPrioritas === "kritis" || detail.tingkatPrioritas === "tinggi"
@@ -169,11 +269,12 @@ export function DetailAduanClient({ detail }: { detail: DetailAduanData }) {
         ) : (
           <button
             type="button"
-            onClick={() => setDidukung((prev) => !prev)}
-            aria-pressed={didukung}
-            className={`inline-flex items-center gap-2 rounded-lg px-5 py-2.5 text-sm font-semibold transition-colors cursor-pointer ${
+            disabled={didukung}
+            onClick={() => setPanelDukungTerbuka((prev) => !prev)}
+            aria-expanded={panelDukungTerbuka}
+            className={`inline-flex items-center gap-2 rounded-lg px-5 py-2.5 text-sm font-semibold transition-colors cursor-pointer disabled:cursor-default ${
               didukung
-                ? "bg-[#B45309] text-[#F8FAFC] hover:bg-[#92400E]"
+                ? "bg-[#15803D] text-[#F8FAFC]"
                 : "bg-[#0F2C59] text-[#F8FAFC] hover:bg-[#1E293B]"
             }`}
           >
@@ -187,13 +288,85 @@ export function DetailAduanClient({ detail }: { detail: DetailAduanData }) {
         )}
       </div>
 
+      {panelDukungTerbuka && !didukung && !detail.statusNonAktif && (
+        <form
+          onSubmit={handleKirimDukung}
+          className="rounded-xl border border-[#0F2C59]/25 bg-white p-5 shadow-xs space-y-4"
+        >
+          <div className="space-y-1">
+            <h2 className="text-base font-bold text-[#1E293B]">
+              Saya Juga Mengalami — Dukung Aduan #{detail.kode}
+            </h2>
+            <p className="text-xs sm:text-sm text-[#1E293B]/75">
+              Lampirkan foto bukti di lokasi agar dukungan Anda tersimpan ke sistem dan ikut menaikkan prioritas penanganan.
+            </p>
+          </div>
+
+          <div className="space-y-2">
+            <label className="inline-flex cursor-pointer items-center gap-2 rounded-control border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2 text-xs sm:text-sm font-semibold text-[#1E293B] hover:bg-[#F1F5F9]">
+              <ImagePlus className="h-4 w-4 text-[#0F2C59]" aria-hidden="true" />
+              <span>
+                {fotoDukung ? fotoDukung.name : "Pilih foto kerusakan (JPEG/PNG/WebP)"}
+              </span>
+              <input
+                type="file"
+                accept="image/*"
+                onChange={handlePilihFotoDukung}
+                className="hidden"
+              />
+            </label>
+          </div>
+
+          <div className="space-y-1.5">
+            <label
+              htmlFor="deskripsi-dukung"
+              className="text-xs font-semibold text-[#1E293B]"
+            >
+              Keterangan singkat (10–500 karakter)
+            </label>
+            <Textarea
+              id="deskripsi-dukung"
+              value={deskripsiDukung}
+              maxLength={500}
+              onChange={(e) => setDeskripsiDukung(e.target.value)}
+              rows={2}
+            />
+          </div>
+
+          <div className="flex flex-wrap items-center justify-end gap-2.5">
+            <Button
+              type="button"
+              variant="sekunder"
+              onClick={() => setPanelDukungTerbuka(false)}
+            >
+              Batal
+            </Button>
+            <button
+              type="submit"
+              disabled={sedangKirimDukung}
+              className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-control bg-[#0F2C59] px-4 text-sm font-semibold text-white hover:bg-[#1E293B] disabled:opacity-60"
+            >
+              {sedangKirimDukung && (
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+              )}
+              <span>{sedangKirimDukung ? "Mengirim..." : "Kirim Dukungan"}</span>
+            </button>
+          </div>
+        </form>
+      )}
+
       {didukung && !detail.statusNonAktif && (
         <div
           role="status"
-          className="rounded-lg border border-[#CA8A04]/40 bg-[#FEF3C7]/60 px-4 py-2.5 text-xs text-[#1E293B]"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#15803D]/35 bg-[#DCFCE7]/70 px-4 py-2.5 text-xs sm:text-sm text-[#15803D]"
         >
-          <span className="font-semibold text-[#0F2C59]">Pratinjau dukungan:</span>{" "}
-          Pada alur penuh ADUHAI, aksi &ldquo;Saya juga mengalami&rdquo; menautkan foto kamera dan lokasi GPS Anda dalam radius 20 m ke aduan ini.
+          <span>
+            Dukungan Anda tersimpan ke database
+            {laporanDukungKode ? ` (Kode laporan: ${laporanDukungKode})` : ""}.
+          </span>
+          <Link href="/warga/laporanku" className="font-semibold underline">
+            Pantau di Laporanku →
+          </Link>
         </div>
       )}
 
@@ -204,7 +377,11 @@ export function DetailAduanClient({ detail }: { detail: DetailAduanData }) {
           {/* Photo Evidence & Description Card */}
           <section className="flex flex-col overflow-hidden rounded-xl border border-[#E2E8F0] bg-white">
             <div className="relative h-80 w-full bg-[#1E293B]">
-              <VisualFotoAduan kategori={detail.kategori} mode="sebelum" />
+              <VisualFotoAduan
+                kategori={detail.kategori}
+                mode="sebelum"
+                src={detail.fotoSebelumUrl}
+              />
 
               <div className="absolute right-3 bottom-3 left-3 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-[#1E293B]/85 px-4 py-2 text-[#F8FAFC]">
                 <span className="text-[13px] font-medium">
@@ -262,7 +439,11 @@ export function DetailAduanClient({ detail }: { detail: DetailAduanData }) {
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div className="overflow-hidden rounded-lg border border-[#E2E8F0]">
                   <div className="h-44 w-full">
-                    <VisualFotoAduan kategori={detail.kategori} mode="sebelum" />
+                    <VisualFotoAduan
+                      kategori={detail.kategori}
+                      mode="sebelum"
+                      src={detail.fotoSebelumUrl}
+                    />
                   </div>
                   <div className="bg-[#F8FAFC] px-3.5 py-2.5 text-xs font-semibold text-[#1E293B]">
                     Foto Sebelum (Laporan Warga)
@@ -270,7 +451,11 @@ export function DetailAduanClient({ detail }: { detail: DetailAduanData }) {
                 </div>
                 <div className="overflow-hidden rounded-lg border border-[#E2E8F0]">
                   <div className="h-44 w-full">
-                    <VisualFotoAduan kategori={detail.kategori} mode="sesudah" />
+                    <VisualFotoAduan
+                      kategori={detail.kategori}
+                      mode="sesudah"
+                      src={detail.fotoSesudahUrl}
+                    />
                   </div>
                   <div className="bg-[#F8FAFC] px-3.5 py-2.5 text-xs font-semibold text-[#15803D]">
                     Foto Sesudah (Bukti Petugas)
@@ -333,44 +518,13 @@ export function DetailAduanClient({ detail }: { detail: DetailAduanData }) {
             </div>
 
             <div className="flex flex-col gap-3 p-4">
-              <div className="relative h-52 overflow-hidden rounded-lg border border-[#E2E8F0] bg-[#EBF1F9]">
-                <svg
-                  className="h-full w-full"
-                  viewBox="0 0 400 220"
-                  fill="none"
-                  xmlns="http://www.w3.org/2000/svg"
-                  aria-hidden="true"
-                >
-                  <rect width="400" height="220" fill="#EBF1F9" />
-                  <path
-                    d="M-10,85 Q110,125 220,90 T410,115"
-                    stroke="#93C5FD"
-                    strokeWidth="9"
-                  />
-                  <path
-                    d="M55,-10 L175,230"
-                    stroke="#CBD5E1"
-                    strokeWidth="6"
-                  />
-                  <path
-                    d="M-10,150 L410,60"
-                    stroke="#CBD5E1"
-                    strokeWidth="6"
-                  />
-                  <path
-                    d="M140,35 Q250,55 340,210"
-                    stroke="#CA8A04"
-                    strokeOpacity="0.45"
-                    strokeWidth="4"
-                  />
-                </svg>
-
-                <div className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-full">
-                  <MapPin
-                    className="h-8 w-8 fill-[#B45309] text-white drop-shadow"
-                    aria-hidden="true"
-                  />
-                </div>
+              <div className="overflow-hidden rounded-lg border border-[#E2E8F0]">
+                <PetaPilihLokasi
+                  lat={detail.koordinat.lat}
+                  lng={detail.koordinat.lng}
+                  interaktif={false}
+                  tinggiClass="h-52"
+                />
               </div>
 
               <div className="flex flex-col gap-1 px-1">

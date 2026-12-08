@@ -76,7 +76,7 @@ function NavbarPublikWarga({
 
   return (
     <header className="sticky top-0 z-30 border-b border-border bg-card">
-      <div className="wadah grid h-[72px] grid-cols-[1fr_auto] items-center gap-4 md:grid-cols-[1fr_auto_1fr]">
+      <div className="wadah flex h-[72px] items-center justify-between gap-4 lg:grid lg:grid-cols-[1fr_auto_1fr]">
         <Link href={berandaHref} className="flex min-h-11 items-center gap-2.5 justify-self-start" aria-label="Beranda ADUHAI">
           <span className="flex h-10 w-10 items-center justify-center rounded-control bg-brand text-fg-inverse">
             <ShieldCheck className="h-[22px] w-[22px]" strokeWidth={2} aria-hidden="true" />
@@ -122,18 +122,23 @@ export function ShellPublik({ children }: { children: React.ReactNode }) {
         items={MENU_PUBLIK}
         berandaHref="/"
         kanan={
-          <Link
-            href="/masuk"
-            className="group inline-flex h-11 items-center justify-center gap-2 whitespace-nowrap rounded-control bg-brand px-4 text-[15px] font-semibold text-fg-inverse transition-[background-color,transform] duration-[var(--duration-cepat)] hover:bg-brand-hover active:scale-[0.97] sm:px-5"
-          >
-            <LogIn
-              className="h-[18px] w-[18px] transition-transform duration-[var(--duration-sedang)] group-hover:translate-x-0.5"
-              strokeWidth={2}
-              aria-hidden="true"
-            />
-            <span className="sm:hidden">Masuk</span>
-            <span className="hidden sm:inline">Masuk / Daftar</span>
-          </Link>
+          <div className="flex items-center gap-3">
+            <span className="hidden text-[13px] font-medium text-oranye-strong sm:inline">
+              Tamu
+            </span>
+            <Link
+              href="/masuk"
+              className="group inline-flex h-11 items-center justify-center gap-2 whitespace-nowrap rounded-control bg-brand px-4 text-[15px] font-semibold text-fg-inverse transition-[background-color,transform] duration-[var(--duration-cepat)] hover:bg-brand-hover active:scale-[0.97] sm:px-5"
+            >
+              <LogIn
+                className="h-[18px] w-[18px] transition-transform duration-[var(--duration-sedang)] group-hover:translate-x-0.5"
+                strokeWidth={2}
+                aria-hidden="true"
+              />
+              <span className="sm:hidden">Masuk</span>
+              <span className="hidden sm:inline">Masuk / Daftar</span>
+            </Link>
+          </div>
         }
       />
       <main className="flex-1">{children}</main>

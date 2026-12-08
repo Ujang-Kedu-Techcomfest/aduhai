@@ -10,6 +10,8 @@ export interface DaftarAduanTerbaruProps {
   aduan: AduanPublik[] | null;
   tautanSemua?: string;
   denganTautanDetail?: boolean;
+  /** Awalan URL detail saat `denganTautanDetail` aktif (bawaan `/warga/aduan`). */
+  awalanDetail?: string;
 }
 
 /** Seksi "Aduan terbaru": daftar aduan publik asli beserta tahapnya. */
@@ -17,6 +19,7 @@ export function DaftarAduanTerbaru({
   aduan,
   tautanSemua,
   denganTautanDetail = false,
+  awalanDetail = "/warga/aduan",
 }: DaftarAduanTerbaruProps) {
   return (
     <section id="aduan-terbaru" className="relative scroll-mt-24 bg-page pb-16 pt-6 sm:pb-20">
@@ -60,7 +63,7 @@ export function DaftarAduanTerbaru({
                   status={a.status}
                   dibuatPada={a.dibuatPada}
                   alamat={a.alamat}
-                  href={denganTautanDetail ? `/warga/aduan/${encodeURIComponent(a.kode)}` : undefined}
+                  href={denganTautanDetail ? `${awalanDetail}/${encodeURIComponent(a.kode)}` : undefined}
                 />
               </Muncul>
             ))}

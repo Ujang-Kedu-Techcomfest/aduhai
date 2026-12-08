@@ -2,6 +2,7 @@ import { hitungSkorPrioritas } from "@/domain/prioritas";
 import type { StatusAduan } from "@/domain/status";
 import type { LangkahTimeline, LaporanSaya, StatusLaporan } from "@/server/dal/laporan";
 import type { AduanRingkas } from "@/server/dal/aduan";
+import type { DetailAduanPublik } from "@/server/dal/publik";
 import { CONTOH_SEMUA_ADUAN } from "./data-contoh-aduan";
 import {
   ekstrakKecamatan,
@@ -41,6 +42,9 @@ export interface ItemLaporanku {
   ringkasan: string;
   tanggalMasuk: string;
   alasanTolak: string | null;
+  fotoSebelumUrl?: string | null;
+  fotoSesudahUrl?: string | null;
+  detailDimuat?: boolean;
   timelineSteps: LangkahTimelineLaporanku[];
   pendukungList: Array<{ label: string; waktu: string; tag: string }>;
 }
@@ -216,28 +220,33 @@ export function petakanLaporanSayaKeItem(
   lap: LaporanSaya,
   aduanRingkas: AduanRingkas | null,
   timelineDb: LangkahTimeline[],
+  publikDetail?: DetailAduanPublik | null,
 ): ItemLaporanku {
   const status: StatusAduan = lap.aduan?.status ?? (lap.statusLaporan === "ditolak" ? "ditolak" : "menunggu_verifikasi");
   const kategori = lap.aduan?.kategoriNama ?? "Jalan & Jembatan";
-  const alamat = lap.aduan?.alamat ?? "Kota Semarang";
+  const alamat = publikDetail?.alamat ?? lap.aduan?.alamat ?? "Kota Semarang";
   const kecamatan = ekstrakKecamatan(alamat);
-  const opd = petakanOpdDariKategori(kategori);
+  const opdFallback = petakanOpdDariKategori(kategori);
+  const opdNama = publikDetail?.opd?.nama ?? opdFallback.nama;
+  const opdSingkatan = publikDetail?.opd?.singkatan || opdFallback.singkatan;
   const aduanKode = lap.aduan?.kode ?? lap.kode;
 
-  const contoh = CONTOH_SEMUA_ADUAN.find(
-    (c) =>
-      c.kode.toLowerCase() === aduanKode.toLowerCase() &&
-      c.kategori.toLowerCase() === kategori.toLowerCase(),
-  );
-
   const deskripsiAsli =
-    contoh?.deskripsi ??
-    `Laporan ${kategori.toLowerCase()} di ${alamat}. Tercatat di sistem ADUHAI untuk ditangani oleh ${opd.nama}.`;
+    publikDetail?.deskripsi ??
+    `Laporan ${kategori.toLowerCase()} di ${alamat}. Tercatat di sistem ADUHAI untuk ditangani oleh ${opdNama}.`;
   const jenisKerusakan = petakanJenisKerusakan(kategori, deskripsiAsli);
-  const koordinat = koordinatUntukId(lap.aduan?.id ?? aduanKode, kecamatan);
-  const skorPrioritas = aduanRingkas?.skorPrioritas ?? 74;
-  const keparahan: 1 | 2 | 3 | 4 | 5 = skorPrioritas >= 80 ? 5 : skorPrioritas >= 60 ? 4 : 3;
-  const jumlahPelapor = Math.max(1, (aduanKode.charCodeAt(aduanKode.length - 1) % 5) + 2);
+  const koordinat = publikDetail?.titik ?? koordinatUntukId(lap.aduan?.id ?? aduanKode, kecamatan);
+  const skorPrioritas = publikDetail?.skorPrioritas ?? aduanRingkas?.skorPrioritas ?? 50;
+  const keparahan = (
+    publikDetail?.keparahan
+      ? Math.min(5, Math.max(1, Math.round(publikDetail.keparahan)))
+      : skorPrioritas >= 80
+        ? 5
+        : skorPrioritas >= 60
+          ? 4
+          : 3
+  ) as 1 | 2 | 3 | 4 | 5;
+  const jumlahPelapor = publikDetail?.jumlahPelapor ?? 1;
   const tanggalMasuk = formatWaktuIndonesia(new Date(lap.dibuatPada));
 
   return {
@@ -252,22 +261,25 @@ export function petakanLaporanSayaKeItem(
     jenisKerusakan,
     alamat,
     kecamatan,
-    opdNama: opd.nama,
-    opdSingkatan: opd.singkatan,
+    opdNama,
+    opdSingkatan,
     keparahan,
     skorPrioritas,
     jumlahPelapor,
     koordinat,
-    ringkasan: `${deskripsiAsli} Digabung dari ${jumlahPelapor} laporan warga dalam radius 20 m. GPS: ${koordinat.lat}, ${koordinat.lng}.`,
+    ringkasan: deskripsiAsli,
     tanggalMasuk,
     alasanTolak: lap.alasanTolak,
+    fotoSebelumUrl: publikDetail?.fotoSebelumUrl ?? null,
+    fotoSesudahUrl: publikDetail?.fotoSesudahUrl ?? null,
+    detailDimuat: Boolean(aduanRingkas || publikDetail || timelineDb.length > 0 || !lap.aduan),
     timelineSteps: bangunSixStepTimeline(
       status,
       lap.statusLaporan,
       tanggalMasuk,
       timelineDb,
     ),
-    pendukungList: buatPendukungContoh(jumlahPelapor),
+    pendukungList: [],
   };
 }
 

@@ -47,6 +47,8 @@ export interface DetailAduanData {
     statusKode: StatusAduan;
     aktif: boolean;
   }>;
+  fotoSebelumUrl?: string | null;
+  fotoSesudahUrl?: string | null;
   adaBuktiSesudah: boolean;
   statusNonAktif: boolean;
 }
@@ -394,7 +396,7 @@ export function cariDetailContohAduan(idAtauKode: string, ambang: AmbangTingkat)
 }
 
 /**
- * Konversi hasil DAL asli (`getAduan` + `getTimelineAduan` atau `AduanPublik`) menjadi `DetailAduanData`.
+ * Konversi hasil DAL asli (`getAduan` + `getTimelineAduan` atau `DetailAduanPublik`) menjadi `DetailAduanData`.
  */
 export function petakanDetailDariDb(
   aduanDb: {
@@ -405,15 +407,29 @@ export function petakanDetailDariDb(
     alamat: string | null;
     skorPrioritas?: number;
     dibuatPada: Date;
+    keparahan?: number;
+    jumlahPelapor?: number;
+    deskripsi?: string | null;
+    titik?: { lat: number; lng: number };
+    opd?: { nama: string; singkatan: string } | null;
+    fotoSebelumUrl?: string | null;
+    fotoSesudahUrl?: string | null;
+    skorAi?: number | null;
   },
   timelineDb: LangkahTimeline[],
   ambang: AmbangTingkat,
 ): DetailAduanData {
   const alamat = aduanDb.alamat ?? "Kota Semarang";
   const kecamatan = ekstrakKecamatan(alamat);
-  const opd = petakanOpdDariKategori(aduanDb.kategoriNama);
+  const opdFallback = petakanOpdDariKategori(aduanDb.kategoriNama);
+  const opd = aduanDb.opd
+    ? {
+        nama: aduanDb.opd.nama,
+        singkatan: aduanDb.opd.singkatan || opdFallback.singkatan,
+      }
+    : opdFallback;
   const jenisKerusakan = petakanJenisKerusakan(aduanDb.kategoriNama, alamat);
-  const skor = aduanDb.skorPrioritas ?? 65;
+  const skor = aduanDb.skorPrioritas ?? 50;
   const labelRole: Record<string, string> = {
     admin: "Admin Kota",
     operator: "Operator OPD",
@@ -437,13 +453,24 @@ export function petakanDetailDariDb(
           statusKode: step.ke,
           aktif: idx === timelineDb.length - 1,
         }))
-      : bangunTimelineContoh(
-          aduanDb.status,
-          opd.nama,
-          jenisKerusakan,
-          1,
-          formatWaktuIndonesia(new Date(aduanDb.dibuatPada)),
-        );
+      : [
+          {
+            judul: STATUS_TAMPILAN[aduanDb.status]?.label ?? aduanDb.status,
+            waktu: formatWaktuIndonesia(new Date(aduanDb.dibuatPada)),
+            aktorLabel: "Sistem ADUHAI",
+            catatan: "Laporan warga tercatat di sistem ADUHAI.",
+            statusKode: aduanDb.status,
+            aktif: true,
+          },
+        ];
+
+  const keparahan = (
+    aduanDb.keparahan
+      ? Math.min(5, Math.max(1, Math.round(aduanDb.keparahan)))
+      : skor >= 75
+        ? 4
+        : 3
+  ) as 1 | 2 | 3 | 4 | 5;
 
   return {
     id: aduanDb.id ?? aduanDb.kode,
@@ -455,15 +482,17 @@ export function petakanDetailDariDb(
     tanggalDilaporkan: formatWaktuIndonesia(new Date(aduanDb.dibuatPada)),
     alamatLengkap: `${alamat}, Kota Semarang, Jawa Tengah`,
     kecamatan,
-    koordinat: koordinatUntukId(aduanDb.id ?? aduanDb.kode, kecamatan),
-    deskripsi: `Laporan kerusakan fasilitas umum kategori ${aduanDb.kategoriNama} di ${alamat}. Tercatat di sistem ADUHAI untuk ditindaklanjuti oleh ${opd.nama}.`,
-    keparahan: skor >= 75 ? 4 : 3,
+    koordinat: aduanDb.titik ?? koordinatUntukId(aduanDb.id ?? aduanDb.kode, kecamatan),
+    deskripsi:
+      aduanDb.deskripsi ??
+      `Laporan kerusakan fasilitas umum kategori ${aduanDb.kategoriNama} di ${alamat}. Tercatat di sistem ADUHAI untuk ditindaklanjuti oleh ${opd.nama}.`,
+    keparahan,
     dekatLokasiPenting: skor >= 60,
     lokasiPentingTerdekat:
       skor >= 60
         ? "Dekat lokasi prioritas kota"
         : "Kawasan permukiman warga",
-    jumlahPelapor: 1,
+    jumlahPelapor: aduanDb.jumlahPelapor ?? 1,
     umurHari: Math.max(
       1,
       Math.floor(
@@ -477,11 +506,14 @@ export function petakanDetailDariDb(
       ringkasan: `Laporan terklasifikasi pada kategori ${aduanDb.kategoriNama} dengan skor prioritas ${skor}/100 untuk penanganan ${opd.singkatan}.`,
       dampak: "Memerlukan pengecekan dan penanganan lapangan sesuai SLA kategori.",
       rekomendasi: `Ditugaskan melalui alur verifikasi ${opd.nama}.`,
-      keyakinanPersen: 92,
+      keyakinanPersen: aduanDb.skorAi ?? 92,
       namaFileFoto: `${aduanDb.kode.toLowerCase()}_bukti_warga.jpg`,
     },
     timeline: timelineTerformat,
+    fotoSebelumUrl: aduanDb.fotoSebelumUrl ?? null,
+    fotoSesudahUrl: aduanDb.fotoSesudahUrl ?? null,
     adaBuktiSesudah:
+      Boolean(aduanDb.fotoSesudahUrl) ||
       aduanDb.status === "menunggu_cek_bukti" ||
       aduanDb.status === "perlu_tinjau_bukti" ||
       aduanDb.status === "selesai" ||

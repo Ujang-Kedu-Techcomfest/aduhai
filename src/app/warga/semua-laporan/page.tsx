@@ -8,9 +8,6 @@ import {
   HalamanSemuaAduanClient,
   type ItemSemuaAduan,
 } from "./halaman-semua-aduan-client";
-import { CONTOH_SEMUA_ADUAN } from "@/components/warga/data-contoh-aduan";
-import { parseTanggalContoh } from "@/components/warga/detail-aduan-helper";
-import type { StatusAduan } from "@/domain/status";
 import { ambilBadgeWarga } from "../badge-warga";
 
 export const metadata = {
@@ -24,45 +21,21 @@ async function KontenSemuaLaporan() {
   const sesi = await requireRole("warga");
   const { jumlahNotifikasi } = await ambilBadgeWarga(sesi);
 
-  let daftarAduan: ItemSemuaAduan[];
+  let daftarAduan: ItemSemuaAduan[] = [];
+  let gagalMuat = false;
   try {
     const dataDb = await listAduanPublikTanpaCache(100);
-    if (dataDb.length > 0) {
-      daftarAduan = dataDb.map((a) => {
-        const cocok = CONTOH_SEMUA_ADUAN.find(
-          (c) =>
-            c.kode.toLowerCase() === a.kode.toLowerCase() &&
-            c.kategori.toLowerCase() === a.kategoriNama.toLowerCase(),
-        );
-        return {
-          kode: a.kode,
-          kategori: a.kategoriNama,
-          status: a.status,
-          dibuatPadaIso: new Date(a.dibuatPada).toISOString(),
-          alamat: a.alamat,
-          deskripsi: cocok?.deskripsi,
-        };
-      });
-    } else {
-      daftarAduan = CONTOH_SEMUA_ADUAN.map((c) => ({
-        kode: c.kode,
-        kategori: c.kategori,
-        status: c.status as StatusAduan,
-        dibuatPadaIso: parseTanggalContoh(c.tanggal).toISOString(),
-        alamat: c.lokasi,
-        deskripsi: c.deskripsi,
-      }));
-    }
+    daftarAduan = dataDb.map((a) => ({
+      kode: a.kode,
+      kategori: a.kategoriNama,
+      status: a.status,
+      dibuatPadaIso: new Date(a.dibuatPada).toISOString(),
+      alamat: a.alamat,
+      deskripsi: a.deskripsi ?? undefined,
+    }));
   } catch (e) {
     console.error("Gagal memuat daftar aduan publik", e);
-    daftarAduan = CONTOH_SEMUA_ADUAN.map((c) => ({
-      kode: c.kode,
-      kategori: c.kategori,
-      status: c.status as StatusAduan,
-      dibuatPadaIso: parseTanggalContoh(c.tanggal).toISOString(),
-      alamat: c.lokasi,
-      deskripsi: c.deskripsi,
-    }));
+    gagalMuat = true;
   }
 
   return (
@@ -70,7 +43,18 @@ async function KontenSemuaLaporan() {
       <NavbarWarga namaWarga={sesi.nama} jumlahNotifikasi={jumlahNotifikasi} />
 
       <main className="flex-1 pb-16">
-        <HalamanSemuaAduanClient daftarAduan={daftarAduan} />
+        {gagalMuat ? (
+          <div className="wadah py-8">
+            <div
+              role="alert"
+              className="rounded-card border border-status-bahaya-fg/30 bg-status-bahaya-bg px-5 py-4 text-sm text-status-bahaya-fg"
+            >
+              Daftar semua aduan tidak dapat dimuat dari server saat ini. Muat ulang halaman beberapa saat lagi.
+            </div>
+          </div>
+        ) : (
+          <HalamanSemuaAduanClient daftarAduan={daftarAduan} />
+        )}
       </main>
 
       <FooterWarga />

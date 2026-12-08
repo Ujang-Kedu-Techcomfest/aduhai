@@ -2,13 +2,14 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import {
   AlertCircle,
   Camera,
   Check,
   CheckCircle2,
   ClipboardCheck,
+  ImagePlus,
+  Loader2,
   RotateCcw,
   Search,
   ShieldCheck,
@@ -24,8 +25,9 @@ import {
   useToast,
 } from "@/components/ui";
 import { cn } from "@/lib/cn";
+import { siapkanFileFoto } from "@/components/warga/kompres-foto";
 import type { ItemVerifikasiUi } from "@/components/warga/verifikasi-helper";
-import { kirimTanggapanAksi } from "./actions";
+import { kirimTanggapanAksi, muatDetailVerifikasiAksi } from "./actions";
 
 const OPSI_FILTER_STATUS = [
   { value: "semua", label: "Semua" },
@@ -65,7 +67,6 @@ export function VerifikasiClient({
   daftarAwal: ItemVerifikasiUi[];
   kodeAwal?: string;
 }) {
-  const router = useRouter();
   const { tampilkanToast } = useToast();
   const [daftarItem, setDaftarItem] =
     React.useState<ItemVerifikasiUi[]>(daftarAwal);
@@ -81,7 +82,8 @@ export function VerifikasiClient({
     return daftarAwal[0]?.aduanId ?? "";
   });
 
-  // State formulir penilaian perbaikan
+  // State formulir penilaian perbaikan ("beres" | "belum_beres")
+  const [modeNilai, setModeNilai] = React.useState<"beres" | "belum_beres">("beres");
   const [bintang, setBintang] = React.useState<number>(4);
   const [hoverBintang, setHoverBintang] = React.useState<number>(0);
   const [aspekTerpilih, setAspekTerpilih] = React.useState<string[]>([
@@ -89,7 +91,10 @@ export function VerifikasiClient({
     "Hasil rapi & kuat",
   ]);
   const [komentar, setKomentar] = React.useState("");
+  const [alasanBelumBeres, setAlasanBelumBeres] = React.useState("");
+  const [fotoBelumBeres, setFotoBelumBeres] = React.useState<File | null>(null);
   const [sedangKirim, setSedangKirim] = React.useState(false);
+  const [memuatDetailId, setMemuatDetailId] = React.useState<string | null>(null);
 
   const itemTersaring = React.useMemo(() => {
     const q = kataKunci.trim().toLowerCase();
@@ -111,12 +116,32 @@ export function VerifikasiClient({
     itemTersaring[0] ??
     null;
 
-  function pilihItem(id: string) {
+  async function pilihItem(id: string) {
     setTerpilihId(id);
+    setModeNilai("beres");
     setBintang(4);
     setHoverBintang(0);
     setAspekTerpilih(["Cepat ditangani", "Hasil rapi & kuat"]);
     setKomentar("");
+    setAlasanBelumBeres("");
+    setFotoBelumBeres(null);
+
+    const target = daftarItem.find((it) => it.aduanId === id);
+    if (target && !target.detailDimuat && UUID_REGEX.test(id)) {
+      setMemuatDetailId(id);
+      try {
+        const detail = await muatDetailVerifikasiAksi(id);
+        if (detail) {
+          setDaftarItem((prev) =>
+            prev.map((it) => (it.aduanId === id ? detail : it)),
+          );
+        }
+      } catch {
+        // Biarkan data ringkas tetap tampil bila detail foto gagal dimuat.
+      } finally {
+        setMemuatDetailId((cur) => (cur === id ? null : cur));
+      }
+    }
   }
 
   function handleCariSubmit(e: React.FormEvent) {
@@ -139,18 +164,88 @@ export function VerifikasiClient({
     );
   }
 
-  function handlePilihBelumBeres() {
+  async function handlePilihFotoBelumBeres(
+    e: React.ChangeEvent<HTMLInputElement>,
+  ) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    try {
+      const siap = await siapkanFileFoto(file);
+      setFotoBelumBeres(siap);
+    } catch {
+      tampilkanToast({
+        jenis: "gagal",
+        pesan: "Berkas gambar tidak valid. Gunakan format JPEG, PNG, atau WebP.",
+      });
+    }
+  }
+
+  async function handleKirimBelumBeres() {
     if (!itemAktif) return;
-    const params = new URLSearchParams({
-      step: "3",
-      ulang: itemAktif.kode,
-      kategori: itemAktif.kategori,
-      jenis: itemAktif.jenisKerusakan,
-      alamat: itemAktif.alamat,
-      keparahan: String(itemAktif.keparahan),
-      deskripsi: `Laporan ulang untuk #${itemAktif.kode}: perbaikan sebelumnya belum beres (${itemAktif.deskripsiSebelum}).`,
-    });
-    router.push(`/warga/lapor?${params.toString()}`);
+    const alasan = alasanBelumBeres.trim();
+    if (alasan.length < 5 || alasan.length > 500) {
+      tampilkanToast({
+        jenis: "gagal",
+        pesan: "Tuliskan alasan belum beres minimal 5–500 karakter.",
+      });
+      return;
+    }
+
+    setSedangKirim(true);
+    try {
+      const fd = new FormData();
+      fd.set("aduanId", itemAktif.aduanId);
+      fd.set("nilai", "belum_beres");
+      fd.set("alasan", alasan);
+      if (fotoBelumBeres) fd.set("foto", fotoBelumBeres);
+
+      const res = await kirimTanggapanAksi(fd);
+      if (!res.ok) {
+        tampilkanToast({ jenis: "gagal", pesan: res.pesan });
+        return;
+      }
+
+      setDaftarItem((prev) =>
+        prev.map((it) =>
+          it.aduanId === itemAktif.aduanId
+            ? {
+                ...it,
+                bolehMenilai: false,
+                tanggapanSaya: {
+                  nilai: "belum_beres",
+                  bintang: null,
+                  komentar: alasan,
+                  dibuatPada: new Date(),
+                },
+                laporanUlang: res.laporanUlang
+                  ? {
+                      id: res.laporanUlang.aduanId,
+                      kode: res.laporanUlang.kode,
+                      status: "menunggu_verifikasi",
+                    }
+                  : it.laporanUlang,
+              }
+            : it,
+        ),
+      );
+      setModeNilai("beres");
+      setAlasanBelumBeres("");
+      setFotoBelumBeres(null);
+      tampilkanToast({
+        jenis: "sukses",
+        pesan: res.laporanUlang
+          ? `Laporan ulang #${res.laporanUlang.kode} berhasil dikirim ke sistem.`
+          : "Penilaian belum beres berhasil dikirim.",
+      });
+    } catch {
+      tampilkanToast({
+        jenis: "gagal",
+        pesan: "Terjadi gangguan jaringan saat mengirim laporan ulang.",
+      });
+    } finally {
+      setSedangKirim(false);
+    }
   }
 
   async function handleKirimPenilaian() {
@@ -634,12 +729,30 @@ export function VerifikasiClient({
                     <>
                       {/* 1. Apakah kerusakannya sudah beres? */}
                       <div className="space-y-2.5">
-                        <div className="text-xs sm:text-sm font-semibold text-fg">
-                          1. Apakah kerusakannya sudah beres?
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs sm:text-sm font-semibold text-fg">
+                            1. Apakah kerusakannya sudah beres?
+                          </span>
+                          {memuatDetailId === itemAktif.aduanId && (
+                            <span className="inline-flex items-center gap-1 text-[11px] text-fg-muted">
+                              <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
+                              Memuat foto bukti...
+                            </span>
+                          )}
                         </div>
 
                         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                          <div className="flex items-center gap-3 rounded-card border-2 border-brand bg-selection-bg p-3.5 text-left">
+                          <button
+                            type="button"
+                            onClick={() => setModeNilai("beres")}
+                            aria-pressed={modeNilai === "beres"}
+                            className={cn(
+                              "flex cursor-pointer items-center gap-3 rounded-card border p-3.5 text-left transition-all",
+                              modeNilai === "beres"
+                                ? "border-2 border-brand bg-selection-bg"
+                                : "border-border bg-card hover:bg-subtle",
+                            )}
+                          >
                             <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand text-white">
                               <Check className="h-4 w-4" strokeWidth={2.5} aria-hidden="true" />
                             </span>
@@ -648,15 +761,21 @@ export function VerifikasiClient({
                                 Sudah beres
                               </div>
                               <div className="text-xs text-fg-muted-strong">
-                                Lanjut beri nilai di bawah
+                                Beri nilai hasil perbaikan
                               </div>
                             </div>
-                          </div>
+                          </button>
 
                           <button
                             type="button"
-                            onClick={handlePilihBelumBeres}
-                            className="flex cursor-pointer items-center gap-3 rounded-card border border-border bg-card p-3.5 text-left transition-all hover:border-status-bahaya-fg hover:bg-status-bahaya-bg/25"
+                            onClick={() => setModeNilai("belum_beres")}
+                            aria-pressed={modeNilai === "belum_beres"}
+                            className={cn(
+                              "flex cursor-pointer items-center gap-3 rounded-card border p-3.5 text-left transition-all",
+                              modeNilai === "belum_beres"
+                                ? "border-2 border-status-bahaya-fg bg-status-bahaya-bg/35"
+                                : "border-border bg-card hover:border-status-bahaya-fg hover:bg-status-bahaya-bg/25",
+                            )}
                           >
                             <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-status-bahaya-fg text-white">
                               <RotateCcw className="h-4 w-4" aria-hidden="true" />
@@ -666,12 +785,74 @@ export function VerifikasiClient({
                                 Belum beres
                               </div>
                               <div className="text-xs text-fg-muted-strong">
-                                Laporkan lagi ke langkah analisis AI
+                                Buka laporan ulang ke sistem
                               </div>
                             </div>
                           </button>
                         </div>
                       </div>
+
+                      {modeNilai === "belum_beres" ? (
+                        <div className="space-y-4 rounded-card border border-status-bahaya-fg/30 bg-status-bahaya-bg/15 p-4">
+                          <div className="space-y-1.5">
+                            <label
+                              htmlFor="alasan-belum-beres"
+                              className="text-xs sm:text-sm font-semibold text-fg"
+                            >
+                              Alasan perbaikan belum beres (5–500 karakter)
+                            </label>
+                            <Textarea
+                              id="alasan-belum-beres"
+                              value={alasanBelumBeres}
+                              maxLength={500}
+                              onChange={(e) => setAlasanBelumBeres(e.target.value)}
+                              placeholder="Jelaskan bagian yang masih rusak atau belum sesuai..."
+                              rows={3}
+                            />
+                          </div>
+
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <label className="inline-flex cursor-pointer items-center gap-2 rounded-control border border-border bg-card px-3 py-2 text-xs font-semibold text-fg hover:bg-subtle">
+                              <ImagePlus className="h-3.5 w-3.5 text-brand" aria-hidden="true" />
+                              <span>
+                                {fotoBelumBeres
+                                  ? fotoBelumBeres.name
+                                  : "Lampirkan foto bukti terbaru (opsional)"}
+                              </span>
+                              <input
+                                type="file"
+                                accept="image/*"
+                                onChange={handlePilihFotoBelumBeres}
+                                className="hidden"
+                              />
+                            </label>
+                            {fotoBelumBeres && (
+                              <button
+                                type="button"
+                                onClick={() => setFotoBelumBeres(null)}
+                                className="cursor-pointer text-xs font-medium text-status-bahaya-fg hover:underline"
+                              >
+                                Hapus foto
+                              </button>
+                            )}
+                          </div>
+
+                          <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+                            <p className="text-[11px] leading-relaxed text-fg-muted-strong">
+                              Laporan ulang tertaut ke #{itemAktif.kode} dan tercatat di jejak audit OPD.
+                            </p>
+                            <button
+                              type="button"
+                              disabled={sedangKirim}
+                              onClick={handleKirimBelumBeres}
+                              className="inline-flex h-10 shrink-0 cursor-pointer items-center justify-center rounded-control bg-status-bahaya-fg px-5 text-sm font-semibold text-white shadow-xs transition-opacity hover:opacity-90 disabled:opacity-60"
+                            >
+                              {sedangKirim ? "Mengirim..." : "Kirim Laporan Ulang"}
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                    <>
 
                       {/* 2. Seberapa puas dengan hasil perbaikannya? */}
                       <div className="space-y-2">
@@ -794,8 +975,10 @@ export function VerifikasiClient({
                         </button>
                       </div>
                     </>
-                  )}
-                </div>
+                      )}
+                  </>
+                )}
+              </div>
               </div>
             )}
           </div>

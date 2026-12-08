@@ -1,12 +1,27 @@
 "use server";
 
 import { revalidateTag } from "next/cache";
+import {
+  petakanVerifikasiKeUi,
+  type ItemVerifikasiUi,
+} from "@/components/warga/verifikasi-helper";
 import { jalankanAksi } from "@/server/aksi";
 import { requireRole } from "@/server/auth";
+import { getVerifikasiPerbaikan } from "@/server/dal/tanggapan";
 import { hapusFotoLaporan, simpanFotoLaporan } from "@/server/foto";
 import { type HasilTanggapan, prosesTanggapan } from "@/server/tanggapan/kirim";
 
 const teks = (v: FormDataEntryValue | null) => (typeof v === "string" ? v : "");
+
+/** Muat foto sebelum–sesudah, jarak GPS, dan keyakinan AI untuk aduan terpilih di halaman Verifikasi. */
+export async function muatDetailVerifikasiAksi(
+  aduanId: string,
+): Promise<ItemVerifikasiUi | null> {
+  const sesi = await requireRole("warga");
+  const detail = await getVerifikasiPerbaikan(sesi, aduanId);
+  if (!detail) return null;
+  return petakanVerifikasiKeUi(detail, detail);
+}
 
 /**
  * Kirim penilaian perbaikan. Field: `aduanId`, `nilai` (`beres` | `belum_beres`), `bintang?`, `komentar?`

@@ -387,3 +387,15 @@ async function listPeringkatWilayahCache(limit: number): Promise<PeringkatWilaya
   cacheLife("minutes");
   return listPeringkatWilayahTanpaCache({ limit });
 }
+
+/** Jumlah aduan ulang aktif (bukan `ditolak`) yang menaut ke aduan sebelumnya. Ter-cache. */
+export async function getJumlahLaporanUlangPublik(): Promise<number> {
+  "use cache";
+  cacheTag("aduan-publik");
+  cacheLife("minutes");
+  const rows = await db.execute<{ n: number }>(sql`
+    select count(*)::int as n
+    from aduan
+    where aduan_asal_id is not null and status <> 'ditolak'`);
+  return Number(rows[0]?.n ?? 0);
+}

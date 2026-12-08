@@ -220,9 +220,9 @@ export const BOTTOM_NAV_PETUGAS: ItemNavigasi[] = [
 
 export const MENU_PUBLIK: ItemNavigasi[] = [
   { id: "beranda", label: "Beranda", href: "/", ikon: Home },
-  { id: "peta", label: "Peta & Aduan", href: "/peta", ikon: MapPin, segera: true },
-  { id: "statistik", label: "Statistik", href: "/statistik", ikon: BarChart3, segera: true },
-  { id: "bantuan", label: "Bantuan", href: "/bantuan", ikon: HelpCircle, segera: true },
+  { id: "peta", label: "Peta & Aduan", href: "/peta", aktifAwalan: ["/aduan"], ikon: MapPin },
+  { id: "statistik", label: "Tentang & Statistik", href: "/statistik", ikon: BarChart3 },
+  { id: "bantuan", label: "Bantuan", href: "/bantuan", ikon: HelpCircle },
 ];
 
 export const MENU_WARGA: ItemNavigasi[] = [
@@ -233,16 +233,14 @@ export const MENU_WARGA: ItemNavigasi[] = [
     href: "/warga/laporanku",
     aktifAwalan: ["/warga/aduan/"],
     ikon: ClipboardCheck,
-    segera: true,
   },
   {
     id: "verifikasi",
     label: "Verifikasi Perbaikan",
     href: "/warga/verifikasi",
     ikon: ShieldCheck,
-    segera: true,
   },
-  { id: "bantuan", label: "Bantuan", href: "/warga/bantuan", ikon: HelpCircle, segera: true },
+  { id: "bantuan", label: "Bantuan", href: "/warga/bantuan", ikon: HelpCircle },
 ];
 
 export const IKON_AKSI_UMUM = {
