@@ -218,3 +218,11 @@
     }
   }
 }
+
+/* Popup ringkasan aduan di peta (MapLibre): kartu putih bersudut, tanpa padding bawaan. */
+.aduhai-popup .maplibregl-popup-content {
+  padding: 0;
+  border-radius: 10px;
+  box-shadow: 0 10px 30px -10px rgb(15 44 89 / 0.35), 0 2px 6px rgb(0 0 0 / 0.08);
+  font-family: inherit;
+}

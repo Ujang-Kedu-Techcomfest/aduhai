@@ -28,6 +28,10 @@ import { useTingkatPrioritas } from "@/components/ambang-prioritas";
 import { cn } from "@/lib/cn";
 import type { AduanRingkas } from "@/server/dal/aduan";
 import type { AduanAdmin } from "@/server/dal/admin-daftar";
+import type { AngkaKpi, DashboardAdmin as DataDashboard, TitikTren } from "@/server/dal/dashboard-admin";
+import type { PeriodeDashboard } from "@/domain/periode-dashboard";
+import { muatDashboardAksi } from "@/app/admin/actions";
+import { getTampilanStatus } from "@/lib/status-tampilan";
 import { KELAS_HALAMAN_ADMIN } from "./halaman-admin";
 
 // MapLibre dimuat dinamis hanya saat dashboard dibuka (docs/performa.md).
@@ -195,49 +199,152 @@ function DropdownFilterRingkas({
   );
 }
 
-const KINERJA_OPD_CONTOH = [
-  { nama: "1. Dinas Pekerjaan Umum", persen: 91 },
-  { nama: "2. Dinas Perhubungan", persen: 86 },
-  { nama: "3. Dinas Lingkungan Hidup", persen: 82 },
-  { nama: "4. Disperkim", persen: 78 },
-  { nama: "5. Dinas Penataan Ruang", persen: 74 },
-];
-
 function warnaBarKinerja(persen: number): string {
   if (persen >= 85) return "bg-kinerja-tinggi-bar";
   if (persen >= 75) return "bg-kinerja-sedang-bar";
   return "bg-kinerja-rendah-bar";
 }
 
-const SUMBU_X_TREN = [
-  { label: "M1", left: 29 },
-  { label: "M2", left: 117.36 },
-  { label: "M3", left: 205.71 },
-  { label: "M4", left: 294.57 },
-  { label: "M5", left: 383.93 },
-  { label: "M6", left: 472.29 },
-  { label: "M7", left: 561.64 },
-  { label: "M8", left: 650 },
-];
+function kePeriodeDashboard(p: Periode): PeriodeDashboard {
+  return p.jenis === "preset" ? { hari: p.hari } : { dari: p.dari, sampai: p.sampai };
+}
 
-const SUMBU_Y_TREN = [
-  { label: "80", top: 5 },
-  { label: "60", top: 50.5 },
-  { label: "40", top: 96 },
-  { label: "20", top: 141.5 },
-  { label: "0", top: 187 },
-];
+/** "+12% dari periode sebelumnya" / "sama dengan periode sebelumnya" / null bila tanpa pembanding. */
+function teksPerubahan(k: AngkaKpi | undefined): string | null {
+  if (!k || k.perubahanPersen === null) return null;
+  if (k.perubahanPersen === 0) return "sama dengan periode sebelumnya";
+  const tanda = k.perubahanPersen > 0 ? "+" : "−";
+  return `${tanda}${Math.abs(k.perubahanPersen)}% dari periode sebelumnya`;
+}
+
+const BULAN_PENDEK = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
+function labelTitik(t: TitikTren, satuan: DataDashboard["tren"]["satuan"]): string {
+  const [, b, h] = t.awal.split("-").map(Number);
+  return satuan === "bulan" ? BULAN_PENDEK[b - 1] : `${h} ${BULAN_PENDEK[b - 1]}`;
+}
+
+/** Grafik garis tren (SVG responsif, tanpa pustaka): aduan masuk vs selesai terverifikasi. */
+function GrafikTren({ tren }: { tren: DataDashboard["tren"] }) {
+  const titik = tren.titik;
+  const L = 640, T = 200, kiri = 30, bawah = 22, atas = 8;
+  const maks = Math.max(4, ...titik.map((t) => Math.max(t.masuk, t.terverifikasi)));
+  const langkah = Math.ceil(maks / 4);
+  const puncak = langkah * 4;
+  const lebar = L - kiri - 8;
+  const tinggi = T - bawah - atas;
+  const x = (i: number) => kiri + (titik.length <= 1 ? lebar / 2 : (i * lebar) / (titik.length - 1));
+  const y = (v: number) => atas + tinggi - (v / puncak) * tinggi;
+  const garis = (k: "masuk" | "terverifikasi") => titik.map((t, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(t[k]).toFixed(1)}`).join(" ");
+  const tiapLabel = Math.max(1, Math.ceil(titik.length / 8));
+  const [arah, setArah] = React.useState<number | null>(null);
+
+  if (titik.length === 0) {
+    return <p className="flex h-[200px] items-center justify-center text-[13.5px] text-fg-muted">Belum ada data pada periode ini.</p>;
+  }
+  return (
+    <svg
+      viewBox={`0 0 ${L} ${T}`}
+      className="h-auto w-full"
+      role="img"
+      aria-label={`Tren ${titik.length} titik: total ${titik.reduce((n, t) => n + t.masuk, 0)} aduan masuk, ${titik.reduce((n, t) => n + t.terverifikasi, 0)} selesai terverifikasi`}
+      onMouseLeave={() => setArah(null)}
+    >
+      {[0, 1, 2, 3, 4].map((g) => (
+        <g key={g}>
+          <line x1={kiri} x2={L - 8} y1={y(g * langkah)} y2={y(g * langkah)} stroke="#E2E8F0" strokeDasharray={g ? "3 4" : undefined} />
+          <text x={kiri - 6} y={y(g * langkah) + 3.5} textAnchor="end" fontSize="10" fill="#64748B">{g * langkah}</text>
+        </g>
+      ))}
+      {titik.map((t, i) =>
+        i % tiapLabel === 0 || i === titik.length - 1 ? (
+          <text key={t.kunci} x={x(i)} y={T - 6} textAnchor={i === 0 && titik.length > 1 ? "start" : i === titik.length - 1 && titik.length > 1 ? "end" : "middle"} fontSize="10" fill="#64748B">{labelTitik(t, tren.satuan)}</text>
+        ) : null,
+      )}
+      <path d={garis("masuk")} fill="none" stroke="#0F2C59" strokeWidth="2.25" strokeLinejoin="round" strokeLinecap="round" />
+      <path d={garis("terverifikasi")} fill="none" stroke="#5B7DB1" strokeWidth="2.25" strokeLinejoin="round" strokeLinecap="round" />
+      {titik.map((t, i) => (
+        <rect key={t.kunci} x={x(i) - lebar / Math.max(1, titik.length) / 2} y={atas} width={lebar / Math.max(1, titik.length)} height={tinggi} fill="transparent" onMouseEnter={() => setArah(i)} />
+      ))}
+      {arah !== null && (
+        <g pointerEvents="none">
+          <line x1={x(arah)} x2={x(arah)} y1={atas} y2={atas + tinggi} stroke="#94A3B8" strokeDasharray="2 3" />
+          <circle cx={x(arah)} cy={y(titik[arah].masuk)} r="4" fill="#0F2C59" stroke="#fff" strokeWidth="2" />
+          <circle cx={x(arah)} cy={y(titik[arah].terverifikasi)} r="4" fill="#5B7DB1" stroke="#fff" strokeWidth="2" />
+          <g transform={`translate(${Math.min(Math.max(x(arah) - 70, kiri), L - 148)},${atas + 2})`}>
+            <rect width="140" height="48" rx="6" fill="#1E293B" />
+            <text x="10" y="17" fontSize="11" fontWeight="600" fill="#fff">{labelTitik(titik[arah], tren.satuan)}</text>
+            <text x="10" y="32" fontSize="10.5" fill="#CBD5E1">Masuk: {titik[arah].masuk}</text>
+            <text x="10" y="44" fontSize="10.5" fill="#CBD5E1">Terverifikasi: {titik[arah].terverifikasi}</text>
+          </g>
+        </g>
+      )}
+    </svg>
+  );
+}
+
+/** Batang horizontal jumlah aduan masuk per kategori pada periode terpilih. */
+function GrafikKategori({ data }: { data: DataDashboard["tren"]["perKategori"] }) {
+  const maks = Math.max(1, ...data.map((d) => d.jumlah));
+  if (data.length === 0) {
+    return <p className="flex h-[200px] items-center justify-center text-[13.5px] text-fg-muted">Belum ada data pada periode ini.</p>;
+  }
+  return (
+    <ul className="flex min-h-[200px] flex-col justify-center gap-2.5">
+      {data.map((d) => (
+        <li key={d.kode} className="grid grid-cols-[minmax(0,140px)_1fr_36px] items-center gap-3 text-[13px]">
+          <span className="truncate text-fg-muted-strong">{d.nama}</span>
+          <span className="h-2.5 overflow-hidden rounded-full bg-[#F1F5F9]">
+            <span className="block h-full rounded-full bg-[#0F2C59]" style={{ width: `${(d.jumlah / maks) * 100}%` }} />
+          </span>
+          <span className="text-right font-semibold tabular-nums text-fg">{d.jumlah}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function PopupAduan({ a, tingkatDari }: { a: AduanAdmin; tingkatDari: (skor: number) => TingkatPrioritas }) {
+  const tingkat = LABEL_PRIORITAS[tingkatDari(a.skorPrioritas)];
+  const st = getTampilanStatus(a.status);
+  const href = a.status === "menunggu_verifikasi" ? `/admin/laporan-masuk?id=${a.id}` : `/admin/aduan/${a.id}`;
+  return (
+    <div className="w-[248px] p-3.5 text-left">
+      <p className="text-[14px] font-semibold leading-snug text-fg">{a.kategoriNama ?? "Aduan"}</p>
+      <p className="mt-0.5 line-clamp-2 text-[12.5px] leading-snug text-fg-muted-strong">{a.alamat ?? "Lokasi tanpa alamat"}</p>
+      <p className="mt-1 text-[12px] text-fg-muted">
+        {a.kode}
+        {a.kecamatanNama ? ` · Kec. ${a.kecamatanNama}` : ""}
+      </p>
+      <div className="mt-2.5 flex flex-wrap gap-1.5">
+        <span className={cn("rounded-full px-2 py-0.5 text-[11.5px] font-semibold", tingkat.kelas)}>
+          {tingkat.label} · {a.skorPrioritas}
+        </span>
+        <span className="rounded-full bg-subtle px-2 py-0.5 text-[11.5px] font-medium text-fg-muted-strong">{st.label}</span>
+      </div>
+      <Link
+        href={href}
+        className="mt-3 flex h-8 items-center justify-center rounded-control bg-brand text-[13px] font-semibold text-fg-inverse transition-colors hover:bg-brand-hover"
+      >
+        {a.status === "menunggu_verifikasi" ? "Verifikasi laporan" : "Buka detail"}
+      </Link>
+    </div>
+  );
+}
 
 export function DashboardAdmin({
   namaAdmin,
   statistik,
   daftarAduan,
   petaAduan,
+  dataAwal,
+  opd,
 }: {
   namaAdmin: string;
   statistik: StatistikDashboardAdmin;
   daftarAduan: AduanRingkas[];
   petaAduan: AduanAdmin[];
+  dataAwal: DataDashboard | null;
+  opd: { id: string; nama: string }[];
 }) {
   const tingkatDari = useTingkatPrioritas();
   const { tampilkanToast } = useToast();
@@ -246,6 +353,28 @@ export function DashboardAdmin({
   const [filterOpdPeta, setFilterOpdPeta] = React.useState("semua");
   const [filterKategoriTren, setFilterKategoriTren] = React.useState("semua");
   const [dipilihPeta, setDipilihPeta] = React.useState<string | null>(null);
+  const [data, setData] = React.useState<DataDashboard | null>(dataAwal);
+  const [memuat, setMemuat] = React.useState(false);
+  const periodePertama = React.useRef(true);
+
+  // Periode berubah: muat ulang KPI, tren, dan kinerja dari server.
+  React.useEffect(() => {
+    if (periodePertama.current) {
+      periodePertama.current = false;
+      return;
+    }
+    let batal = false;
+    setMemuat(true);
+    muatDashboardAksi(kePeriodeDashboard(periode)).then((h) => {
+      if (batal) return;
+      setMemuat(false);
+      if (h.ok) setData(h.data);
+      else tampilkanToast({ jenis: "gagal", pesan: h.pesan });
+    });
+    return () => {
+      batal = true;
+    };
+  }, [periode, tampilkanToast]);
 
   const namaDepan = namaAdmin.trim().split(/\s+/)[0] || namaAdmin;
 
@@ -324,43 +453,51 @@ export function DashboardAdmin({
 
   const idTersaringPeta = React.useMemo(() => new Set(aduanTersaringPeta.map((a) => a.id)), [aduanTersaringPeta]);
   const titikPeta = React.useMemo(
-    () => (filterStatusPeta === "semua" ? petaAduan : petaAduan.filter((a) => idTersaringPeta.has(a.id))),
-    [petaAduan, idTersaringPeta, filterStatusPeta],
+    () =>
+      petaAduan.filter(
+        (a) =>
+          (filterStatusPeta === "semua" || idTersaringPeta.has(a.id)) &&
+          (filterOpdPeta === "semua" || a.opdId === filterOpdPeta),
+      ),
+    [petaAduan, idTersaringPeta, filterStatusPeta, filterOpdPeta],
   );
 
   const kpi = [
     {
       judul: "Aduan masuk",
-      nilai: statistik.totalAduan,
-      sub: "Laporan baru dari warga · ±0% dari pekan lalu",
+      nilai: data?.kpi.masuk.nilai ?? statistik.totalAduan,
+      sub: ["Laporan baru dari warga", teksPerubahan(data?.kpi.masuk)].filter(Boolean).join(" · "),
       ikon: FileText,
       ikonTile: "bg-[#E0E7F1] text-[#0F2C59]",
     },
     {
       judul: "Menunggu verifikasi",
-      nilai: statistik.menungguVerifikasi,
-      sub: "Belum didisposisikan · ±0% dari pekan lalu",
+      nilai: data?.kpi.menungguVerifikasi.nilai ?? statistik.menungguVerifikasi,
+      sub: ["Belum didisposisikan", teksPerubahan(data?.kpi.menungguVerifikasi)].filter(Boolean).join(" · "),
       ikon: Clock,
       ikonTile: "bg-[#FEF3C7] text-[#854D0E]",
     },
     {
       judul: "Dikerjakan OPD",
-      nilai: statistik.dikerjakanOpd,
-      sub: "Sudah didisposisikan · ±0% dari pekan lalu",
+      nilai: data?.kpi.dikerjakanOpd.nilai ?? statistik.dikerjakanOpd,
+      sub: ["Sudah didisposisikan", teksPerubahan(data?.kpi.dikerjakanOpd)].filter(Boolean).join(" · "),
       ikon: Wrench,
       ikonTile: "bg-[#DBEAFE] text-[#1D4ED8]",
     },
     {
       judul: "Selesai terverifikasi",
-      nilai: statistik.selesai,
-      sub: "Lolos cek AI · kepuasan warga ★ 4,6",
+      nilai: data?.kpi.selesaiTerverifikasi.nilai ?? statistik.selesai,
+      sub:
+        data?.kepuasan.nilai != null
+          ? `Lolos cek AI · kepuasan warga ★ ${data.kepuasan.nilai.toLocaleString("id-ID")}`
+          : "Lolos cek AI · belum ada penilaian warga",
       ikon: ShieldCheck,
       ikonTile: "bg-[#DCFCE7] text-[#15803D]",
     },
     {
       judul: "Laporan ulang",
-      nilai: statistik.laporanUlang,
-      sub: "Warga menilai belum beres & melapor lagi",
+      nilai: data?.kpi.laporanUlang.nilai ?? statistik.laporanUlang,
+      sub: ["Warga menilai belum beres", teksPerubahan(data?.kpi.laporanUlang)].filter(Boolean).join(" · "),
       ikon: RotateCcw,
       ikonTile: "bg-[#FEE2E2] text-[#B91C1C]",
     },
@@ -509,7 +646,9 @@ export function DashboardAdmin({
       {/* Row 3: 5 KPI Cards */}
       <section
         aria-label="Ringkasan metrik utama"
-        className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5"
+        aria-busy={memuat}
+        data-memuat={memuat}
+        className="transition-opacity duration-[var(--duration-sedang)] data-[memuat=true]:opacity-60 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5"
       >
         {kpi.map((item) => {
           const Ikon = item.ikon;
@@ -566,21 +705,22 @@ export function DashboardAdmin({
                 nilai={filterOpdPeta}
                 onPilih={setFilterOpdPeta}
                 ariaLabel="Filter OPD peta"
-                opsi={[
-                  { value: "semua", label: "Semua OPD" },
-                  { value: "dpu", label: "Dinas Pekerjaan Umum" },
-                  { value: "dishub", label: "Dinas Perhubungan" },
-                  { value: "dlh", label: "Dinas Lingkungan Hidup" },
-                  { value: "disperkim", label: "Disperkim" },
-                  { value: "distaru", label: "Dinas Penataan Ruang" },
-                ]}
+                opsi={[{ value: "semua", label: "Semua OPD" }, ...opd.map((o) => ({ value: o.id, label: o.nama }))]}
               />
             </div>
           </div>
 
           {/* Peta sebaran Semarang: MapLibre + OpenFreeMap (docs/tech-stack.md), sama dengan Daftar Aduan */}
           <div className="relative h-[280px] w-full overflow-hidden rounded-[8px] bg-[#EEF3F8] sm:h-[312px]">
-            <PetaAduan aduan={titikPeta} dipilih={dipilihPeta} onPilih={setDipilihPeta} onAreaBerubah={abaikanArea} />
+            <PetaAduan
+              aduan={titikPeta}
+              dipilih={dipilihPeta}
+              onPilih={setDipilihPeta}
+              onAreaBerubah={abaikanArea}
+              onTutupPopup={() => setDipilihPeta(null)}
+              kelasTinggi="min-h-0"
+              renderPopup={(a) => <PopupAduan a={a} tingkatDari={tingkatDari} />}
+            />
           </div>
 
           {/* Legenda 5 status */}
@@ -679,48 +819,23 @@ export function DashboardAdmin({
               onPilih={setFilterKategoriTren}
               ariaLabel="Filter kategori grafik tren"
               opsi={[
-                { value: "semua", label: "Per kategori" },
-                { value: "jalan", label: "Jalan & Trotoar" },
-                { value: "pju", label: "Penerangan Jalan" },
-                { value: "drainase", label: "Drainase & Banjir" },
-                { value: "sampah", label: "Sampah & Kebersihan" },
-                { value: "taman", label: "Taman & Ruang Terbuka" },
+                { value: "semua", label: "Tren waktu" },
+                { value: "kategori", label: "Per kategori" },
               ]}
             />
           </div>
 
-          <div className="w-full overflow-x-auto overflow-y-hidden rounded-[8px] bg-white [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-            <div className="relative mx-auto h-[220px] w-[670px]">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src="/assets/admin/grafik-tren.svg"
-                alt="Grafik tren aduan masuk dan selesai terverifikasi"
-                width={670}
-                height={220}
-                className="block max-w-none select-none"
-              />
-              {SUMBU_Y_TREN.map((y) => (
-                <span
-                  key={y.label}
-                  className="pointer-events-none absolute left-[2px] text-[10px] leading-[12px] text-[#64748B] tabular-nums"
-                  style={{ top: y.top }}
-                >
-                  {y.label}
-                </span>
-              ))}
-              {SUMBU_X_TREN.map((x) => (
-                <span
-                  key={x.label}
-                  className="pointer-events-none absolute top-[202px] text-[10px] leading-[12px] text-[#64748B]"
-                  style={{ left: x.left }}
-                >
-                  {x.label}
-                </span>
-              ))}
-            </div>
+          <div className={cn("w-full transition-opacity duration-[var(--duration-sedang)]", memuat && "opacity-60")}>
+            {!data ? (
+              <p className="flex h-[200px] items-center justify-center text-[13.5px] text-fg-muted">Data tren belum dapat dimuat.</p>
+            ) : filterKategoriTren === "kategori" ? (
+              <GrafikKategori data={data.tren.perKategori} />
+            ) : (
+              <GrafikTren tren={data.tren} />
+            )}
           </div>
 
-          <div className="flex flex-wrap items-center gap-4 text-[12.5px] leading-snug text-[#475569]">
+          <div className={cn("flex flex-wrap items-center gap-4 text-[12.5px] leading-snug text-[#475569]", filterKategoriTren === "kategori" && "hidden")}>
             <span className="inline-flex items-center gap-1.5">
               <span className="h-[2.5px] w-3.5 rounded-[2px] bg-[#0F2C59]" />
               Aduan masuk
@@ -743,22 +858,28 @@ export function DashboardAdmin({
           </div>
 
           <ul className="flex flex-col gap-3.5">
-            {KINERJA_OPD_CONTOH.map((row) => (
-              <li key={row.nama} className="group flex flex-col gap-1.5">
-                <div className="flex items-center justify-between gap-2 text-[14px] leading-snug">
-                  <span className="truncate font-medium text-fg">{row.nama}</span>
-                  <span className="font-semibold tabular-nums text-fg">
-                    {row.persen}%
-                  </span>
-                </div>
-                <div className="h-2 w-full overflow-hidden rounded-full bg-[#F1F5F9]">
-                  <div
-                    className={cn("h-2 origin-left rounded-full animate-[aduhai-isi_900ms_var(--ease-out)_both] [animation-delay:300ms] transition-[filter] group-hover:brightness-110", warnaBarKinerja(row.persen))}
-                    style={{ width: `${row.persen}%` }}
-                  />
-                </div>
-              </li>
-            ))}
+            {(data?.kinerja ?? []).length === 0 && (
+              <li className="py-6 text-center text-[13.5px] text-fg-muted">Belum ada keputusan bukti pada periode ini.</li>
+            )}
+            {(data?.kinerja ?? []).map((row) => {
+              const persen = row.lolosPertama ?? 0;
+              return (
+                <li key={row.opd.id} className="group flex flex-col gap-1.5">
+                  <div className="flex items-center justify-between gap-2 text-[14px] leading-snug">
+                    <span className="truncate font-medium text-fg">
+                      {row.peringkat}. {row.opd.nama}
+                    </span>
+                    <span className="font-semibold tabular-nums text-fg">{row.lolosPertama === null ? "–" : `${persen}%`}</span>
+                  </div>
+                  <div className="h-2 w-full overflow-hidden rounded-full bg-[#F1F5F9]">
+                    <div
+                      className={cn("h-2 origin-left rounded-full animate-[aduhai-isi_900ms_var(--ease-out)_both] [animation-delay:300ms] transition-[filter] group-hover:brightness-110", warnaBarKinerja(persen))}
+                      style={{ width: `${persen}%` }}
+                    />
+                  </div>
+                </li>
+              );
+            })}
           </ul>
 
           <div className="mt-auto">

@@ -8,6 +8,8 @@ import { listLaporanMasuk } from "@/server/dal/admin-aduan";
 import { listAduanAdmin } from "@/server/dal/admin-daftar";
 import { listPerpanjangan } from "@/server/dal/perpanjangan";
 import { listVerifikasiBukti } from "@/server/dal/verifikasi-bukti";
+import { getDashboardAdmin } from "@/server/dal/dashboard-admin";
+import { listOpd } from "@/server/dal/opd";
 import {
   DashboardAdmin,
   type StatistikDashboardAdmin,
@@ -43,7 +45,7 @@ async function IsiDashboard() {
   const sesi = await requireRole("admin");
   const sekarang = new Date();
 
-  const [semuaAduan, duplikat, verifikasiBukti, perpanjangan, petaAduan, atur] = await Promise.all([
+  const [semuaAduan, duplikat, verifikasiBukti, perpanjangan, petaAduan, atur, dataAwal, opd] = await Promise.all([
     listAduan(sesi, { limit: 200 }).catch(() => []),
     listLaporanMasuk(sesi, { tab: "kemungkinan_duplikat", limit: 100 }).catch(() => []),
     listVerifikasiBukti(sesi, { status: "terbuka" }).catch(() => []),
@@ -51,6 +53,9 @@ async function IsiDashboard() {
     // Peta hanya butuh titik & status: lewati pembuatan signed URL foto (~0,7 dtk).
     listAduanAdmin(sesi, { limit: 200 }, { urlFoto: async () => ({}) }).catch(() => []),
     bacaPengaturan(),
+    // Data per periode (KPI + pembanding, tren, kinerja); bawaan 7 hari, sama dengan PilihPeriode.
+    getDashboardAdmin(sesi, { hari: 7 }).catch(() => null),
+    listOpd(sesi).catch(() => []),
   ]);
 
   const menungguVerifikasi = semuaAduan.filter(
@@ -117,6 +122,8 @@ async function IsiDashboard() {
         statistik={statistik}
         daftarAduan={semuaAduan}
         petaAduan={petaAduan}
+        dataAwal={dataAwal}
+        opd={opd.filter((o) => o.aktif).map((o) => ({ id: o.id, nama: o.nama }))}
       />
   );
 }
