@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
 import {
@@ -53,6 +54,12 @@ import type {
 } from "@/server/dal/admin-kelola";
 import { HalamanAdmin, KELAS_BARIS, KELAS_KARTU, KELAS_KEPALA_TABEL, KELAS_TABEL, KepalaHalaman, KepalaUrut, gayaBarisMasuk, useUrutan, KELAS_WADAH_TABEL } from "./halaman-admin";
 import { PetaPengaturan, type TitikPeta, type WilayahPeta } from "./peta-pengaturan";
+
+// MapLibre di modal Lokasi dimuat hanya saat modal dibuka.
+const PetaPemilihTitik = dynamic(() => import("./peta-pemilih-titik").then((m) => m.PetaPemilihTitik), {
+  ssr: false,
+  loading: () => <div className="h-[240px] w-full animate-pulse rounded-control bg-subtle" />,
+});
 
 export type TabPengaturan = BagianPengaturan;
 export type OpsiOpd = { id: string; singkatan: string; nama: string };
@@ -438,8 +445,8 @@ function Pil({ grup, aktif, onClick, children }: { grup: string; aktif: boolean;
       onClick={onClick}
       aria-pressed={aktif}
       className={cn(
-        "relative h-8 shrink-0 cursor-pointer whitespace-nowrap rounded-full px-3 text-[13px] font-medium transition-colors duration-[var(--duration-cepat)] active:scale-[0.97]",
-        aktif ? "text-white" : "text-fg-muted-strong hover:bg-subtle",
+        "relative inline-flex h-10 shrink-0 cursor-pointer items-center whitespace-nowrap rounded-full px-4 text-[14px] font-medium transition-[color,transform] duration-[var(--duration-cepat)] active:scale-[0.97]",
+        aktif ? "text-fg-inverse" : "border border-border-control bg-card text-fg hover:bg-subtle",
       )}
     >
       {aktif && (
@@ -457,7 +464,7 @@ function Pil({ grup, aktif, onClick, children }: { grup: string; aktif: boolean;
 
 function KotakCari({ nilai, onUbah, placeholder }: { nilai: string; onUbah: (v: string) => void; placeholder: string }) {
   return (
-    <label className="flex h-10 w-full items-center gap-2 rounded-control border border-border-control bg-card px-3 transition-colors focus-within:border-brand focus-within:ring-2 focus-within:ring-brand/15 sm:w-[300px]">
+    <label className="flex h-10 w-full items-center gap-2 rounded-control border border-border-control bg-card px-3 transition-colors focus-within:border-brand focus-within:ring-2 focus-within:ring-brand/15 sm:w-[260px]">
       <Search className="h-4 w-4 shrink-0 text-fg-muted" aria-hidden="true" />
       <input
         type="search"
@@ -475,8 +482,9 @@ const KELAS_TH = "px-3 py-3 text-left font-semibold";
 const KELAS_TD = "px-3 py-3 align-middle";
 const KELAS_NO = "w-12 px-3 py-3 tabular-nums text-fg-muted";
 
-function usePaging<T>(daftar: T[], per = 8) {
+function usePaging<T>(daftar: T[], perAwal = 8) {
   const [hal, setHal] = React.useState(1);
+  const [per, setPer] = React.useState(perAwal);
   const total = Math.max(1, Math.ceil(daftar.length / per));
   const halAman = Math.min(hal, total);
   const mulai = (halAman - 1) * per;
@@ -492,7 +500,25 @@ function usePaging<T>(daftar: T[], per = 8) {
       onPindah: setHal,
     },
     reset: () => setHal(1),
+    per,
+    ubahPer: (n: number) => {
+      setPer(n);
+      setHal(1);
+    },
   };
+}
+
+/** "Tampilkan [N] baris" di ujung kanan toolbar tabel (seragam dengan tabel admin lain). */
+function JumlahBaris({ nilai, onUbah, pilihan }: { nilai: number; onUbah: (n: number) => void; pilihan: number[] }) {
+  return (
+    <label className="ml-auto flex items-center gap-2 text-[13px] text-fg-muted">
+      Tampilkan
+      <div className="w-20">
+        <Select value={String(nilai)} onValueChange={(v) => onUbah(Number(v))} options={pilihan.map((v) => ({ value: String(v), label: String(v) }))} />
+      </div>
+      baris
+    </label>
+  );
 }
 
 function ubahanDari(awal: PengaturanBerversi, isian: PengaturanBerversi) {
@@ -734,6 +760,7 @@ function PanelKategori({ kategori, opd, terakhir }: { kategori: KategoriAdmin[];
     ["batas", "aduan"],
     kategori,
   );
+  const pagingKat = usePaging(tampil, 10);
 
   const saklar = (k: KategoriAdmin) => {
     setSedang(k.id);
@@ -773,17 +800,34 @@ function PanelKategori({ kategori, opd, terakhir }: { kategori: KategoriAdmin[];
         }
       />
 
-      <section className={cn(KELAS_KARTU, "overflow-hidden")}>
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4">
-          <KotakCari nilai={cari} onUbah={setCari} placeholder="Cari kategori atau jenis kerusakan…" />
-          <div className="flex gap-1" role="group" aria-label="Filter status">
-            {(["semua", "aktif", "nonaktif"] as const).map((s) => (
-              <Pil grup="kategori" key={s} aktif={status === s} onClick={() => setStatus(s)}>
-                {s === "semua" ? "Semua" : s === "aktif" ? "Aktif" : "Nonaktif"} ({hitung[s]})
-              </Pil>
-            ))}
-          </div>
+      <div className="flex flex-wrap items-center gap-3">
+        <KotakCari
+          nilai={cari}
+          onUbah={(v) => {
+            setCari(v);
+            pagingKat.reset();
+          }}
+          placeholder="Cari kategori atau jenis kerusakan…"
+        />
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Filter status">
+          {(["semua", "aktif", "nonaktif"] as const).map((s) => (
+            <Pil
+              grup="kategori"
+              key={s}
+              aktif={status === s}
+              onClick={() => {
+                setStatus(s);
+                pagingKat.reset();
+              }}
+            >
+              {s === "semua" ? "Semua" : s === "aktif" ? "Aktif" : "Nonaktif"} ({hitung[s]})
+            </Pil>
+          ))}
         </div>
+        <JumlahBaris nilai={pagingKat.per} onUbah={pagingKat.ubahPer} pilihan={[10, 25, 50]} />
+      </div>
+
+      <section className={cn(KELAS_KARTU, "overflow-hidden")}>
         {tampil.length === 0 ? (
           <EmptyState ikon={<Tag className="h-6 w-6" aria-hidden="true" />} judul="Kategori tidak ditemukan" deskripsi="Ubah kata kunci atau filter status." />
         ) : (
@@ -801,7 +845,7 @@ function PanelKategori({ kategori, opd, terakhir }: { kategori: KategoriAdmin[];
                 </tr>
               </thead>
               <tbody>
-                {tampil.map((k, i) => (
+                {pagingKat.isi.map((k, i) => (
                   <tr key={k.id} className={cn(KELAS_BARIS, "border-b border-border last:border-b-0")} style={gayaBarisMasuk(i)}>
                     <td className={cn(KELAS_NO, "pl-5")}>{nomor(k)}</td>
                     <td className={KELAS_TD}>
@@ -837,6 +881,9 @@ function PanelKategori({ kategori, opd, terakhir }: { kategori: KategoriAdmin[];
                 ))}
               </tbody>
             </table></div>
+            <div className="border-t border-border px-5 py-3">
+              <Pagination {...pagingKat.props} />
+            </div>
           </div>
         )}
       </section>
@@ -979,18 +1026,20 @@ function PanelWilayah({ kecamatan, terakhir }: { kecamatan: KecamatanAdmin[]; te
         </Kartu>
       </div>
 
+      <div className="flex flex-wrap items-center gap-3">
+        <KotakCari
+          nilai={cari}
+          onUbah={(v) => {
+            setCari(v);
+            setDipilih(null);
+            paging.reset();
+          }}
+          placeholder="Cari kecamatan atau kelurahan…"
+        />
+        <JumlahBaris nilai={paging.per} onUbah={paging.ubahPer} pilihan={[8, 16, 25]} />
+      </div>
+
       <section className={cn(KELAS_KARTU, "overflow-hidden")}>
-        <div className="border-b border-border px-5 py-4">
-          <KotakCari
-            nilai={cari}
-            onUbah={(v) => {
-              setCari(v);
-              setDipilih(null);
-              paging.reset();
-            }}
-            placeholder="Cari kecamatan atau kelurahan…"
-          />
-        </div>
         {tampil.length === 0 ? (
           <EmptyState ikon={<IkonPeta className="h-6 w-6" aria-hidden="true" />} judul="Wilayah tidak ditemukan" deskripsi="Coba nama kecamatan atau kelurahan lain." />
         ) : (
@@ -1250,8 +1299,7 @@ function PanelLokasi({ lokasi, terakhir }: { lokasi: LokasiPentingAdmin[]; terak
         />
       </Kartu>
 
-      <section className={cn(KELAS_KARTU, "overflow-hidden")}>
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4">
+      <div className="flex flex-wrap items-center gap-3">
           <KotakCari
             nilai={cari}
             onUbah={(v) => {
@@ -1260,7 +1308,7 @@ function PanelLokasi({ lokasi, terakhir }: { lokasi: LokasiPentingAdmin[]; terak
             }}
             placeholder="Cari nama lokasi atau kecamatan…"
           />
-          <div className="flex gap-1 overflow-x-auto" role="group" aria-label="Filter jenis">
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Filter jenis">
             {(
               [
                 ["semua", "Semua"],
@@ -1282,7 +1330,10 @@ function PanelLokasi({ lokasi, terakhir }: { lokasi: LokasiPentingAdmin[]; terak
               </Pil>
             ))}
           </div>
-        </div>
+        <JumlahBaris nilai={paging.per} onUbah={paging.ubahPer} pilihan={[8, 10, 25, 50]} />
+      </div>
+
+      <section className={cn(KELAS_KARTU, "overflow-hidden")}>
         {tampil.length === 0 ? (
           <EmptyState
             ikon={<MapPin className="h-6 w-6" aria-hidden="true" />}
@@ -1397,6 +1448,17 @@ function PanelLokasi({ lokasi, terakhir }: { lokasi: LokasiPentingAdmin[]; terak
                 options={(Object.keys(JENIS_LOKASI) as JenisLokasi[]).map((j) => ({ value: j, label: JENIS_LOKASI[j].label }))}
               />
             </FormField>
+            <div>
+              <p className="mb-1.5 text-[13.5px] font-semibold text-fg">Titik lokasi</p>
+              <PetaPemilihTitik
+                lat={isian.lat.trim() && Number.isFinite(Number(isian.lat)) ? Number(isian.lat) : null}
+                lng={isian.lng.trim() && Number.isFinite(Number(isian.lng)) ? Number(isian.lng) : null}
+                radiusM={isian.radiusM}
+                warna={JENIS_LOKASI[isian.jenis].warna}
+                onPilih={(lat, lng) => setIsi({ lat: String(lat), lng: String(lng) })}
+              />
+              <p className="mt-1.5 text-[12.5px] text-fg-muted">Klik peta atau geser pin untuk menentukan titik. Lingkaran menunjukkan radius pengaruh.</p>
+            </div>
             <div className="grid grid-cols-2 gap-4">
               <FormField label="Lintang (lat)" htmlFor="lok-lat" required>
                 <Input id="lok-lat" inputMode="decimal" value={isian.lat} onChange={(e) => setIsi({ lat: e.target.value })} placeholder="-6.99" />
