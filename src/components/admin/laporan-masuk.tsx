@@ -34,6 +34,8 @@ import {
 import { cn } from "@/lib/cn";
 import { Thumbnail } from "./thumbnail";
 import { KELAS_HALAMAN_ADMIN } from "./halaman-admin";
+import { InputTanggal, formatTanggalPendek } from "@/components/ui/input-tanggal";
+import { rapikanJenisPetugas } from "@/components/petugas/jenis-label";
 
 const PetaTitik = dynamic(() => import("./peta-titik").then((m) => m.PetaTitik), {
   ssr: false,
@@ -69,7 +71,10 @@ const FORMAT_TANGGAL = new Intl.DateTimeFormat("id-ID", {
 function bacaAi(x: unknown) {
   const o = x && typeof x === "object" ? (x as Record<string, unknown>) : {};
   return {
-    jenis: typeof o.jenisKerusakan === "string" ? o.jenisKerusakan : null,
+    // Hasil AI baru memakai camelCase (HasilAi); data seed lama memakai snake_case.
+    jenis: rapikanJenisPetugas(
+      typeof o.jenisKerusakan === "string" ? o.jenisKerusakan : typeof o.jenis_kerusakan === "string" ? o.jenis_kerusakan : null,
+    ),
     deskripsi: typeof o.deskripsi === "string" ? o.deskripsi : null,
     relevan: typeof o.relevan === "boolean" ? o.relevan : null,
   };
@@ -148,7 +153,7 @@ function BarSkor({ label, nilai, keterangan }: { label: string; nilai: number; k
           style={{ width: `${Math.round(nilai * 100)}%` }}
         />
       </span>
-      <span className="text-right text-[12.5px] text-fg-muted">{keterangan}</span>
+      <span className="max-w-[300px] truncate text-right text-[12.5px] text-fg-muted" title={keterangan}>{keterangan}</span>
     </div>
   );
 }
@@ -182,7 +187,14 @@ function DetailLaporan({
     ...opdAktif.filter((o) => !saranId.has(o.id)).map((o) => ({ value: o.id, label: o.nama })),
   ];
   const [opdId, setOpdId] = React.useState(d.saranOpd[0]?.id ?? "");
-  const [target, setTarget] = React.useState("");
+  const hariIniIso = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" });
+  // Bawaan: hari ini + batas waktu kategori (SLA); admin boleh mengubahnya.
+  const [target, setTarget] = React.useState(() => {
+    const t = new Date(`${hariIniIso}T00:00:00Z`);
+    t.setUTCDate(t.getUTCDate() + d.kategori.batasWaktuHari);
+    return t.toISOString().slice(0, 10);
+  });
+  const sisaHariTarget = target ? Math.round((Date.parse(`${target}T00:00:00Z`) - Date.parse(`${hariIniIso}T00:00:00Z`)) / 86_400_000) : null;
   const [catatan, setCatatan] = React.useState("");
 
   // Dialog
@@ -287,7 +299,8 @@ function DetailLaporan({
             </p>
           </div>
         </div>
-        <div className="mt-3 rounded-control border border-border bg-subtle px-3.5 py-3 text-[14px] leading-relaxed text-fg">
+        <p className="mt-3 text-[13px] font-medium text-fg-muted-strong">Deskripsi</p>
+        <div className="mt-1.5 rounded-control border border-border bg-subtle px-3.5 py-3 text-[14px] leading-relaxed text-fg">
           {utama?.deskripsi ?? ai.deskripsi ?? "Tidak ada deskripsi."}
         </div>
         {adaKoreksi && (
@@ -381,6 +394,11 @@ function DetailLaporan({
         <p className="mb-3 text-[12.5px] text-fg-muted">Kritis ≥ 80 · Tinggi 60–79 · Sedang 40–59 · Rendah &lt; 40</p>
         <div className="space-y-2.5">
           <BarSkor label="Tingkat keparahan" nilai={(d.keparahan - 1) / 4} keterangan={`${d.keparahan} dari 5`} />
+          <BarSkor
+            label="Dekat fasilitas penting"
+            nilai={d.lokasiPenting?.faktor ?? 0}
+            keterangan={d.lokasiPenting ? `${d.lokasiPenting.nama} · ${d.lokasiPenting.jarakM} m` : "Tidak ada dalam radius"}
+          />
           <BarSkor label="Jumlah pelapor" nilai={Math.min((d.laporan.length - 1) / 4, 1)} keterangan={`${d.laporan.length} warga`} />
           <BarSkor label="Umur laporan" nilai={Math.min(umurHari / 14, 1)} keterangan={waktuRelatif(d.dibuatPada).replace(" yang lalu", "")} />
         </div>
@@ -394,17 +412,22 @@ function DetailLaporan({
             Disposisikan ke OPD
             <Select className="mt-1.5" value={opdId} onValueChange={setOpdId} placeholder="Pilih OPD" options={opsiOpd} />
           </label>
-          <label className="text-[13.5px] font-semibold text-fg">
-            Target selesai
-            <input
-              type="date"
-              min={hariIni}
+          <div className="text-[13.5px] font-semibold text-fg">
+            <span id="label-target">Target selesai</span>
+            <InputTanggal
+              className="mt-1.5"
               value={target}
-              onChange={(e) => setTarget(e.target.value)}
-              className="mt-1.5 h-10 w-full rounded-control border border-border-control bg-card px-3 text-[14px] font-normal text-fg transition-colors hover:border-fg-muted focus:border-brand focus:shadow-[inset_0_0_0_0.5px_var(--color-brand)] focus:outline-none"
+              onChange={setTarget}
+              min={hariIni}
+              aria-label="Target selesai"
+              aria-describedby="ket-target"
             />
-            <span className="mt-1 block text-[12.5px] font-normal text-fg-muted">Kosongkan untuk memakai batas waktu kategori.</span>
-          </label>
+            <span id="ket-target" className="mt-1 block text-[12.5px] font-normal text-fg-muted">
+              {target && sisaHariTarget !== null
+                ? `${formatTanggalPendek(target)} · batas waktu ${sisaHariTarget} hari${sisaHariTarget === d.kategori.batasWaktuHari ? " (bawaan kategori)" : ""}`
+                : "Pilih tanggal target penyelesaian."}
+            </span>
+          </div>
         </div>
         <label className="mt-4 block text-[13.5px] font-semibold text-fg">
           Catatan untuk OPD (opsional)
@@ -417,13 +440,18 @@ function DetailLaporan({
           />
         </label>
         <div className="mt-5 flex flex-col-reverse gap-2 border-t border-border pt-4 sm:flex-row sm:justify-between">
-          <Button variant="sekunder" disabled={sibuk} onClick={() => setDialogTolak(true)}>
+          <Button
+            variant="sekunder"
+            disabled={sibuk}
+            onClick={() => setDialogTolak(true)}
+            className="text-status-bahaya-fg hover:border-status-bahaya-fg/40 hover:bg-status-bahaya-bg"
+          >
             <XCircle className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
             Tolak laporan
           </Button>
           <Button
             loading={sibuk}
-            disabled={!opdId}
+            disabled={!opdId || !target}
             onClick={() => {
               const nama = opsiOpd.find((o) => o.value === opdId)?.label.replace(" (saran)", "") ?? "OPD";
               jalankan(
@@ -431,7 +459,7 @@ function DetailLaporan({
                   disposisikan({
                     aduanId: d.id,
                     opdId,
-                    targetSelesai: target || undefined,
+                    targetSelesai: target,
                     catatan: catatan.trim() || undefined,
                   }),
                 `${d.kode} didisposisikan ke ${nama}.`,

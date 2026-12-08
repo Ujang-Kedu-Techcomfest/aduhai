@@ -222,10 +222,11 @@ export async function seed(db: Db, authAdmin: AuthAdmin): Promise<void> {
         lokasi,
         deskripsi: c.deskripsi,
         hasilAi: {
+          // Sama dengan skema HasilAi (camelCase) agar terbaca UI seperti hasil AI sungguhan.
           relevan: true,
-          alasan_tolak: null,
-          kategori: c.kategori,
-          jenis_kerusakan: c.jenisKerusakan,
+          alasanTolak: null,
+          kategoriKode: c.kategori,
+          jenisKerusakan: c.jenisKerusakan,
           keparahan: c.keparahan,
           deskripsi: c.deskripsi,
         },

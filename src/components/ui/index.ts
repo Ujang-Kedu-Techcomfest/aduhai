@@ -55,3 +55,4 @@ export {
   type JenisToast,
 } from "./toast";
 export { DataList, type DataListProps } from "./data-list";
+export { InputTanggal, formatTanggalPendek } from "./input-tanggal";

@@ -4,6 +4,7 @@ import * as React from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { Calendar, Check, ChevronDown } from "lucide-react";
 import { cn } from "@/lib/cn";
+import { InputTanggal } from "@/components/ui/input-tanggal";
 
 /** Periode: preset N hari terakhir (`null` = semua waktu) atau rentang tanggal YYYY-MM-DD. */
 export type Periode = { jenis: "preset"; hari: number | null } | { jenis: "rentang"; dari: string; sampai: string };
@@ -55,8 +56,6 @@ export function PilihPeriode({ nilai, onUbah }: { nilai: Periode; onUbah: (p: Pe
   }, [terbuka]);
 
   const rentangSah = !!dari && !!sampai && dari <= sampai;
-  const kelasTanggal =
-    "mt-1 h-10 w-full rounded-control border border-border-control bg-card px-3 text-[14px] text-fg transition-colors hover:border-fg-muted focus:border-brand focus:shadow-[inset_0_0_0_0.5px_var(--color-brand)] focus:outline-none";
 
   return (
     <div ref={ref} className="relative">
@@ -130,14 +129,14 @@ export function PilihPeriode({ nilai, onUbah }: { nilai: Periode; onUbah: (p: Pe
                   className="overflow-hidden"
                 >
                   <div className="space-y-2.5 px-3 pb-2 pt-2.5">
-                    <label className="block text-[13px] font-semibold text-fg">
+                    <div className="block text-[13px] font-semibold text-fg">
                       Dari
-                      <input type="date" max={sampai || hariIni()} value={dari} onChange={(e) => setDari(e.target.value)} className={kelasTanggal} />
-                    </label>
-                    <label className="block text-[13px] font-semibold text-fg">
+                      <InputTanggal sebaris className="mt-1.5" aria-label="Dari tanggal" max={sampai || hariIni()} value={dari} onChange={setDari} />
+                    </div>
+                    <div className="block text-[13px] font-semibold text-fg">
                       Sampai
-                      <input type="date" min={dari} max={hariIni()} value={sampai} onChange={(e) => setSampai(e.target.value)} className={kelasTanggal} />
-                    </label>
+                      <InputTanggal sebaris className="mt-1.5" aria-label="Sampai tanggal" min={dari} max={hariIni()} value={sampai} onChange={setSampai} />
+                    </div>
                     <button
                       type="button"
                       disabled={!rentangSah}

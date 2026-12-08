@@ -127,7 +127,9 @@ export type DetailAduan = {
   id: string;
   kode: string;
   status: StatusAduan;
-  kategori: { id: string; kode: string; nama: string };
+  kategori: { id: string; kode: string; nama: string; batasWaktuHari: number };
+  /** Lokasi penting terdekat yang radiusnya mencakup titik aduan (faktor skor 0..1), atau null. */
+  lokasiPenting: { nama: string; jarakM: number; faktor: number } | null;
   keparahan: number;
   skorPrioritas: number;
   alamat: string | null;
@@ -179,6 +181,7 @@ export async function getDetailAduan(
       kategoriId: kategori.id,
       kategoriKode: kategori.kode,
       kategoriNama: kategori.nama,
+      kategoriHari: kategori.batasWaktuHari,
       keparahan: aduan.keparahan,
       skorPrioritas: aduan.skorPrioritas,
       alamat: aduan.alamat,
@@ -280,11 +283,22 @@ export async function getDetailAduan(
     console.error(`[getDetailAduan] gagal membuat URL foto: ${e instanceof Error ? e.name : typeof e}`);
   }
 
+  // Sama dengan faktorLokasiSql: lokasi penting dengan tambahan skor terbesar yang radiusnya mencakup aduan.
+  const titikAduan = sql`ST_SetSRID(ST_MakePoint(${a.lokasi.x}, ${a.lokasi.y}), 4326)`;
+  const [lokPenting] = (await db.execute(sql`
+    select lp.nama, lp.tambahan_skor, ST_Distance(${titikAduan}::geography, lp.lokasi::geography) as jarak_m
+    from lokasi_penting lp
+    where ST_DWithin(${titikAduan}::geography, lp.lokasi::geography, lp.radius_m)
+    order by lp.tambahan_skor desc, jarak_m asc limit 1`)) as unknown as Array<{ nama: string; tambahan_skor: number; jarak_m: number }>;
+
   return {
     id: a.id,
     kode: a.kode,
     status: a.status,
-    kategori: { id: a.kategoriId, kode: a.kategoriKode, nama: a.kategoriNama },
+    kategori: { id: a.kategoriId, kode: a.kategoriKode, nama: a.kategoriNama, batasWaktuHari: a.kategoriHari },
+    lokasiPenting: lokPenting
+      ? { nama: lokPenting.nama, jarakM: Math.round(Number(lokPenting.jarak_m)), faktor: Math.min(Number(lokPenting.tambahan_skor) / 30, 1) }
+      : null,
     keparahan: a.keparahan,
     skorPrioritas: a.skorPrioritas,
     alamat: a.alamat,
