@@ -4,7 +4,9 @@ import * as React from "react";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import {
+  AlertTriangle,
   ArrowUpDown,
+  CheckCircle2,
   Camera,
   GitMerge,
   Inbox,
@@ -47,6 +49,13 @@ type OpdRingkas = { id: string; nama: string; singkatan: string };
 type Tab = "semua" | "tinggi" | "serupa";
 
 const RELATIF = new Intl.RelativeTimeFormat("id-ID", { numeric: "auto" });
+/** Saran isian jenis kerusakan (label baku); admin tetap boleh menulis sendiri. */
+const SARAN_JENIS = [
+  "Jalan berlubang", "Jalan amblas", "Jalan retak", "Saluran tersumbat", "Drainase meluap", "Penutup gorong-gorong hilang",
+  "Trotoar rusak", "Lampu PJU mati", "Tiang lampu miring", "Kabel PJU terbuka", "Marka jalan pudar", "Rambu lalu lintas rusak",
+  "Dahan pohon patah", "Pohon tumbang", "Halte rusak", "Atap halte bocor", "Wahana bermain rusak",
+];
+
 function waktuRelatif(d: Date | string) {
   const detik = (new Date(d).getTime() - Date.now()) / 1000;
   const satuan: [Intl.RelativeTimeFormatUnit, number][] = [
@@ -185,7 +194,10 @@ function DetailLaporan({
   // Koreksi AI
   const [kategori, setKategori] = React.useState(d.kategori.kode);
   const [keparahan, setKeparahan] = React.useState(String(d.keparahan));
-  const adaKoreksi = kategori !== d.kategori.kode || Number(keparahan) !== d.keparahan;
+  const jenisAwal = ai.jenis ?? "";
+  const [jenis, setJenis] = React.useState(jenisAwal);
+  const jenisBerubah = jenis.trim().length >= 3 && jenis.trim() !== jenisAwal;
+  const adaKoreksi = kategori !== d.kategori.kode || Number(keparahan) !== d.keparahan || jenisBerubah;
 
   // Disposisi
   const saranId = new Set(d.saranOpd.map((o) => o.id));
@@ -292,9 +304,23 @@ function DetailLaporan({
       <Bagian
         judul="Hasil analisis AI"
         ikon={Sparkles}
-        aksi={<span className="text-[12.5px] text-fg-muted">Admin dapat mengoreksi sebelum disposisi</span>}
+        aksi={
+          // Foto tak relevan biasanya sudah ditolak otomatis; cukup penanda ringkas, bukan isian sendiri.
+          ai.relevan === false ? (
+            <span className="inline-flex h-6 items-center gap-1 rounded-full border border-attention-fg/20 bg-attention-bg px-2 text-[12px] font-semibold text-attention-fg">
+              <AlertTriangle className="h-3.5 w-3.5" strokeWidth={2.25} aria-hidden="true" />
+              Foto diragukan
+            </span>
+          ) : (
+            <span className="inline-flex h-6 items-center gap-1 rounded-full border border-status-sukses-fg/20 bg-status-sukses-bg px-2 text-[12px] font-semibold text-status-sukses-fg">
+              <CheckCircle2 className="h-3.5 w-3.5" strokeWidth={2.25} aria-hidden="true" />
+              Foto relevan
+            </span>
+          )
+        }
       >
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <p className="-mt-1 mb-3 text-[12.5px] text-fg-muted">Kategori, jenis kerusakan, dan tingkat keparahan dapat dikoreksi sebelum disposisi; skor dihitung ulang.</p>
+        <div className="grid gap-3 sm:grid-cols-3">
           <label className="text-[13px] font-medium text-fg-muted-strong">
             Kategori
             <Select
@@ -306,9 +332,20 @@ function DetailLaporan({
           </label>
           <div className="text-[13px] font-medium text-fg-muted-strong">
             Jenis kerusakan
-            <p className="mt-1.5 flex h-10 items-center rounded-control border border-border bg-subtle px-3 text-[14px] text-fg">
-              {ai.jenis ?? "-"}
-            </p>
+            <input
+              list="saran-jenis-kerusakan"
+              value={jenis}
+              maxLength={60}
+              onChange={(e) => setJenis(e.target.value)}
+              placeholder="Mis. Jalan berlubang"
+              aria-label="Jenis kerusakan"
+              className="mt-1.5 h-10 w-full rounded-control border border-border-control bg-card px-3 text-[14px] font-normal text-fg placeholder:text-fg-muted transition-colors hover:border-fg-muted focus:border-brand focus:shadow-[inset_0_0_0_0.5px_var(--color-brand)] focus:outline-none"
+            />
+            <datalist id="saran-jenis-kerusakan">
+              {SARAN_JENIS.map((j) => (
+                <option key={j} value={j} />
+              ))}
+            </datalist>
           </div>
           <label className="text-[13px] font-medium text-fg-muted-strong">
             Tingkat keparahan
@@ -319,12 +356,6 @@ function DetailLaporan({
               options={[1, 2, 3, 4, 5].map((n) => ({ value: String(n), label: `${n} dari 5` }))}
             />
           </label>
-          <div className="text-[13px] font-medium text-fg-muted-strong">
-            Relevansi foto
-            <p className="mt-1.5 flex h-10 items-center rounded-control border border-border bg-subtle px-3 text-[14px] text-fg">
-              {ai.relevan === false ? "Tidak relevan" : "Relevan"}
-            </p>
-          </div>
         </div>
         <p className="mt-3 text-[13px] font-medium text-fg-muted-strong">Deskripsi</p>
         <div className="mt-1.5 rounded-control border border-border bg-subtle px-3.5 py-3 text-[14px] leading-relaxed text-fg">
@@ -338,6 +369,7 @@ function DetailLaporan({
               onClick={() => {
                 setKategori(d.kategori.kode);
                 setKeparahan(String(d.keparahan));
+                setJenis(jenisAwal);
               }}
             >
               Batal
@@ -352,6 +384,7 @@ function DetailLaporan({
                       aduanId: d.id,
                       kategoriKode: kategori !== d.kategori.kode ? kategori : undefined,
                       keparahan: Number(keparahan) !== d.keparahan ? Number(keparahan) : undefined,
+                      jenisKerusakan: jenisBerubah ? jenis.trim() : undefined,
                     }),
                   "Koreksi disimpan. Skor prioritas dihitung ulang.",
                   false,

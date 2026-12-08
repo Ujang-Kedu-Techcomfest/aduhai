@@ -495,7 +495,7 @@ export async function tolakAduan(
 export async function koreksiAduan(
   sesi: SesiPengguna,
   aduanId: string,
-  input: { kategoriKode?: KodeKategori; keparahan?: 1 | 2 | 3 | 4 | 5 },
+  input: { kategoriKode?: KodeKategori; keparahan?: 1 | 2 | 3 | 4 | 5; jenisKerusakan?: string },
 ): Promise<HasilDalAdmin> {
   pastikanAdmin(sesi);
   return db.transaction(async (tx) => {
@@ -522,12 +522,21 @@ export async function koreksiAduan(
     }
     if (input.keparahan !== undefined) set.keparahan = input.keparahan;
     await tx.update(aduan).set(set).where(eq(aduan.id, aduanId));
+    if (input.jenisKerusakan) {
+      // Jenis kerusakan hidup di hasil AI laporan utama; tebakan asli AI disimpan sekali di `jenisKerusakanAi`.
+      await tx.execute(sql`
+        update laporan set hasil_ai = jsonb_set(
+          case when hasil_ai ? 'jenisKerusakanAi' then hasil_ai
+               else jsonb_set(hasil_ai, '{jenisKerusakanAi}', coalesce(hasil_ai -> 'jenisKerusakan', 'null'::jsonb)) end,
+          '{jenisKerusakan}', to_jsonb(${input.jenisKerusakan}::text))
+        where aduan_id = ${aduanId}::uuid and peran = 'utama' and jsonb_typeof(hasil_ai) = 'object'`);
+    }
     await hitungUlangSkor(tx, aduanId);
     await catatAktivitas(tx, {
       pelaku: sesi,
       tindakan: "koreksi_aduan",
       objek: { jenis: "aduan", id: aduanId, label: a.kode },
-      rincian: { kategori: input.kategoriKode, keparahan: input.keparahan },
+      rincian: { kategori: input.kategoriKode, keparahan: input.keparahan, jenisKerusakan: input.jenisKerusakan },
     });
     return { ok: true as const };
   });

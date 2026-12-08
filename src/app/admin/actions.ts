@@ -109,9 +109,14 @@ export async function koreksi(input: {
   aduanId: string;
   kategoriKode?: string;
   keparahan?: number;
+  jenisKerusakan?: string;
 }): Promise<HasilAksi> {
   return jalankan(skemaKoreksi, input, (s, v) =>
-    koreksiAduan(s, v.aduanId, { kategoriKode: v.kategoriKode, keparahan: v.keparahan as 1 | 2 | 3 | 4 | 5 | undefined }),
+    koreksiAduan(s, v.aduanId, {
+      kategoriKode: v.kategoriKode,
+      keparahan: v.keparahan as 1 | 2 | 3 | 4 | 5 | undefined,
+      jenisKerusakan: v.jenisKerusakan,
+    }),
   );
 }
 

@@ -48,9 +48,10 @@ export const skemaKoreksi = z
       .min(1, "Keparahan harus 1–5.")
       .max(5, "Keparahan harus 1–5.")
       .optional(),
+    jenisKerusakan: z.string().trim().min(3, "Jenis kerusakan minimal 3 karakter.").max(60, "Jenis kerusakan maksimal 60 karakter.").optional(),
   })
-  .refine((v) => v.kategoriKode !== undefined || v.keparahan !== undefined, {
-    message: "Isi kategori atau keparahan yang dikoreksi.",
+  .refine((v) => v.kategoriKode !== undefined || v.keparahan !== undefined || v.jenisKerusakan !== undefined, {
+    message: "Isi kategori, jenis kerusakan, atau keparahan yang dikoreksi.",
   });
 
 export const skemaGabung = z.object({
