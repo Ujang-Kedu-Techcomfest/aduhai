@@ -472,8 +472,9 @@ export function DashboardAdmin({
     },
     {
       judul: "Menunggu verifikasi",
-      nilai: data?.kpi.menungguVerifikasi.nilai ?? statistik.menungguVerifikasi,
-      sub: ["Belum didisposisikan", teksPerubahan(data?.kpi.menungguVerifikasi)].filter(Boolean).join(" · "),
+      // Antrean saat ini (tidak ikut periode): pekerjaan yang masih harus diselesaikan admin.
+      nilai: data?.perluTindakan.menungguVerifikasi.jumlah ?? statistik.menungguVerifikasi,
+      sub: "Antrean saat ini · belum didisposisikan",
       ikon: Clock,
       ikonTile: "bg-[#FEF3C7] text-[#854D0E]",
     },
