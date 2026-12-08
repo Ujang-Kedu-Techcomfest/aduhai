@@ -26,6 +26,8 @@ export interface SelectProps {
   className?: string;
   children?: React.ReactNode;
   "aria-describedby"?: string;
+  /** Ikon kecil di kiri label tombol (mis. kalender untuk pilihan periode). */
+  ikon?: React.ReactNode;
   /** Tampilkan kolom cari di atas daftar (untuk daftar panjang, mis. kecamatan). */
   cari?: boolean;
 }
@@ -64,6 +66,7 @@ export function Select({
   onValueChange,
   options,
   placeholder = "Pilih…",
+  ikon,
   disabled = false,
   required = false,
   hasError = false,
@@ -214,9 +217,10 @@ export function Select({
               : "border border-border hover:border-border-control",
         )}
       >
+        {ikon && <span className="flex shrink-0 text-fg-muted">{ikon}</span>}
         <span
           className={cn(
-            "truncate",
+            "flex-1 truncate text-left",
             opsiTerpilih && opsiTerpilih.value !== ""
               ? "text-fg"
               : "text-fg-muted-strong",

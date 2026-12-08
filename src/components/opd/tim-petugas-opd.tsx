@@ -68,7 +68,7 @@ export function TimPetugasOpd({
     [petugas, filterAktif, q, kontak],
   );
 
-  const { urut, ubah: ubahUrut, terurut, nomor } = useUrutan(
+  const { urut, ubah: ubahUrut, terurut } = useUrutan(
     tersaring,
     { kolom: "no", arah: "naik" },
     {
@@ -202,12 +202,36 @@ export function TimPetugasOpd({
           />
         ) : (
           <>
-            <div className={KELAS_WADAH_TABEL}>
+            {/* HP: daftar kartu. */}
+            <ul className="divide-y divide-border md:hidden">
+              {terurut.slice(mulaiIdx, mulaiIdx + perHalaman).map((p, i) => (
+                <li key={p.id} style={gayaBarisMasuk(i)} className="animate-[aduhai-muncul_320ms_var(--ease-out)_both]">
+                  <Link href={`/opd/tim/${p.id}/edit`} className="flex items-start gap-3 px-4 py-3.5 transition-colors active:bg-subtle">
+                    <AvatarInisial nama={p.nama} ukuran="sm" className={cn("mt-0.5 shrink-0", !p.aktif && "grayscale")} />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-start justify-between gap-2">
+                        <p className={cn("text-[14.5px] font-semibold leading-snug", p.aktif ? "text-fg" : "text-fg-muted")}>{p.nama}</p>
+                        <Badge tone={p.aktif ? "sukses" : "netral"}>{p.aktif ? "Aktif" : "Nonaktif"}</Badge>
+                      </div>
+                      <p className="mt-0.5 truncate text-[12.5px] text-fg-muted">{p.email ?? "–"}</p>
+                      <p className="mt-1.5 text-[12.5px] text-fg-muted-strong">
+                        {p.tugasAktif} tugas aktif
+                        {p.lewatBatas > 0 && (
+                          <span className="font-semibold text-status-bahaya-fg"> · {p.lewatBatas} terlambat</span>
+                        )}
+                        {" · "}
+                        {p.kecamatanNama ? `Kec. ${p.kecamatanNama}` : "Wilayah belum diatur"}
+                      </p>
+                    </div>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+            <div className={cn(KELAS_WADAH_TABEL, "hidden md:block")}>
               <table className={KELAS_TABEL}>
                 <thead className={KELAS_KEPALA_TABEL}>
                   <tr>
-                    <KepalaUrut label="No." kolom="no" urut={urut} onUrut={ubahUrut} className="w-14 pl-5" />
-                    <KepalaUrut label="Petugas" kolom="nama" urut={urut} onUrut={ubahUrut} />
+                    <KepalaUrut label="Petugas" kolom="nama" urut={urut} onUrut={ubahUrut} className="pl-5" />
                     <KepalaKolom>Email / Kontak</KepalaKolom>
                     <KepalaUrut label="Wilayah kerja" kolom="wilayah" urut={urut} onUrut={ubahUrut} />
                     <KepalaUrut label="Tugas aktif" kolom="tugas" urut={urut} onUrut={ubahUrut} />
@@ -225,8 +249,7 @@ export function TimPetugasOpd({
                         onClick={(e) => navigasiBarisTabel(e, () => router.push(`/opd/tim/${p.id}/edit`))}
                         className={cn(KELAS_BARIS, "cursor-pointer", !p.aktif && "text-fg-muted")}
                       >
-                        <td className={cn(KELAS_TD, "pl-5 tabular-nums text-fg-muted")}>{nomor(p)}</td>
-                        <td className={KELAS_TD}>
+                        <td className={cn(KELAS_TD, "pl-5")}>
                           <span className="flex items-center gap-3">
                             <AvatarInisial
                               nama={p.nama}
@@ -257,18 +280,24 @@ export function TimPetugasOpd({
                         <td className={cn(KELAS_TD, "whitespace-nowrap pr-5")}>
                           <Link
                             href={`/opd/tim/${p.id}/edit`}
-                            className="inline-block rounded-control px-2.5 py-1 text-[13px] font-semibold text-brand transition-colors hover:bg-brand-soft"
+                            className="inline-flex h-8 items-center rounded-control border border-border bg-card px-3 text-[13px] font-medium text-fg transition-[background-color,border-color,transform] duration-[var(--duration-cepat)] hover:border-border-control hover:bg-subtle active:scale-[0.97]"
                           >
                             Edit
                           </Link>
                           <button
                             type="button"
                             onClick={() => setTargetUbahStatus(p)}
+                            disabled={p.aktif && p.tugasAktif > 0}
+                            title={
+                              p.aktif && p.tugasAktif > 0
+                                ? `Alihkan ${p.tugasAktif} tugas aktif ke petugas lain dulu`
+                                : undefined
+                            }
                             className={cn(
-                              "ml-1 cursor-pointer rounded-control px-2.5 py-1 text-[13px] font-semibold transition-colors",
+                              "ml-2 inline-flex h-8 cursor-pointer items-center rounded-control border px-3 text-[13px] font-medium transition-[background-color,transform] duration-[var(--duration-cepat)] active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-45 disabled:active:scale-100",
                               p.aktif
-                                ? "text-status-bahaya-fg hover:bg-status-bahaya-bg"
-                                : "text-brand hover:bg-brand-soft",
+                                ? "border-status-bahaya-fg/30 bg-card text-status-bahaya-fg enabled:hover:bg-status-bahaya-bg"
+                                : "border-brand bg-brand text-fg-inverse hover:bg-brand-hover",
                             )}
                           >
                             {p.aktif ? "Nonaktifkan" : "Aktifkan"}

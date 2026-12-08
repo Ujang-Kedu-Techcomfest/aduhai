@@ -359,7 +359,7 @@ export function NotifikasiPetugasClient({
                               {!n.dibaca && (
                                 <span
                                   aria-label="Belum dibaca"
-                                  className="h-2 w-2 shrink-0 rounded-full bg-brand"
+                                  className="h-2 w-2 shrink-0 rounded-full bg-status-bahaya-fg"
                                 />
                               )}
                             </div>

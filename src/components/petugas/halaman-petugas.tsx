@@ -137,11 +137,10 @@ const GAYA_PRIORITAS: Record<TingkatPrioritas, { label: string; kelas: string }>
 
 export function PilPrioritasPetugas({
   skor,
-  ringkas = false,
   className,
 }: {
   skor: number;
-  /** `true` = "Kritis · 91/100" (tabel desktop); `false` = "Prioritas Kritis · 91/100" (kartu). */
+  /** Diabaikan: label selalu ringkas ("Kritis · 91/100"), sama dengan admin & OPD. */
   ringkas?: boolean;
   className?: string;
 }) {
@@ -150,12 +149,12 @@ export function PilPrioritasPetugas({
   return (
     <span
       className={cn(
-        "inline-flex items-center whitespace-nowrap rounded-full px-2.5 py-0.5 text-[12px] font-semibold leading-5 tabular-nums",
+        "inline-flex h-6 items-center whitespace-nowrap rounded-full px-2.5 text-[12px] font-semibold leading-none tabular-nums ring-1 ring-inset ring-current/15",
         g.kelas,
         className,
       )}
     >
-      {ringkas ? `${g.label} · ${skor}/100` : `Prioritas ${g.label} · ${skor}/100`}
+      {`${g.label} · ${skor}/100`}
     </span>
   );
 }
@@ -171,7 +170,7 @@ export function BadgeStatusPetugas({
   if (label === "baru_diterima") {
     return (
       <span className="inline-flex items-center whitespace-nowrap rounded-full bg-status-info-bg px-2.5 py-0.5 text-[12px] font-semibold leading-5 text-status-info-fg">
-        Baru diterima
+        Belum dimulai
       </span>
     );
   }

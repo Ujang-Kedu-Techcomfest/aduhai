@@ -181,7 +181,10 @@ export async function ringkasanBerandaPetugas(sesi: SesiPengguna): Promise<Ringk
   ]);
   // Saklar jam berhenti mati: tugas menunggu cek punya sisa hari, jadi ikut mendekati/lewat batas (sisaHari null = tidak dihitung).
   const berjalan = [...aktif, ...menunggu];
-  const dekat = berjalan.filter((t) => t.sisaHari !== null && t.sisaHari >= 0 && t.sisaHari <= 1);
+  // Lewat batas (sisa < 0) ikut, paling terlambat di atas; lalu yang mendekati batas.
+  const dekat = berjalan
+    .filter((t) => t.sisaHari !== null && t.sisaHari <= 1)
+    .sort((a, b) => (a.sisaHari ?? 0) - (b.sisaHari ?? 0));
   const foto = aktif.filter((t) => t.status === "foto_ulang");
 
   const adaBukti = new Set<string>();
@@ -199,10 +202,8 @@ export async function ringkasanBerandaPetugas(sesi: SesiPengguna): Promise<Ringk
       aduanId: t.id,
       kode: t.kode,
       kategoriNama: t.kategoriNama,
-      jenis: "mendekati_batas",
-      keterangan: adaBukti.has(t.id)
-        ? `Sisa ${t.sisaHari} hari`
-        : `Sisa ${t.sisaHari} hari, belum ada foto bukti`,
+      jenis: (t.sisaHari ?? 0) < 0 ? "lewat_batas" : "mendekati_batas",
+      keterangan: `${(t.sisaHari ?? 0) < 0 ? `Lewat ${-(t.sisaHari ?? 0)} hari` : t.sisaHari === 0 ? "Jatuh tempo hari ini" : `Sisa ${t.sisaHari} hari`}${adaBukti.has(t.id) ? "" : ", belum ada foto bukti"}`,
     })),
     ...foto.map((t): PerluPerhatian => ({
       aduanId: t.id,
@@ -217,7 +218,7 @@ export async function ringkasanBerandaPetugas(sesi: SesiPengguna): Promise<Ringk
     tugasAktif: aktif.length,
     baruDiterima: aktif.filter((t) => t.baruDiterima).length,
     dikerjakan: aktif.filter((t) => t.status === "dikerjakan").length,
-    mendekatiBatas: dekat.length,
+    mendekatiBatas: dekat.filter((t) => (t.sisaHari ?? 0) >= 0).length,
     menungguHasilCek: menunggu.length,
     perluTindakLanjut: foto.length,
     lewatBatas: berjalan.filter((t) => t.sisaHari !== null && t.sisaHari < 0).length,

@@ -122,7 +122,7 @@ export function ProfilOpd({
         <FormKeluar>
           <button
             type="submit"
-            className="inline-flex h-10 cursor-pointer items-center rounded-control border border-status-bahaya-fg/30 bg-status-bahaya-bg px-4 text-[14px] font-semibold text-status-bahaya-fg transition-[filter,transform] duration-[var(--duration-cepat)] hover:brightness-95 active:scale-[0.97]"
+            className="inline-flex h-10 cursor-pointer items-center rounded-control border border-status-bahaya-fg/40 bg-card px-4 text-[14px] font-semibold text-status-bahaya-fg transition-[background-color,transform] duration-[var(--duration-cepat)] hover:bg-status-bahaya-bg active:scale-[0.97]"
           >
             Keluar dari akun
           </button>

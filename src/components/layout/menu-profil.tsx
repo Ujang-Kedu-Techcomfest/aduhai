@@ -58,7 +58,6 @@ export function MenuProfil({
         className={cn(
           "group flex h-11 cursor-pointer items-center gap-2.5 rounded-control py-1 pl-1 pr-2 transition-colors duration-[var(--duration-cepat)] hover:bg-subtle sm:h-10",
           terbuka && "bg-subtle",
-          aktif && "bg-selection-bg ring-1 ring-inset ring-selection-border",
         )}
       >
         {singkatanOpd ? (

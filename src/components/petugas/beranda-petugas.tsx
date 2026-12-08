@@ -52,13 +52,11 @@ export function BerandaPetugasClient({
 }) {
   const router = useRouter();
   const sapaanJudul = `${sapaan}, ${namaDepan(nama)}`;
-  const titikPeta: TitikMiniOpd[] = semuaAktif.slice(0, 10).map((t, i) => ({
-    id: t.id,
-    lat: t.titik.lat,
-    lng: t.titik.lng,
-    skor: t.skorPrioritas,
-    urutan: i + 1,
-  }));
+  // Nomor di peta = nomor di daftar "Kerjakan dulu"; tugas lain tampil sebagai titik tanpa nomor.
+  const titikPeta: TitikMiniOpd[] = semuaAktif.slice(0, 10).map((t) => {
+    const i = ringkasan.kerjakanDulu.findIndex((k) => k.id === t.id);
+    return { id: t.id, lat: t.titik.lat, lng: t.titik.lng, skor: t.skorPrioritas, ...(i >= 0 ? { urutan: i + 1 } : {}) };
+  });
 
   return (
     <div>
@@ -189,7 +187,7 @@ export function BerandaPetugasClient({
             warnaIkon="bg-status-info-bg text-status-info-fg"
             judul="Tugas aktif"
             nilai={ringkasan.tugasAktif}
-            keterangan={ringkasan.baruDiterima > 0 ? `${ringkasan.baruDiterima} baru diterima` : "Semua sedang berjalan"}
+            keterangan={ringkasan.baruDiterima > 0 ? `${ringkasan.baruDiterima} belum dimulai` : "Semua sedang berjalan"}
           />
           <KartuKpiDesktop
             href="/petugas/tugas?tab=aktif"
@@ -262,7 +260,7 @@ export function BerandaPetugasClient({
                 </div>
               ) : (
                 <ul className="divide-y divide-border">
-                  {ringkasan.kerjakanDulu.map((t) => {
+                  {ringkasan.kerjakanDulu.map((t, urutanIdx) => {
                     const info = infoAduan[t.id];
                     const judul = formatJenisKerusakan(info?.jenisKerusakan, t.kategoriNama);
                     const lokasi = gabungAlamatKecamatan(t.alamat, info?.kecamatanNama);
@@ -272,7 +270,12 @@ export function BerandaPetugasClient({
                           href={`/petugas/aduan/${t.id}?dari=beranda`}
                           className="flex items-start gap-3.5 p-4 transition-colors hover:bg-subtle/70 lg:items-center lg:px-5"
                         >
-                          <Thumbnail url={info?.fotoUrl ?? null} ukuran="sedang" />
+                          <span className="relative shrink-0">
+                            <Thumbnail url={info?.fotoUrl ?? null} ukuran="sedang" />
+                            <span className="absolute -left-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-brand text-[11px] font-bold tabular-nums text-fg-inverse ring-2 ring-card">
+                              {urutanIdx + 1}
+                            </span>
+                          </span>
                           <div className="min-w-0 flex-1">
                             <div className="flex flex-col gap-1 lg:flex-row lg:items-center lg:gap-2">
                               <p className="truncate text-[14.5px] font-semibold text-fg">{judul}</p>
@@ -333,7 +336,7 @@ export function BerandaPetugasClient({
 
                 {ringkasan.perluPerhatian.length === 0 ? (
                   <p className="px-4 py-5 text-[13px] text-fg-muted lg:px-5">
-                    Tidak ada tugas yang mendekati batas waktu atau diminta foto ulang saat ini.
+                    Tidak ada tugas yang terlambat, mendekati batas waktu, atau diminta foto ulang saat ini.
                   </p>
                 ) : (
                   <ul className="divide-y divide-border">
@@ -343,7 +346,9 @@ export function BerandaPetugasClient({
                       const fotoUlang = p.jenis === "foto_ulang";
                       const judulItem = fotoUlang
                         ? `Minta foto ulang · ${namaKerusakan}`
-                        : `Mendekati batas · ${namaKerusakan}`;
+                        : p.jenis === "lewat_batas"
+                          ? `Lewat batas · ${namaKerusakan}`
+                          : `Mendekati batas · ${namaKerusakan}`;
                       return (
                         <li key={`${p.jenis}-${p.aduanId}`}>
                           <Link
@@ -365,7 +370,7 @@ export function BerandaPetugasClient({
                               {fotoUlang ? (
                                 <Camera className="h-[18px] w-[18px]" strokeWidth={2} aria-hidden="true" />
                               ) : (
-                                <RotateCcw className="h-[18px] w-[18px]" strokeWidth={2} aria-hidden="true" />
+                                <AlertTriangle className="h-[18px] w-[18px]" strokeWidth={2} aria-hidden="true" />
                               )}
                             </span>
                             <div className="min-w-0 flex-1">

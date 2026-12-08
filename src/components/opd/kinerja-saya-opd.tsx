@@ -3,9 +3,9 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
+  Calendar,
   AlertTriangle,
   Award,
-  Calendar,
   Clock,
   Download,
   ExternalLink,
@@ -73,7 +73,6 @@ export function KinerjaSayaOpd({
     urut,
     ubah: ubahUrut,
     terurut,
-    nomor,
   } = useUrutan(
     daftarPetugas,
     { kolom: "selesai", arah: "turun" },
@@ -97,13 +96,9 @@ export function KinerjaSayaOpd({
         aksi={
           <>
             <div className="flex items-center gap-1.5">
-              <Calendar
-                className="hidden h-4 w-4 text-fg-muted sm:block"
-                strokeWidth={2}
-                aria-hidden="true"
-              />
               <Select
-                className="!w-[216px] [&>button]:h-10"
+                ikon={<Calendar className="h-4 w-4" strokeWidth={2} aria-hidden="true" />}
+                className="!w-[236px] [&>button]:h-10"
                 value={String(periode)}
                 onValueChange={(v) => router.push(`/opd/kinerja?periode=${v}`)}
                 options={[
@@ -148,7 +143,7 @@ export function KinerjaSayaOpd({
       {/* 5 Kartu KPI Kinerja */}
       <section
         aria-label="Indikator kinerja OPD"
-        className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5"
+        className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-5 [&>*:first-child]:col-span-2 sm:[&>*:first-child]:col-span-1"
       >
         <article className={cn(KELAS_KARTU, "p-4")}>
           <div className="flex items-center gap-2.5">
@@ -166,7 +161,7 @@ export function KinerjaSayaOpd({
           <p
             className={cn(
               "mt-3 font-bold leading-tight tracking-tight tabular-nums text-fg",
-              data.peringkat === null ? "text-[20px]" : "text-[28px]",
+              data.peringkat === null ? "text-[18px] sm:text-[20px]" : "text-[22px] sm:text-[28px]",
             )}
           >
             {data.peringkat !== null
@@ -190,10 +185,10 @@ export function KinerjaSayaOpd({
               />
             </span>
             <span className="text-[13px] font-medium text-fg-muted-strong">
-              Lolos verifikasi pertama
+              Lolos cek pertama
             </span>
           </div>
-          <p className="mt-3 text-[28px] font-bold leading-tight tracking-tight tabular-nums text-fg">
+          <p className="mt-3 text-[22px] sm:text-[28px] font-bold leading-tight tracking-tight tabular-nums text-fg">
             {r.lolosPertama === null ? "–" : `${r.lolosPertama}%`}
           </p>
           <p className="mt-1.5 text-[12px] text-fg-muted">
@@ -214,7 +209,7 @@ export function KinerjaSayaOpd({
               Rata-rata respons
             </span>
           </div>
-          <p className="mt-3 text-[28px] font-bold leading-tight tracking-tight tabular-nums text-fg">
+          <p className="mt-3 text-[22px] sm:text-[28px] font-bold leading-tight tracking-tight tabular-nums text-fg">
             {r.responsHari === null
               ? "–"
               : r.responsHari < 1
@@ -239,7 +234,7 @@ export function KinerjaSayaOpd({
               Kepuasan warga
             </span>
           </div>
-          <p className="mt-3 inline-flex items-center gap-1.5 text-[28px] font-bold leading-tight tracking-tight tabular-nums text-fg">
+          <p className="mt-3 inline-flex items-center gap-1.5 text-[22px] sm:text-[28px] font-bold leading-tight tracking-tight tabular-nums text-fg">
             {r.kepuasan === null ? (
               "–"
             ) : (
@@ -269,7 +264,7 @@ export function KinerjaSayaOpd({
           </div>
           <p
             className={cn(
-              "mt-3 text-[28px] font-bold leading-tight tracking-tight tabular-nums",
+              "mt-3 text-[22px] sm:text-[28px] font-bold leading-tight tracking-tight tabular-nums",
               r.laporanUlang > 0 ? "text-kinerja-rendah-fg" : "text-fg",
             )}
           >
@@ -426,17 +421,11 @@ export function KinerjaSayaOpd({
               <thead className={KELAS_KEPALA_TABEL}>
                 <tr>
                   <KepalaUrut
-                    label="No."
-                    kolom="no"
-                    urut={urut}
-                    onUrut={ubahUrut}
-                    className="w-14 pl-5"
-                  />
-                  <KepalaUrut
                     label="Petugas"
                     kolom="nama"
                     urut={urut}
                     onUrut={ubahUrut}
+                    className="pl-5"
                   />
                   <KepalaUrut
                     label="Selesai"
@@ -478,16 +467,8 @@ export function KinerjaSayaOpd({
                     style={gayaBarisMasuk(i)}
                     className={KELAS_BARIS}
                   >
-                    <td
-                      className={cn(
-                        KELAS_TD,
-                        "pl-5 tabular-nums text-fg-muted",
-                      )}
-                    >
-                      {nomor(p)}
-                    </td>
-                    <td className={KELAS_TD}>
-                      <span className="flex items-center gap-3">
+                    <td className={cn(KELAS_TD, "pl-5")}>
+                      <span className="flex min-w-[180px] items-center gap-3">
                         <AvatarInisial nama={p.nama} ukuran="sm" />
                         <span className="font-semibold text-fg">{p.nama}</span>
                       </span>
