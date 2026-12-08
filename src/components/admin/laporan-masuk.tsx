@@ -123,7 +123,7 @@ function KartuAntrean({ a, foto, terpilih, onPilih }: { a: AduanMasuk; foto: str
           {a.alamat ?? "Lokasi belum terisi"}
           {a.kecamatanNama ? `, Kec. ${a.kecamatanNama}` : ""}
         </p>
-        <div className="mt-2 flex items-center gap-1 text-[11.5px]">
+        <div className="mt-2 flex flex-wrap items-center gap-1 text-[11.5px]">
           <span className="shrink-0 rounded-full border border-border bg-card px-1.5 py-px font-medium text-fg-muted-strong">
             Keparahan {a.keparahan}/5
           </span>

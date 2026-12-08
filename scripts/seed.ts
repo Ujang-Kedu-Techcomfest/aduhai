@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { and, eq, sql } from "drizzle-orm";
 import { drizzle, type PostgresJsDatabase } from "drizzle-orm/postgres-js";
@@ -11,13 +11,16 @@ import { adalahDatabaseLokal } from "../src/lib/db-lokal";
 import { AKUN_DEMO, AKUN_DEMO_TAMBAHAN, PASSWORD_DEMO_BAWAAN } from "../src/lib/akun-demo";
 import {
   ADUAN_CONTOH,
+  AKUN_DINAS_CONTOH,
   ALUR_STATUS,
+  JENIS_KATEGORI,
   KABUPATEN_KOTA,
   KATEGORI,
   KECAMATAN,
   LOKASI_PENTING,
   OPD,
   PERAN_PELAKU,
+  WARGA_CONTOH,
 } from "./data/semarang";
 
 /** Batas 16 kecamatan Kota Semarang (GeoJSON MultiPolygon). Sumber: © kontributor OpenStreetMap (ODbL). */
@@ -27,6 +30,26 @@ const BATAS_KECAMATAN: Record<string, unknown> = JSON.parse(
 
 type Db = PostgresJsDatabase<typeof schema>;
 export type AuthAdmin = SupabaseClient["auth"]["admin"];
+export type StorageAdmin = SupabaseClient["storage"];
+
+/** Foto contoh per kategori: `scripts/data/foto/<prefix>-<i>.jpg` (Wikimedia Commons, lihat KREDIT.md). */
+const PREFIX_FOTO: Record<string, string> = {
+  jalan_jembatan: "jalan",
+  drainase: "drainase",
+  trotoar: "trotoar",
+  lampu_penerangan: "lampu",
+  rambu_marka: "rambu",
+  pohon_taman: "pohon",
+  halte: "halte",
+  taman_bermain: "taman",
+};
+const DIR_FOTO = new URL("./data/foto/", import.meta.url);
+/** Foto yang ada untuk satu prefix (urut nomor). */
+function daftarFoto(prefix: string): string[] {
+  const hasil: string[] = [];
+  for (let i = 1; i <= 12; i++) if (existsSync(new URL(`${prefix}-${i}.jpg`, DIR_FOTO))) hasil.push(`${prefix}-${i}`);
+  return hasil;
+}
 
 const HARI_MS = 86_400_000;
 const TAHUN = 2026;
@@ -53,7 +76,7 @@ async function pastikanUserAuth(
   return data.user.id;
 }
 
-export async function seed(db: Db, authAdmin: AuthAdmin): Promise<void> {
+export async function seed(db: Db, authAdmin: AuthAdmin, storage?: StorageAdmin): Promise<void> {
   const { kabupatenKota, kecamatan, kategori, opd, opdKategori, profil, lokasiPenting, pengaturan } =
     schema;
 
@@ -89,6 +112,11 @@ export async function seed(db: Db, authAdmin: AuthAdmin): Promise<void> {
       .returning();
     katId.set(k.kode, r.id);
     katHari.set(k.kode, k.batasWaktuHari);
+    // Rapikan daftar jenis kerusakan hanya bila masih teks bawaan migrasi (isian admin tidak ditimpa).
+    const jenis = JENIS_KATEGORI[k.kode];
+    if (jenis && r.deskripsi === jenis.bawaan) {
+      await db.update(kategori).set({ deskripsi: jenis.baru }).where(eq(kategori.id, r.id));
+    }
   }
 
   // OPD dan relasi kategori
@@ -133,27 +161,44 @@ export async function seed(db: Db, authAdmin: AuthAdmin): Promise<void> {
     { ...AKUN_DEMO.warga, role: "warga" as const, opdSingkatan: null },
     { ...AKUN_DEMO.admin, role: "admin" as const, opdSingkatan: null },
     ...AKUN_DEMO_TAMBAHAN,
+    ...AKUN_DINAS_CONTOH.map((a) => ({ ...a, password: AKUN_DEMO.admin.password })),
+    ...WARGA_CONTOH.map((w) => ({ ...w, role: "warga" as const, opdSingkatan: null, password: AKUN_DEMO.admin.password })),
   ];
+  const wargaContoh = new Map<string, { kecamatan: string; kelurahan: string }>(
+    WARGA_CONTOH.map((w) => [w.email, { kecamatan: w.kecamatan, kelurahan: w.kelurahan }]),
+  );
   const idPerEmail = new Map<string, string>();
   for (const a of akun) {
     const id = await pastikanUserAuth(authAdmin, a.email, a.password);
     idPerEmail.set(a.email, id);
     const opdIdAkun = a.opdSingkatan ? opdId.get(a.opdSingkatan)! : null;
+    const wilayah = wargaContoh.get(a.email);
+    const kecamatanId = wilayah ? (kecId.get(wilayah.kecamatan) ?? null) : undefined;
+    const kelurahan = wilayah?.kelurahan;
     await db
       .insert(profil)
-      .values({ id, nama: a.nama, role: a.role, opdId: opdIdAkun })
+      .values({ id, nama: a.nama, role: a.role, opdId: opdIdAkun, kecamatanId, kelurahan })
       .onConflictDoUpdate({
         target: profil.id,
-        set: { nama: a.nama, role: a.role, opdId: opdIdAkun, aktif: true },
+        set: { nama: a.nama, role: a.role, opdId: opdIdAkun, aktif: true, ...(wilayah ? { kecamatanId, kelurahan } : {}) },
       });
   }
   const wargaId = idPerEmail.get(AKUN_DEMO.warga.email)!;
+  const wargaContohId = WARGA_CONTOH.map((w) => idPerEmail.get(w.email)!);
+  // Operator: akun pertama per OPD. Petugas: daftar per OPD, akun demo lebih dulu (aduan lama tetap ke akun demo).
   const operatorPerOpd = new Map<string, string>();
-  const petugasPerOpd = new Map<string, string>();
-  for (const a of AKUN_DEMO_TAMBAHAN) {
+  const petugasDaftar = new Map<string, string[]>();
+  for (const a of [...AKUN_DEMO_TAMBAHAN, ...AKUN_DINAS_CONTOH]) {
     const id = idPerEmail.get(a.email)!;
-    (a.role === "operator" ? operatorPerOpd : petugasPerOpd).set(a.opdSingkatan, id);
+    if (a.role === "operator") {
+      if (!operatorPerOpd.has(a.opdSingkatan)) operatorPerOpd.set(a.opdSingkatan, id);
+    } else petugasDaftar.set(a.opdSingkatan, [...(petugasDaftar.get(a.opdSingkatan) ?? []), id]);
   }
+  const petugasUntuk = (opd: string, n: number) => {
+    const d = petugasDaftar.get(opd) ?? [];
+    if (!d.length) return null;
+    return n <= 14 ? d[0] : d[n % d.length];
+  };
   const adminId = idPerEmail.get(AKUN_DEMO.admin.email)!;
 
   // Aduan contoh: hanya baris baru yang mendapat laporan dan riwayat
@@ -166,17 +211,18 @@ export async function seed(db: Db, authAdmin: AuthAdmin): Promise<void> {
     const kodeAduan = formatKodeAduan(c.n);
     const dibuat = new Date(sekarang - c.umurHari * HARI_MS);
     const lokasi = { x: c.x, y: c.y };
-    const alur = ALUR_STATUS[c.status];
+    const alur = c.alur ?? ALUR_STATUS[c.status];
     const sudahDisposisi = alur.includes("didisposisikan");
     const sudahDikerjakan = alur.includes("dikerjakan");
     const opdSingkatan = sudahDisposisi
-      ? OPD.find((o) => (o.kategori as readonly string[]).includes(c.kategori))!.singkatan
+      ? (c.opd ?? OPD.find((o) => (o.kategori as readonly string[]).includes(c.kategori))!.singkatan)
       : null;
+    const pelaporUtama = c.pelapor !== undefined ? wargaContohId[c.pelapor] : wargaId;
     const skor = hitungSkorPrioritas(
       {
         keparahan: c.keparahan,
         faktorLokasi: lokPenting.some((l) => jarakM(lokasi, l) <= l.r) ? TAMBAHAN_SKOR_SEED / 30 : 0,
-        jumlahPelapor: 1,
+        jumlahPelapor: 1 + (c.pendukung?.length ?? 0),
         umurHari: c.umurHari,
       },
       BOBOT_BAWAAN,
@@ -195,7 +241,7 @@ export async function seed(db: Db, authAdmin: AuthAdmin): Promise<void> {
           kode: kodeAduan,
           kategoriId: katId.get(c.kategori)!,
           opdId: opdSingkatan ? opdId.get(opdSingkatan)! : null,
-          petugasId: sudahDikerjakan && opdSingkatan ? (petugasPerOpd.get(opdSingkatan) ?? null) : null,
+          petugasId: sudahDikerjakan && opdSingkatan ? petugasUntuk(opdSingkatan, c.n) : null,
           status: c.status,
           lokasi,
           alamat: c.alamat,
@@ -216,7 +262,7 @@ export async function seed(db: Db, authAdmin: AuthAdmin): Promise<void> {
       const [lap] = await tx.insert(schema.laporan).values({
         kode: formatKodeLaporan(TAHUN, c.n),
         aduanId: baru.id,
-        pelaporId: wargaId,
+        pelaporId: pelaporUtama,
         peran: "utama",
         fotoPath: `contoh/${formatKodeLaporan(TAHUN, c.n)}.jpg`,
         lokasi,
@@ -234,6 +280,23 @@ export async function seed(db: Db, authAdmin: AuthAdmin): Promise<void> {
         alasanTolak: ditolak ? "Foto bukan fasilitas umum" : null,
         dibuatPada: dibuat,
       }).returning({ id: schema.laporan.id });
+
+      // Laporan pendukung: warga lain melapor kerusakan yang sama (< 20 m), sudah digabung ke aduan ini.
+      for (const [i, pd] of (c.pendukung ?? []).entries()) {
+        const geser = { x: c.x + (i + 1) * 0.00006, y: c.y - (i + 1) * 0.00004 };
+        await tx.insert(schema.laporan).values({
+          kode: formatKodeLaporan(TAHUN, pd.n),
+          aduanId: baru.id,
+          pelaporId: wargaContohId[pd.pelapor],
+          peran: "pendukung",
+          fotoPath: `contoh/${formatKodeLaporan(TAHUN, pd.n)}.jpg`,
+          lokasi: geser,
+          deskripsi: pd.deskripsi,
+          hasilAi: { relevan: true, alasanTolak: null, kategoriKode: c.kategori, jenisKerusakan: c.jenisKerusakan, keparahan: c.keparahan, deskripsi: pd.deskripsi },
+          statusLaporan: "jadi_aduan",
+          dibuatPada: new Date(dibuat.getTime() + (i + 1) * 5 * 3_600_000),
+        });
+      }
 
       // Laporan ulang: pelapor aduan asal menilai "belum beres" lewat laporan ini (menjaga aduan asal
       // `selesai`, bukan otomatis terverifikasi oleh cron).
@@ -256,7 +319,7 @@ export async function seed(db: Db, authAdmin: AuthAdmin): Promise<void> {
         if (peran === "admin") return adminId;
         if (!opdSingkatan) return null;
         if (peran === "operator") return operatorPerOpd.get(opdSingkatan) ?? null;
-        if (peran === "petugas") return petugasPerOpd.get(opdSingkatan) ?? null;
+        if (peran === "petugas") return petugasUntuk(opdSingkatan, c.n);
         return null;
       };
       await tx.insert(schema.riwayatStatus).values(
@@ -264,8 +327,9 @@ export async function seed(db: Db, authAdmin: AuthAdmin): Promise<void> {
           aduanId: baru.id,
           dari: i === 0 ? null : alur[i - 1],
           ke,
-          oleh: pelaku(ke),
-          catatan: "Data contoh seed",
+          // Kembali ke menunggu_verifikasi setelah disposisi = operator OPD mengembalikan.
+          oleh: ke === "menunggu_verifikasi" && i > 0 && opdSingkatan ? (operatorPerOpd.get(opdSingkatan) ?? null) : pelaku(ke),
+          catatan: ke === "menunggu_verifikasi" && i > 0 ? (c.alasanKembali ?? "Dikembalikan OPD") : "Data contoh seed",
           dibuatPada: new Date(dibuat.getTime() + i * 3_600_000),
         })),
       );
@@ -289,6 +353,26 @@ export async function seed(db: Db, authAdmin: AuthAdmin): Promise<void> {
       jenis: "bukti_ragu",
       alasan: "Foto sesudah diragukan AI; perlu ditinjau admin.",
     });
+  }
+
+  // Foto laporan contoh ke bucket `laporan` di path yang tercatat (upsert: aman diulang, juga menambal aduan lama).
+  if (storage) {
+    let terunggah = 0;
+    const unggah = async (path: string, nama: string) => {
+      const file = new URL(`${nama}.jpg`, DIR_FOTO);
+      if (!existsSync(file)) return;
+      const { error } = await storage.from("laporan").upload(path, readFileSync(file), { contentType: "image/jpeg", upsert: true });
+      if (error) throw new Error(`Gagal unggah ${path}: ${error.message}`);
+      terunggah++;
+    };
+    for (const c of ADUAN_CONTOH) {
+      const pilihan = daftarFoto(PREFIX_FOTO[c.kategori]);
+      if (!pilihan.length) continue;
+      const utama = c.foto ?? pilihan[(c.n - 1) % pilihan.length];
+      await unggah(`contoh/${formatKodeLaporan(TAHUN, c.n)}.jpg`, utama);
+      for (const pd of c.pendukung ?? []) await unggah(`contoh/${formatKodeLaporan(TAHUN, pd.n)}.jpg`, pd.foto ?? utama);
+    }
+    console.log(`Foto contoh terunggah: ${terunggah}`);
   }
 
   // Seed menyisipkan kode eksplisit setelah migrasi menginisialisasi sequence,
@@ -339,13 +423,13 @@ async function main() {
   }
   const client = postgres(wajib("DATABASE_URL"), { prepare: false, max: 1 });
   const db = drizzle({ client, schema });
-  const authAdmin = createClient(
+  const supabase = createClient(
     wajib("NEXT_PUBLIC_SUPABASE_URL"),
     wajib("SUPABASE_SECRET_KEY"),
     { auth: { persistSession: false, autoRefreshToken: false } },
-  ).auth.admin;
+  );
   try {
-    await seed(db, authAdmin);
+    await seed(db, supabase.auth.admin, supabase.storage);
     console.log("Seed selesai.");
   } finally {
     await client.end({ timeout: 5 });
