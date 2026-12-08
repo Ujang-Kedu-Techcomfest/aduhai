@@ -83,7 +83,7 @@ describe("skemaKoreksi", () => {
     expect(pesan(skemaKoreksi.safeParse({ aduanId: UUID, kategoriKode: "xx" }))).toBe("Kategori tidak valid.");
     expect(pesan(skemaKoreksi.safeParse({ aduanId: UUID, keparahan: 6 }))).toBe("Keparahan harus 1–5.");
     expect(pesan(skemaKoreksi.safeParse({ aduanId: UUID, keparahan: 2.5 }))).toBe("Keparahan harus 1–5.");
-    expect(pesan(skemaKoreksi.safeParse({ aduanId: UUID }))).toBe("Isi kategori atau keparahan yang dikoreksi.");
+    expect(pesan(skemaKoreksi.safeParse({ aduanId: UUID }))).toBe("Isi kategori, jenis kerusakan, atau keparahan yang dikoreksi.");
   });
 });
 

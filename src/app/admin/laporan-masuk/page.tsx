@@ -6,6 +6,7 @@ import { requireRole } from "@/server/auth";
 import { getDetailAduan, listLaporanMasuk } from "@/server/dal/admin-aduan";
 import { listAduanAdmin } from "@/server/dal/admin-daftar";
 import { listOpd } from "@/server/dal/opd";
+import { listKategoriAdmin } from "@/server/dal/admin-kelola";
 import { LaporanMasuk } from "@/components/admin/laporan-masuk";
 import { Skeleton } from "@/components/ui";
 
@@ -18,11 +19,16 @@ async function Isi({ searchParams }: { searchParams: Promise<{ id?: string }> })
   const sesi = await requireRole("admin");
   const { id } = await searchParams;
 
-  const [antrean, opd, semua] = await Promise.all([
+  const [antrean, opd, semua, kategori] = await Promise.all([
     listLaporanMasuk(sesi, { limit: 200 }),
     listOpd(sesi).catch(() => []),
     listAduanAdmin(sesi).catch(() => []),
+    listKategoriAdmin(sesi).catch(() => []),
   ]);
+  // Pilihan "Jenis kerusakan" saat koreksi = daftar yang diatur admin di Pengaturan › Kategori.
+  const jenisPerKategori = Object.fromEntries(
+    kategori.map((k) => [k.kode, (k.deskripsi ?? "").split(",").map((j) => j.trim()).filter(Boolean)]),
+  );
   // Thumbnail antrean: foto laporan utama tiap aduan (null bila belum ada file).
   const fotoAduan = Object.fromEntries(semua.map((a) => [a.id, a.fotoUrl]));
 
@@ -34,6 +40,7 @@ async function Isi({ searchParams }: { searchParams: Promise<{ id?: string }> })
         antrean={antrean}
         fotoAduan={fotoAduan}
         detail={detail}
+        jenisPerKategori={jenisPerKategori}
         opdAktif={opd.filter((o) => o.aktif).map((o) => ({ id: o.id, nama: o.nama, singkatan: o.singkatan }))}
       />
   );

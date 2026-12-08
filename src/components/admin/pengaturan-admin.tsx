@@ -19,6 +19,7 @@ import {
   Tag,
   Trash2,
   Upload,
+  X,
 } from "lucide-react";
 import {
   hapusLokasiAksi,
@@ -444,6 +445,66 @@ function BilahSimpan({
           Simpan Perubahan
         </Button>
       </span>
+    </div>
+  );
+}
+
+/** Daftar jenis kerusakan sebagai chip. Disimpan tetap sebagai teks berpisah koma di `kategori.deskripsi`. */
+function InputJenis({ id, nilai, onUbah }: { id: string; nilai: string; onUbah: (v: string) => void }) {
+  const daftar = nilai.split(",").map((j) => j.trim()).filter(Boolean);
+  const [ketik, setKetik] = React.useState("");
+  const bersih = ketik.trim().replace(/,/g, "");
+  const duplikat = daftar.some((j) => j.toLowerCase() === bersih.toLowerCase());
+  const terlaluPanjang = [...daftar, bersih].join(", ").length > 400;
+  const bolehTambah = bersih.length >= 3 && !duplikat && !terlaluPanjang;
+  function tambah() {
+    if (!bolehTambah) return;
+    onUbah([...daftar, bersih.charAt(0).toUpperCase() + bersih.slice(1)].join(", "));
+    setKetik("");
+  }
+  return (
+    <div>
+      <div className="flex gap-2">
+        <Input
+          id={id}
+          value={ketik}
+          maxLength={60}
+          onChange={(e) => setKetik(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === ",") {
+              e.preventDefault();
+              tambah();
+            } else if (e.key === "Backspace" && !ketik && daftar.length) {
+              onUbah(daftar.slice(0, -1).join(", "));
+            }
+          }}
+          placeholder="Mis. Jalan berlubang"
+        />
+        <Button variant="sekunder" onClick={tambah} disabled={!bolehTambah} className="shrink-0">
+          <Plus className="h-4 w-4" aria-hidden="true" />
+          Tambah
+        </Button>
+      </div>
+      {duplikat && bersih && <p className="mt-1.5 text-[12.5px] text-status-bahaya-fg">Jenis ini sudah ada.</p>}
+      {daftar.length > 0 ? (
+        <ul className="mt-2.5 flex flex-wrap gap-1.5" aria-label="Jenis kerusakan">
+          {daftar.map((j, i) => (
+            <li key={`${j}-${i}`} className="inline-flex h-8 items-center gap-1 rounded-full border border-border bg-subtle pl-3 pr-1 text-[13px] text-fg">
+              {j}
+              <button
+                type="button"
+                onClick={() => onUbah(daftar.filter((_, k) => k !== i).join(", "))}
+                aria-label={`Hapus ${j}`}
+                className="grid h-6 w-6 cursor-pointer place-items-center rounded-full text-fg-muted transition-colors hover:bg-card hover:text-status-bahaya-fg"
+              >
+                <X className="h-3.5 w-3.5" strokeWidth={2.25} aria-hidden="true" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="mt-2 text-[12.5px] text-fg-muted">Belum ada jenis kerusakan.</p>
+      )}
     </div>
   );
 }
@@ -939,14 +1000,8 @@ function PanelKategori({ kategori, opd, terakhir }: { kategori: KategoriAdmin[];
             <FormField label="Nama kategori" htmlFor="kat-nama" required>
               <Input id="kat-nama" value={dialog.isian.nama} maxLength={60} onChange={(e) => isi({ nama: e.target.value })} placeholder="Jalan & Jembatan" />
             </FormField>
-            <FormField label="Jenis kerusakan" htmlFor="kat-desk" hint="Pisahkan dengan koma. Dipakai AI saat mengenali foto.">
-              <Input
-                id="kat-desk"
-                value={dialog.isian.deskripsi}
-                maxLength={160}
-                onChange={(e) => isi({ deskripsi: e.target.value })}
-                placeholder="Lubang, retak, amblas"
-              />
+            <FormField label="Jenis kerusakan" htmlFor="kat-desk" hint="Ketik lalu tekan Enter atau Tambah. Dipakai AI dan jadi pilihan saat admin mengoreksi laporan.">
+              <InputJenis id="kat-desk" nilai={dialog.isian.deskripsi} onUbah={(v) => isi({ deskripsi: v })} />
             </FormField>
             <div className="grid gap-4 sm:grid-cols-[1fr_140px]">
               <FormField label="OPD default" htmlFor="kat-opd">

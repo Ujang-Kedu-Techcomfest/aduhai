@@ -320,7 +320,7 @@ export async function simpanPengaturanAksi(input: {
 const batasHari = bulat(1, 90, "Batas waktu 1–90 hari.");
 const skemaKategori = z.object({
   nama: z.string().trim().min(3, "Nama kategori 3–60 karakter.").max(60, "Nama kategori 3–60 karakter."),
-  deskripsi: z.string().trim().max(160, "Jenis kerusakan maks. 160 karakter.").nullable(),
+  deskripsi: z.string().trim().max(400, "Daftar jenis kerusakan terlalu panjang (maks. 400 karakter).").nullable(),
   batasWaktuHari: batasHari,
   opdId: uuidSah.nullable(),
 });

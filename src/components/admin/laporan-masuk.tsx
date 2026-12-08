@@ -49,12 +49,17 @@ type OpdRingkas = { id: string; nama: string; singkatan: string };
 type Tab = "semua" | "tinggi" | "serupa";
 
 const RELATIF = new Intl.RelativeTimeFormat("id-ID", { numeric: "auto" });
-/** Saran isian jenis kerusakan (label baku); admin tetap boleh menulis sendiri. */
-const SARAN_JENIS = [
-  "Jalan berlubang", "Jalan amblas", "Jalan retak", "Saluran tersumbat", "Drainase meluap", "Penutup gorong-gorong hilang",
-  "Trotoar rusak", "Lampu PJU mati", "Tiang lampu miring", "Kabel PJU terbuka", "Marka jalan pudar", "Rambu lalu lintas rusak",
-  "Dahan pohon patah", "Pohon tumbang", "Halte rusak", "Atap halte bocor", "Wahana bermain rusak",
-];
+/** Cadangan pilihan jenis kerusakan bila kategori belum punya daftar di Pengaturan › Kategori. */
+const JENIS_PER_KATEGORI: Record<string, string[]> = {
+  jalan_jembatan: ["Jalan berlubang", "Jalan amblas", "Jalan retak", "Jembatan rusak"],
+  drainase: ["Saluran tersumbat", "Drainase meluap", "Penutup gorong-gorong hilang", "Saluran rusak"],
+  trotoar: ["Trotoar rusak", "Trotoar retak", "Trotoar berlubang"],
+  lampu_penerangan: ["Lampu PJU mati", "Tiang lampu miring", "Kabel PJU terbuka"],
+  rambu_marka: ["Marka jalan pudar", "Rambu lalu lintas rusak", "Rambu hilang"],
+  pohon_taman: ["Dahan pohon patah", "Pohon tumbang", "Taman rusak"],
+  halte: ["Halte rusak", "Atap halte bocor", "Bangku halte rusak"],
+  taman_bermain: ["Wahana bermain rusak", "Fasilitas taman bermain berbahaya"],
+};
 
 function waktuRelatif(d: Date | string) {
   const detik = (new Date(d).getTime() - Date.now()) / 1000;
@@ -177,10 +182,12 @@ function BarSkor({ label, nilai, keterangan }: { label: string; nilai: number; k
 function DetailLaporan({
   d,
   opdAktif,
+  jenisPerKategori = {},
   onSelesai,
 }: {
   d: DetailAduan;
   opdAktif: OpdRingkas[];
+  jenisPerKategori?: Record<string, string[]>;
   onSelesai: (pesan: string) => void;
 }) {
   const router = useRouter();
@@ -196,7 +203,19 @@ function DetailLaporan({
   const [keparahan, setKeparahan] = React.useState(String(d.keparahan));
   const jenisAwal = ai.jenis ?? "";
   const [jenis, setJenis] = React.useState(jenisAwal);
-  const jenisBerubah = jenis.trim().length >= 3 && jenis.trim() !== jenisAwal;
+  const jenisBerubah = jenis.length >= 3 && jenis !== jenisAwal;
+  // Pilihan mengikuti kategori terpilih; tebakan AI yang di luar daftar tetap ditampilkan agar tidak hilang.
+  const daftarDari = (k: string) => (jenisPerKategori[k]?.length ? jenisPerKategori[k] : (JENIS_PER_KATEGORI[k] ?? []));
+  const daftarJenis = daftarDari(kategori);
+  const opsiJenis = (jenisAwal && kategori === d.kategori.kode && !daftarJenis.includes(jenisAwal) ? [jenisAwal, ...daftarJenis] : daftarJenis).map(
+    (j) => ({ value: j, label: j }),
+  );
+  function gantiKategori(k: string) {
+    setKategori(k);
+    const daftar = daftarDari(k);
+    if (k === d.kategori.kode) setJenis(jenisAwal);
+    else if (!daftar.includes(jenis)) setJenis(daftar[0] ?? "");
+  }
   const adaKoreksi = kategori !== d.kategori.kode || Number(keparahan) !== d.keparahan || jenisBerubah;
 
   // Disposisi
@@ -326,27 +345,14 @@ function DetailLaporan({
             <Select
               className="mt-1.5"
               value={kategori}
-              onValueChange={setKategori}
+              onValueChange={gantiKategori}
               options={KODE_KATEGORI.map((k) => ({ value: k, label: NAMA_KATEGORI[k as KodeKategori] }))}
             />
           </label>
-          <div className="text-[13px] font-medium text-fg-muted-strong">
+          <label className="text-[13px] font-medium text-fg-muted-strong">
             Jenis kerusakan
-            <input
-              list="saran-jenis-kerusakan"
-              value={jenis}
-              maxLength={60}
-              onChange={(e) => setJenis(e.target.value)}
-              placeholder="Mis. Jalan berlubang"
-              aria-label="Jenis kerusakan"
-              className="mt-1.5 h-10 w-full rounded-control border border-border-control bg-card px-3 text-[14px] font-normal text-fg placeholder:text-fg-muted transition-colors hover:border-fg-muted focus:border-brand focus:shadow-[inset_0_0_0_0.5px_var(--color-brand)] focus:outline-none"
-            />
-            <datalist id="saran-jenis-kerusakan">
-              {SARAN_JENIS.map((j) => (
-                <option key={j} value={j} />
-              ))}
-            </datalist>
-          </div>
+            <Select className="mt-1.5" value={jenis} onValueChange={setJenis} placeholder="Pilih jenis" options={opsiJenis} />
+          </label>
           <label className="text-[13px] font-medium text-fg-muted-strong">
             Tingkat keparahan
             <Select
@@ -384,7 +390,7 @@ function DetailLaporan({
                       aduanId: d.id,
                       kategoriKode: kategori !== d.kategori.kode ? kategori : undefined,
                       keparahan: Number(keparahan) !== d.keparahan ? Number(keparahan) : undefined,
-                      jenisKerusakan: jenisBerubah ? jenis.trim() : undefined,
+                      jenisKerusakan: jenisBerubah ? jenis : undefined,
                     }),
                   "Koreksi disimpan. Skor prioritas dihitung ulang.",
                   false,
@@ -608,11 +614,13 @@ export function LaporanMasuk({
   fotoAduan,
   detail,
   opdAktif,
+  jenisPerKategori = {},
 }: {
   antrean: AduanMasuk[];
   fotoAduan: Record<string, string | null>;
   detail: DetailAduan | null;
   opdAktif: OpdRingkas[];
+  jenisPerKategori?: Record<string, string[]>;
 }) {
   const router = useRouter();
   const { tampilkanToast } = useToast();
@@ -733,7 +741,7 @@ export function LaporanMasuk({
             aria-busy={memuat}
           >
             {detail ? (
-              <DetailLaporan key={detail.id} d={detail} opdAktif={opdAktif} onSelesai={selesai} />
+              <DetailLaporan key={detail.id} d={detail} opdAktif={opdAktif} jenisPerKategori={jenisPerKategori} onSelesai={selesai} />
             ) : (
               <p className="py-16 text-center text-[14px] text-fg-muted">Pilih laporan di sebelah kiri.</p>
             )}
