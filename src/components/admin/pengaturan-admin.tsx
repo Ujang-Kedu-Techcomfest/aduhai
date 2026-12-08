@@ -5,8 +5,9 @@ import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
 import {
+  AlertCircle,
   Bell,
-  Info,
+  CheckCircle2,
   Lock,
   MapPin,
   Map as IkonPeta,
@@ -188,7 +189,7 @@ export function PengaturanAdmin({
 
       <div className="grid grid-cols-1 items-start gap-6 [&>*]:min-w-0 lg:grid-cols-[272px_1fr]">
         <nav aria-label="Bagian pengaturan" className={cn(KELAS_KARTU, "p-2 lg:sticky lg:top-6")}>
-          <ul ref={menuTab} className="flex gap-1 overflow-x-auto overscroll-x-contain lg:flex-col lg:overflow-visible">
+          <ul ref={menuTab} className="flex gap-1 overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden lg:flex-col lg:overflow-visible">
             {MENU.map((m) => {
               const aktif = tab === m.id;
               const Ikon = m.ikon;
@@ -412,37 +413,46 @@ function BilahSimpan({
   onBatal: () => void;
   onSimpan: () => void;
 }) {
+  const tampil = berubah || memproses || !!galat;
+  // Mengambang ala "pulau": hanya muncul saat ada perubahan, terlepas dari tepi bawah layar.
   return (
-    <div
-      className={cn(
-        KELAS_KARTU,
-        "sticky bottom-4 z-10 flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 transition-shadow duration-300",
-        berubah && "shadow-[0_16px_32px_-12px_rgb(15_44_89/0.28)]",
+    <AnimatePresence initial={false}>
+      {tampil && (
+        <motion.div
+          key="bilah-simpan"
+          initial={{ opacity: 0, y: 24, scale: 0.97 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          exit={{ opacity: 0, y: 24, scale: 0.97 }}
+          transition={{ type: "spring", stiffness: 420, damping: 34 }}
+          role="region"
+          aria-label="Simpan perubahan"
+          className="sticky bottom-4 z-10 mx-auto flex w-full max-w-3xl flex-wrap items-center justify-between gap-3 rounded-[20px] border border-border bg-card/95 py-2.5 pl-5 pr-2.5 shadow-[0_18px_40px_-14px_rgb(15_44_89/0.35),0_2px_6px_rgb(15_44_89/0.06)] backdrop-blur sm:bottom-6 sm:flex-nowrap sm:rounded-full"
+        >
+          <p className={cn("flex min-w-0 items-center gap-2 text-[13px]", galat ? "font-medium text-status-bahaya-fg" : "text-fg-muted-strong")}>
+            <span className={cn("h-2 w-2 shrink-0 rounded-full", galat ? "bg-status-bahaya-fg" : "bg-status-menunggu-fg")} aria-hidden="true" />
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.span
+                key={galat ?? catatan}
+                initial={{ opacity: 0, y: 3 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -3 }}
+                transition={{ duration: 0.15 }}
+              >
+                {galat ?? `Ada perubahan belum disimpan. ${catatan}`}
+              </motion.span>
+            </AnimatePresence>
+          </p>
+          <span className="ml-auto flex shrink-0 gap-2">
+            <Button variant="sekunder" className="rounded-full" onClick={onBatal} disabled={memproses}>
+              Batal
+            </Button>
+            <Button className="rounded-full" onClick={onSimpan} loading={memproses} disabled={!berubah || !!galat}>
+              Simpan Perubahan
+            </Button>
+          </span>
+        </motion.div>
       )}
-    >
-      <p className={cn("flex items-center gap-2 text-[13px]", galat ? "font-medium text-status-bahaya-fg" : "text-fg-muted-strong")}>
-        <Info className="h-4 w-4 shrink-0" strokeWidth={2} aria-hidden="true" />
-        <AnimatePresence mode="wait" initial={false}>
-          <motion.span
-            key={galat ?? catatan}
-            initial={{ opacity: 0, y: 3 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -3 }}
-            transition={{ duration: 0.15 }}
-          >
-            {galat ?? catatan}
-          </motion.span>
-        </AnimatePresence>
-      </p>
-      <span className="flex gap-2">
-        <Button variant="sekunder" onClick={onBatal} disabled={!berubah || memproses}>
-          Batal
-        </Button>
-        <Button onClick={onSimpan} loading={memproses} disabled={!berubah || !!galat}>
-          Simpan Perubahan
-        </Button>
-      </span>
-    </div>
+    </AnimatePresence>
   );
 }
 
@@ -606,11 +616,19 @@ function PanelPrioritas({ pengaturan, kategori, terakhir }: { pengaturan: Pengat
             initial={{ scale: 0.9 }}
             animate={{ scale: 1 }}
             className={cn(
-              "inline-flex h-6 shrink-0 items-center rounded-full px-2.5 text-[12px] font-semibold tabular-nums",
-              total === 100 ? "bg-status-sukses-bg text-status-sukses-fg" : "bg-status-bahaya-bg text-status-bahaya-fg",
+              "inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full border pl-2 pr-2.5 text-[12.5px] font-semibold tabular-nums",
+              total === 100
+                ? "border-status-sukses-fg/20 bg-status-sukses-bg text-status-sukses-fg"
+                : "border-status-bahaya-fg/20 bg-status-bahaya-bg text-status-bahaya-fg",
             )}
+            title={`Total bobot ${total}% dari 100%`}
           >
-            Total {total}%
+            {total === 100 ? (
+              <CheckCircle2 className="h-3.5 w-3.5" strokeWidth={2.25} aria-hidden="true" />
+            ) : (
+              <AlertCircle className="h-3.5 w-3.5" strokeWidth={2.25} aria-hidden="true" />
+            )}
+            {total === 100 ? "Total 100%" : total < 100 ? `Kurang ${100 - total}%` : `Lebih ${total - 100}%`}
           </motion.span>
         }
       >
