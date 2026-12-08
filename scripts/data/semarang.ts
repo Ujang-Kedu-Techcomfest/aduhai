@@ -84,12 +84,39 @@ export const WARGA_CONTOH = [
   { email: "warga.yuni@demo.aduhai.id", nama: "Yuni Kartika", kecamatan: "Gunungpati", kelurahan: "Sekaran" },
 ] as const;
 
+// Koordinat dari OpenStreetMap (Nominatim), Desember 2026.
 export const LOKASI_PENTING = [
-  { nama: "RSUP Dr. Kariadi", jenis: "rumah_sakit", x: 110.4237, y: -7.0074, radiusM: 200 },
-  { nama: "Universitas Diponegoro (Tembalang)", jenis: "sekolah", x: 110.4382, y: -7.0503, radiusM: 300 },
-  { nama: "SMA Negeri 3 Semarang", jenis: "sekolah", x: 110.4196, y: -6.9918, radiusM: 150 },
-  { nama: "Jalan Pandanaran", jenis: "jalan_utama", x: 110.4222, y: -6.9871, radiusM: 150 },
-  { nama: "Jalan Brigjen Sudiarto", jenis: "jalan_utama", x: 110.4789, y: -7.0004, radiusM: 150 },
+  { nama: "RSUP Dr. Kariadi", jenis: "rumah_sakit", x: 110.40664, y: -6.99331, radiusM: 200 },
+  { nama: "RSUD K.R.M.T. Wongsonegoro", jenis: "rumah_sakit", x: 110.46585, y: -7.03398, radiusM: 200 },
+  { nama: "RS Telogorejo", jenis: "rumah_sakit", x: 110.4265, y: -6.98759, radiusM: 200 },
+  { nama: "RS Panti Wilasa Citarum", jenis: "rumah_sakit", x: 110.43979, y: -6.96995, radiusM: 200 },
+  { nama: "RS Roemani Muhammadiyah", jenis: "rumah_sakit", x: 110.4283, y: -7.001, radiusM: 200 },
+  { nama: "RSUD Tugurejo", jenis: "rumah_sakit", x: 110.35667, y: -6.98432, radiusM: 200 },
+  { nama: "RSI Sultan Agung", jenis: "rumah_sakit", x: 110.46177, y: -6.95498, radiusM: 200 },
+  { nama: "RS Hermina Pandanaran", jenis: "rumah_sakit", x: 110.4128, y: -6.98552, radiusM: 200 },
+  { nama: "RS Bhayangkara Semarang", jenis: "rumah_sakit", x: 110.44659, y: -7.00026, radiusM: 200 },
+  { nama: "Universitas Diponegoro (Tembalang)", jenis: "sekolah", x: 110.44011, y: -7.04837, radiusM: 300 },
+  { nama: "Universitas Negeri Semarang", jenis: "sekolah", x: 110.39899, y: -7.0502, radiusM: 300 },
+  { nama: "UIN Walisongo (Kampus III)", jenis: "sekolah", x: 110.34804, y: -6.99168, radiusM: 250 },
+  { nama: "Universitas Islam Sultan Agung", jenis: "sekolah", x: 110.45878, y: -6.95412, radiusM: 250 },
+  { nama: "Universitas Dian Nuswantoro", jenis: "sekolah", x: 110.40903, y: -6.9827, radiusM: 200 },
+  { nama: "Politeknik Negeri Semarang", jenis: "sekolah", x: 110.43417, y: -7.05281, radiusM: 250 },
+  { nama: "SMA Negeri 1 Semarang", jenis: "sekolah", x: 110.41873, y: -6.99216, radiusM: 150 },
+  { nama: "SMA Negeri 3 Semarang", jenis: "sekolah", x: 110.41165, y: -6.98049, radiusM: 150 },
+  { nama: "Jalan Pandanaran", jenis: "jalan_utama", x: 110.41498, y: -6.98678, radiusM: 120 },
+  { nama: "Jalan Brigjen Sudiarto", jenis: "jalan_utama", x: 110.44579, y: -7.00037, radiusM: 120 },
+  { nama: "Jalan Pemuda", jenis: "jalan_utama", x: 110.42057, y: -6.97324, radiusM: 120 },
+  { nama: "Jalan Gajah Mada", jenis: "jalan_utama", x: 110.42067, y: -6.97716, radiusM: 120 },
+  { nama: "Jalan Setiabudi", jenis: "jalan_utama", x: 110.41307, y: -7.06248, radiusM: 120 },
+  { nama: "Jalan Siliwangi", jenis: "jalan_utama", x: 110.3733, y: -6.987, radiusM: 120 },
+  { nama: "Jalan Kaligawe Raya", jenis: "jalan_utama", x: 110.46421, y: -6.95589, radiusM: 120 },
+  { nama: "Jalan Majapahit", jenis: "jalan_utama", x: 110.45607, y: -7.00632, radiusM: 120 },
+  { nama: "Simpang Lima", jenis: "lainnya", x: 110.42358, y: -6.98932, radiusM: 200 },
+  { nama: "Stasiun Semarang Tawang", jenis: "lainnya", x: 110.42705, y: -6.96545, radiusM: 200 },
+  { nama: "Stasiun Semarang Poncol", jenis: "lainnya", x: 110.41476, y: -6.97301, radiusM: 200 },
+  { nama: "Terminal Mangkang", jenis: "lainnya", x: 110.28972, y: -6.96856, radiusM: 200 },
+  { nama: "Bandara Jenderal Ahmad Yani", jenis: "lainnya", x: 110.37526, y: -6.97696, radiusM: 400 },
+  { nama: "Pasar Johar", jenis: "lainnya", x: 110.42476, y: -6.97211, radiusM: 200 },
 ] as const;
 
 type Ke = StatusAduan;
@@ -208,3 +235,31 @@ export const PERAN_PELAKU: Partial<Record<StatusAduan, Aktor>> = {
   dikerjakan: "operator",
   menunggu_cek_bukti: "petugas",
 };
+
+/** Catatan riwayat contoh per langkah status, selaras dengan yang ditulis aplikasi/petugas sungguhan. */
+export function catatanRiwayatContoh(ke: Ke, opdNama: string | null): string | null {
+  switch (ke) {
+    case "menunggu_verifikasi":
+      return "Laporan diterima dan lolos pemeriksaan foto otomatis.";
+    case "ditolak":
+      return "Foto tidak menunjukkan kerusakan fasilitas umum.";
+    case "didisposisikan":
+      return opdNama ? `Diteruskan ke ${opdNama} sesuai kategori aduan.` : "Diteruskan ke OPD sesuai kategori aduan.";
+    case "dikerjakan":
+      return "Tugas diterima; petugas dijadwalkan meninjau lokasi.";
+    case "menunggu_cek_bukti":
+      return "Petugas mengunggah foto bukti perbaikan dari lokasi.";
+    case "perlu_tinjau_bukti":
+      return "AI ragu menilai foto bukti; perlu ditinjau admin.";
+    case "foto_ulang":
+      return "Foto bukti kurang jelas; petugas diminta memotret ulang.";
+    case "selesai":
+      return "Bukti perbaikan lolos pemeriksaan; aduan dinyatakan selesai.";
+    case "selesai_terverifikasi":
+      return "Warga mengonfirmasi perbaikan sudah beres.";
+    case "dibuka_kembali":
+      return "Warga menilai belum beres; aduan dibuka kembali.";
+    default:
+      return null;
+  }
+}

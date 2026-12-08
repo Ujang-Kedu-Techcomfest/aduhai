@@ -211,7 +211,7 @@ export function Select({
             ? "border-[1.5px] border-status-bahaya-fg"
             : terbuka
               ? "border-[1.5px] border-brand"
-              : "border border-border-control hover:border-fg",
+              : "border border-border hover:border-border-control",
         )}
       >
         <span

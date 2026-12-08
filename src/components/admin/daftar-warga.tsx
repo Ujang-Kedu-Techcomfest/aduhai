@@ -103,7 +103,7 @@ export function DaftarWarga({ warga }: { warga: WargaAdmin[] }) {
             onChange={(e) => ubah(setCari)(e.target.value)}
             placeholder="Cari nama, email, atau kelurahan…"
             aria-label="Cari warga"
-            className="h-10 w-full rounded-control border border-border-control bg-card pl-9 pr-3 text-[14px] text-fg placeholder:text-fg-muted transition-colors hover:border-fg-muted focus:border-brand focus:shadow-[inset_0_0_0_0.5px_var(--color-brand)] focus:outline-none"
+            className="h-10 w-full rounded-control border border-border bg-card pl-9 pr-3 text-[14px] text-fg placeholder:text-fg-muted transition-colors hover:border-border-control focus:border-brand focus:shadow-[inset_0_0_0_0.5px_var(--color-brand)] focus:outline-none"
           />
         </div>
         <div role="group" aria-label="Status akun" className="flex flex-wrap gap-1.5">
@@ -121,7 +121,7 @@ export function DaftarWarga({ warga }: { warga: WargaAdmin[] }) {
               onClick={() => ubah(setStatus)(v)}
               className={cn(
                 "relative inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full px-4 text-[14px] font-medium transition-[color,transform] duration-[var(--duration-cepat)] active:scale-[0.97]",
-                status === v ? "text-fg-inverse" : "border border-border-control bg-card text-fg hover:bg-subtle",
+                status === v ? "text-fg-inverse" : "border border-border bg-card text-fg hover:bg-subtle",
               )}
             >
               {status === v && (

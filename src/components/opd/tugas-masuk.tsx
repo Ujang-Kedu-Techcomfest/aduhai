@@ -36,14 +36,24 @@ const TGL_PENDEK = new Intl.DateTimeFormat("id-ID", {
   timeZone: "Asia/Jakarta",
 });
 
-function formatTargetBatas(target: string | null, hariIni: string): string {
-  if (!target) return "Mengikuti batas waktu kategori";
+function TargetBatas({ target, hariIni }: { target: string | null; hariIni: string }) {
+  if (!target) return <>Mengikuti batas waktu kategori</>;
   const tgl = TGL_PENDEK.format(new Date(`${target}T00:00:00+07:00`));
   const selisih = Math.round(
     (Date.parse(`${target}T00:00:00Z`) - Date.parse(`${hariIni}T00:00:00Z`)) / 86_400_000,
   );
-  if (selisih < 0) return `Target selesai ${tgl} · lewat ${Math.abs(selisih)} hari`;
-  return `Target selesai ${tgl} · ${selisih} hari`;
+  return (
+    <>
+      Target selesai {tgl} ·{" "}
+      {selisih < 0 ? (
+        <span className="font-semibold text-status-bahaya-fg">lewat {Math.abs(selisih)} hari</span>
+      ) : selisih === 0 ? (
+        <span className="font-semibold text-status-menunggu-fg">jatuh tempo hari ini</span>
+      ) : (
+        <span className={selisih <= 2 ? "font-semibold text-status-menunggu-fg" : undefined}>sisa {selisih} hari</span>
+      )}
+    </>
+  );
 }
 
 /** 02 Tugas Masuk Operator OPD (Figma `Hi-fi / Operator / 02 Tugas Masuk` + 2 modal). */
@@ -161,18 +171,18 @@ export function TugasMasukOpd({
             value={cari}
             onChange={(e) => setCari(e.target.value)}
             placeholder="Cari nomor aduan atau alamat…"
-            className="h-10 w-full rounded-control border border-border-control bg-card pl-9 pr-3 text-[14px] text-fg placeholder:text-fg-muted transition-colors hover:border-fg-muted focus:border-brand focus:shadow-[inset_0_0_0_0.5px_var(--color-brand)] focus:outline-none"
+            className="h-10 w-full rounded-control border border-border bg-card pl-9 pr-3 text-[14px] text-fg placeholder:text-fg-muted transition-colors hover:border-border-control focus:border-brand focus:shadow-[inset_0_0_0_0.5px_var(--color-brand)] focus:outline-none"
           />
         </label>
         <Select
-          className="!w-[188px] [&>button]:h-10"
+          className="!w-[calc(50%-5px)] sm:!w-[188px] [&>button]:h-10"
           value={kategori}
           placeholder="Kategori: Semua"
           onValueChange={setKategori}
           options={[{ value: "", label: "Kategori: Semua" }, ...kategoriAda.map((k) => ({ value: k, label: k }))]}
         />
         <Select
-          className="!w-[192px] [&>button]:h-10"
+          className="!w-[calc(50%-5px)] sm:!w-[192px] [&>button]:h-10"
           value={kecamatan}
           placeholder="Kecamatan: Semua"
           onValueChange={setKecamatan}
@@ -181,7 +191,7 @@ export function TugasMasukOpd({
         <button
           type="button"
           onClick={() => setUrutTerbaru((v) => !v)}
-          className="ml-auto inline-flex h-10 cursor-pointer items-center gap-2 rounded-control border border-border bg-card px-4 text-[13.5px] font-medium text-fg transition-[background-color,transform] duration-[var(--duration-cepat)] hover:bg-subtle active:scale-[0.97]"
+          className="inline-flex h-10 w-full cursor-pointer justify-center sm:ml-auto sm:w-auto items-center gap-2 rounded-control border border-border bg-card px-4 text-[13.5px] font-medium text-fg transition-[background-color,transform] duration-[var(--duration-cepat)] hover:bg-subtle active:scale-[0.97]"
         >
           <ArrowUpDown className="h-4 w-4 text-fg-muted" strokeWidth={2} aria-hidden="true" />
           Urutkan: {urutTerbaru ? "Waktu terbaru" : "Skor prioritas"}
@@ -220,7 +230,7 @@ export function TugasMasukOpd({
               >
                 <div className="flex flex-col gap-4 lg:flex-row lg:items-center">
                   <div className="flex min-w-0 flex-1 items-start gap-4">
-                    <span className="flex h-[76px] w-[104px] shrink-0 items-center justify-center overflow-hidden rounded-control bg-subtle text-fg-muted ring-1 ring-inset ring-border">
+                    <span className="flex h-[64px] w-[84px] shrink-0 sm:h-[76px] sm:w-[104px] items-center justify-center overflow-hidden rounded-control bg-subtle text-fg-muted ring-1 ring-inset ring-border">
                       {info?.fotoUrl ? (
                         // eslint-disable-next-line @next/next/no-img-element
                         <img src={info.fotoUrl} alt="" loading="lazy" className="h-full w-full object-cover" />
@@ -230,29 +240,28 @@ export function TugasMasukOpd({
                     </span>
 
                     <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <h2 className="text-[16px] font-semibold text-fg">{judul}</h2>
-                        <PilPrioritasOpd skor={t.skorPrioritas} lengkap />
-                        <Badge tone="info">Baru didisposisikan</Badge>
-                        <span className="ml-auto text-[12px] text-fg-muted lg:hidden">
+                      <div className="flex items-start justify-between gap-2">
+                        <h2 className="text-[16px] font-semibold leading-snug text-fg">{judul}</h2>
+                        <span className="shrink-0 pt-0.5 text-[12px] text-fg-muted lg:hidden">
                           {waktuRelatif(t.dibuatPada).replace(" yang lalu", " lalu")}
                         </span>
+                      </div>
+                      <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                        <PilPrioritasOpd skor={t.skorPrioritas} lengkap />
+                        <Badge tone="info">Baru didisposisikan</Badge>
                       </div>
                       <p className="mt-1 text-[13.5px] text-fg-muted">
                         {t.kode}
                         {lokasi ? ` · ${lokasi}` : ""}
                       </p>
                       <p className="mt-1 text-[13.5px] font-medium text-fg">
-                        {formatTargetBatas(t.targetSelesai, hariIni)}
+                        <TargetBatas target={t.targetSelesai} hariIni={hariIni} />
                       </p>
-                      <p className="mt-1 text-[13px] text-fg-muted">
-                        Catatan admin:{" "}
-                        {t.catatanDisposisi ? (
-                          <span className="italic text-fg-muted-strong">“{t.catatanDisposisi}”</span>
-                        ) : (
-                          <span>—</span>
-                        )}
-                      </p>
+                      {t.catatanDisposisi && (
+                        <p className="mt-1 text-[13px] text-fg-muted">
+                          Catatan admin: <span className="italic text-fg-muted-strong">“{t.catatanDisposisi}”</span>
+                        </p>
+                      )}
                     </div>
                   </div>
 
@@ -260,19 +269,20 @@ export function TugasMasukOpd({
                     <span className="hidden text-[12px] text-fg-muted lg:block">
                       {waktuRelatif(t.dibuatPada).replace(" yang lalu", " lalu")}
                     </span>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Button variant="sekunder" onClick={() => setTugasKembalikan(t)}>
-                        Kembalikan Disposisi
+                    {/* HP: tombol utama lebar penuh di atas, dua tombol sekunder berdampingan. */}
+                    <div className="grid grid-cols-2 gap-2 lg:flex lg:flex-nowrap lg:items-center">
+                      <Button className="col-span-2 lg:order-3" onClick={() => setTugasTerima(t)}>
+                        <Check className="h-4 w-4" strokeWidth={2.25} aria-hidden="true" />
+                        Terima &amp; tugaskan
                       </Button>
                       <Link
                         href={`/opd/tugas/${t.id}?dari=tugas-masuk`}
-                        className="inline-flex h-10 items-center justify-center rounded-control border border-border-control bg-card px-4 text-[14px] font-medium text-fg transition-[background-color,transform] duration-[var(--duration-cepat)] hover:bg-subtle active:scale-[0.97]"
+                        className="inline-flex h-10 items-center justify-center rounded-control border border-border bg-card px-4 text-[14px] font-medium text-fg transition-[background-color,border-color,transform] duration-[var(--duration-cepat)] hover:border-border-control hover:bg-subtle active:scale-[0.97] lg:order-2"
                       >
                         Lihat Detail
                       </Link>
-                      <Button onClick={() => setTugasTerima(t)}>
-                        <Check className="h-4 w-4" strokeWidth={2.25} aria-hidden="true" />
-                        Terima &amp; tugaskan
+                      <Button variant="sekunder" className="lg:order-1" onClick={() => setTugasKembalikan(t)}>
+                        Kembalikan
                       </Button>
                     </div>
                   </div>

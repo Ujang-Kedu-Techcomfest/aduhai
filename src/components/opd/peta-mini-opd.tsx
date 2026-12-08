@@ -25,7 +25,15 @@ function warnaSkor(skor: number, tingkatDari: (skor: number) => TingkatPrioritas
 }
 
 /** Peta ringkas sebaran tugas aktif untuk kartu "Peta tugas" di Beranda Operator OPD (Figma 01). */
-export function PetaMiniOpd({ titik, onPilih }: { titik: TitikMiniOpd[]; onPilih?: (id: string) => void }) {
+export function PetaMiniOpd({
+  titik,
+  onPilih,
+  className = "h-[168px]",
+}: {
+  titik: TitikMiniOpd[];
+  onPilih?: (id: string) => void;
+  className?: string;
+}) {
   const tingkatDari = useTingkatPrioritas();
   const wadah = React.useRef<HTMLDivElement>(null);
   const petaRef = React.useRef<PetaMapLibre | null>(null);
@@ -48,7 +56,7 @@ export function PetaMiniOpd({ titik, onPilih }: { titik: TitikMiniOpd[]; onPilih
           container: wadah.current,
           style: "https://tiles.openfreemap.org/styles/positron",
           center: pusat,
-          zoom: titik.length > 0 ? 12.2 : 11.4,
+          zoom: titik.length === 1 ? 14 : 11.4,
           attributionControl: false,
           dragRotate: false,
         });
@@ -59,12 +67,13 @@ export function PetaMiniOpd({ titik, onPilih }: { titik: TitikMiniOpd[]; onPilih
           titik.slice(0, 12).forEach((t, idx) => {
             const el = document.createElement("button");
             el.type = "button";
-            const bernomor = idx < 3;
+            const bernomor = t.urutan !== undefined;
             el.style.cssText = bernomor
               ? `width:24px;height:24px;border-radius:999px;background:${warnaSkor(t.skor, tingkatDari)};color:#fff;font:700 11px/1 var(--font-inter),sans-serif;border:2px solid #fff;box-shadow:0 2px 6px rgba(15,23,42,.28);cursor:pointer;display:flex;align-items:center;justify-content:center;`
               : `width:13px;height:13px;border-radius:999px;background:${warnaSkor(t.skor, tingkatDari)};border:2px solid #fff;box-shadow:0 1px 4px rgba(15,23,42,.25);cursor:pointer;`;
-            if (bernomor) el.textContent = String(idx + 1);
-            el.setAttribute("aria-label", `Tugas prioritas ${idx + 1}`);
+            if (bernomor) el.textContent = String(t.urutan);
+            if (bernomor) el.style.zIndex = String(100 - (t.urutan ?? 0));
+            el.setAttribute("aria-label", bernomor ? `Tugas urutan ${t.urutan}` : `Tugas lain ${idx + 1}`);
             el.addEventListener("click", () => onPilihRef.current?.(t.id));
             const mk = new maplibregl.Marker({ element: el }).setLngLat([t.lng, t.lat]).addTo(p);
             markers.push(mk);
@@ -78,7 +87,7 @@ export function PetaMiniOpd({ titik, onPilih }: { titik: TitikMiniOpd[]; onPilih
                 [Math.min(...lngs), Math.min(...lats)],
                 [Math.max(...lngs), Math.max(...lats)],
               ],
-              { padding: 32, maxZoom: 13.8, duration: 0 },
+              { padding: { top: 26, bottom: 26, left: 26, right: 26 }, maxZoom: 14, duration: 0 },
             );
           }
         });
@@ -94,8 +103,8 @@ export function PetaMiniOpd({ titik, onPilih }: { titik: TitikMiniOpd[]; onPilih
   }, [titik, tingkatDari]);
 
   return (
-    <div className="relative h-[168px] w-full overflow-hidden rounded-control border border-border bg-[#EAF0F7]">
-      <div ref={wadah} className="h-full w-full" role="region" aria-label="Pratinjau peta tugas aktif" />
+    <div className={`relative w-full overflow-hidden rounded-control border border-border bg-[#EAF0F7] ${className}`}>
+      <div ref={wadah} style={{ position: "absolute", inset: 0 }} role="region" aria-label="Pratinjau peta tugas aktif" />
     </div>
   );
 }

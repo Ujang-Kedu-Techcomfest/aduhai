@@ -301,7 +301,7 @@ export function DetailTugasPetugasClient({
               <button
                 type="button"
                 onClick={() => setBukaKendala(true)}
-                className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-control border border-border-control bg-card px-3.5 text-[13.5px] font-semibold text-fg transition-colors hover:bg-subtle"
+                className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-control border border-border bg-card px-3.5 text-[13.5px] font-semibold text-fg transition-colors hover:bg-subtle"
               >
                 <Clock className="h-4 w-4 text-fg-muted" strokeWidth={2} aria-hidden="true" />
                 Laporkan Kendala
@@ -525,7 +525,7 @@ export function DetailTugasPetugasClient({
                 href={urlNavigasiGoogleMaps(d.titik.lat, d.titik.lng)}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="hidden h-9 items-center gap-1.5 rounded-control border border-border-control bg-card px-3.5 text-[13px] font-semibold text-fg transition-colors hover:bg-subtle lg:inline-flex"
+                className="hidden h-9 items-center gap-1.5 rounded-control border border-border bg-card px-3.5 text-[13px] font-semibold text-fg transition-colors hover:bg-subtle lg:inline-flex"
               >
                 <Navigation className="h-3.5 w-3.5 text-brand" strokeWidth={2} aria-hidden="true" />
                 Buka Navigasi
@@ -552,7 +552,7 @@ export function DetailTugasPetugasClient({
                 href={urlNavigasiGoogleMaps(d.titik.lat, d.titik.lng)}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-control border border-border-control bg-card px-3.5 text-[13px] font-semibold text-brand transition-colors hover:bg-subtle lg:hidden"
+                className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-control border border-border bg-card px-3.5 text-[13px] font-semibold text-brand transition-colors hover:bg-subtle lg:hidden"
               >
                 <Navigation className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
                 Navigasi
@@ -759,7 +759,7 @@ export function DetailTugasPetugasClient({
                 type="button"
                 disabled={sedangMulai}
                 onClick={tanganiMulaiKerjakan}
-                className="inline-flex h-12 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-[10px] border border-border-control bg-card px-3.5 text-[14px] font-semibold text-fg hover:bg-subtle disabled:opacity-60"
+                className="inline-flex h-12 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-[10px] border border-border bg-card px-3.5 text-[14px] font-semibold text-fg hover:bg-subtle disabled:opacity-60"
               >
                 <Play className="h-4 w-4 text-brand" strokeWidth={2} aria-hidden="true" />
                 {sedangMulai ? "Mencatat…" : "Mulai"}
@@ -1158,7 +1158,7 @@ function FormLaporkanKendala({
 
       {/* Foto kondisi hanya diizinkan oleh server saat dikirim dari HP */}
       <div className="lg:hidden">
-        <label className="flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-[10px] border border-dashed border-border-control bg-card px-3.5 py-2.5 text-[13.5px] font-semibold text-fg hover:bg-subtle">
+        <label className="flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-[10px] border border-dashed border-border bg-card px-3.5 py-2.5 text-[13.5px] font-semibold text-fg hover:bg-subtle">
           <Camera className="h-4 w-4 text-brand" strokeWidth={2} aria-hidden="true" />
           <span className="truncate">{foto ? foto.name : "Tambah foto kondisi (opsional)"}</span>
           <input
@@ -1189,7 +1189,7 @@ function FormLaporkanKendala({
           type="button"
           onClick={onBatal}
           disabled={sedangKirim}
-          className="inline-flex h-11 cursor-pointer items-center justify-center rounded-[10px] border border-border-control bg-card px-4 text-[14px] font-semibold text-fg hover:bg-subtle disabled:opacity-50"
+          className="inline-flex h-11 cursor-pointer items-center justify-center rounded-[10px] border border-border bg-card px-4 text-[14px] font-semibold text-fg hover:bg-subtle disabled:opacity-50"
         >
           Batal
         </button>

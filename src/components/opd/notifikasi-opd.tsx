@@ -24,6 +24,17 @@ import { HalamanOpd, KELAS_KARTU, KELAS_TOMBOL_SEKUNDER, KepalaHalaman, waktuRel
 
 type TabNotif = "semua" | "belum" | KategoriNotifOpd;
 
+/** Keterangan cadangan bila notifikasi tidak membawa isi, agar tiap baris menjelaskan langkah berikutnya. */
+function keteranganNotif(jenis: string): string {
+  if (jenis.includes("foto_ulang")) return "Admin meminta petugas memotret ulang bukti. Buka untuk melihat alasannya.";
+  if (jenis.includes("dibuka_kembali") || jenis.includes("ulang")) return "Warga melaporkan masalah belum beres. Tugas kembali aktif.";
+  if (jenis.includes("batas")) return "Tugas mendekati atau melewati target selesai. Segera tindak lanjuti.";
+  if (jenis.includes("perpanjangan")) return "Ada keputusan atas pengajuan perpanjangan batas waktu.";
+  if (jenis.includes("tanggapan")) return "Warga memberi penilaian atas hasil pengerjaan.";
+  if (jenis.includes("selesai") || jenis.includes("sahkan")) return "Bukti lolos pemeriksaan dan aduan dinyatakan selesai.";
+  return "Tugas baru dari Admin Kota menunggu diterima dan ditugaskan.";
+}
+
 function gayaIkonNotif(jenis: string) {
   if (jenis.includes("foto_ulang")) return { Ikon: Camera, kelas: "bg-status-menunggu-bg text-status-menunggu-fg" };
   if (jenis.includes("batas")) return { Ikon: Clock, kelas: "bg-status-menunggu-bg text-status-menunggu-fg" };
@@ -121,11 +132,11 @@ export function NotifikasiOpd({
                     <p className={cn("text-[14px] text-fg group-hover:text-brand", !n.dibaca ? "font-semibold" : "font-medium")}>
                       {n.judul}
                     </p>
-                    {n.isi && <p className="mt-0.5 text-[13px] text-fg-muted">{n.isi}</p>}
+                    <p className="mt-0.5 line-clamp-2 text-[13px] text-fg-muted">{n.isi || keteranganNotif(n.jenis)}</p>
                   </div>
                   <div className="flex shrink-0 items-center gap-2 text-[12px] text-fg-muted">
                     <span>{waktuRelatif(new Date(n.waktu)).replace(" yang lalu", " lalu")}</span>
-                    {!n.dibaca && <span className="h-2 w-2 rounded-full bg-brand" aria-label="Belum dibaca" />}
+                    {!n.dibaca && <span className="h-2 w-2 rounded-full bg-status-bahaya-fg" aria-label="Belum dibaca" />}
                   </div>
                 </Link>
               </li>

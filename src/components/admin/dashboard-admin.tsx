@@ -1,5 +1,6 @@
 "use client";
 
+import { lokasiTerdekat, useLokasiPenting } from "./lokasi-penting-peta";
 import * as React from "react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
@@ -238,6 +239,7 @@ function GrafikTren({ tren }: { tren: DataDashboard["tren"] }) {
   const garis = (k: "masuk" | "terverifikasi") => titik.map((t, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(t[k]).toFixed(1)}`).join(" ");
   const tiapLabel = Math.max(1, Math.ceil(titik.length / 8));
   const [arah, setArah] = React.useState<number | null>(null);
+  const kunciData = titik.map((t) => `${t.kunci}:${t.masuk}:${t.terverifikasi}`).join("|");
 
   if (titik.length === 0) {
     return <p className="flex h-[200px] items-center justify-center text-[13.5px] text-fg-muted">Belum ada data pada periode ini.</p>;
@@ -261,8 +263,21 @@ function GrafikTren({ tren }: { tren: DataDashboard["tren"] }) {
           <text key={t.kunci} x={x(i)} y={T - 6} textAnchor={i === 0 && titik.length > 1 ? "start" : i === titik.length - 1 && titik.length > 1 ? "end" : "middle"} fontSize="10" fill="#64748B">{labelTitik(t, tren.satuan)}</text>
         ) : null,
       )}
-      <path d={garis("masuk")} fill="none" stroke="#0F2C59" strokeWidth="2.25" strokeLinejoin="round" strokeLinecap="round" />
-      <path d={garis("terverifikasi")} fill="none" stroke="#5B7DB1" strokeWidth="2.25" strokeLinejoin="round" strokeLinecap="round" />
+      {/* Area lembut di bawah garis masuk muncul memudar; garis tergambar dari kiri setiap data berganti. */}
+      <path
+        key={`a-${kunciData}`}
+        d={`${garis("masuk")} L${x(titik.length - 1).toFixed(1)},${y(0)} L${x(0).toFixed(1)},${y(0)} Z`}
+        fill="url(#isiMasuk)"
+        className="animate-[aduhai-muncul_700ms_var(--ease-out)_both] [animation-delay:250ms]"
+      />
+      <defs>
+        <linearGradient id="isiMasuk" x1="0" x2="0" y1="0" y2="1">
+          <stop offset="0" stopColor="#0F2C59" stopOpacity="0.12" />
+          <stop offset="1" stopColor="#0F2C59" stopOpacity="0" />
+        </linearGradient>
+      </defs>
+      <path key={`m-${kunciData}`} pathLength={1} className="animate-gambar" d={garis("masuk")} fill="none" stroke="#0F2C59" strokeWidth="2.25" strokeLinejoin="round" strokeLinecap="round" />
+      <path key={`t-${kunciData}`} pathLength={1} className="animate-gambar [animation-delay:150ms]" d={garis("terverifikasi")} fill="none" stroke="#5B7DB1" strokeWidth="2.25" strokeLinejoin="round" strokeLinecap="round" />
       {titik.map((t, i) => (
         <rect key={t.kunci} x={x(i) - lebar / Math.max(1, titik.length) / 2} y={atas} width={lebar / Math.max(1, titik.length)} height={tinggi} fill="transparent" onMouseEnter={() => setArah(i)} />
       ))}
@@ -291,11 +306,14 @@ function GrafikKategori({ data }: { data: DataDashboard["tren"]["perKategori"] }
   }
   return (
     <ul className="flex min-h-[200px] flex-col justify-center gap-2.5">
-      {data.map((d) => (
+      {data.map((d, i) => (
         <li key={d.kode} className="grid grid-cols-[minmax(0,140px)_1fr_36px] items-center gap-3 text-[13px]">
           <span className="truncate text-fg-muted-strong">{d.nama}</span>
           <span className="h-2.5 overflow-hidden rounded-full bg-[#F1F5F9]">
-            <span className="block h-full rounded-full bg-[#0F2C59]" style={{ width: `${(d.jumlah / maks) * 100}%` }} />
+            <span
+              className="block h-full origin-left animate-[aduhai-isi_700ms_var(--ease-out)_both] rounded-full bg-[#0F2C59]"
+              style={{ width: `${(d.jumlah / maks) * 100}%`, animationDelay: `${i * 60}ms` }}
+            />
           </span>
           <span className="text-right font-semibold tabular-nums text-fg">{d.jumlah}</span>
         </li>
@@ -324,6 +342,7 @@ function PopupAduan({
   const tingkat = LABEL_PRIORITAS[tingkatDari(a.skorPrioritas)];
   const st = getTampilanStatus(a.status);
   const menunggu = a.status === "menunggu_verifikasi";
+  const dekat = lokasiTerdekat(a.titik, useLokasiPenting(), 500);
   // Dashboard tidak membuat signed URL untuk semua titik (lambat); foto diambil saat popup dibuka.
   const [foto, setFoto] = React.useState<{ id: string; url: string | null } | null>(null);
   React.useEffect(() => {
@@ -380,6 +399,21 @@ function PopupAduan({
           <dd className="truncate font-medium text-fg">{opdNama ?? "Belum didisposisikan"}</dd>
           <dt className="text-fg-muted">Dilaporkan</dt>
           <dd className="font-medium text-fg">{umurLaporan(a.dibuatPada)}</dd>
+          {dekat && (
+            <>
+              <dt className="text-fg-muted">Dekat</dt>
+              <dd className="min-w-0 font-medium text-fg">
+                <span className="block truncate">
+                  {dekat.l.nama} <span className="font-normal text-fg-muted">· {Math.round(dekat.jarak)} m</span>
+                </span>
+                {dekat.dalamRadius && (
+                  <span className="mt-0.5 inline-block rounded-full bg-status-info-bg px-1.5 py-px text-[11px] font-medium text-status-info-fg">
+                    Dalam radius · +skor prioritas
+                  </span>
+                )}
+              </dd>
+            </>
+          )}
         </dl>
         <Link
           href={href}
@@ -777,6 +811,7 @@ export function DashboardAdmin({
           {/* Peta sebaran Semarang: MapLibre + OpenFreeMap (docs/tech-stack.md), sama dengan Daftar Aduan */}
           <div className="relative h-[340px] w-full overflow-hidden rounded-[8px] bg-[#EEF3F8] sm:h-[380px]">
             <PetaAduan
+              legendaStatus
               aduan={titikPeta}
               dipilih={dipilihPeta}
               onPilih={setDipilihPeta}
@@ -892,10 +927,11 @@ export function DashboardAdmin({
           <div className={cn("w-full overflow-x-auto overscroll-x-contain transition-opacity duration-[var(--duration-sedang)]", memuat && "opacity-60")}>
             {!data ? (
               <p className="flex h-[200px] items-center justify-center text-[13.5px] text-fg-muted">Data tren belum dapat dimuat.</p>
-            ) : filterKategoriTren === "kategori" ? (
-              <GrafikKategori data={data.tren.perKategori} />
             ) : (
-              <GrafikTren tren={data.tren} />
+              // key = tampilan: pergantian Tren waktu ↔ Per kategori muncul halus.
+              <div key={filterKategoriTren} className="animate-ganti">
+                {filterKategoriTren === "kategori" ? <GrafikKategori data={data.tren.perKategori} /> : <GrafikTren tren={data.tren} />}
+              </div>
             )}
           </div>
 

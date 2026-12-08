@@ -37,7 +37,7 @@ function BadgeHasilVerifikasi({ hasil }: { hasil: HasilRiwayat | null }) {
   if (hasil === "laporan_ulang") return <Badge tone="bahaya">Laporan ulang</Badge>;
   if (hasil === "lolos_setelah_foto_ulang") return <Badge tone="menunggu">Lolos (setelah foto ulang)</Badge>;
   if (hasil === "lolos") return <Badge tone="sukses">Lolos</Badge>;
-  return <Badge tone="netral">Selesai</Badge>;
+  return <Badge tone="sukses">Selesai</Badge>;
 }
 
 /** 10 Riwayat Pekerjaan Operator OPD (Figma `Hi-fi / Operator / 10 Riwayat Pekerjaan`). */
@@ -150,7 +150,7 @@ export function RiwayatPekerjaanOpd({
               setHalaman(1);
             }}
             placeholder="Cari nomor aduan atau alamat…"
-            className="h-10 w-full rounded-control border border-border-control bg-card pl-9 pr-3 text-[14px] text-fg placeholder:text-fg-muted transition-colors hover:border-fg-muted focus:border-brand focus:shadow-[inset_0_0_0_0.5px_var(--color-brand)] focus:outline-none"
+            className="h-10 w-full rounded-control border border-border bg-card pl-9 pr-3 text-[14px] text-fg placeholder:text-fg-muted transition-colors hover:border-border-control focus:border-brand focus:shadow-[inset_0_0_0_0.5px_var(--color-brand)] focus:outline-none"
           />
         </label>
 
@@ -207,7 +207,34 @@ export function RiwayatPekerjaanOpd({
           />
         ) : (
           <>
-            <div className={KELAS_WADAH_TABEL}>
+            {/* HP: daftar kartu. */}
+            <ul className="divide-y divide-border md:hidden">
+              {terurut.slice(mulaiIdx, mulaiIdx + perHalaman).map((r, i) => {
+                const info = infoAduan[r.aduanId];
+                const judul = info?.jenisKerusakan ?? r.kategoriNama;
+                const totalTg = r.tanggapan.beres + r.tanggapan.belumBeres;
+                return (
+                  <li key={r.aduanId} style={gayaBarisMasuk(i)} className="animate-[aduhai-muncul_320ms_var(--ease-out)_both]">
+                    <Link href={`/opd/tugas/${r.aduanId}?dari=riwayat`} className="block px-4 py-3.5 transition-colors active:bg-subtle">
+                      <div className="flex items-start justify-between gap-2">
+                        <p className="text-[14.5px] font-semibold leading-snug text-fg">{judul}</p>
+                        <BadgeHasilVerifikasi hasil={r.hasil} />
+                      </div>
+                      <p className="mt-0.5 line-clamp-1 text-[12.5px] text-fg-muted">
+                        {r.kode} · {r.alamat ?? "–"}
+                      </p>
+                      <p className="mt-1.5 text-[12.5px] text-fg-muted-strong">
+                        Selesai {TGL.format(new Date(r.selesaiPada))}
+                        {r.pengerjaanHari !== null ? ` · ${r.pengerjaanHari.toLocaleString("id-ID")} hari` : ""}
+                        {r.petugasNama ? ` · ${r.petugasNama}` : ""}
+                        {totalTg > 0 ? ` · ${r.tanggapan.beres} beres` : ""}
+                      </p>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+            <div className={cn(KELAS_WADAH_TABEL, "hidden md:block")}>
               <table className={KELAS_TABEL}>
                 <thead className={KELAS_KEPALA_TABEL}>
                   <tr>

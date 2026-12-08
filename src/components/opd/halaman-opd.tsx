@@ -112,18 +112,25 @@ const GAYA_PRIORITAS = {
 } as const;
 
 /** Pil prioritas lengkap ("Prioritas Kritis · 91/100" atau ringkas "Kritis · 91/100"). */
-export function PilPrioritasOpd({ skor, lengkap = false }: { skor: number; lengkap?: boolean }) {
+/** Bentuk sama dengan Badge status (tinggi 24, bulat penuh, garis tipis) agar sejajar di satu baris. */
+export function PilPrioritasOpd({ skor }: { skor: number; lengkap?: boolean }) {
   const g = GAYA_PRIORITAS[useTingkatPrioritas()(skor)];
   return (
-    <span className={cn("inline-flex items-center whitespace-nowrap rounded-badge px-2.5 py-0.5 text-[12px] font-semibold tabular-nums", g.kelas)}>
-      {lengkap ? `Prioritas ${g.label}` : g.label} · {skor}/100
+    <span
+      title={`Prioritas ${g.label}, skor ${skor} dari 100`}
+      className={cn(
+        "inline-flex h-6 items-center whitespace-nowrap rounded-full px-2.5 text-[12px] font-semibold leading-none tabular-nums ring-1 ring-inset ring-current/15",
+        g.kelas,
+      )}
+    >
+      {g.label} · {skor}/100
     </span>
   );
 }
 
 /**
  * Badge status tugas di panel Operator OPD (Figma 01 & 03):
- * membedakan "Baru diterima" (petugas belum mulai), "Laporan ulang", dan "Dikerjakan".
+ * membedakan "Belum dimulai" (petugas belum mulai), "Laporan ulang", dan "Dikerjakan".
  */
 export function BadgeStatusTugasOpd({
   status,
@@ -138,7 +145,7 @@ export function BadgeStatusTugasOpd({
     return <Badge tone="bahaya">Laporan ulang</Badge>;
   }
   if (status === "dikerjakan" && !mulaiDikerjakanPada) {
-    return <Badge tone="info">Baru diterima</Badge>;
+    return <Badge tone="info">Belum dimulai</Badge>;
   }
   if (status === "dikerjakan") {
     return <Badge tone="dikerjakan">Dikerjakan</Badge>;

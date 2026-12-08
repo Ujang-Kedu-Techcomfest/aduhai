@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { keluar } from "@/app/masuk/actions";
+import { FormKeluar } from "@/components/auth/form-keluar";
 import { keluarSemuaOpdAksi, ubahKataSandiOpdAksi } from "@/app/opd/actions";
 import { cn } from "@/lib/cn";
 import {
@@ -119,14 +119,14 @@ export function ProfilOpd({
       </div>
 
       <div className="flex flex-wrap items-center gap-4">
-        <form action={keluar}>
+        <FormKeluar>
           <button
             type="submit"
             className="inline-flex h-10 cursor-pointer items-center rounded-control border border-status-bahaya-fg/30 bg-status-bahaya-bg px-4 text-[14px] font-semibold text-status-bahaya-fg transition-[filter,transform] duration-[var(--duration-cepat)] hover:brightness-95 active:scale-[0.97]"
           >
             Keluar dari akun
           </button>
-        </form>
+        </FormKeluar>
         <p className="text-[13px] text-fg-muted">
           Data OPD dikelola Admin Kota.{" "}
           {profil.terakhirMasuk ? `Terakhir masuk ${WAKTU.format(new Date(profil.terakhirMasuk))} WIB` : ""}

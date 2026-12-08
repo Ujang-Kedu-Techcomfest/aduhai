@@ -51,7 +51,7 @@ export type ItemRiwayatPekerjaan = {
   /** `null` bila aduan tidak punya bukti lolos (data lama). */
   hasil: HasilRiwayat | null;
   tanggapan: { beres: number; belumBeres: number; rataBintang: number | null };
-  /** Pemilik bukti lolos terakhir; hanya untuk operator (`null` untuk petugas). */
+  /** Pemilik bukti lolos terakhir (cadangan: petugas yang ditugaskan); hanya untuk operator (`null` untuk petugas). */
   petugasNama: string | null;
   /** Hari utuh dari selesai sampai laporan ulang sah pertama; `null` tanpa laporan ulang. */
   laporanUlangHari: number | null;
@@ -97,7 +97,7 @@ function susunDasar(c: Cakupan, f: FilterRiwayat): { dasar: SQL; hasil: SQL } {
     kondisi.push(sql`(a.kode ilike ${pola} or a.alamat ilike ${pola})`);
   }
   const dasar = sql`dasar as (
-    select a.id, a.kode, kat.nama as kategori_nama, a.alamat, sp.selesai_pada, pm.petugas_id as pemilik,
+    select a.id, a.kode, kat.nama as kategori_nama, a.alamat, sp.selesai_pada, pm.petugas_id as pemilik, a.petugas_id as ditugaskan,
            ${pengerjaanDetikSql(sql`a.mulai_dikerjakan_pada`, sql`tm.diterima`, sql`pm.diambil_pada`)} as detik,
            ul.pertama as ulang_pertama,
            case when pm.aduan_id is null then null
@@ -149,7 +149,7 @@ export async function bacaRiwayatPekerjaan(
              case when d.ulang_pertama is not null
                then greatest(0, floor(extract(epoch from (d.ulang_pertama - d.selesai_pada)) / ${sql.raw(String(DETIK_HARI))}))::int end as hari_ulang
       from (select * from dasar d where ${hasil} order by d.selesai_pada desc, d.id desc limit ${limit} offset ${offset}) d
-      ${operator ? sql`left join profil p on p.id = d.pemilik` : sql``}
+      ${operator ? sql`left join profil p on p.id = coalesce(d.pemilik, d.ditugaskan)` : sql``}
       cross join lateral (
         select (count(*) filter (where t.nilai = 'beres'))::int as beres,
                (count(*) filter (where t.nilai = 'belum_beres'))::int as belum,

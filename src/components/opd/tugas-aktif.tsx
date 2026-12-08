@@ -3,7 +3,8 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Download, Search, Wrench } from "lucide-react";
+import { ChevronRight, Download, Search, Wrench } from "lucide-react";
+import { Thumbnail } from "@/components/admin/thumbnail";
 import { useTingkatPrioritas } from "@/components/ambang-prioritas";
 import { cn } from "@/lib/cn";
 import { getTampilanStatus } from "@/lib/status-tampilan";
@@ -44,6 +45,12 @@ function kelompokDariStatus(s: TugasAktif["status"]): KelompokTugasAktif {
 }
 
 /** 03 Tugas Aktif Operator OPD (Figma `Hi-fi / Operator / 03 Tugas Aktif`). */
+/** Lama sejak waktu tertentu dalam hari, ringkas ("< 1 hari", "3 hari"). */
+function lamaHari(waktu: string | Date): string {
+  const hari = Math.floor((Date.now() - new Date(waktu).getTime()) / 86_400_000);
+  return hari < 1 ? "< 1 hari" : `${hari} hari`;
+}
+
 export function TugasAktifOpd({
   semuaTugas,
   infoAduan,
@@ -61,6 +68,8 @@ export function TugasAktifOpd({
   const [cari, setCari] = React.useState("");
   const [perHalaman, setPerHalaman] = React.useState(10);
   const [halaman, setHalaman] = React.useState(1);
+  const [filterPetugas, setFilterPetugas] = React.useState("");
+  const [filterKecamatan, setFilterKecamatan] = React.useState("");
 
   const hitung = React.useMemo(() => {
     const c: Record<KelompokTugasAktif, number> = { dikerjakan: 0, menunggu_cek: 0, selesai: 0 };
@@ -73,19 +82,30 @@ export function TugasAktifOpd({
     [semuaTugas, tab],
   );
 
+  const petugasAda = React.useMemo(
+    () => [...new Set(dataTab.map((t) => t.petugasNama).filter((v): v is string => !!v))].sort(),
+    [dataTab],
+  );
+  const kecamatanAda = React.useMemo(
+    () => [...new Set(dataTab.map((t) => infoAduan[t.id]?.kecamatanNama).filter((v): v is string => !!v))].sort(),
+    [dataTab, infoAduan],
+  );
+
   const q = cari.trim().toLowerCase();
   const tersaring = React.useMemo(
     () =>
       dataTab.filter((t) => {
+        if (filterPetugas && (t.petugasNama ?? "") !== filterPetugas) return false;
+        if (filterKecamatan && infoAduan[t.id]?.kecamatanNama !== filterKecamatan) return false;
         if (!q) return true;
         const info = infoAduan[t.id];
         return [t.kode, t.kategoriNama, info?.jenisKerusakan, t.alamat, t.petugasNama, info?.kecamatanNama]
           .some((v) => v?.toLowerCase().includes(q));
       }),
-    [dataTab, q, infoAduan],
+    [dataTab, q, infoAduan, filterPetugas, filterKecamatan],
   );
 
-  const { urut, ubah: ubahUrut, terurut, nomor } = useUrutan(
+  const { urut, ubah: ubahUrut, terurut } = useUrutan(
     tersaring,
     { kolom: "skor", arah: "turun" },
     {
@@ -93,6 +113,8 @@ export function TugasAktifOpd({
       aduan: (t) => infoAduan[t.id]?.jenisKerusakan ?? t.kategoriNama,
       skor: (t) => t.skorPrioritas,
       status: (t) => getTampilanStatus(t.status).label,
+      petugas: (t) => t.petugasNama ?? "zzz",
+      berjalan: (t) => infoAduan[t.id]?.mulaiDikerjakanPada ?? "9999",
       target: (t) => t.targetSelesai ?? "9999-12-31",
       sisa: (t) => t.sisaHari ?? 9999,
     },
@@ -157,7 +179,7 @@ export function TugasAktifOpd({
 
       {/* Toolbar: Cari + Pil status tepat di kanan search + Tampilkan N baris */}
       <div className="flex flex-wrap items-center gap-2.5">
-        <label className="relative w-full sm:w-[272px]">
+        <label className="relative w-full sm:w-[220px]">
           <span className="sr-only">Cari nomor aduan atau alamat</span>
           <Search
             className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-fg-muted"
@@ -170,8 +192,8 @@ export function TugasAktifOpd({
               setCari(e.target.value);
               setHalaman(1);
             }}
-            placeholder="Cari nomor aduan atau alamat…"
-            className="h-10 w-full rounded-control border border-border-control bg-card pl-9 pr-3 text-[14px] text-fg placeholder:text-fg-muted transition-colors hover:border-fg-muted focus:border-brand focus:shadow-[inset_0_0_0_0.5px_var(--color-brand)] focus:outline-none"
+            placeholder="Cari aduan atau alamat…"
+            className="h-10 w-full rounded-control border border-border bg-card pl-9 pr-3 text-[14px] text-fg placeholder:text-fg-muted transition-colors hover:border-border-control focus:border-brand focus:shadow-[inset_0_0_0_0.5px_var(--color-brand)] focus:outline-none"
           />
         </label>
 
@@ -200,22 +222,41 @@ export function TugasAktifOpd({
           })}
         </div>
 
+        <Select
+          className="!w-[calc(50%-5px)] sm:!w-[168px] [&>button]:h-10"
+          value={filterPetugas}
+          placeholder="Petugas: Semua"
+          onValueChange={(v) => {
+            setFilterPetugas(v);
+            setHalaman(1);
+          }}
+          options={[{ value: "", label: "Petugas: Semua" }, ...petugasAda.map((p) => ({ value: p, label: p }))]}
+        />
+        <Select
+          className="!w-[calc(50%-5px)] sm:!w-[168px] [&>button]:h-10"
+          value={filterKecamatan}
+          placeholder="Kecamatan: Semua"
+          onValueChange={(v) => {
+            setFilterKecamatan(v);
+            setHalaman(1);
+          }}
+          options={[{ value: "", label: "Kecamatan: Semua" }, ...kecamatanAda.map((k) => ({ value: k, label: k }))]}
+        />
+
         <div className="ml-auto flex items-center gap-2 text-[13px] text-fg-muted">
-          <span>Tampilkan</span>
           <Select
-            className="!w-[76px] [&>button]:h-10"
+            className="!w-[104px] [&>button]:h-10"
             value={String(perHalaman)}
             onValueChange={(v) => {
               setPerHalaman(Number(v));
               setHalaman(1);
             }}
             options={[
-              { value: "10", label: "10" },
-              { value: "25", label: "25" },
-              { value: "50", label: "50" },
+              { value: "10", label: "10 / hal" },
+              { value: "25", label: "25 / hal" },
+              { value: "50", label: "50 / hal" },
             ]}
           />
-          <span>baris</span>
         </div>
       </div>
 
@@ -237,17 +278,47 @@ export function TugasAktifOpd({
           />
         ) : (
           <>
-            <div className={KELAS_WADAH_TABEL}>
+            {/* HP: daftar kartu, semua info penting terlihat tanpa geser ke samping. */}
+            <ul className="divide-y divide-border md:hidden">
+              {terurut.slice(mulai, mulai + perHalaman).map((t, i) => {
+                const info = infoAduan[t.id];
+                const judul = info?.jenisKerusakan ?? t.kategoriNama;
+                return (
+                  <li key={t.id} style={gayaBarisMasuk(i)} className="animate-[aduhai-muncul_320ms_var(--ease-out)_both]">
+                    <Link href={`/opd/tugas/${t.id}`} className="group flex items-start gap-3 px-4 py-3.5 transition-colors active:bg-subtle">
+                      <Thumbnail url={info?.fotoUrl ?? null} ukuran="sedang" />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-start justify-between gap-2">
+                          <p className="text-[14.5px] font-semibold leading-snug text-fg">{judul}</p>
+                          <span className="shrink-0 text-[12px] tabular-nums text-fg-muted">{t.kode}</span>
+                        </div>
+                        <p className="mt-0.5 line-clamp-1 text-[12.5px] text-fg-muted">
+                          {t.alamat ?? "Lokasi belum terisi"}
+                          {t.petugasNama ? ` · ${t.petugasNama}` : ""}
+                        </p>
+                        <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1.5 text-[12.5px]">
+                          <PilPrioritasOpd skor={t.skorPrioritas} />
+                          <BadgeStatusTugasOpd status={t.status} mulaiDikerjakanPada={info?.mulaiDikerjakanPada} jenisUlang={info?.jenisUlang} />
+                          <TeksSisaHari sisaHari={t.sisaHari} status={t.status} />
+                        </div>
+                      </div>
+                      <ChevronRight className="mt-1 h-4 w-4 shrink-0 text-fg-muted" strokeWidth={2} aria-hidden="true" />
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+            <div className={cn(KELAS_WADAH_TABEL, "hidden md:block")}>
               <table className={KELAS_TABEL}>
                 <thead className={KELAS_KEPALA_TABEL}>
                   <tr>
-                    <KepalaUrut label="No." kolom="no" urut={urut} onUrut={ubahUrut} className="w-14 pl-5" />
-                    <KepalaUrut label="No. aduan" kolom="kode" urut={urut} onUrut={ubahUrut} />
-                    <KepalaUrut label="Aduan & lokasi" kolom="aduan" urut={urut} onUrut={ubahUrut} />
+                    <KepalaUrut label="Aduan & lokasi" kolom="aduan" urut={urut} onUrut={ubahUrut} className="pl-5" />
+                    <KepalaUrut label="Petugas" kolom="petugas" urut={urut} onUrut={ubahUrut} />
                     <KepalaUrut label="Skor prioritas" kolom="skor" urut={urut} onUrut={ubahUrut} />
                     <KepalaUrut label="Status" kolom="status" urut={urut} onUrut={ubahUrut} />
+                    <KepalaUrut label="Berjalan" kolom="berjalan" urut={urut} onUrut={ubahUrut} />
                     <KepalaUrut label="Target" kolom="target" urut={urut} onUrut={ubahUrut} />
-                    <KepalaUrut label="Sisa waktu" kolom="sisa" urut={urut} onUrut={ubahUrut} />
+                    <KepalaUrut label="Sisa" kolom="sisa" urut={urut} onUrut={ubahUrut} />
                     <KepalaKolom className="pr-5">Aksi</KepalaKolom>
                   </tr>
                 </thead>
@@ -262,14 +333,29 @@ export function TugasAktifOpd({
                         onClick={(e) => navigasiBarisTabel(e, () => router.push(`/opd/tugas/${t.id}`))}
                         className={cn(KELAS_BARIS, "cursor-pointer")}
                       >
-                        <td className={cn(KELAS_TD, "pl-5 tabular-nums text-fg-muted")}>{nomor(t)}</td>
-                        <td className={cn(KELAS_TD, "whitespace-nowrap font-medium tabular-nums text-fg")}>{t.kode}</td>
-                        <td className={KELAS_TD}>
-                          <p className="font-semibold text-fg">{judul}</p>
-                          <p className="mt-0.5 line-clamp-1 text-[12px] text-fg-muted">
-                            {t.alamat ?? "Lokasi belum terisi"}
-                            {t.petugasNama ? ` · petugas ${t.petugasNama}` : ""}
-                          </p>
+                        <td className={cn(KELAS_TD, "pl-5")}>
+                          <div className="flex items-center gap-3">
+                            <Thumbnail url={info?.fotoUrl ?? null} ukuran="sedang" />
+                            <div className="min-w-0">
+                              <p className="font-semibold text-fg">
+                                {judul}
+                              </p>
+                              <p className="text-[12px] font-medium tabular-nums text-fg-muted">{t.kode}
+                              </p>
+                              <p className="mt-0.5 line-clamp-1 max-w-[300px] text-[12px] text-fg-muted">
+                                {[t.alamat ?? "Lokasi belum terisi", info?.kecamatanNama ? `Kec. ${info.kecamatanNama}` : null]
+                                  .filter(Boolean)
+                                  .join(", ")}
+                              </p>
+                            </div>
+                          </div>
+                        </td>
+                        <td className={cn(KELAS_TD, "max-w-[170px]")}>
+                          {t.petugasNama ? (
+                            <span className="line-clamp-2 text-fg-muted-strong">{t.petugasNama}</span>
+                          ) : (
+                            <span className="text-fg-muted">Belum ada</span>
+                          )}
                         </td>
                         <td className={KELAS_TD}>
                           <PilPrioritasOpd skor={t.skorPrioritas} />
@@ -281,6 +367,19 @@ export function TugasAktifOpd({
                             jenisUlang={info?.jenisUlang}
                           />
                         </td>
+                        <td className={cn(KELAS_TD, "whitespace-nowrap")}>
+                          {info?.mulaiDikerjakanPada ? (
+                            <>
+                              <p className="text-fg-muted-strong">{lamaHari(info.mulaiDikerjakanPada)}</p>
+                              <p className="text-[12px] text-fg-muted">sejak mulai</p>
+                            </>
+                          ) : (
+                            <>
+                              <p className="text-fg-muted">Belum mulai</p>
+                              <p className="text-[12px] text-fg-muted">lapor {lamaHari(t.dibuatPada)} lalu</p>
+                            </>
+                          )}
+                        </td>
                         <td className={cn(KELAS_TD, "whitespace-nowrap tabular-nums text-fg-muted-strong")}>
                           {t.targetSelesai ? TGL.format(new Date(`${t.targetSelesai}T00:00:00+07:00`)) : "–"}
                         </td>
@@ -290,7 +389,7 @@ export function TugasAktifOpd({
                         <td className={cn(KELAS_TD, "pr-5")}>
                           <Link
                             href={`/opd/tugas/${t.id}`}
-                            className="inline-flex h-8 items-center rounded-control border border-border-control bg-card px-3 text-[13px] font-medium text-fg transition-[background-color,transform] duration-[var(--duration-cepat)] hover:bg-subtle active:scale-[0.97]"
+                            className="inline-flex h-8 items-center rounded-control border border-border bg-card px-3 text-[13px] font-medium text-fg transition-[background-color,transform] duration-[var(--duration-cepat)] hover:bg-subtle active:scale-[0.97]"
                           >
                             Detail
                           </Link>

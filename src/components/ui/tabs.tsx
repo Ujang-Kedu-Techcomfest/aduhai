@@ -52,7 +52,7 @@ export function FilterTabs({
               "relative inline-flex h-11 shrink-0 cursor-pointer items-center gap-2 rounded-full px-3.5 text-[13px] font-medium transition-colors duration-[var(--duration-cepat)] whitespace-nowrap md:h-10",
               isAktif
                 ? "text-fg-inverse"
-                : "border border-border-control bg-card text-fg hover:bg-subtle",
+                : "border border-border bg-card text-fg hover:bg-subtle",
             )}
           >
             {isAktif && (

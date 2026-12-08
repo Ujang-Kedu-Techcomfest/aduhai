@@ -8,6 +8,7 @@ import { fotoAduanAdmin } from "@/server/dal/admin-daftar";
 import {
   aturAktifAkunDinas,
   aturTangguhWarga,
+  hapusDataPribadiWarga,
   hapusLokasiPenting,
   simpanPengaturan,
   simpanPrefNotifikasi,
@@ -24,7 +25,7 @@ import {
 import { requireRole } from "@/server/auth";
 import { catatAktivitasMandiri } from "@/server/dal/log-aktivitas";
 import { randomBytes } from "node:crypto";
-import { createClientTanpaSesi } from "@/lib/supabase/admin";
+import { createAdminClient, createClientTanpaSesi } from "@/lib/supabase/admin";
 import { kirimUlangOtpDaftar, mulaiDaftarWarga, selesaikanDaftarWarga } from "@/server/daftar-warga";
 import { ambangAiSah } from "@/domain/ambang-ai";
 import { memengaruhiTampilanPublik } from "@/domain/pengaturan-publik";
@@ -272,6 +273,25 @@ export async function aturAktifAkunAksi(input: { akunId: string; aktif: boolean 
 export async function aturTangguhWargaAksi(input: { wargaId: string; aktif: boolean; alasan: string }): Promise<HasilAksi> {
   return jalankanAdmin(z.object({ wargaId: uuidSah, aktif: z.boolean(), alasan: alasanWajib }), input, (s, v) =>
     aturTangguhWarga(s, v.wargaId, v.aktif, v.alasan),
+  );
+}
+
+/** Hapus data pribadi warga (UU PDP) atas permintaan warga. Tak dapat dibatalkan. */
+export async function hapusDataPribadiWargaAksi(input: { wargaId: string; alasan: string }): Promise<HasilAksi> {
+  return jalankanAdmin(z.object({ wargaId: uuidSah, alasan: alasanWajib }), input, (s, v) =>
+    hapusDataPribadiWarga(s, v.wargaId, v.alasan, {
+      putuskanAuth: async (id) => {
+        const { error } = await createAdminClient().auth.admin.updateUserById(id, {
+          email: `dihapus-${id}@aduhai.invalid`,
+          email_confirm: true,
+          phone: "",
+          password: `${randomBytes(24).toString("base64url")}a1`,
+          user_metadata: {},
+          ban_duration: "876000h",
+        });
+        if (error) throw error;
+      },
+    }),
   );
 }
 

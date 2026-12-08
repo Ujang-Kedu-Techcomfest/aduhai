@@ -114,3 +114,6 @@ export function validasiPembaruanProfilWarga(
   }
   return { ok: true, data: cek.data };
 }
+
+/** Nama pengganti setelah data pribadi warga dihapus (hak hapus UU PDP); laporan tetap ada tanpa identitas. */
+export const NAMA_DATA_DIHAPUS = "Warga (data dihapus)";

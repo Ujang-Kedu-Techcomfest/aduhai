@@ -4,6 +4,8 @@ import { requireRole } from "@/server/auth";
 import { ringkasShellOperator, type ShellOperator } from "@/server/dal/opd-tampilan";
 import { OpdShell } from "@/components/opd/opd-shell";
 import { Skeleton } from "@/components/ui";
+import { listLokasiPeta, type LokasiPeta } from "@/server/dal/admin-kelola";
+import { PenyediaLokasiPenting } from "@/components/admin/lokasi-penting-peta";
 
 /**
  * Shell Operator OPD dipasang sekali di layout agar sidebar tetap tampil saat berpindah menu;
@@ -13,6 +15,7 @@ async function ShellOperator({ children }: { children: React.ReactNode }) {
   await connection();
   const sesi = await requireRole("operator");
   let data: ShellOperator = { opd: { nama: sesi.nama, singkatan: "OPD" }, badge: { tugasMasuk: 0, tugasAktif: 0, tindakLanjut: 0 }, jumlahNotifikasi: 0 };
+  const lokasiP: Promise<LokasiPeta[]> = listLokasiPeta(sesi).catch(() => []);
   try {
     data = await ringkasShellOperator(sesi);
   } catch (e) {
@@ -21,7 +24,7 @@ async function ShellOperator({ children }: { children: React.ReactNode }) {
   }
   return (
     <OpdShell opd={data.opd} badge={data.badge} jumlahNotifikasi={data.jumlahNotifikasi}>
-      {children}
+      <PenyediaLokasiPenting lokasi={await lokasiP}>{children}</PenyediaLokasiPenting>
     </OpdShell>
   );
 }

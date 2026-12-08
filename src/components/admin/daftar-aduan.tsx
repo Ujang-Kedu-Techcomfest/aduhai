@@ -26,13 +26,63 @@ const PetaAduan = dynamic(() => import("./peta-aduan").then((m) => m.PetaAduan),
 type OpdRingkas = { id: string; nama: string; singkatan: string };
 type Tampilan = "aduan" | "laporan";
 type Mode = "tabel" | "peta";
-type KolomAduan = "no" | "kode" | "kategori" | "opd" | "status" | "skor" | "umur" | "laporan";
+type KolomAduan = "no" | "kode" | "kategori" | "opd" | "status" | "skor" | "umur" | "target" | "laporan";
 
 const FORMAT_TANGGAL = new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Jakarta" });
 const FORMAT_WAKTU = new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "Asia/Jakarta" });
 const LABEL_PRIORITAS: Record<TingkatPrioritas, string> = { kritis: "Kritis", tinggi: "Tinggi", sedang: "Sedang", rendah: "Rendah" };
 
 const umurHari = (d: Date | string, sekarang: number) => Math.max(0, Math.floor((sekarang - new Date(d).getTime()) / 86_400_000));
+const STATUS_SELESAI = new Set(["selesai", "selesai_terverifikasi"]);
+const HARI_MS = 86_400_000;
+const tanggalWib = (t: number) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta" }).format(t);
+/** Selisih hari kalender (WIB) target − acuan; negatif = lewat. */
+const selisihHari = (target: string, acuan: number) => Math.round((Date.parse(`${target}T00:00:00Z`) - Date.parse(`${tanggalWib(acuan)}T00:00:00Z`)) / HARI_MS);
+const FORMAT_TGL_PENDEK = new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+
+function SelDilaporkan({ a, sekarang }: { a: AduanAdmin; sekarang: number }) {
+  const hari = umurHari(a.dibuatPada, sekarang);
+  const selesai = STATUS_SELESAI.has(a.status) && a.selesaiPada;
+  const lamaSelesai = selesai ? Math.round((new Date(a.selesaiPada!).getTime() - new Date(a.dibuatPada).getTime()) / HARI_MS) : 0;
+  return (
+    <>
+      <p className="text-fg-muted-strong">{hari === 0 ? "Hari ini" : hari === 1 ? "Kemarin" : `${hari} hari lalu`}</p>
+      {selesai && (
+        <p className="text-[12px] font-medium text-status-sukses-fg">
+          {lamaSelesai < 1 ? "Selesai < 1 hari" : `Selesai dalam ${lamaSelesai} hari`}
+        </p>
+      )}
+    </>
+  );
+}
+
+function SelTarget({ a, sekarang }: { a: AduanAdmin; sekarang: number }) {
+  if (!a.targetSelesai) return <span className="text-fg-muted">{a.status === "ditolak" ? "–" : "Belum ada"}</span>;
+  const tgl = FORMAT_TGL_PENDEK.format(Date.parse(`${a.targetSelesai}T00:00:00Z`));
+  let ket: React.ReactNode;
+  if (STATUS_SELESAI.has(a.status) && a.selesaiPada) {
+    const lewat = -selisihHari(a.targetSelesai, new Date(a.selesaiPada).getTime());
+    ket = lewat > 0 ? <span className="text-status-bahaya-fg">Telat {lewat} hari</span> : <span className="text-status-sukses-fg">Tepat waktu</span>;
+  } else if (a.status === "ditolak") {
+    ket = null;
+  } else {
+    const sisa = selisihHari(a.targetSelesai, sekarang);
+    ket =
+      sisa < 0 ? (
+        <span className="font-semibold text-status-bahaya-fg">Terlambat {-sisa} hari</span>
+      ) : sisa === 0 ? (
+        <span className="font-semibold text-status-menunggu-fg">Jatuh tempo hari ini</span>
+      ) : (
+        <span className={sisa <= 2 ? "text-status-menunggu-fg" : "text-fg-muted"}>Sisa {sisa} hari</span>
+      );
+  }
+  return (
+    <>
+      <p className="text-fg-muted-strong">{tgl}</p>
+      {ket && <p className="text-[12px]">{ket}</p>}
+    </>
+  );
+}
 
 /** Status laporan warga (bukan status aduan): label & warna badge. */
 function tampilanStatusLaporan(l: LaporanAdmin): { label: string; varian: VarianStatus } {
@@ -64,7 +114,7 @@ function PilihanPil<T extends string>({ nilai, opsi, onUbah, label }: { nilai: T
           onClick={() => onUbah(o.value)}
           className={cn(
             "h-10 cursor-pointer rounded-full border px-4 text-[14px] font-medium transition-[background-color,border-color,color,transform] duration-[var(--duration-cepat)] active:scale-[0.97]",
-            nilai === o.value ? "border-brand bg-brand text-fg-inverse" : "border-border-control bg-card text-fg hover:border-brand hover:text-brand",
+            nilai === o.value ? "border-brand bg-brand text-fg-inverse" : "border-border bg-card text-fg hover:border-brand hover:text-brand",
           )}
         >
           {o.label}
@@ -88,7 +138,13 @@ export function DaftarAduan({
   laporan,
   opd,
   opdAwal = "",
+  statusAwal = "",
+  idTerlambat = [],
 }: {
+  /** Filter status awal dari tautan (mis. Dashboard): status aduan atau "terlambat". */
+  statusAwal?: string;
+  /** Aduan yang lewat batas waktu (dihitung server, sama dengan Dashboard). */
+  idTerlambat?: string[];
   aduan: AduanAdmin[];
   laporan: LaporanAdmin[];
   opd: OpdRingkas[];
@@ -101,7 +157,8 @@ export function DaftarAduan({
   const [tampilan, setTampilan] = React.useState<Tampilan>("aduan");
   const [mode, setMode] = React.useState<Mode>("tabel");
   const [cari, setCari] = React.useState("");
-  const [status, setStatus] = React.useState("");
+  const [status, setStatus] = React.useState(statusAwal);
+  const setTerlambat = React.useMemo(() => new Set(idTerlambat), [idTerlambat]);
   const [opdId, setOpdId] = React.useState(opdAwal);
   const [kategori, setKategori] = React.useState("");
   const [kecamatan, setKecamatan] = React.useState("");
@@ -122,14 +179,14 @@ export function DaftarAduan({
   const aduanTersaring = React.useMemo(
     () =>
       aduan
-        .filter((a) => !status || a.status === status)
+        .filter((a) => !status || (status === "terlambat" ? setTerlambat.has(a.id) : a.status === status))
         .filter((a) => !opdId || (opdId === "belum" ? !a.opdId : a.opdId === opdId))
         .filter((a) => !kategori || a.kategoriNama === kategori)
         .filter((a) => !kecamatan || a.kecamatanNama === kecamatan)
         .filter((a) => !prioritas || tingkatDari(a.skorPrioritas) === prioritas)
         .filter((a) => dalamPeriode(a.dibuatPada, periode, sekarang))
         .filter((a) => !q || a.kode.toLowerCase().includes(q) || a.kategoriNama.toLowerCase().includes(q) || a.alamat?.toLowerCase().includes(q)),
-    [aduan, status, opdId, kategori, kecamatan, prioritas, periode, q, sekarang, tingkatDari],
+    [aduan, status, opdId, kategori, kecamatan, prioritas, periode, q, sekarang, tingkatDari, setTerlambat],
   );
   const nomorAduan = React.useMemo(() => new Map(aduan.map((a, i) => [a.id, i + 1])), [aduan]);
   const kunci: Record<KolomAduan, (a: AduanAdmin) => string | number> = {
@@ -140,6 +197,8 @@ export function DaftarAduan({
     status: (a) => getTampilanStatus(a.status).label,
     skor: (a) => a.skorPrioritas,
     umur: (a) => -new Date(a.dibuatPada).getTime(),
+    // Tanpa target ditaruh paling akhir saat diurutkan naik (paling mendesak dulu).
+    target: (a) => (a.targetSelesai ? Date.parse(a.targetSelesai) : Number.MAX_SAFE_INTEGER),
     laporan: (a) => a.jumlahLaporan,
   };
   const aduanUrut = [...aduanTersaring].sort((x, y) => {
@@ -239,7 +298,7 @@ export function DaftarAduan({
             type="button"
             onClick={unduhCsv}
             disabled={jumlahBaris === 0}
-            className="group inline-flex h-10 cursor-pointer items-center gap-2 rounded-control border border-border-control bg-card px-4 text-[14px] font-semibold text-fg transition-[background-color,border-color,transform] hover:border-brand hover:bg-brand-soft hover:text-brand active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50"
+            className="group inline-flex h-10 cursor-pointer items-center gap-2 rounded-control border border-border bg-card px-4 text-[14px] font-semibold text-fg transition-[background-color,border-color,transform] hover:border-brand hover:bg-brand-soft hover:text-brand active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50"
           >
             <Download className="h-4 w-4 transition-transform group-hover:translate-y-0.5" strokeWidth={2} aria-hidden="true" />
             Unduh CSV
@@ -257,7 +316,7 @@ export function DaftarAduan({
               value={cari}
               onChange={(e) => ubah(setCari)(e.target.value)}
               placeholder={tampilan === "aduan" ? "Cari nomor aduan atau alamat…" : "Cari nomor laporan atau alamat…"}
-              className="h-10 w-full rounded-control border border-border-control bg-card pl-9 pr-3 text-[14px] text-fg placeholder:text-fg-muted transition-colors hover:border-fg-muted focus:border-brand focus:shadow-[inset_0_0_0_0.5px_var(--color-brand)] focus:outline-none"
+              className="h-10 w-full rounded-control border border-border bg-card pl-9 pr-3 text-[14px] text-fg placeholder:text-fg-muted transition-colors hover:border-border-control focus:border-brand focus:shadow-[inset_0_0_0_0.5px_var(--color-brand)] focus:outline-none"
             />
           </label>
           <Select
@@ -267,7 +326,12 @@ export function DaftarAduan({
             onValueChange={ubah(setStatus)}
             options={[
               { value: "", label: "Status: Semua" },
-              ...(tampilan === "aduan" ? STATUS_ADUAN.map((s) => ({ value: s, label: getTampilanStatus(s as StatusAduan).label })) : STATUS_LAPORAN_OPSI),
+              ...(tampilan === "aduan"
+                ? [
+                    { value: "terlambat", label: `Lewat batas waktu (${idTerlambat.length})` },
+                    ...STATUS_ADUAN.map((s) => ({ value: s, label: getTampilanStatus(s as StatusAduan).label })),
+                  ]
+                : STATUS_LAPORAN_OPSI),
             ]}
           />
           {tampilan === "aduan" && (
@@ -445,7 +509,8 @@ export function DaftarAduan({
                         <KepalaUrut label="OPD" kolom="opd" urut={urut} onUrut={(k) => setUrut((u) => ({ kolom: k, arah: u.kolom === k && u.arah === "naik" ? "turun" : "naik" }))} />
                         <KepalaUrut label="Status" kolom="status" urut={urut} onUrut={(k) => setUrut((u) => ({ kolom: k, arah: u.kolom === k && u.arah === "naik" ? "turun" : "naik" }))} />
                         <KepalaUrut label="Skor prioritas" kolom="skor" urut={urut} onUrut={(k) => setUrut((u) => ({ kolom: k, arah: u.kolom === k && u.arah === "turun" ? "naik" : "turun" }))} />
-                        <KepalaUrut label="Umur" kolom="umur" urut={urut} onUrut={(k) => setUrut((u) => ({ kolom: k, arah: u.kolom === k && u.arah === "naik" ? "turun" : "naik" }))} />
+                        <KepalaUrut label="Dilaporkan" kolom="umur" urut={urut} onUrut={(k) => setUrut((u) => ({ kolom: k, arah: u.kolom === k && u.arah === "naik" ? "turun" : "naik" }))} />
+                        <KepalaUrut label="Target" kolom="target" urut={urut} onUrut={(k) => setUrut((u) => ({ kolom: k, arah: u.kolom === k && u.arah === "naik" ? "turun" : "naik" }))} />
                         <KepalaUrut label="Laporan" kolom="laporan" urut={urut} onUrut={(k) => setUrut((u) => ({ kolom: k, arah: u.kolom === k && u.arah === "turun" ? "naik" : "turun" }))} />
                         <th scope="col" className="w-10 px-2" aria-label="Aksi" />
                       </tr>
@@ -472,7 +537,12 @@ export function DaftarAduan({
                           <td className={kelasSel}>
                             <PrioritasBadge skor={a.skorPrioritas} />
                           </td>
-                          <td className={cn(kelasSel, "whitespace-nowrap text-fg-muted-strong")}>{umurHari(a.dibuatPada, sekarang)} hari</td>
+                          <td className={cn(kelasSel, "whitespace-nowrap")}>
+                            <SelDilaporkan a={a} sekarang={sekarang} />
+                          </td>
+                          <td className={cn(kelasSel, "whitespace-nowrap")}>
+                            <SelTarget a={a} sekarang={sekarang} />
+                          </td>
                           <td className={cn(kelasSel, "tabular-nums text-fg-muted-strong")}>
                             {a.jumlahLaporan > 1 ? `${a.jumlahLaporan} (1+${a.jumlahLaporan - 1})` : a.jumlahLaporan}
                           </td>

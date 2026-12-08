@@ -154,25 +154,29 @@ export function DetailTugasOpd({
 
   const petugasAktifDetail = daftarPetugas.find((p) => p.id === d.petugas?.id) ?? null;
 
-  const teksTarget = d.targetSelesai
-    ? `target selesai ${TGL.format(new Date(`${d.targetSelesai}T00:00:00+07:00`))}${
-        sisaHari === null
-          ? ""
-          : sisaHari < 0
-            ? ` (lewat ${Math.abs(sisaHari)} hari)`
-            : sisaHari === 0
-              ? " (hari ini)"
-              : ` (sisa ${sisaHari} hari)`
-      }`
-    : null;
+  const tampilSisa = !["selesai", "selesai_terverifikasi", "ditolak"].includes(d.status);
+  const teksTarget = d.targetSelesai ? (
+    <>
+      target selesai {TGL.format(new Date(`${d.targetSelesai}T00:00:00+07:00`))}
+      {sisaHari === null || !tampilSisa ? null : sisaHari < 0 ? (
+        <span className="font-semibold text-status-bahaya-fg"> (lewat {Math.abs(sisaHari)} hari)</span>
+      ) : sisaHari === 0 ? (
+        <span className="font-semibold text-status-menunggu-fg"> (jatuh tempo hari ini)</span>
+      ) : (
+        <span className={sisaHari <= 2 ? "font-semibold text-status-menunggu-fg" : undefined}> (sisa {sisaHari} hari)</span>
+      )}
+    </>
+  ) : null;
 
-  const subjudul = [
-    d.alamat,
-    d.kecamatanNama ? `Kec. ${d.kecamatanNama}` : null,
-    teksTarget,
-  ]
-    .filter(Boolean)
-    .join(" · ");
+  const lokasiTeks = [d.alamat, d.kecamatanNama ? `Kec. ${d.kecamatanNama}` : null].filter(Boolean).join(" · ");
+  const subjudul =
+    lokasiTeks || teksTarget ? (
+      <>
+        {lokasiTeks}
+        {lokasiTeks && teksTarget ? " · " : null}
+        {teksTarget}
+      </>
+    ) : null;
 
   // Tahap progres 1..4 sesuai Figma 04
   const tahap =
@@ -376,18 +380,19 @@ export function DetailTugasOpd({
                 href={`https://www.google.com/maps/dir/?api=1&destination=${d.titik.lat},${d.titik.lng}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex h-9 items-center gap-1.5 rounded-control border border-border-control bg-card px-3.5 text-[13px] font-semibold text-fg transition-[background-color,transform] hover:bg-subtle active:scale-[0.97]"
+                className="inline-flex h-9 items-center gap-1.5 rounded-control border border-border bg-card px-3.5 text-[13px] font-semibold text-fg transition-[background-color,transform] hover:bg-subtle active:scale-[0.97]"
               >
                 <Navigation className="h-3.5 w-3.5 text-brand" strokeWidth={2} aria-hidden="true" />
                 Buka Navigasi
               </a>
             }
           >
-            <div className="h-[220px] w-full">
+            <div className="h-[260px] w-full sm:h-[320px]">
               <PetaTitik
                 lat={d.titik.lat}
                 lng={d.titik.lng}
                 radiusM={30}
+                zoomAwal={15.6}
                 labelRadius="Radius lokasi cocok 30 m"
               />
             </div>
@@ -459,7 +464,7 @@ export function DetailTugasOpd({
                 },
                 {
                   no: 2,
-                  judul: "Dikerjakan",
+                  judul: tahap === 2 && d.status === "dikerjakan" && !mulaiDikerjakanPada ? "Menunggu petugas mulai" : "Dikerjakan",
                   ket: d.targetSelesai
                     ? `Target ${TGL.format(new Date(`${d.targetSelesai}T00:00:00+07:00`))}. Berikutnya: petugas mengambil foto bukti di lokasi.`
                     : "Petugas memperbaiki kerusakan dan memotret bukti di lokasi.",
@@ -527,7 +532,7 @@ export function DetailTugasOpd({
                 <button
                   type="button"
                   onClick={() => setModalGanti(true)}
-                  className="inline-flex h-8 cursor-pointer items-center rounded-control border border-border-control bg-card px-3 text-[13px] font-semibold text-fg transition-[background-color,transform] hover:bg-subtle active:scale-[0.97]"
+                  className="inline-flex h-8 cursor-pointer items-center rounded-control border border-border bg-card px-3 text-[13px] font-semibold text-fg transition-[background-color,transform] hover:bg-subtle active:scale-[0.97]"
                 >
                   Ganti
                 </button>
@@ -621,25 +626,53 @@ export function DetailTugasOpd({
               )
             }
           >
-            <ol className="space-y-3.5">
+            <ol className="mt-1">
               {riwayatTampil.map((r, i) => {
                 const st = getTampilanStatus(r.ke);
+                // Sama dengan timeline admin: terbaru = navy + halo (hijau bila selesai), langkah lampau = navy + centang.
+                const sekarang = i === 0;
+                const terakhir = i === riwayatTampil.length - 1;
+                const beres = sekarang && (r.ke === "selesai" || r.ke === "selesai_terverifikasi");
                 return (
-                  <li key={`${r.ke}-${i}`} className="flex items-start gap-2.5">
-                    <span
-                      aria-hidden="true"
-                      className={cn(
-                        "mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full",
-                        i === 0 ? "bg-brand" : "bg-border-control",
-                      )}
-                    />
-                    <div className="min-w-0">
-                      <p className="text-[13.5px] font-semibold text-fg">{st.label}</p>
-                      <p className="text-[12px] text-fg-muted">
-                        {r.olehRole ? r.olehRole.charAt(0).toUpperCase() + r.olehRole.slice(1) : "Sistem"} ·{" "}
+                  <li
+                    key={`${r.ke}-${i}`}
+                    className="grid grid-cols-[22px_minmax(0,1fr)] gap-x-3 animate-[aduhai-muncul_280ms_var(--ease-out)_both]"
+                    style={{ animationDelay: `${i * 40}ms` }}
+                    aria-current={sekarang ? "step" : undefined}
+                  >
+                    <div className="flex flex-col items-center" aria-hidden="true">
+                      <span
+                        className={cn(
+                          "mt-0.5 flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full",
+                          beres ? "bg-status-sukses-fg" : "bg-brand",
+                          sekarang && (beres ? "ring-4 ring-status-sukses-fg/15" : "ring-4 ring-brand/15"),
+                        )}
+                      >
+                        {sekarang && !beres ? (
+                          <span className="h-[7px] w-[7px] rounded-full bg-white" />
+                        ) : (
+                          <Check className="h-3 w-3 text-white" strokeWidth={3.25} />
+                        )}
+                      </span>
+                      {!terakhir && <span className="my-1.5 w-0.5 flex-1 rounded-full bg-border" />}
+                    </div>
+                    <div className={cn("min-w-0", !terakhir && "pb-5")}>
+                      <div className="flex min-h-[26px] flex-wrap items-center gap-x-2 gap-y-1">
+                        <Badge tone={st.varian}>{st.label}</Badge>
+                        {sekarang && <span className="text-[11px] font-semibold uppercase tracking-wide text-fg-muted">Terkini</span>}
+                      </div>
+                      <p className="mt-1 text-[12.5px] text-fg-muted">
+                        <span className="font-medium text-fg-muted-strong">
+                          {r.olehRole ? r.olehRole.charAt(0).toUpperCase() + r.olehRole.slice(1) : "Sistem"}
+                        </span>
+                        {" · "}
                         {WAKTU.format(new Date(r.dibuatPada))}
                       </p>
-                      {r.catatan && <p className="mt-1 text-[12.5px] text-fg-muted-strong">“{r.catatan}”</p>}
+                      {r.catatan && (
+                        <p className="mt-2 rounded-control border-l-2 border-border bg-page px-3 py-2 text-[13px] leading-relaxed text-fg-muted-strong">
+                          {r.catatan}
+                        </p>
+                      )}
                     </div>
                   </li>
                 );

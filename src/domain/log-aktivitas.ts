@@ -32,6 +32,7 @@ export type KodeTindakan =
   | "tangguhkan_warga"
   | "pulihkan_warga"
   | "daftarkan_warga"
+  | "hapus_data_warga"
   | "ganti_petugas"
   | "buat_opd"
   | "ubah_opd"
@@ -47,7 +48,7 @@ export const TINDAKAN_PER_JENIS: Record<JenisTindakan, KodeTindakan[]> = {
   perpanjangan: ["ajukan_perpanjangan", "putuskan_perpanjangan", "laporkan_kendala", "tindaklanjuti_kendala"],
   akun: [
     "buat_akun_dinas", "ubah_petugas", "aktifkan_akun", "nonaktifkan_akun", "tangguhkan_warga", "pulihkan_warga",
-    "daftarkan_warga", "buat_opd", "ubah_opd", "aktifkan_opd", "nonaktifkan_opd",
+    "daftarkan_warga", "hapus_data_warga", "buat_opd", "ubah_opd", "aktifkan_opd", "nonaktifkan_opd",
   ],
   pengaturan: [],
 };
@@ -86,6 +87,8 @@ export function kalimatAktivitas(tindakan: string, objekLabel: string | null, ri
         : "Mengganti petugas aduan";
     case "daftarkan_warga":
       return "Mendaftarkan akun warga atas permintaan warga";
+    case "hapus_data_warga":
+      return "Menghapus data pribadi warga atas permintaan warga";
     case "buat_opd":
       return `Menambah OPD${objekLabel ? ` ${objekLabel}` : ""}`;
     case "ubah_opd":

@@ -23,7 +23,6 @@ import {
   AngkaNaik,
   BadgeStatusTugasOpd,
   HalamanOpd,
-  IlustrasiHpBukti,
   KELAS_KARTU,
   PilPrioritasOpd,
   TeksSisaHari,
@@ -57,16 +56,16 @@ function KartuKpi({
       href={href}
       className={cn(
         KELAS_KARTU,
-        "group flex flex-col justify-between p-4 transition-[border-color,box-shadow,transform] duration-[var(--duration-cepat)] hover:-translate-y-0.5 hover:border-border-control hover:shadow-card active:scale-[0.99]",
+        "group flex flex-col justify-between p-3.5 sm:p-4 transition-[border-color,box-shadow,transform] duration-[var(--duration-cepat)] hover:-translate-y-0.5 hover:border-border-control hover:shadow-card active:scale-[0.99]",
       )}
     >
       <div className="flex items-center gap-2.5">
         <span className={cn("flex h-8 w-8 shrink-0 items-center justify-center rounded-control", warnaIkon)}>
           <Ikon className="h-[18px] w-[18px]" strokeWidth={2} aria-hidden="true" />
         </span>
-        <span className="text-[13.5px] font-medium text-fg-muted-strong">{label}</span>
+        <span className="text-[13px] font-medium leading-snug text-fg-muted-strong sm:text-[13.5px]">{label}</span>
       </div>
-      <p className={cn("mt-3 text-[32px] font-bold leading-none tracking-tight text-fg", aksenNilai)}>
+      <p className={cn("mt-3 text-[26px] sm:text-[32px] font-bold leading-none tracking-tight text-fg", aksenNilai)}>
         <AngkaNaik nilai={nilai} />
       </p>
       <p className="mt-2 text-[12.5px] text-fg-muted">{subteks}</p>
@@ -113,7 +112,7 @@ export function BerandaOperator({
       </header>
 
       {/* 5 KPI Operasional */}
-      <section aria-label="Ringkasan tugas operasional" className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
+      <section aria-label="Ringkasan tugas operasional" className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-5 [&>*:last-child]:col-span-2 sm:[&>*:last-child]:col-span-1 lg:[&>*:last-child]:col-span-1">
         <KartuKpi
           href="/opd/tugas-masuk"
           label="Tugas masuk"
@@ -161,8 +160,8 @@ export function BerandaOperator({
         />
       </section>
 
-      {/* Kolom kiri: Kerjakan dulu · Kolom kanan: Perlu perhatian, Peta tugas, Bukti dari petugas */}
-      <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
+      {/* Kolom kiri: Kerjakan dulu · Kolom kanan: Perlu perhatian, Peta tugas */}
+      <div className="flex flex-col gap-6 lg:flex-row lg:items-stretch">
         <section className={cn(KELAS_KARTU, "flex min-w-0 flex-1 flex-col")}>
           <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-5 py-4">
             <h2 className="text-[16px] font-semibold text-fg">Kerjakan dulu</h2>
@@ -188,8 +187,8 @@ export function BerandaOperator({
               )}
             </div>
           ) : (
-            <ul className="divide-y divide-border">
-              {ringkasan.kerjakanDulu.map((t) => {
+            <ul className="flex-1 divide-y divide-border">
+              {ringkasan.kerjakanDulu.map((t, urutanIdx) => {
                 const info = infoAduan[t.id];
                 const judul = info?.jenisKerusakan ?? t.kategoriNama;
                 const lokasi = [t.alamat, info?.kecamatanNama ? `Kec. ${info.kecamatanNama}` : null]
@@ -199,22 +198,35 @@ export function BerandaOperator({
                   <li key={t.id}>
                     <Link
                       href={`/opd/tugas/${t.id}`}
-                      className="group flex flex-wrap items-center gap-3.5 px-5 py-3.5 transition-colors hover:bg-subtle/60 sm:flex-nowrap"
+                      className="group flex items-start gap-3.5 px-4 py-3.5 transition-colors hover:bg-subtle/60 sm:items-center sm:px-5"
                     >
-                      <Thumbnail url={info?.fotoUrl ?? null} ukuran="sedang" />
+                      <span className="relative shrink-0">
+                        <Thumbnail url={info?.fotoUrl ?? null} ukuran="sedang" />
+                        <span className="absolute -left-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-brand text-[11px] font-bold tabular-nums text-fg-inverse ring-2 ring-card">
+                          {urutanIdx + 1}
+                        </span>
+                      </span>
                       <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center gap-2">
+                        <div className="flex min-w-0 items-center gap-2">
                           <span className="truncate text-[14.5px] font-semibold text-fg group-hover:text-brand">
                             {judul}
                           </span>
-                          <PilPrioritasOpd skor={t.skorPrioritas} lengkap />
+                          <span className="hidden shrink-0 sm:inline-flex">
+                            <PilPrioritasOpd skor={t.skorPrioritas} lengkap />
+                          </span>
                         </div>
-                        <p className="mt-1 truncate text-[13px] text-fg-muted">
+                        <p className="mt-1 line-clamp-2 text-[13px] text-fg-muted sm:truncate">
                           {lokasi || t.kode}
                           {t.petugasNama ? ` · petugas ${t.petugasNama}` : ""}
                         </p>
+                        {/* HP: prioritas, status, sisa waktu di baris sendiri agar tidak saling tindih. */}
+                        <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1.5 text-[12.5px] sm:hidden">
+                          <PilPrioritasOpd skor={t.skorPrioritas} lengkap />
+                          <BadgeStatusTugasOpd status={t.status} mulaiDikerjakanPada={info?.mulaiDikerjakanPada} jenisUlang={info?.jenisUlang} />
+                          <TeksSisaHari sisaHari={t.sisaHari} status={t.status} />
+                        </div>
                       </div>
-                      <div className="ml-auto flex shrink-0 items-center gap-3 text-[13px]">
+                      <div className="ml-auto hidden shrink-0 items-center gap-3 text-[13px] sm:flex">
                         <BadgeStatusTugasOpd
                           status={t.status}
                           mulaiDikerjakanPada={info?.mulaiDikerjakanPada}
@@ -256,7 +268,7 @@ export function BerandaOperator({
               <h2 className="text-[16px] font-semibold text-fg">Perlu perhatian</h2>
               <span
                 className={cn(
-                  "inline-flex h-6 min-w-6 items-center justify-center rounded-badge px-2 text-[12px] font-bold tabular-nums",
+                  "inline-flex h-6 min-w-6 items-center justify-center rounded-full px-2 text-[12px] font-bold tabular-nums",
                   ringkasan.perluPerhatian.length > 0
                     ? "bg-attention-bg text-attention-fg ring-1 ring-inset ring-attention-border"
                     : "bg-subtle text-fg-muted",
@@ -268,7 +280,7 @@ export function BerandaOperator({
 
             {ringkasan.perluPerhatian.length === 0 ? (
               <p className="mt-3 text-[13px] text-fg-muted">
-                Tidak ada tugas yang mendekati batas waktu atau diminta foto ulang saat ini.
+                Tidak ada tugas yang terlambat, mendekati batas waktu, atau diminta foto ulang saat ini.
               </p>
             ) : (
               <ul className="mt-3.5 space-y-3">
@@ -276,6 +288,7 @@ export function BerandaOperator({
                   const info = infoAduan[p.aduanId];
                   const nama = info?.jenisKerusakan ?? p.kategoriNama;
                   const fotoUlang = p.jenis === "foto_ulang";
+                  const lewat = p.jenis === "lewat_batas";
                   const href = fotoUlang ? "/opd/tindak-lanjut" : `/opd/tugas/${p.aduanId}`;
                   return (
                     <li key={`${p.jenis}-${p.aduanId}`}>
@@ -294,12 +307,12 @@ export function BerandaOperator({
                           {fotoUlang ? (
                             <Camera className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
                           ) : (
-                            <RotateCcw className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+                            <AlertTriangle className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
                           )}
                         </span>
                         <span className="min-w-0 flex-1">
                           <span className="block truncate text-[13.5px] font-semibold text-fg group-hover:text-brand">
-                            {fotoUlang ? "Minta foto ulang" : "Mendekati batas"} · {nama}
+                            {fotoUlang ? "Minta foto ulang" : lewat ? "Lewat batas" : "Mendekati batas"} · {nama}
                           </span>
                           <span className="mt-0.5 block line-clamp-1 text-[12.5px] text-fg-muted">
                             {fotoUlang ? `Admin: ${p.keterangan}` : p.keterangan}
@@ -314,7 +327,7 @@ export function BerandaOperator({
           </section>
 
           {/* Peta tugas */}
-          <section className={cn(KELAS_KARTU, "p-5")}>
+          <section className={cn(KELAS_KARTU, "flex flex-1 flex-col p-5")}>
             <div className="mb-3 flex items-center justify-between gap-2">
               <h2 className="text-[16px] font-semibold text-fg">Peta tugas</h2>
               <Link
@@ -329,19 +342,19 @@ export function BerandaOperator({
                 />
               </Link>
             </div>
-            <PetaMiniOpd titik={titikPeta} onPilih={(id) => router.push(`/opd/tugas/${id}`)} />
+            <PetaMiniOpd
+              className="min-h-[168px] flex-1"
+              titik={titikPeta.map((t) => {
+                const i = ringkasan.kerjakanDulu.findIndex((k) => k.id === t.id);
+                return i >= 0 ? { ...t, urutan: i + 1 } : t;
+              })}
+              onPilih={(id) => router.push(`/opd/tugas/${id}`)}
+            />
+            <p className="mt-2.5 text-[12px] text-fg-muted">
+              Nomor sesuai daftar Kerjakan dulu · warna = prioritas
+            </p>
           </section>
 
-          {/* Bukti dari petugas */}
-          <section className={cn(KELAS_KARTU, "flex items-center gap-3.5 p-5")}>
-            <IlustrasiHpBukti />
-            <div className="min-w-0">
-              <h2 className="text-[15px] font-semibold text-fg">Bukti dari petugas</h2>
-              <p className="mt-1 text-[12.5px] leading-relaxed text-fg-muted-strong">
-                Petugas lapangan mengambil foto bukti dari aplikasi ADUHAI di HP masing-masing. Hasil pemeriksaannya muncul di sini.
-              </p>
-            </div>
-          </section>
         </div>
       </div>
 
@@ -350,23 +363,23 @@ export function BerandaOperator({
         aria-label="Kinerja bulan ini"
         className={cn(
           KELAS_KARTU,
-          "flex flex-wrap items-center justify-between gap-6 px-6 py-4",
+          "flex flex-col gap-4 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:gap-6 sm:px-6",
         )}
       >
-        <dl className="grid flex-1 grid-cols-2 gap-6 sm:grid-cols-4">
+        <dl className="grid w-full flex-1 grid-cols-2 gap-x-4 gap-y-4 sm:grid-cols-4 sm:gap-6">
           <div>
             <dt className="text-[12.5px] text-fg-muted">Selesai bulan ini</dt>
-            <dd className="mt-0.5 text-[20px] font-bold tabular-nums text-fg">{k.selesai} aduan</dd>
+            <dd className="mt-0.5 text-[18px] font-bold tabular-nums text-fg sm:text-[20px]">{k.selesai} aduan</dd>
           </div>
           <div>
             <dt className="text-[12.5px] text-fg-muted">Lolos verifikasi pertama</dt>
-            <dd className="mt-0.5 text-[20px] font-bold tabular-nums text-fg">
+            <dd className="mt-0.5 text-[18px] font-bold tabular-nums text-fg sm:text-[20px]">
               {k.lolosPertama === null ? "–" : `${k.lolosPertama}%`}
             </dd>
           </div>
           <div>
             <dt className="text-[12.5px] text-fg-muted">Kepuasan warga</dt>
-            <dd className="mt-0.5 inline-flex items-center gap-1.5 text-[20px] font-bold tabular-nums text-fg">
+            <dd className="mt-0.5 inline-flex items-center gap-1.5 text-[18px] font-bold tabular-nums text-fg sm:text-[20px]">
               {k.kepuasan === null ? (
                 "–"
               ) : (
@@ -379,7 +392,7 @@ export function BerandaOperator({
           </div>
           <div>
             <dt className="text-[12.5px] text-fg-muted">Laporan ulang</dt>
-            <dd className="mt-0.5 text-[20px] font-bold tabular-nums text-fg">{k.laporanUlang} laporan</dd>
+            <dd className="mt-0.5 text-[18px] font-bold tabular-nums text-fg sm:text-[20px]">{k.laporanUlang} laporan</dd>
           </div>
         </dl>
         <Link

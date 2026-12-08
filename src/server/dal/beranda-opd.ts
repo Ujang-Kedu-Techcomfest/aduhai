@@ -73,13 +73,14 @@ export async function getBerandaOperator(
     listTugasAktif(sesi, { status: "dikerjakan", urut: "prioritas", limit: 5, hariIni }),
     berjalan.then((dekatStatus) => db.execute<{ aduan_id: string; kode: string; kategori_nama: string; jenis: PerluPerhatian["jenis"]; sisa: number | null; ada_bukti: boolean; catatan: string | null }>(sql`
       select * from (
-        select a.id as aduan_id, a.kode, kat.nama as kategori_nama, 'mendekati_batas' as jenis,
+        select a.id as aduan_id, a.kode, kat.nama as kategori_nama,
+               case when a.target_selesai < ${hariIni}::date then 'lewat_batas' else 'mendekati_batas' end as jenis,
                (a.target_selesai - ${hariIni}::date)::int as sisa,
                exists(select 1 from bukti b where b.aduan_id = a.id) as ada_bukti, null::text as catatan,
                0 as urut, a.skor_prioritas as skor, a.target_selesai as target
         from aduan a join kategori kat on kat.id = a.kategori_id
         where a.opd_id = ${opdId} and a.status::text in (${dekatStatus})
-          and a.target_selesai - ${hariIni}::date between 0 and ${sql.raw(String(MENDEKATI_BATAS_HARI))}
+          and a.target_selesai - ${hariIni}::date <= ${sql.raw(String(MENDEKATI_BATAS_HARI))}
         union all
         select a.id, a.kode, kat.nama, 'foto_ulang', null, false,
                (select r.catatan from riwayat_status r where r.aduan_id = a.id and r.ke = 'foto_ulang'
@@ -108,9 +109,7 @@ export async function getBerandaOperator(
       keterangan:
         p.jenis === "foto_ulang"
           ? p.catatan || "Foto bukti perlu diulang"
-          : p.ada_bukti
-            ? `Sisa ${p.sisa} hari`
-            : `Sisa ${p.sisa} hari, belum ada foto bukti`,
+          : `${p.sisa !== null && p.sisa < 0 ? `Lewat ${-p.sisa} hari` : p.sisa === 0 ? "Jatuh tempo hari ini" : `Sisa ${p.sisa} hari`}${p.ada_bukti ? "" : ", belum ada foto bukti"}`,
     })),
     kinerjaBulanIni,
   };

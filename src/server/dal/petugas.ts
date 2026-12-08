@@ -30,7 +30,7 @@ export type PerluPerhatian = {
   aduanId: string;
   kode: string;
   kategoriNama: string;
-  jenis: "mendekati_batas" | "foto_ulang";
+  jenis: "lewat_batas" | "mendekati_batas" | "foto_ulang";
   keterangan: string;
 };
 

@@ -1,5 +1,7 @@
 "use client";
 
+import { kunciIkonLokasi, namaGambar, siapkanIkonLokasi } from "./lokasi-penting-peta";
+import type { LokasiPeta } from "@/server/dal/admin-kelola";
 import * as React from "react";
 import "maplibre-gl/dist/maplibre-gl.css";
 import type { Map as PetaMapLibre, GeoJSONSource } from "maplibre-gl";
@@ -7,7 +9,7 @@ import type { Map as PetaMapLibre, GeoJSONSource } from "maplibre-gl";
 const PUSAT_SEMARANG: [number, number] = [110.4203, -6.9932];
 
 export type WilayahPeta = { id: string; nama: string; geojson: string | null; tercakup: boolean };
-export type TitikPeta = { id: string; nama: string; lat: number; lng: number; radiusM: number; warna: string };
+export type TitikPeta = { id: string; nama: string; lat: number; lng: number; radiusM: number; warna: string; jenis?: LokasiPeta["jenis"] };
 
 /** Poligon lingkaran berjari-jari `radiusM` meter (48 titik). */
 function lingkaran(t: TitikPeta) {
@@ -40,7 +42,7 @@ function keData(wilayah: WilayahPeta[], titik: TitikPeta[]) {
       type: "FeatureCollection" as const,
       features: titik.map((t) => ({
         type: "Feature" as const,
-        properties: { id: t.id, nama: t.nama, warna: t.warna },
+        properties: { id: t.id, nama: t.nama, warna: t.warna, ikon: t.jenis ? namaGambar(t.jenis, kunciIkonLokasi({ jenis: t.jenis, nama: t.nama })) : "" },
         geometry: { type: "Point" as const, coordinates: [t.lng, t.lat] },
       })),
     },
@@ -70,6 +72,7 @@ export function PetaPengaturan({
   const [galat, setGalat] = React.useState(false);
   const data = React.useMemo(() => keData(wilayah, titik), [wilayah, titik]);
   const dataAwal = React.useRef(data);
+  const titikAwal = React.useRef(titik);
   const onPilihRef = React.useRef(onPilih);
   React.useEffect(() => {
     onPilihRef.current = onPilih;
@@ -132,6 +135,30 @@ export function PetaPengaturan({
             source: "titik",
             paint: { "circle-color": ["get", "warna"], "circle-radius": 5.5, "circle-stroke-width": 2, "circle-stroke-color": "#FFFFFF" },
           });
+          // Lokasi penting: ikon jenis (sama dengan peta admin lain) menggantikan titik bulat.
+          const berIkon = d.titik.features.filter((x) => x.properties.ikon);
+          if (berIkon.length > 0) {
+            void siapkanIkonLokasi(
+              p,
+              titikAwal.current.filter((t) => t.jenis).map((t) => ({ jenis: t.jenis!, nama: t.nama })),
+            ).then(() => {
+              if (!p.getStyle() || p.getLayer("titik-ikon")) return;
+              p.addLayer({
+                id: "titik-ikon",
+                type: "symbol",
+                source: "titik",
+                filter: ["!=", ["get", "ikon"], ""],
+                layout: { "icon-image": ["get", "ikon"], "icon-size": 0.8, "icon-allow-overlap": true },
+              });
+              p.setFilter("titik", ["==", ["get", "ikon"], ""]);
+              p.on("click", "titik-ikon", (e) => {
+                const id = e.features?.[0]?.properties?.id as string | undefined;
+                if (id) onPilihRef.current?.(id);
+              });
+              p.on("mouseenter", "titik-ikon", () => (p.getCanvas().style.cursor = onPilihRef.current ? "pointer" : ""));
+              p.on("mouseleave", "titik-ikon", () => (p.getCanvas().style.cursor = ""));
+            });
+          }
           for (const lapis of ["wilayah-isi", "titik"]) {
             p.on("click", lapis, (e) => {
               const id = e.features?.[0]?.properties?.id as string | undefined;

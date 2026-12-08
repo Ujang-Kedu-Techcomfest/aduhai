@@ -14,10 +14,10 @@ export const metadata: Metadata = { title: "Laporan Masuk | ADUHAI" };
 
 const idSchema = z.string().uuid();
 
-async function Isi({ searchParams }: { searchParams: Promise<{ id?: string }> }) {
+async function Isi({ searchParams }: { searchParams: Promise<{ id?: string; tab?: string }> }) {
   await connection();
   const sesi = await requireRole("admin");
-  const { id } = await searchParams;
+  const { id, tab } = await searchParams;
 
   const [antrean, opd, semua, kategori] = await Promise.all([
     listLaporanMasuk(sesi, { limit: 200 }),
@@ -41,12 +41,14 @@ async function Isi({ searchParams }: { searchParams: Promise<{ id?: string }> })
         fotoAduan={fotoAduan}
         detail={detail}
         jenisPerKategori={jenisPerKategori}
+        key={tab ?? "semua"}
+        tabAwal={tab === "kemungkinan_duplikat" || tab === "serupa" ? "serupa" : tab === "tinggi" ? "tinggi" : "semua"}
         opdAktif={opd.filter((o) => o.aktif).map((o) => ({ id: o.id, nama: o.nama, singkatan: o.singkatan }))}
       />
   );
 }
 
-export default function HalamanLaporanMasuk(props: { searchParams: Promise<{ id?: string }> }) {
+export default function HalamanLaporanMasuk(props: { searchParams: Promise<{ id?: string; tab?: string }> }) {
   return (
     <Suspense
       fallback={

@@ -747,7 +747,7 @@ export function AlurBuktiPetugasClient({
             <button
               type="button"
               onClick={ulangiFoto}
-              className="inline-flex h-11 w-full cursor-pointer items-center justify-center rounded-[10px] border border-border-control bg-card px-4 text-[14.5px] font-semibold text-fg hover:bg-subtle"
+              className="inline-flex h-11 w-full cursor-pointer items-center justify-center rounded-[10px] border border-border bg-card px-4 text-[14.5px] font-semibold text-fg hover:bg-subtle"
             >
               Foto Ulang
             </button>
@@ -906,7 +906,7 @@ export function AlurBuktiPetugasClient({
           <div className="mx-auto max-w-md space-y-2.5">
             <Link
               href={`/petugas/aduan/${konteks.id}`}
-              className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-[10px] border border-border-control bg-card px-4 text-[14.5px] font-semibold text-fg hover:bg-subtle"
+              className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-[10px] border border-border bg-card px-4 text-[14.5px] font-semibold text-fg hover:bg-subtle"
             >
               Lihat Detail Tugas
             </Link>
@@ -980,7 +980,7 @@ export function AlurBuktiPetugasClient({
             href={urlNavigasiGoogleMaps(konteks.titik.lat, konteks.titik.lng)}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-[10px] border border-border-control bg-card px-4 text-[14.5px] font-semibold text-fg hover:bg-subtle"
+            className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-[10px] border border-border bg-card px-4 text-[14.5px] font-semibold text-fg hover:bg-subtle"
           >
             <Navigation className="h-4 w-4 text-brand" strokeWidth={2} aria-hidden="true" />
             Buka Navigasi ke Lokasi

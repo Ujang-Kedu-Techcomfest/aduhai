@@ -11,6 +11,7 @@ import type { StatusLaporan } from "./laporan";
 const LIMIT_BAWAAN = 1000;
 
 export type AduanAdmin = AduanRingkas & {
+  selesaiPada?: string | Date | null;
   titik: { lat: number; lng: number };
   kecamatanNama: string | null;
   /** Jumlah laporan warga di aduan ini (utama + pendukung). */
@@ -82,6 +83,9 @@ export async function listAduanAdmin(
       opdId: aduan.opdId,
       petugasId: aduan.petugasId,
       dibuatPada: aduan.dibuatPada,
+      targetSelesai: aduan.targetSelesai,
+      // Pertama kali disahkan selesai (riwayat append-only); null bila belum pernah selesai.
+      selesaiPada: sql<string | null>`(select min(r.dibuat_pada) from riwayat_status r where r.aduan_id = "aduan"."id" and r.ke = 'selesai')`,
       lokasi: aduan.lokasi,
       kecamatanNama: kecamatan.nama,
       jumlahLaporan: sql<number>`(select count(*)::int from laporan l where l.aduan_id = "aduan"."id")`,

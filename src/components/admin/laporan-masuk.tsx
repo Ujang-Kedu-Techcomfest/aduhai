@@ -592,7 +592,9 @@ export function LaporanMasuk({
   detail,
   opdAktif,
   jenisPerKategori = {},
+  tabAwal = "semua",
 }: {
+  tabAwal?: Tab;
   antrean: AduanMasuk[];
   fotoAduan: Record<string, string | null>;
   detail: DetailAduan | null;
@@ -602,7 +604,7 @@ export function LaporanMasuk({
   const router = useRouter();
   const { tampilkanToast } = useToast();
   const [cari, setCari] = React.useState("");
-  const [tab, setTab] = React.useState<Tab>("semua");
+  const [tab, setTab] = React.useState<Tab>(tabAwal);
   const [urutTerbaru, setUrutTerbaru] = React.useState(false);
   const [dipilih, setDipilih] = React.useState(detail?.id ?? null);
   const [memuat, mulai] = React.useTransition();
@@ -661,7 +663,7 @@ export function LaporanMasuk({
             value={cari}
             onChange={(e) => setCari(e.target.value)}
             placeholder="Cari kode, kategori, alamat…"
-            className="h-10 w-full rounded-control border border-border-control bg-card pl-9 pr-3 text-[14px] text-fg placeholder:text-fg-muted transition-colors hover:border-fg-muted focus:border-brand focus:shadow-[inset_0_0_0_0.5px_var(--color-brand)] focus:outline-none"
+            className="h-10 w-full rounded-control border border-border bg-card pl-9 pr-3 text-[14px] text-fg placeholder:text-fg-muted transition-colors hover:border-border-control focus:border-brand focus:shadow-[inset_0_0_0_0.5px_var(--color-brand)] focus:outline-none"
           />
         </label>
         <div role="group" aria-label="Saring antrean" className="flex flex-wrap gap-2">
@@ -673,7 +675,7 @@ export function LaporanMasuk({
               onClick={() => setTab(t.id)}
               className={cn(
                 "h-10 cursor-pointer rounded-full border px-4 text-[13.5px] font-medium transition-[background-color,border-color,color,transform] duration-[var(--duration-cepat)] active:scale-[0.97]",
-                tab === t.id ? "border-brand bg-brand text-fg-inverse" : "border-border-control bg-card text-fg hover:border-brand hover:text-brand",
+                tab === t.id ? "border-brand bg-brand text-fg-inverse" : "border-border bg-card text-fg hover:border-brand hover:text-brand",
               )}
             >
               {t.label}

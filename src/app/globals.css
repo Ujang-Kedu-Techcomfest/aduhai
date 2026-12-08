@@ -170,6 +170,27 @@
   to { transform: scaleX(1); }
 }
 
+/* Batang grafik tumbuh dari bawah. */
+@keyframes aduhai-tumbuh {
+  from { transform: scaleY(0); }
+  to { transform: scaleY(1); }
+}
+
+/* Garis grafik tergambar dari kiri (path dengan pathLength=1). */
+@keyframes aduhai-gambar {
+  from { stroke-dashoffset: 1; }
+  to { stroke-dashoffset: 0; }
+}
+
+.animate-gambar {
+  stroke-dasharray: 1;
+  animation: aduhai-gambar 900ms var(--ease-out) both;
+}
+
+.animate-ganti {
+  animation: aduhai-muncul 360ms var(--ease-out) both;
+}
+
 @keyframes aduhai-denyut {
   0% { transform: scale(1); opacity: 0.55; }
   100% { transform: scale(2.6); opacity: 0; }

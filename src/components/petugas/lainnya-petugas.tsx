@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { ChevronRight, HelpCircle, History, LogOut, User } from "lucide-react";
-import { keluar } from "@/app/masuk/actions";
+import { FormKeluar } from "@/components/auth/form-keluar";
 import { inisialPetugas } from "./halaman-petugas";
 
 export function LainnyaPetugasClient({
@@ -82,7 +82,7 @@ export function LainnyaPetugasClient({
               <ChevronRight className="h-4 w-4 shrink-0 text-fg-muted" strokeWidth={2} aria-hidden="true" />
             </Link>
 
-            <form action={keluar}>
+            <FormKeluar>
               <button
                 type="submit"
                 className="flex w-full cursor-pointer items-center gap-3.5 px-4 py-3.5 text-left transition-colors hover:bg-status-bahaya-bg/50"
@@ -92,7 +92,7 @@ export function LainnyaPetugasClient({
                 </span>
                 <span className="text-[15px] font-bold text-status-bahaya-fg">Keluar</span>
               </button>
-            </form>
+            </FormKeluar>
           </div>
         </section>
       </div>

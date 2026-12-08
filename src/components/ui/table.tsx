@@ -160,7 +160,7 @@ export function Pagination({
           disabled={halaman <= 1}
           onClick={() => onPindah?.(halaman - 1)}
           aria-label="Halaman sebelumnya"
-          className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-control border border-border-control bg-card text-fg hover:bg-subtle disabled:cursor-not-allowed disabled:border-border disabled:text-fg-muted disabled:opacity-50"
+          className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-control border border-border bg-card text-fg hover:bg-subtle disabled:cursor-not-allowed disabled:border-border disabled:text-fg-muted disabled:opacity-50"
         >
           <ChevronLeft className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
         </button>
@@ -183,7 +183,7 @@ export function Pagination({
                 "inline-flex h-8 min-w-8 cursor-pointer items-center justify-center rounded-control px-2 text-[13px] font-medium transition-colors",
                 item === halaman
                   ? "bg-brand text-fg-inverse"
-                  : "border border-border-control bg-card text-fg hover:bg-subtle",
+                  : "border border-border bg-card text-fg hover:bg-subtle",
               )}
             >
               {item}
@@ -196,7 +196,7 @@ export function Pagination({
           disabled={halaman >= totalHalaman}
           onClick={() => onPindah?.(halaman + 1)}
           aria-label="Halaman berikutnya"
-          className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-control border border-border-control bg-card text-fg hover:bg-subtle disabled:cursor-not-allowed disabled:border-border disabled:text-fg-muted disabled:opacity-50"
+          className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-control border border-border bg-card text-fg hover:bg-subtle disabled:cursor-not-allowed disabled:border-border disabled:text-fg-muted disabled:opacity-50"
         >
           <ChevronRight className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
         </button>

@@ -97,7 +97,7 @@ export function DetailOpd({ opd }: { opd: Detail }) {
                 <span className="text-fg-muted">Belum ada</span>
               ) : (
                 opd.kategori.map((k) => (
-                  <span key={k.kode} className="rounded-full border border-border-control px-2.5 py-0.5 text-[12.5px] font-medium text-fg">
+                  <span key={k.kode} className="rounded-full border border-border px-2.5 py-0.5 text-[12.5px] font-medium text-fg">
                     {k.nama}
                   </span>
                 ))
@@ -256,7 +256,7 @@ function TabelAkun({
     <div className="-mx-5 mt-3">
       {dapatDicari && (
         <div className="flex flex-wrap items-center gap-3 px-5 pb-3">
-          <label className="flex h-10 w-full items-center gap-2 rounded-control border border-border-control bg-card px-3 transition-colors focus-within:border-brand sm:w-72">
+          <label className="flex h-10 w-full items-center gap-2 rounded-control border border-border bg-card px-3 transition-colors focus-within:border-brand sm:w-72">
             <Search className="h-4 w-4 shrink-0 text-fg-muted" strokeWidth={2} aria-hidden="true" />
             <input
               type="search"

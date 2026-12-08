@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { keluar } from "@/app/masuk/actions";
+import { FormKeluar } from "@/components/auth/form-keluar";
 import {
   keluarPerangkatLainPetugasAksi,
   keluarSemuaPetugasAksi,
@@ -141,14 +141,14 @@ export function ProfilPetugasClient({
               </button>
             </div>
             <div className="py-3.5">
-              <form action={keluar}>
+              <FormKeluar>
                 <button type="submit" className="w-full cursor-pointer text-left">
                   <p className="text-[14px] font-semibold text-status-bahaya-fg">Keluar dari akun ini</p>
                   <p className="mt-0.5 text-[12.5px] text-fg-muted">
                     {profil.terakhirMasuk ? `Terakhir masuk ${formatTanggalJamWib(profil.terakhirMasuk)} WIB` : "Akhiri sesi pada perangkat ini"}
                   </p>
                 </button>
-              </form>
+              </FormKeluar>
             </div>
           </div>
         </section>
@@ -273,14 +273,14 @@ export function ProfilPetugasClient({
 
         {/* Baris keluar bawah sesuai D09 */}
         <div className="flex items-center gap-4">
-          <form action={keluar}>
+          <FormKeluar>
             <button
               type="submit"
               className="inline-flex h-10 cursor-pointer items-center justify-center rounded-control border border-[#FECACA] bg-status-bahaya-bg/45 px-4 text-[13.5px] font-semibold text-status-bahaya-fg transition-colors hover:bg-status-bahaya-bg"
             >
               Keluar dari akun
             </button>
-          </form>
+          </FormKeluar>
           {profil.terakhirMasuk && (
             <span className="text-[12.5px] text-fg-muted">
               Terakhir masuk {formatTanggalJamWib(profil.terakhirMasuk)} WIB

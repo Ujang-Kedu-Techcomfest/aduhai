@@ -143,7 +143,7 @@ export function RiwayatPetugasClient({
                 onChange={(e) => setCari(e.target.value)}
                 placeholder="Cari nomor aduan atau alamat…"
                 aria-label="Cari nomor aduan atau alamat"
-                className="h-11 w-full rounded-full border border-border-control bg-card pl-10 pr-4 text-[16px] text-fg placeholder:text-fg-muted focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20 lg:h-10 lg:rounded-control lg:text-[14px]"
+                className="h-11 w-full rounded-full border border-border bg-card pl-10 pr-4 text-[16px] text-fg placeholder:text-fg-muted focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20 lg:h-10 lg:rounded-control lg:text-[14px]"
               />
             </div>
 

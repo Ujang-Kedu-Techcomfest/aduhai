@@ -4,7 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "motion/react";
 import { ChevronDown, LogOut, User } from "lucide-react";
-import { keluar } from "@/app/masuk/actions";
+import { KonfirmasiKeluar } from "@/components/auth/form-keluar";
 import { AvatarInisial, LencanaOpd } from "@/components/ui";
 import { cn } from "@/lib/cn";
 
@@ -26,6 +26,7 @@ export function MenuProfil({
   aktif?: boolean;
 }) {
   const [terbuka, setTerbuka] = React.useState(false);
+  const [konfirmKeluar, setKonfirmKeluar] = React.useState(false);
   const ref = React.useRef<HTMLDivElement>(null);
 
   React.useEffect(() => {
@@ -114,15 +115,22 @@ export function MenuProfil({
               />
               Profil saya
             </Link>
-            <form action={keluar}>
-              <button type="submit" role="menuitem" className={cn(kelasItem, "group/item text-status-bahaya-fg hover:bg-status-bahaya-bg")}>
+            <div>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setTerbuka(false);
+                  setKonfirmKeluar(true);
+                }} className={cn(kelasItem, "group/item text-status-bahaya-fg hover:bg-status-bahaya-bg")}>
                 <LogOut className="h-[18px] w-[18px] transition-transform group-hover/item:translate-x-0.5" strokeWidth={2} aria-hidden="true" />
                 Keluar
               </button>
-            </form>
+            </div>
           </motion.div>
         )}
       </AnimatePresence>
+      <KonfirmasiKeluar terbuka={konfirmKeluar} onTutup={() => setKonfirmKeluar(false)} />
     </div>
   );
 }

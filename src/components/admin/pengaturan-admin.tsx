@@ -1,5 +1,6 @@
 "use client";
 
+import { GAYA_LOKASI } from "./lokasi-penting-peta";
 import * as React from "react";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
@@ -520,7 +521,7 @@ function Pil({ grup, aktif, onClick, children }: { grup: string; aktif: boolean;
       aria-pressed={aktif}
       className={cn(
         "relative inline-flex h-10 shrink-0 cursor-pointer items-center whitespace-nowrap rounded-full px-4 text-[14px] font-medium transition-[color,transform] duration-[var(--duration-cepat)] active:scale-[0.97]",
-        aktif ? "text-fg-inverse" : "border border-border-control bg-card text-fg hover:bg-subtle",
+        aktif ? "text-fg-inverse" : "border border-border bg-card text-fg hover:bg-subtle",
       )}
     >
       {aktif && (
@@ -538,7 +539,7 @@ function Pil({ grup, aktif, onClick, children }: { grup: string; aktif: boolean;
 
 function KotakCari({ nilai, onUbah, placeholder }: { nilai: string; onUbah: (v: string) => void; placeholder: string }) {
   return (
-    <label className="flex h-10 w-full items-center gap-2 rounded-control border border-border-control bg-card px-3 transition-colors focus-within:border-brand focus-within:ring-2 focus-within:ring-brand/15 sm:w-[260px]">
+    <label className="flex h-10 w-full items-center gap-2 rounded-control border border-border bg-card px-3 transition-colors focus-within:border-brand focus-within:ring-2 focus-within:ring-brand/15 sm:w-[260px]">
       <Search className="h-4 w-4 shrink-0 text-fg-muted" aria-hidden="true" />
       <input
         type="search"
@@ -1293,7 +1294,7 @@ function PanelLokasi({ lokasi, terakhir }: { lokasi: LokasiPentingAdmin[]; terak
   const paging = usePaging(tampil, 8);
   const hitung = (j: FilterLokasi) => (j === "semua" ? lokasi.length : lokasi.filter((l) => l.jenis === j).length);
   const titikPeta = React.useMemo<TitikPeta[]>(
-    () => tampil.map((l) => ({ id: l.id, nama: l.nama, lat: l.lat, lng: l.lng, radiusM: l.radiusM, warna: JENIS_LOKASI[l.jenis].warna })),
+    () => tampil.map((l) => ({ id: l.id, nama: l.nama, lat: l.lat, lng: l.lng, radiusM: l.radiusM, warna: GAYA_LOKASI[l.jenis].warna, jenis: l.jenis })),
     [tampil],
   );
 
@@ -1353,9 +1354,9 @@ function PanelLokasi({ lokasi, terakhir }: { lokasi: LokasiPentingAdmin[]; terak
         ket="Lingkaran menunjukkan radius pengaruh. Aduan di dalamnya mendapat tambahan skor."
         kanan={
           <div className="hidden flex-wrap gap-3 text-[12px] text-fg-muted-strong md:flex">
-            {(["sekolah", "rumah_sakit", "jalan_utama"] as const).map((j) => (
+            {(["rumah_sakit", "sekolah", "jalan_utama", "lainnya"] as const).map((j) => (
               <span key={j} className="inline-flex items-center gap-1.5">
-                <span className="h-2.5 w-2.5 rounded-full" style={{ background: JENIS_LOKASI[j].warna }} aria-hidden="true" />
+                <span className="h-2.5 w-2.5 rounded-[3px]" style={{ background: GAYA_LOKASI[j].warna }} aria-hidden="true" />
                 {JENIS_LOKASI[j].label}
               </span>
             ))}

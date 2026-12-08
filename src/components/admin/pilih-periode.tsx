@@ -65,8 +65,8 @@ export function PilihPeriode({ nilai, onUbah }: { nilai: Periode; onUbah: (p: Pe
         aria-expanded={terbuka}
         onClick={() => setTerbuka((v) => !v)}
         className={cn(
-          "inline-flex h-10 cursor-pointer items-center gap-2 rounded-control border bg-card px-4 text-[14px] font-medium text-fg transition-[background-color,border-color,transform] duration-[var(--duration-cepat)] hover:bg-subtle active:scale-[0.97]",
-          terbuka ? "border-brand" : "border-border",
+          "inline-flex h-10 cursor-pointer items-center gap-2 rounded-control border bg-card px-4 text-[14px] text-fg transition-[background-color,border-color,transform] duration-[var(--duration-cepat)] hover:bg-subtle active:scale-[0.97]",
+          terbuka ? "border-brand" : "border-border hover:border-border-control",
         )}
       >
         <Calendar className="h-4 w-4 text-fg-muted" strokeWidth={2} aria-hidden="true" />

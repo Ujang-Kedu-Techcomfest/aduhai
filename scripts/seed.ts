@@ -21,6 +21,7 @@ import {
   OPD,
   PERAN_PELAKU,
   WARGA_CONTOH,
+  catatanRiwayatContoh,
 } from "./data/semarang";
 
 /** Batas 16 kecamatan Kota Semarang (GeoJSON MultiPolygon). Sumber: © kontributor OpenStreetMap (ODbL). */
@@ -153,6 +154,9 @@ export async function seed(db: Db, authAdmin: AuthAdmin, storage?: StorageAdmin)
       await db
         .insert(lokasiPenting)
         .values({ nama: l.nama, jenis: l.jenis, lokasi: { x: l.x, y: l.y }, radiusM: l.radiusM });
+    } else if (ada.lokasi.x !== l.x || ada.lokasi.y !== l.y) {
+      // Koordinat contoh diperbaiki (sumber OSM): perbarui titik lama, radius/jenis hasil ubahan admin dibiarkan.
+      await db.update(lokasiPenting).set({ lokasi: { x: l.x, y: l.y } }).where(eq(lokasiPenting.id, ada.id));
     }
   }
 
@@ -329,7 +333,10 @@ export async function seed(db: Db, authAdmin: AuthAdmin, storage?: StorageAdmin)
           ke,
           // Kembali ke menunggu_verifikasi setelah disposisi = operator OPD mengembalikan.
           oleh: ke === "menunggu_verifikasi" && i > 0 && opdSingkatan ? (operatorPerOpd.get(opdSingkatan) ?? null) : pelaku(ke),
-          catatan: ke === "menunggu_verifikasi" && i > 0 ? (c.alasanKembali ?? "Dikembalikan OPD") : null,
+          catatan:
+            ke === "menunggu_verifikasi" && i > 0
+              ? (c.alasanKembali ?? "Dikembalikan OPD")
+              : catatanRiwayatContoh(ke, OPD.find((o) => o.singkatan === opdSingkatan)?.nama ?? null),
           dibuatPada: new Date(dibuat.getTime() + i * 3_600_000),
         })),
       );

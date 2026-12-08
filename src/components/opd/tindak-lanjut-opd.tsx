@@ -139,7 +139,7 @@ export function PerluTindakLanjutOpd({
             value={cari}
             onChange={(e) => setCari(e.target.value)}
             placeholder="Cari nomor aduan atau alamat…"
-            className="h-10 w-full rounded-control border border-border-control bg-card pl-9 pr-3 text-[14px] text-fg placeholder:text-fg-muted transition-colors hover:border-fg-muted focus:border-brand focus:shadow-[inset_0_0_0_0.5px_var(--color-brand)] focus:outline-none"
+            className="h-10 w-full rounded-control border border-border bg-card pl-9 pr-3 text-[14px] text-fg placeholder:text-fg-muted transition-colors hover:border-border-control focus:border-brand focus:shadow-[inset_0_0_0_0.5px_var(--color-brand)] focus:outline-none"
           />
         </label>
 
@@ -244,7 +244,7 @@ export function PerluTindakLanjutOpd({
                     <div className="flex flex-wrap items-center gap-2 lg:shrink-0">
                       <Link
                         href={`/opd/tugas/${d.aduanId}?dari=tindak-lanjut`}
-                        className="inline-flex h-10 items-center justify-center rounded-control border border-border-control bg-card px-4 text-[14px] font-medium text-fg transition-[background-color,transform] duration-[var(--duration-cepat)] hover:bg-subtle active:scale-[0.97]"
+                        className="inline-flex h-10 items-center justify-center rounded-control border border-border bg-card px-4 text-[14px] font-medium text-fg transition-[background-color,transform] duration-[var(--duration-cepat)] hover:bg-subtle active:scale-[0.97]"
                       >
                         Lihat Detail
                       </Link>
@@ -283,7 +283,7 @@ export function PerluTindakLanjutOpd({
                 <div className="flex flex-wrap items-center gap-2">
                   <Link
                     href={`/opd/tugas/${k.aduan.id}?dari=tindak-lanjut`}
-                    className="inline-flex h-10 items-center justify-center rounded-control border border-border-control bg-card px-4 text-[14px] font-medium text-fg hover:bg-subtle"
+                    className="inline-flex h-10 items-center justify-center rounded-control border border-border bg-card px-4 text-[14px] font-medium text-fg hover:bg-subtle"
                   >
                     Buka Tugas
                   </Link>

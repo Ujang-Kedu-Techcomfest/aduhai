@@ -246,7 +246,7 @@ export function DaftarTugasPetugasClient({
                 }}
                 placeholder="Cari nomor aduan atau alamat…"
                 aria-label="Cari nomor aduan atau alamat"
-                className="h-11 w-full rounded-full border border-border-control bg-card pl-10 pr-4 text-[16px] text-fg placeholder:text-fg-muted focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20 lg:h-10 lg:rounded-control lg:text-[14px]"
+                className="h-11 w-full rounded-full border border-border bg-card pl-10 pr-4 text-[16px] text-fg placeholder:text-fg-muted focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20 lg:h-10 lg:rounded-control lg:text-[14px]"
               />
             </div>
 
@@ -397,7 +397,7 @@ export function DaftarTugasPetugasClient({
                       <Link
                         href={`/petugas/bukti/${t.id}`}
                         aria-label={`Ambil foto bukti ${t.kode}`}
-                        className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-[10px] border border-border-control bg-card text-brand transition-colors hover:bg-subtle active:scale-95"
+                        className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-[10px] border border-border bg-card text-brand transition-colors hover:bg-subtle active:scale-95"
                       >
                         <Camera className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
                       </Link>

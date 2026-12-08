@@ -12,11 +12,17 @@ import { validasiDaftarLokasi, validasiLokasi } from "@/domain/lokasi-penting";
 import { aturAktifPetugas } from "./akun-dinas";
 import { ambangAiSah, nilaiAmbangAi, tingkatAmbangAi } from "@/domain/ambang-ai";
 import { samarkanEmail, samarkanHp, samarkanNik } from "@/domain/samaran";
+import { NAMA_DATA_DIHAPUS } from "@/domain/data-warga";
 import { normalisasiPref } from "@/domain/notifikasi";
 import { notifikasiAkun, simpanPrefNotifikasiTx } from "@/server/dal/notifikasi";
 import { catatAktivitas } from "@/server/dal/log-aktivitas";
 
 export type Hasil = { ok: true } | { ok: false; pesan: string };
+
+/** Email tersamar; email pengganti akun yang data pribadinya dihapus tidak ditampilkan. */
+function emailTampil(email: string | null) {
+  return email && !email.endsWith("@aduhai.invalid") ? samarkanEmail(email) : null;
+}
 
 function hanyaAdmin(sesi: SesiPengguna) {
   if (sesi.role !== "admin") throw new AksesDitolakError("Hanya admin.");
@@ -169,7 +175,7 @@ export async function listWargaAdmin(sesi: SesiPengguna): Promise<WargaAdmin[]> 
   return baris.map((b) => ({
     id: b.id,
     nama: b.nama,
-    email: samarkanEmail(b.email),
+    email: emailTampil(b.email),
     hp: samarkanHp(b.noHp),
     nik: samarkanNik(b.nik),
     kelurahan: b.kelurahan,
@@ -236,7 +242,7 @@ export async function getDetailWarga(sesi: SesiPengguna, wargaId: string): Promi
     nama: r.nama,
     nik: samarkanNik(r.nik),
     hp: samarkanHp(r.no_hp),
-    email: samarkanEmail(r.email),
+    email: emailTampil(r.email),
     kecamatanNama: r.kecamatan,
     kelurahan: r.kelurahan,
     aktif: r.aktif,
@@ -256,17 +262,50 @@ export async function aturTangguhWarga(sesi: SesiPengguna, wargaId: string, akti
   hanyaAdmin(sesi);
   return db.transaction(async (tx): Promise<Hasil> => {
     const [p] = await tx
-      .select({ role: profil.role, aktif: profil.aktif })
+      .select({ role: profil.role, aktif: profil.aktif, nama: profil.nama })
       .from(profil)
       .where(eq(profil.id, wargaId))
       .for("update");
     if (!p || p.role !== "warga") return { ok: false, pesan: "Warga tidak ditemukan." };
+    if (p.nama === NAMA_DATA_DIHAPUS) return { ok: false, pesan: "Data pribadi warga ini sudah dihapus; akun tidak dapat dipulihkan." };
     if (p.aktif === aktif) return { ok: true }; // tanpa perubahan: tanpa notifikasi dan log
     await tx.update(profil).set({ aktif }).where(eq(profil.id, wargaId));
     await notifikasiAkun(tx, wargaId, "warga", aktif, alasan);
     await catatAktivitas(tx, {
       pelaku: sesi,
       tindakan: aktif ? "pulihkan_warga" : "tangguhkan_warga",
+      objek: { jenis: "warga", id: wargaId },
+      rincian: { alasan },
+    });
+    return { ok: true };
+  });
+}
+
+/**
+ * Hapus data pribadi warga atas permintaan warga (hak hapus UU PDP). Anonimisasi, bukan hapus baris:
+ * laporan, tanggapan, dan jejak audit tetap ada tanpa identitas. Akun auth diputus lebih dulu (email
+ * diganti alamat tak terpakai, metadata dikosongkan, sandi diacak, diblokir) sehingga email asli bebas
+ * dan akun tak bisa dipakai masuk; bila langkah DB gagal sesudahnya, tindakan aman diulang.
+ */
+export async function hapusDataPribadiWarga(
+  sesi: SesiPengguna,
+  wargaId: string,
+  alasan: string,
+  deps: { putuskanAuth: (userId: string) => Promise<void> },
+): Promise<Hasil> {
+  hanyaAdmin(sesi);
+  const [cek] = await db.select({ role: profil.role, nama: profil.nama }).from(profil).where(eq(profil.id, wargaId));
+  if (!cek || cek.role !== "warga") return { ok: false, pesan: "Warga tidak ditemukan." };
+  if (cek.nama === NAMA_DATA_DIHAPUS) return { ok: false, pesan: "Data pribadi warga ini sudah dihapus." };
+  await deps.putuskanAuth(wargaId);
+  return db.transaction(async (tx): Promise<Hasil> => {
+    await tx
+      .update(profil)
+      .set({ nama: NAMA_DATA_DIHAPUS, nik: null, noHp: null, kelurahan: null, aktif: false, prefNotifikasi: null })
+      .where(eq(profil.id, wargaId));
+    await catatAktivitas(tx, {
+      pelaku: sesi,
+      tindakan: "hapus_data_warga",
       objek: { jenis: "warga", id: wargaId },
       rincian: { alasan },
     });
@@ -583,6 +622,24 @@ export async function listLokasiPenting(sesi: SesiPengguna) {
   return baris.map((b) => ({ ...b, lat: Number(b.lat), lng: Number(b.lng) }));
 }
 export type LokasiPentingAdmin = Awaited<ReturnType<typeof listLokasiPenting>>[number];
+
+/** Lokasi penting untuk lapisan peta admin (ringan: tanpa kecamatan/skor). */
+/** Fasilitas publik untuk lapisan peta; boleh dibaca semua peran internal (admin, operator, petugas). */
+export async function listLokasiPeta(sesi: SesiPengguna): Promise<LokasiPeta[]> {
+  if (sesi.role !== "admin" && sesi.role !== "operator" && sesi.role !== "petugas") throw new AksesDitolakError();
+  const baris = await db
+    .select({
+      nama: lokasiPenting.nama,
+      jenis: lokasiPenting.jenis,
+      radiusM: lokasiPenting.radiusM,
+      lat: sql<number>`ST_Y(${lokasiPenting.lokasi})`,
+      lng: sql<number>`ST_X(${lokasiPenting.lokasi})`,
+    })
+    .from(lokasiPenting)
+    .orderBy(asc(lokasiPenting.nama));
+  return baris.map((b) => ({ ...b, lat: Number(b.lat), lng: Number(b.lng) }));
+}
+export type LokasiPeta = { nama: string; jenis: JenisLokasi; radiusM: number; lat: number; lng: number };
 
 export type InputLokasi = { nama: string; jenis: JenisLokasi; lat: number; lng: number; radiusM: number; tambahanSkor: number };
 

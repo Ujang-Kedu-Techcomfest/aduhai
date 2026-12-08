@@ -16,12 +16,8 @@ async function Isi() {
     listTugasAktif(sesi, { urut: "prioritas" }),
     namaOpdSesi(sesi),
   ]);
-  // Peta hanya memerlukan kecamatan, jenis kerusakan, & status mulai — lewati signed URL foto agar cepat.
-  const infoAduan = await infoTampilanAduan(
-    sesi,
-    semuaTugas.map((t) => t.id),
-    { urlFoto: async () => ({}) },
-  ).catch(() => ({}));
+  // Foto ikut dimuat untuk popup ringkasan di peta.
+  const infoAduan = await infoTampilanAduan(sesi, semuaTugas.map((t) => t.id)).catch(() => ({}));
 
   return <PetaTugasOpd semuaTugas={semuaTugas} infoAduan={infoAduan} opd={opd} />;
 }

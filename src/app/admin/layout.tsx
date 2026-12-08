@@ -4,6 +4,8 @@ import { requireRole } from "@/server/auth";
 import { AdminShell } from "@/components/admin/admin-shell";
 import { Skeleton } from "@/components/ui";
 import { ambilBadgeAdmin } from "./badge-admin";
+import { listLokasiPeta } from "@/server/dal/admin-kelola";
+import { PenyediaLokasiPenting } from "@/components/admin/lokasi-penting-peta";
 
 /**
  * Shell admin (sidebar + topbar) dipasang sekali di layout agar tetap tampil saat berpindah menu;
@@ -12,10 +14,10 @@ import { ambilBadgeAdmin } from "./badge-admin";
 async function ShellAdmin({ children }: { children: React.ReactNode }) {
   await connection();
   const sesi = await requireRole("admin");
-  const { badge, jumlahNotifikasi } = await ambilBadgeAdmin(sesi);
+  const [{ badge, jumlahNotifikasi }, lokasi] = await Promise.all([ambilBadgeAdmin(sesi), listLokasiPeta(sesi).catch(() => [])]);
   return (
     <AdminShell nama={sesi.nama} badge={badge} jumlahNotifikasi={jumlahNotifikasi}>
-      {children}
+      <PenyediaLokasiPenting lokasi={lokasi}>{children}</PenyediaLokasiPenting>
     </AdminShell>
   );
 }

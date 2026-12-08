@@ -83,7 +83,7 @@ export function DaftarOpd({ opd }: { opd: OpdAdmin[] }) {
             onChange={(e) => ubah(setCari)(e.target.value)}
             placeholder="Cari OPD…"
             aria-label="Cari OPD"
-            className="h-10 w-full rounded-control border border-border-control bg-card pl-9 pr-3 text-[14px] text-fg placeholder:text-fg-muted transition-colors hover:border-fg-muted focus:border-brand focus:shadow-[inset_0_0_0_0.5px_var(--color-brand)] focus:outline-none"
+            className="h-10 w-full rounded-control border border-border bg-card pl-9 pr-3 text-[14px] text-fg placeholder:text-fg-muted transition-colors hover:border-border-control focus:border-brand focus:shadow-[inset_0_0_0_0.5px_var(--color-brand)] focus:outline-none"
           />
         </div>
         <div className="w-40">
@@ -152,7 +152,7 @@ export function DaftarOpd({ opd }: { opd: OpdAdmin[] }) {
                     <td className={KELAS_TD}>
                       <Link
                         href={`/admin/opd/${o.id}`}
-                        className="inline-flex h-8 items-center rounded-control border border-border-control bg-card px-3 text-[13px] font-medium text-fg transition-[background-color,transform] duration-[var(--duration-cepat)] hover:bg-subtle active:scale-[0.97]"
+                        className="inline-flex h-8 items-center rounded-control border border-border bg-card px-3 text-[13px] font-medium text-fg transition-[background-color,transform] duration-[var(--duration-cepat)] hover:bg-subtle active:scale-[0.97]"
                       >
                         Kelola
                       </Link>
@@ -192,7 +192,7 @@ export function PilihKategori({
             onClick={() => onUbah(aktif ? terpilih.filter((x) => x !== k.kode) : [...terpilih, k.kode])}
             className={cn(
               "inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-[13px] font-medium transition-[background-color,border-color,color,transform] duration-[var(--duration-cepat)] active:scale-[0.96]",
-              aktif ? "border-selection-border bg-selection-bg text-brand" : "border-border-control bg-card text-fg-muted-strong hover:bg-subtle",
+              aktif ? "border-selection-border bg-selection-bg text-brand" : "border-border bg-card text-fg-muted-strong hover:bg-subtle",
             )}
           >
             <Check

@@ -8,6 +8,8 @@ import type { AduanAdmin } from "@/server/dal/admin-daftar";
 import { getTampilanStatus } from "@/lib/status-tampilan";
 
 import { WARNA_VARIAN } from "./warna-peta";
+import { LocateFixed } from "lucide-react";
+import { TombolLokasiPenting, pasangLokasiPenting, useLokasiPenting } from "./lokasi-penting-peta";
 
 export { WARNA_VARIAN };
 
@@ -37,7 +39,10 @@ export function PetaAduan({
   renderPopup,
   onTutupPopup,
   kelasTinggi = "min-h-[420px]",
+  legendaStatus = false,
 }: {
+  /** Tampilkan keterangan warna status & skala klaster di panel "?". */
+  legendaStatus?: boolean;
   aduan: AduanAdmin[];
   dipilih: string | null;
   onPilih: (id: string) => void;
@@ -56,6 +61,10 @@ export function PetaAduan({
   const [siap, setSiap] = React.useState(false);
   const [galat, setGalat] = React.useState(false);
   const data = React.useRef(aduan);
+  const lokasi = useLokasiPenting();
+  const lokasiRef = React.useRef(lokasi);
+  const aturLokasi = React.useRef<(tampil: boolean) => void>(() => {});
+  const [tampilLokasi, setTampilLokasi] = React.useState(true);
   const panggilan = React.useRef({ onPilih, onAreaBerubah, onTutupPopup });
 
   React.useEffect(() => {
@@ -155,6 +164,9 @@ export function PetaAduan({
             },
           });
 
+          // Lokasi penting di bawah lapisan aduan (radius) dengan penanda ikon.
+          aturLokasi.current = pasangLokasiPenting(p, maplibregl, lokasiRef.current, "klaster-halo");
+
           p.on("click", "klaster", async (e) => {
             const f = e.features?.[0];
             if (!f) return;
@@ -242,11 +254,31 @@ export function PetaAduan({
     };
   }, [adaPopup, dipilih, siap, aduan]);
 
+  React.useEffect(() => {
+    if (siap) aturLokasi.current(tampilLokasi);
+  }, [siap, tampilLokasi]);
+
   const aduanPopup = renderPopup && dipilih ? aduan.find((x) => x.id === dipilih) : undefined;
 
   return (
     <div className={`relative h-full ${kelasTinggi} w-full overflow-hidden rounded-large border border-border bg-[#EAF0F7]`}>
       <div ref={wadah} className={`h-full ${kelasTinggi} w-full`} role="region" aria-label="Peta sebaran aduan" />
+      <TombolLokasiPenting
+        jumlah={lokasi.length}
+        tampil={tampilLokasi}
+        onUbah={setTampilLokasi}
+        className="absolute left-2.5 top-2.5"
+        legendaTambahan={legendaStatus ? <LegendaStatus /> : undefined}
+      />
+      <button
+        type="button"
+        onClick={() => peta.current?.flyTo({ center: PUSAT_SEMARANG, zoom: 11.3, duration: 700 })}
+        title="Kembali ke seluruh Kota Semarang"
+        aria-label="Kembali ke seluruh Kota Semarang"
+        className="absolute bottom-2.5 left-2.5 z-[2] grid h-8 w-8 cursor-pointer place-items-center rounded-control bg-card text-fg-muted-strong shadow-sm ring-1 ring-border hover:bg-subtle hover:text-fg"
+      >
+        <LocateFixed size={16} aria-hidden="true" />
+      </button>
       {wadahPopup && aduanPopup && renderPopup && createPortal(renderPopup(aduanPopup), wadahPopup)}
       {galat && (
         <p className="absolute inset-0 flex items-center justify-center p-4 text-center text-[14px] text-fg-muted">
@@ -254,5 +286,34 @@ export function PetaAduan({
         </p>
       )}
     </div>
+  );
+}
+
+const STATUS_LEGENDA: [keyof typeof WARNA_VARIAN, string][] = [
+  ["menunggu", "Menunggu verifikasi / cek bukti"],
+  ["info", "Didisposisikan"],
+  ["dikerjakan", "Dalam pengerjaan"],
+  ["sukses", "Selesai"],
+  ["bahaya", "Ditolak / foto ulang / dibuka kembali"],
+];
+
+function LegendaStatus() {
+  return (
+    <>
+      <li className="pb-0.5 text-[10.5px] font-semibold uppercase tracking-wide text-fg-muted">Status aduan</li>
+      {STATUS_LEGENDA.map(([v, l]) => (
+        <li key={v} className="flex items-center gap-2 py-0.5">
+          <span className="h-2.5 w-2.5 rounded-full ring-2 ring-white" style={{ background: WARNA_VARIAN[v] }} aria-hidden="true" />
+          {l}
+        </li>
+      ))}
+      <li className="pb-0.5 pt-1.5 text-[10.5px] font-semibold uppercase tracking-wide text-fg-muted">Klaster (jumlah laporan)</li>
+      <li className="flex items-center gap-1.5 py-0.5">
+        {["#F2B53A", "#F08A24", "#E5484D", "#B4232A"].map((w) => (
+          <span key={w} className="h-3 w-3 rounded-full" style={{ background: w }} aria-hidden="true" />
+        ))}
+        <span className="ml-1">sedikit → banyak</span>
+      </li>
+    </>
   );
 }

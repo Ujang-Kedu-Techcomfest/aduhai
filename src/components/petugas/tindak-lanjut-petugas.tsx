@@ -67,7 +67,7 @@ export function TindakLanjutPetugasClient({
               onChange={(e) => setCari(e.target.value)}
               placeholder="Cari nomor aduan atau alamat…"
               aria-label="Cari nomor aduan atau alamat"
-              className="h-10 w-full rounded-control border border-border-control bg-card pl-10 pr-3.5 text-[14px] text-fg placeholder:text-fg-muted focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20"
+              className="h-10 w-full rounded-control border border-border bg-card pl-10 pr-3.5 text-[14px] text-fg placeholder:text-fg-muted focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20"
             />
           </div>
           <span className="inline-flex h-10 items-center rounded-full bg-brand px-4 text-[13px] font-semibold text-fg-inverse">
@@ -134,7 +134,7 @@ export function TindakLanjutPetugasClient({
                     <div className="mt-3.5 grid grid-cols-2 gap-2.5">
                       <Link
                         href={`/petugas/aduan/${t.id}?dari=tindak-lanjut`}
-                        className="inline-flex h-11 items-center justify-center rounded-[10px] border border-border-control bg-card px-3 text-[14px] font-semibold text-fg transition-colors hover:bg-subtle"
+                        className="inline-flex h-11 items-center justify-center rounded-[10px] border border-border bg-card px-3 text-[14px] font-semibold text-fg transition-colors hover:bg-subtle"
                       >
                         Lihat detail
                       </Link>

@@ -131,7 +131,7 @@ export function LogAktivitas({
             onChange={(e) => setCari(e.target.value)}
             placeholder="Cari tindakan atau objek…"
             aria-label="Cari log aktivitas"
-            className="h-10 w-full rounded-control border border-border-control bg-card pl-9 pr-3 text-[14px] text-fg placeholder:text-fg-muted transition-colors hover:border-fg-muted focus:border-brand focus:shadow-[inset_0_0_0_0.5px_var(--color-brand)] focus:outline-none"
+            className="h-10 w-full rounded-control border border-border bg-card pl-9 pr-3 text-[14px] text-fg placeholder:text-fg-muted transition-colors hover:border-border-control focus:border-brand focus:shadow-[inset_0_0_0_0.5px_var(--color-brand)] focus:outline-none"
           />
         </div>
         <div className="w-[calc(50%-6px)] sm:w-40">

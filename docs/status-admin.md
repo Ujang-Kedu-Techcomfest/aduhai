@@ -52,7 +52,7 @@ Per 3 Desember 2026. Semua halaman admin (19 halaman + 6 tab Pengaturan) sudah d
 - [x] **Ubah disposisi** (`04 Detail Aduan`): tombol muncul hanya selama status `didisposisikan` (OPD belum menerima). Pilih OPD baru + target + alasan wajib; dicek ulang di server (bila OPD keburu menerima → ditolak), tercatat di riwayat & Log Aktivitas, kedua OPD dinotifikasi, tidak tampil di timeline warga.
 - [x] **Laporan dikembalikan OPD** (`Laporan Masuk`): badge "Dikembalikan" di antrean, kotak alasan OPD di detail, OPD yang mengembalikan ditandai di pilihan disposisi dan tidak jadi pilihan bawaan.
 - [ ] ~~**Pisahkan** laporan pendukung~~ — **ditunda**: kasus pinggiran (penggabungan berupa saran yang dicek admin), implementasinya berisiko (skor, foto, riwayat). Pengembangan berikutnya.
-- [ ] ~~**Hapus data pribadi (UU PDP)**~~ — **ditunda**: aksi tak bisa dibatalkan; cukup dijelaskan sebagai kebijakan di proposal (permintaan diproses Diskominfo, riwayat aduan dianonimkan). Data pribadi sudah disamarkan untuk admin & publik.
+- [x] **Hapus data pribadi (UU PDP)** — tombol di Detail Warga: anonimisasi (nama/NIK/HP/kelurahan dikosongkan, email auth diganti alamat tak terpakai, akun diblokir), laporan & audit tetap tanpa identitas, tercatat di Log Aktivitas (`hapus_data_warga`).
 
 ## Belum selesai (di luar bagian admin / lintas-role)
 

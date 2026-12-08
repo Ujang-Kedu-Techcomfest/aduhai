@@ -71,7 +71,11 @@ export function ResponsiveDialog({
 
   // Portal ke <body>: dialog selalu menutup seluruh layar dan berada di tengah, tidak terkurung
   // elemen induk yang beranimasi transform (mis. blok halaman admin yang muncul bertahap).
-  const diBrowser = React.useSyncExternalStore(berlanggananKosong, () => true, () => false);
+  const diBrowser = React.useSyncExternalStore(
+    berlanggananKosong,
+    () => true,
+    () => false,
+  );
   if (!diBrowser) return null;
 
   return createPortal(
@@ -101,15 +105,11 @@ export function ResponsiveDialog({
             aria-labelledby={judulId}
             aria-describedby={deskripsi ? deskripsiId : undefined}
             initial={
-              kurangiGerak
-                ? { opacity: 1 }
-                : { opacity: 0, y: 24, scale: 0.98 }
+              kurangiGerak ? { opacity: 1 } : { opacity: 0, y: 24, scale: 0.98 }
             }
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={
-              kurangiGerak
-                ? { opacity: 0 }
-                : { opacity: 0, y: 16, scale: 0.98 }
+              kurangiGerak ? { opacity: 0 } : { opacity: 0, y: 16, scale: 0.98 }
             }
             transition={{
               duration: kurangiGerak ? 0 : 0.26,
@@ -189,6 +189,8 @@ export interface ModalKonfirmasiProps {
   labelCatatan?: string;
   placeholderCatatan?: string;
   sedangMemproses?: boolean;
+  /** Sembunyikan kolom catatan (mis. konfirmasi keluar akun). */
+  tanpaCatatan?: boolean;
 }
 
 /**
@@ -209,6 +211,7 @@ export function ModalKonfirmasi({
   labelCatatan = "Catatan keputusan",
   placeholderCatatan = "Tuliskan alasan keputusan ini (tercatat di jejak audit)…",
   sedangMemproses = false,
+  tanpaCatatan = false,
 }: ModalKonfirmasiProps) {
   const [catatan, setCatatan] = React.useState("");
   const [sudahSentuh, setSudahSentuh] = React.useState(false);
@@ -221,7 +224,8 @@ export function ModalKonfirmasi({
   }
 
   const panjangBersih = catatan.trim().length;
-  const catatanValid = !catatanWajib || panjangBersih >= minCatatan;
+  const catatanValid =
+    tanpaCatatan || !catatanWajib || panjangBersih >= minCatatan;
   const pesanError =
     sudahSentuh && !catatanValid
       ? `Catatan wajib diisi minimal ${minCatatan} karakter.`
@@ -268,26 +272,28 @@ export function ModalKonfirmasi({
           {konsekuensi}
         </p>
 
-        <FormField
-          label={labelCatatan}
-          htmlFor={inputId}
-          required={catatanWajib}
-          error={pesanError}
-          hint={
-            catatanWajib
-              ? `Minimal ${minCatatan} karakter (${panjangBersih}/${minCatatan}).`
-              : undefined
-          }
-        >
-          <Textarea
-            id={inputId}
-            value={catatan}
-            onChange={(e) => setCatatan(e.target.value)}
-            onBlur={() => setSudahSentuh(true)}
-            hasError={Boolean(pesanError)}
-            placeholder={placeholderCatatan}
-          />
-        </FormField>
+        {!tanpaCatatan && (
+          <FormField
+            label={labelCatatan}
+            htmlFor={inputId}
+            required={catatanWajib}
+            error={pesanError}
+            hint={
+              catatanWajib
+                ? `Minimal ${minCatatan} karakter (${panjangBersih}/${minCatatan}).`
+                : undefined
+            }
+          >
+            <Textarea
+              id={inputId}
+              value={catatan}
+              onChange={(e) => setCatatan(e.target.value)}
+              onBlur={() => setSudahSentuh(true)}
+              hasError={Boolean(pesanError)}
+              placeholder={placeholderCatatan}
+            />
+          </FormField>
+        )}
       </div>
     </ResponsiveDialog>
   );

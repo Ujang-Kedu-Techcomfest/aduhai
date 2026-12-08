@@ -4,7 +4,8 @@ import * as React from "react";
 import Link from "next/link";
 import "maplibre-gl/dist/maplibre-gl.css";
 import type { GeoJSONSource, Map as PetaMapLibre } from "maplibre-gl";
-import { MapPin, Route, Search, X } from "lucide-react";
+import { Building2, Camera, LocateFixed, MapPin, Navigation, Route, Search, UserRound, X } from "lucide-react";
+import { GAYA_LOKASI, TombolLokasiPenting, lokasiTerdekat, pasangLokasiPenting, useLokasiPenting } from "@/components/admin/lokasi-penting-peta";
 import type { TingkatPrioritas } from "@/domain/prioritas";
 import { useTingkatPrioritas } from "@/components/ambang-prioritas";
 import { cn } from "@/lib/cn";
@@ -17,6 +18,7 @@ import {
   KELAS_KARTU,
   KepalaHalaman,
   PilPrioritasOpd,
+  TeksSisaHari,
 } from "./halaman-opd";
 
 /** Titik acuan Balai Kota / Kantor Dinas Semarang (Jl. Pemuda). */
@@ -88,7 +90,7 @@ export function PetaTugasOpd({
   const [cari, setCari] = React.useState("");
   const [filterStatus, setFilterStatus] = React.useState<"aktif" | "menunggu_cek" | "semua">("aktif");
   const [filterPrioritas, setFilterPrioritas] = React.useState<string>("");
-  const [dipilihId, setDipilihId] = React.useState<string | null>(semuaTugas[0]?.id ?? null);
+  const [dipilihId, setDipilihId] = React.useState<string | null>(null);
 
   const q = cari.trim().toLowerCase();
   const tersaring = React.useMemo(
@@ -128,6 +130,12 @@ export function PetaTugasOpd({
     }&travelmode=driving`;
   }, [rute]);
 
+  // Daftar mengikuti urutan rute (1..k) dulu, sisanya sesudahnya, sama dengan nomor di peta.
+  const daftarTampil = React.useMemo(() => {
+    const idRute = new Set(rute.urutan.map((r) => r.id));
+    return [...rute.urutan, ...tersaring.filter((t) => !idRute.has(t.id))];
+  }, [rute, tersaring]);
+
   const tugasDipilih = tersaring.find((t) => t.id === dipilihId) ?? null;
 
   return (
@@ -150,7 +158,7 @@ export function PetaTugasOpd({
             value={cari}
             onChange={(e) => setCari(e.target.value)}
             placeholder="Cari alamat…"
-            className="h-10 w-full rounded-control border border-border-control bg-card pl-9 pr-3 text-[14px] text-fg placeholder:text-fg-muted transition-colors hover:border-fg-muted focus:border-brand focus:shadow-[inset_0_0_0_0.5px_var(--color-brand)] focus:outline-none"
+            className="h-10 w-full rounded-control border border-border bg-card pl-9 pr-3 text-[14px] text-fg placeholder:text-fg-muted transition-colors hover:border-border-control focus:border-brand focus:shadow-[inset_0_0_0_0.5px_var(--color-brand)] focus:outline-none"
           />
         </label>
 
@@ -197,7 +205,7 @@ export function PetaTugasOpd({
             </div>
           ) : (
             <ol className="max-h-[380px] flex-1 space-y-1.5 overflow-y-auto p-3">
-              {tersaring.map((t, idx) => {
+              {daftarTampil.map((t) => {
                 const aktif = dipilihId === t.id;
                 const info = infoAduan[t.id];
                 const judul = info?.jenisKerusakan ?? t.kategoriNama;
@@ -207,7 +215,8 @@ export function PetaTugasOpd({
                   <li key={t.id}>
                     <button
                       type="button"
-                      onClick={() => setDipilihId(t.id)}
+                      onClick={() => setDipilihId((v) => (v === t.id ? null : t.id))}
+                      aria-pressed={aktif}
                       className={cn(
                         "flex w-full cursor-pointer items-center gap-3 rounded-control border px-3 py-2.5 text-left transition-colors",
                         aktif
@@ -223,7 +232,7 @@ export function PetaTugasOpd({
                             : "bg-subtle text-fg-muted-strong",
                         )}
                       >
-                        {urutanRute >= 0 ? urutanRute + 1 : idx + 1}
+                        {urutanRute >= 0 ? urutanRute + 1 : <span className="h-1.5 w-1.5 rounded-full bg-fg-muted" aria-hidden="true" />}
                       </span>
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-[13.5px] font-semibold text-fg">{judul}</span>
@@ -251,7 +260,7 @@ export function PetaTugasOpd({
                   href={urlGoogleMaps}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="mt-3 inline-flex h-10 w-full items-center justify-center gap-2 rounded-control border border-border-control bg-card px-3 text-[13.5px] font-semibold text-fg transition-[background-color,transform] hover:bg-subtle active:scale-[0.98]"
+                  className="mt-3 inline-flex h-10 w-full items-center justify-center gap-2 rounded-control border border-border bg-card px-3 text-[13.5px] font-semibold text-fg transition-[background-color,transform] hover:bg-subtle active:scale-[0.98]"
                 >
                   <Route className="h-4 w-4 text-brand" strokeWidth={2} aria-hidden="true" />
                   Buka Rute di Google Maps
@@ -299,6 +308,33 @@ function KanvasPetaRute({
   const [siap, setSiap] = React.useState(false);
   const [posisiPopup, setPosisiPopup] = React.useState<{ x: number; y: number } | null>(null);
   const onPilihRef = React.useRef(onPilih);
+  const lokasi = useLokasiPenting();
+  const aturLokasi = React.useRef<(tampil: boolean) => void>(() => {});
+  const [tampilLokasi, setTampilLokasi] = React.useState(true);
+  const tampilRef = React.useRef(tampilLokasi);
+  React.useEffect(() => {
+    tampilRef.current = tampilLokasi;
+    aturLokasi.current(tampilLokasi);
+  }, [tampilLokasi]);
+
+  /** Bingkai peta agar kantor dan semua tugas tersaring terlihat. */
+  const bingkaiSemua = React.useCallback(
+    (durasi = 600) => {
+      const p = petaRef.current;
+      if (!p) return;
+      const titik = [KANTOR_DINAS, ...daftar.map((t) => t.titik)];
+      const lng = titik.map((t) => t.lng);
+      const lat = titik.map((t) => t.lat);
+      p.fitBounds(
+        [
+          [Math.min(...lng), Math.min(...lat)],
+          [Math.max(...lng), Math.max(...lat)],
+        ],
+        { padding: { top: 56, bottom: 56, left: 56, right: 56 }, maxZoom: 14.5, duration: durasi },
+      );
+    },
+    [daftar],
+  );
 
   React.useEffect(() => {
     onPilihRef.current = onPilih;
@@ -323,6 +359,8 @@ function KanvasPetaRute({
 
         p.on("load", () => {
           if (batal) return;
+          aturLokasi.current = pasangLokasiPenting(p, maplibregl, lokasi);
+          aturLokasi.current(tampilRef.current);
           p.addSource("garis-rute", {
             type: "geojson",
             data: { type: "FeatureCollection", features: [] },
@@ -350,6 +388,7 @@ function KanvasPetaRute({
       petaRef.current?.remove();
       petaRef.current = null;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- peta dibuat sekali; data lokasi dari layout tetap.
   }, []);
 
   // Perbarui marker & garis rute saat saringan berubah
@@ -414,6 +453,12 @@ function KanvasPetaRute({
     };
   }, [daftar, urutanRute, dipilih?.id, siap, singkatanOpd, tingkatDari]);
 
+  // Saat saringan berubah (dan tidak ada yang dipilih), bingkai ulang semua titik.
+  React.useEffect(() => {
+    if (siap && !dipilih) bingkaiSemua(petaRef.current?.loaded() ? 600 : 0);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [siap, daftar]);
+
   // Fokus & proyeksi popup di samping titik terpilih
   React.useEffect(() => {
     const p = petaRef.current;
@@ -421,7 +466,7 @@ function KanvasPetaRute({
       setPosisiPopup(null);
       return;
     }
-    p.easeTo({ center: [dipilih.titik.lng, dipilih.titik.lat], zoom: Math.max(p.getZoom(), 13.5), duration: 450 });
+    p.easeTo({ center: [dipilih.titik.lng, dipilih.titik.lat], zoom: Math.max(p.getZoom(), 14.5), duration: 550 });
     const sinkron = () => {
       const pt = p.project([dipilih.titik.lng, dipilih.titik.lat]);
       setPosisiPopup({ x: pt.x, y: pt.y });
@@ -434,52 +479,110 @@ function KanvasPetaRute({
   }, [dipilih, siap]);
 
   const info = dipilih ? infoAduan[dipilih.id] : undefined;
+  const terdekat = dipilih ? lokasiTerdekat(dipilih.titik, lokasi, 500) : null;
 
   return (
     <div className="relative min-h-[480px] min-w-0 flex-1 overflow-hidden rounded-card border border-border bg-[#EAF0F7]">
       <div ref={wadah} className="h-full min-h-[480px] w-full" role="region" aria-label="Peta lokasi tugas aktif OPD" />
+      <TombolLokasiPenting
+        jumlah={lokasi.length}
+        tampil={tampilLokasi}
+        onUbah={setTampilLokasi}
+        className="absolute left-2.5 top-2.5"
+      />
+      <button
+        type="button"
+        onClick={() => {
+          onTutupPopup();
+          bingkaiSemua();
+        }}
+        title="Tampilkan semua tugas"
+        aria-label="Tampilkan semua tugas"
+        className="absolute bottom-2.5 left-2.5 z-[2] grid h-8 w-8 cursor-pointer place-items-center rounded-control bg-card text-fg-muted-strong shadow-sm ring-1 ring-border transition-colors hover:bg-subtle hover:text-fg"
+      >
+        <LocateFixed size={16} aria-hidden="true" />
+      </button>
 
       {dipilih && posisiPopup && (
         <div
           style={{
-            left: `clamp(12px, ${Math.round(posisiPopup.x + 18)}px, calc(100% - 292px))`,
-            top: `clamp(12px, ${Math.round(posisiPopup.y - 54)}px, calc(100% - 168px))`,
+            left: `clamp(12px, ${Math.round(posisiPopup.x + 18)}px, calc(100% - 312px))`,
+            top: `clamp(12px, ${Math.round(posisiPopup.y - 90)}px, calc(100% - 340px))`,
           }}
-          className="absolute z-20 w-[276px] rounded-card border border-border bg-card p-3.5 shadow-[0_12px_28px_-8px_rgb(15_23_42/0.25)] animate-[aduhai-muncul_180ms_var(--ease-out)_both]"
+          className="absolute z-20 w-[300px] overflow-hidden rounded-card border border-border bg-card shadow-[0_12px_28px_-8px_rgb(15_23_42/0.25)] animate-[aduhai-muncul_180ms_var(--ease-out)_both]"
         >
-          <div className="flex items-start justify-between gap-2">
-            <div className="min-w-0">
-              <p className="truncate text-[13.5px] font-semibold text-fg">
-                {info?.jenisKerusakan ?? dipilih.kategoriNama}
-              </p>
-              <p className="mt-0.5 truncate text-[12px] text-fg-muted">
-                {dipilih.kode}
-                {dipilih.alamat ? ` · ${dipilih.alamat}` : ""}
-              </p>
-            </div>
+          <div className="relative h-[120px] w-full bg-subtle">
+            {info?.fotoUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={info.fotoUrl} alt={`Foto aduan ${dipilih.kode}`} className="h-full w-full object-cover" />
+            ) : (
+              <span className="flex h-full w-full items-center justify-center text-fg-muted">
+                <Camera className="h-7 w-7" strokeWidth={1.75} aria-hidden="true" />
+              </span>
+            )}
             <button
               type="button"
               onClick={onTutupPopup}
               aria-label="Tutup ringkasan"
-              className="rounded p-0.5 text-fg-muted hover:bg-subtle hover:text-fg"
+              className="absolute right-2 top-2 grid h-7 w-7 cursor-pointer place-items-center rounded-full bg-card/90 text-fg-muted-strong shadow-sm transition-colors hover:bg-card hover:text-fg"
             >
               <X className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
             </button>
+            <span className="absolute bottom-2 left-2 rounded-badge bg-card/90 px-2 py-0.5 text-[11.5px] font-semibold tabular-nums text-fg shadow-sm">
+              {dipilih.kode}
+            </span>
           </div>
-          <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-            <PilPrioritasOpd skor={dipilih.skorPrioritas} />
-            <BadgeStatusTugasOpd
-              status={dipilih.status}
-              mulaiDikerjakanPada={info?.mulaiDikerjakanPada}
-              jenisUlang={info?.jenisUlang}
-            />
+          <div className="p-3.5">
+            <p className="text-[14.5px] font-semibold leading-snug text-fg">{info?.jenisKerusakan ?? dipilih.kategoriNama}</p>
+            <div className="mt-2 flex flex-wrap items-center gap-1.5">
+              <PilPrioritasOpd skor={dipilih.skorPrioritas} />
+              <BadgeStatusTugasOpd
+                status={dipilih.status}
+                mulaiDikerjakanPada={info?.mulaiDikerjakanPada}
+                jenisUlang={info?.jenisUlang}
+              />
+            </div>
+            <dl className="mt-3 space-y-1.5 text-[12.5px]">
+              <div className="flex items-start gap-2">
+                <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-fg-muted" strokeWidth={2} aria-hidden="true" />
+                <dd className="text-fg-muted-strong">
+                  {[dipilih.alamat, info?.kecamatanNama ? `Kec. ${info.kecamatanNama}` : null].filter(Boolean).join(", ") || "Lokasi belum terisi"}
+                </dd>
+              </div>
+              <div className="flex items-center gap-2">
+                <UserRound className="h-3.5 w-3.5 shrink-0 text-fg-muted" strokeWidth={2} aria-hidden="true" />
+                <dd className="text-fg-muted-strong">
+                  {dipilih.petugasNama ?? "Belum ada petugas"} · <TeksSisaHari sisaHari={dipilih.sisaHari} status={dipilih.status} />
+                </dd>
+              </div>
+              {terdekat && (
+                <div className="flex items-center gap-2">
+                  <Building2 className="h-3.5 w-3.5 shrink-0" style={{ color: GAYA_LOKASI[terdekat.l.jenis]?.warna }} strokeWidth={2} aria-hidden="true" />
+                  <dd className="truncate text-fg-muted-strong">
+                    {terdekat.dalamRadius ? "Dalam radius" : "Dekat"} {terdekat.l.nama} · {Math.round(terdekat.jarak)} m
+                  </dd>
+                </div>
+              )}
+            </dl>
+            <div className="mt-3.5 grid grid-cols-[auto_1fr] gap-2">
+              <a
+                href={`https://www.google.com/maps/dir/?api=1&destination=${dipilih.titik.lat},${dipilih.titik.lng}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Buka navigasi ke lokasi"
+                title="Navigasi"
+                className="grid h-9 w-9 place-items-center rounded-control border border-border text-brand transition-colors hover:border-border-control hover:bg-subtle"
+              >
+                <Navigation className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+              </a>
+              <Link
+                href={`/opd/tugas/${dipilih.id}?dari=peta-tugas`}
+                className="inline-flex h-9 items-center justify-center rounded-control bg-brand px-3 text-[13px] font-semibold text-fg-inverse transition-colors hover:bg-brand-hover"
+              >
+                Buka Detail Tugas
+              </Link>
+            </div>
           </div>
-          <Link
-            href={`/opd/tugas/${dipilih.id}?dari=peta-tugas`}
-            className="mt-3 inline-flex h-8 w-full items-center justify-center rounded-control bg-brand px-3 text-[12.5px] font-semibold text-fg-inverse hover:bg-brand-hover"
-          >
-            Buka Detail Tugas
-          </Link>
         </div>
       )}
     </div>

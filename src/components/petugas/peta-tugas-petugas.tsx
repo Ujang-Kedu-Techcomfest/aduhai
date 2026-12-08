@@ -293,7 +293,7 @@ export function PetaTugasPetugasClient({
                       href={urlNavigasiGoogleMaps(dipilihHp.titik.lat, dipilihHp.titik.lng)}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex h-11 items-center justify-center gap-1.5 rounded-[10px] border border-border-control bg-card px-3 text-[13.5px] font-semibold text-brand transition-colors hover:bg-subtle"
+                      className="inline-flex h-11 items-center justify-center gap-1.5 rounded-[10px] border border-border bg-card px-3 text-[13.5px] font-semibold text-brand transition-colors hover:bg-subtle"
                     >
                       <Navigation className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
                       Navigasi
@@ -337,7 +337,7 @@ export function PetaTugasPetugasClient({
                 onChange={(e) => setCari(e.target.value)}
                 placeholder="Cari alamat…"
                 aria-label="Cari alamat"
-                className="h-10 w-full rounded-control border border-border-control bg-card pl-10 pr-3.5 text-[14px] text-fg placeholder:text-fg-muted focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20"
+                className="h-10 w-full rounded-control border border-border bg-card pl-10 pr-3.5 text-[14px] text-fg placeholder:text-fg-muted focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20"
               />
             </div>
 
@@ -492,7 +492,7 @@ export function PetaTugasPetugasClient({
                     href={urlNavigasiGoogleMaps(dipilihDesktop.titik.lat, dipilihDesktop.titik.lng)}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex h-9 items-center justify-center gap-1.5 rounded-control border border-border-control bg-card text-[12.5px] font-semibold text-fg hover:bg-subtle"
+                    className="inline-flex h-9 items-center justify-center gap-1.5 rounded-control border border-border bg-card text-[12.5px] font-semibold text-fg hover:bg-subtle"
                   >
                     <Navigation className="h-3.5 w-3.5 text-brand" strokeWidth={2} aria-hidden="true" />
                     Navigasi
