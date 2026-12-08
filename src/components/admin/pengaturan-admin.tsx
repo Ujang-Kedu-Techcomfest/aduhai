@@ -171,13 +171,24 @@ export function PengaturanAdmin({
     window.history.replaceState(null, "", `?tab=${t}`);
   };
 
+  // HP/tablet: menu tab digeser horizontal; pastikan tab aktif selalu terlihat.
+  const menuTab = React.useRef<HTMLUListElement>(null);
+  React.useEffect(() => {
+    const ul = menuTab.current;
+    const btn = ul?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (!ul || !btn || ul.scrollWidth <= ul.clientWidth) return;
+    const u = ul.getBoundingClientRect();
+    const b = btn.getBoundingClientRect();
+    ul.scrollTo({ left: ul.scrollLeft + (b.left - u.left) - (u.width - b.width) / 2, behavior: "smooth" });
+  }, [tab]);
+
   return (
     <HalamanAdmin>
       <KepalaHalaman judul="Pengaturan" deskripsi={menu.deskripsi} />
 
-      <div className="grid items-start gap-6 lg:grid-cols-[272px_1fr]">
+      <div className="grid grid-cols-1 items-start gap-6 [&>*]:min-w-0 lg:grid-cols-[272px_1fr]">
         <nav aria-label="Bagian pengaturan" className={cn(KELAS_KARTU, "p-2 lg:sticky lg:top-6")}>
-          <ul className="flex gap-1 overflow-x-auto lg:flex-col lg:overflow-visible">
+          <ul ref={menuTab} className="flex gap-1 overflow-x-auto overscroll-x-contain lg:flex-col lg:overflow-visible">
             {MENU.map((m) => {
               const aktif = tab === m.id;
               const Ikon = m.ikon;

@@ -2,8 +2,7 @@ import * as React from "react";
 import { CheckCircle2, ImageOff, ShieldCheck, Star, XCircle } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { getTampilanStatus } from "@/lib/status-tampilan";
-import { useTingkatPrioritas } from "@/components/ambang-prioritas";
-import { Badge, StatusBadge } from "@/components/ui";
+import { Badge, PrioritasBadge, StatusBadge } from "@/components/ui";
 import type { DetailAduan as Data } from "@/server/dal/admin-aduan";
 import type { BuktiAduan } from "@/server/dal/verifikasi-bukti";
 import { HalamanAdmin, KELAS_KARTU, KepalaHalaman } from "./halaman-admin";
@@ -12,7 +11,6 @@ const TGL = new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "short", y
 const WAKTU = new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Jakarta" });
 
 const PERAN: Record<string, string> = { admin: "Admin", operator: "Operator OPD", petugas: "Petugas", warga: "Warga" };
-const LABEL_TINGKAT: Record<string, string> = { kritis: "Kritis", tinggi: "Tinggi", sedang: "Sedang", rendah: "Rendah" };
 const LABEL_CEK: Record<string, string> = { lokasi: "Lokasi cocok", perangkat: "Foto langsung dari kamera", akurasi: "Akurasi GPS", waktu: "Waktu tercatat server" };
 
 function Kartu({ judul, ket, kanan, children, className }: { judul: string; ket?: string; kanan?: React.ReactNode; children: React.ReactNode; className?: string }) {
@@ -68,7 +66,6 @@ function Info({ label, children }: { label: string; children: React.ReactNode })
 export function DetailAduan({ d, bukti }: { d: Data; bukti: BuktiAduan | null }) {
   const utama = d.laporan.find((l) => l.peran === "utama") ?? d.laporan[0];
   const pendukung = d.laporan.filter((l) => l.peran === "pendukung");
-  const tingkat = useTingkatPrioritas()(d.skorPrioritas);
   const lolos = bukti?.keputusan === "lolos" || d.status === "selesai_terverifikasi" || d.status === "selesai";
   const t = d.tanggapan;
   const totalTanggapan = t.beres + t.belumBeres;
@@ -169,7 +166,8 @@ export function DetailAduan({ d, bukti }: { d: Data; bukti: BuktiAduan | null })
               <Info label="Kategori">{d.kategori.nama}</Info>
               <Info label="Keparahan">{d.keparahan} dari 5</Info>
               <Info label="Skor prioritas">
-                Prioritas {LABEL_TINGKAT[tingkat] ?? tingkat} · {d.skorPrioritas}/100
+                {/* Komponen klien: tingkat dihitung dari ambang aktif (context), aman di Server Component. */}
+                <PrioritasBadge skor={d.skorPrioritas} />
               </Info>
               <Info label="OPD penanggung jawab">{d.opd?.nama ?? "Belum didisposisikan"}</Info>
               <Info label="Diambil oleh">{d.petugas?.nama ?? "–"}</Info>

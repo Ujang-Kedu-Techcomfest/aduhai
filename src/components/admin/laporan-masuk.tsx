@@ -145,15 +145,15 @@ function Bagian({ judul, ikon: Ikon, aksi, children }: { judul: string; ikon?: t
 
 function BarSkor({ label, nilai, keterangan }: { label: string; nilai: number; keterangan: string }) {
   return (
-    <div className="grid grid-cols-[150px_1fr_auto] items-center gap-3 text-[13.5px]">
+    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 text-[13.5px] sm:grid-cols-[150px_1fr_auto] sm:gap-y-0">
       <span className="text-fg">{label}</span>
-      <span className="h-1.5 overflow-hidden rounded-full bg-subtle">
+      <span className="col-span-2 row-start-2 h-1.5 overflow-hidden rounded-full bg-subtle sm:col-span-1 sm:col-start-2 sm:row-start-1">
         <span
           className="block h-full origin-left rounded-full bg-brand animate-[aduhai-isi_700ms_var(--ease-out)_both]"
           style={{ width: `${Math.round(nilai * 100)}%` }}
         />
       </span>
-      <span className="max-w-[300px] truncate text-right text-[12.5px] text-fg-muted" title={keterangan}>{keterangan}</span>
+      <span className="col-start-2 row-start-1 max-w-[190px] truncate text-right text-[12.5px] text-fg-muted sm:col-start-3 sm:max-w-[300px]" title={keterangan}>{keterangan}</span>
     </div>
   );
 }
@@ -652,7 +652,7 @@ export function LaporanMasuk({
           deskripsi="Laporan baru dari warga akan muncul di sini, diurutkan dari skor prioritas tertinggi."
         />
       ) : (
-        <div className="grid items-start gap-6 lg:grid-cols-[minmax(320px,380px)_1fr]">
+        <div className="grid grid-cols-1 items-start gap-6 [&>*]:min-w-0 lg:grid-cols-[minmax(320px,380px)_1fr]">
           <div className="rounded-large border border-border bg-card p-2 shadow-card lg:sticky lg:top-[88px] lg:max-h-[calc(100dvh-112px)] lg:overflow-y-auto">
             {daftar.length === 0 ? (
               <p className="px-3 py-8 text-center text-[14px] text-fg-muted">Tidak ada laporan yang cocok.</p>

@@ -238,7 +238,7 @@ export function VerifikasiBukti({
             className="h-10 w-full rounded-control border border-border-control bg-card pl-9 pr-3 text-[14px] text-fg placeholder:text-fg-muted transition-colors hover:border-fg-muted focus:border-brand focus:shadow-[inset_0_0_0_0.5px_var(--color-brand)] focus:outline-none"
           />
         </label>
-        <div role="group" aria-label="Status verifikasi" className="flex gap-2">
+        <div role="group" aria-label="Status verifikasi" className="flex flex-wrap gap-2">
           {([
             ["terbuka", `Perlu ditinjau (${jumlah.terbuka})`],
             ["diputuskan", `Sudah diputuskan (${jumlah.diputuskan})`],
@@ -271,7 +271,7 @@ export function VerifikasiBukti({
           deskripsi={tab === "terbuka" ? "Bukti yang diragukan AI akan muncul di sini." : "Keputusan verifikasi bukti akan tercatat di sini."}
         />
       ) : (
-        <div className="grid items-start gap-6 lg:grid-cols-[minmax(300px,360px)_1fr]">
+        <div className="grid grid-cols-1 items-start gap-6 [&>*]:min-w-0 lg:grid-cols-[minmax(300px,360px)_1fr]">
           <div className="rounded-large border border-border bg-card p-2 shadow-card lg:sticky lg:top-[88px]">
             {tampil.length === 0 ? (
               <p className="px-3 py-8 text-center text-[14px] text-fg-muted">Tidak ada yang cocok.</p>

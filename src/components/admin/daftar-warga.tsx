@@ -106,7 +106,7 @@ export function DaftarWarga({ warga }: { warga: WargaAdmin[] }) {
             className="h-10 w-full rounded-control border border-border-control bg-card pl-9 pr-3 text-[14px] text-fg placeholder:text-fg-muted transition-colors hover:border-fg-muted focus:border-brand focus:shadow-[inset_0_0_0_0.5px_var(--color-brand)] focus:outline-none"
           />
         </div>
-        <div role="group" aria-label="Status akun" className="flex gap-1.5">
+        <div role="group" aria-label="Status akun" className="flex flex-wrap gap-1.5">
           {(
             [
               ["semua", "Semua"],

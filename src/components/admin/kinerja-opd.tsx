@@ -496,9 +496,11 @@ function GrafikTren({
 
   return (
     <figure>
+      {/* Di HP grafik tidak diperkecil sampai tak terbaca: lebar minimum + geser horizontal. */}
+      <div className="overflow-x-auto overscroll-x-contain">
       <svg
         viewBox={`0 0 ${L} ${T}`}
-        className="h-auto w-full"
+        className="h-auto w-full min-w-[540px]"
         role="img"
         aria-label="Grafik tren waktu respons per OPD"
       >
@@ -569,6 +571,7 @@ function GrafikTren({
           );
         })}
       </svg>
+      </div>
       <figcaption className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5 text-[12.5px] text-fg-muted-strong">
         {seri.map((s) => (
           <span key={s.opd.id} className="inline-flex items-center gap-1.5">

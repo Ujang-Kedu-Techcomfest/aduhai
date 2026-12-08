@@ -55,7 +55,7 @@ const STATUS_LAPORAN_OPSI: { value: StatusLaporan; label: string }[] = [
 /** Tombol pil berpasangan (Per aduan | Per laporan, Tabel | Peta). */
 function PilihanPil<T extends string>({ nilai, opsi, onUbah, label }: { nilai: T; opsi: { value: T; label: string }[]; onUbah: (v: T) => void; label: string }) {
   return (
-    <div role="group" aria-label={label} className="flex gap-1.5">
+    <div role="group" aria-label={label} className="flex flex-wrap gap-1.5">
       {opsi.map((o) => (
         <button
           key={o.value}

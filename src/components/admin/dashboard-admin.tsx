@@ -244,7 +244,7 @@ function GrafikTren({ tren }: { tren: DataDashboard["tren"] }) {
   return (
     <svg
       viewBox={`0 0 ${L} ${T}`}
-      className="h-auto w-full"
+      className="h-auto w-full min-w-[560px]"
       role="img"
       aria-label={`Tren ${titik.length} titik: total ${titik.reduce((n, t) => n + t.masuk, 0)} aduan masuk, ${titik.reduce((n, t) => n + t.terverifikasi, 0)} selesai terverifikasi`}
       onMouseLeave={() => setArah(null)}
@@ -825,7 +825,7 @@ export function DashboardAdmin({
             />
           </div>
 
-          <div className={cn("w-full transition-opacity duration-[var(--duration-sedang)]", memuat && "opacity-60")}>
+          <div className={cn("w-full overflow-x-auto overscroll-x-contain transition-opacity duration-[var(--duration-sedang)]", memuat && "opacity-60")}>
             {!data ? (
               <p className="flex h-[200px] items-center justify-center text-[13.5px] text-fg-muted">Data tren belum dapat dimuat.</p>
             ) : filterKategoriTren === "kategori" ? (

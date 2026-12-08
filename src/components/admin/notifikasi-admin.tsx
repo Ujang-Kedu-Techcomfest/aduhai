@@ -276,7 +276,7 @@ export function NotifikasiAdmin({ data, pref: prefAwal, sekarang }: { data: Data
         })}
       </div>
 
-      <div className="grid items-start gap-6 lg:grid-cols-[1fr_300px]">
+      <div className="grid grid-cols-1 items-start gap-6 [&>*]:min-w-0 lg:grid-cols-[1fr_300px]">
         <section aria-label="Daftar notifikasi" className={KELAS_KARTU}>
           {grup.length === 0 ? (
             <EmptyState

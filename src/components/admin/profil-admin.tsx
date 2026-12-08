@@ -41,7 +41,7 @@ export function ProfilAdmin({ profil }: { profil: DataProfil }) {
         <Badge tone={profil.aktif ? "sukses" : "bahaya"}>{profil.aktif ? "Akun aktif" : "Akun nonaktif"}</Badge>
       </section>
 
-      <div className="grid items-start gap-6 lg:grid-cols-2">
+      <div className="grid grid-cols-1 items-start gap-6 [&>*]:min-w-0 lg:grid-cols-2">
         <section className={KELAS_KARTU}>
           <header className="border-b border-border px-5 py-4">
             <h2 className="text-[16px] font-semibold text-fg">Informasi akun</h2>
