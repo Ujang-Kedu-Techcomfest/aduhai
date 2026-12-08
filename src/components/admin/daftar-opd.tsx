@@ -20,10 +20,12 @@ import {
   KELAS_TOMBOL_UTAMA,
   KepalaHalaman,
   gayaBarisMasuk, KELAS_WADAH_TABEL } from "./halaman-admin";
+import { useKlikBaris } from "./klik-baris";
 
 type KategoriOpsi = { kode: string; nama: string };
 
 export function DaftarOpd({ opd }: { opd: OpdAdmin[] }) {
+  const klikBaris = useKlikBaris();
   const [cari, setCari] = React.useState("");
   const [status, setStatus] = React.useState("aktif");
   const [per, setPer] = React.useState(10);
@@ -126,7 +128,7 @@ export function DaftarOpd({ opd }: { opd: OpdAdmin[] }) {
               </thead>
               <tbody className="divide-y divide-border">
                 {tampil.slice(mulai, mulai + per).map((o, i) => (
-                  <tr key={o.id} className={cn("group", KELAS_BARIS, !o.aktif && "text-fg-muted")} style={gayaBarisMasuk(i)}>
+                  <tr key={o.id} {...klikBaris(`/admin/opd/${o.id}`)} className={cn("group cursor-pointer", KELAS_BARIS, !o.aktif && "text-fg-muted")} style={gayaBarisMasuk(i)}>
                     <td className={cn(KELAS_TD, "tabular-nums text-fg-muted")}>{nomor(o)}</td>
                     <td className={KELAS_TD}>
                       <Link href={`/admin/opd/${o.id}`} className="flex items-center gap-3">

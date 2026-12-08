@@ -14,6 +14,7 @@ import {
 import { useRouter } from "next/navigation";
 import { cn } from "@/lib/cn";
 import { KELAS_BARIS, KELAS_HALAMAN_ADMIN, KELAS_KEPALA_TABEL, KELAS_TABEL, KepalaUrut, gayaBarisMasuk, KELAS_WADAH_TABEL } from "./halaman-admin";
+import { useKlikBaris } from "./klik-baris";
 import { EmptyState, LencanaOpd, Select, type ArahSort } from "@/components/ui";
 import type { BarisKinerjaAdmin, KinerjaAdmin } from "@/server/dal/kinerja-opd";
 
@@ -60,6 +61,7 @@ const hari = (n: number | null) =>
   n === null ? "–" : `${ANGKA_1.format(n)} hari`;
 
 export function KinerjaOpd({ data }: { data: KinerjaAdmin }) {
+  const klikBaris = useKlikBaris();
   const router = useRouter();
   const periode = data.periode;
   const [sort, setSort] = React.useState<{
@@ -195,7 +197,7 @@ export function KinerjaOpd({ data }: { data: KinerjaAdmin }) {
               <thead className={KELAS_KEPALA_TABEL}>
                 <tr>
                   <KepalaSort kolom="peringkat" sort={sort} onSort={ubahSort}>
-                    #
+                    Peringkat
                   </KepalaSort>
                   <KepalaSort kolom="nama" sort={sort} onSort={ubahSort}>
                     OPD
@@ -234,7 +236,8 @@ export function KinerjaOpd({ data }: { data: KinerjaAdmin }) {
                 {baris.map((b, i) => (
                   <tr
                     key={b.opdId}
-                    className={KELAS_BARIS}
+                    {...klikBaris(`/admin/aduan?opd=${b.opdId}`)}
+                    className={cn(KELAS_BARIS, "cursor-pointer")}
                     style={gayaBarisMasuk(i)}
                   >
                     <td className="px-3 py-3 tabular-nums text-fg-muted-strong">

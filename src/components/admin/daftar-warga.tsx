@@ -22,12 +22,14 @@ import {
   KepalaUrut,
   gayaBarisMasuk,
   useUrutan, KELAS_WADAH_TABEL } from "./halaman-admin";
+import { useKlikBaris } from "./klik-baris";
 
 type Status = "semua" | "aktif" | "ditangguhkan";
 
 const TANGGAL = new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Jakarta" });
 
 export function DaftarWarga({ warga }: { warga: WargaAdmin[] }) {
+  const klikBaris = useKlikBaris();
   const router = useRouter();
   const { tampilkanToast } = useToast();
   const [memproses, mulai] = React.useTransition();
@@ -173,7 +175,7 @@ export function DaftarWarga({ warga }: { warga: WargaAdmin[] }) {
                 </thead>
                 <tbody className="divide-y divide-border">
                   {tampil.slice(mulaiIdx, mulaiIdx + per).map((w, i) => (
-                    <tr key={w.id} className={KELAS_BARIS} style={gayaBarisMasuk(i)}>
+                    <tr key={w.id} {...klikBaris(`/admin/warga/${w.id}`)} className={cn(KELAS_BARIS, "cursor-pointer")} style={gayaBarisMasuk(i)}>
                       <td className={cn(KELAS_TD, "tabular-nums text-fg-muted")}>{nomor(w)}</td>
                       <td className={KELAS_TD}>
                         <span className="flex items-center gap-3">

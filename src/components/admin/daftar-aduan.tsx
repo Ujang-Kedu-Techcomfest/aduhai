@@ -16,6 +16,7 @@ import { Thumbnail } from "./thumbnail";
 import { PilihPeriode, dalamPeriode, labelPeriode, type Periode } from "./pilih-periode";
 import { WARNA_VARIAN } from "./peta-aduan";
 import { KELAS_HALAMAN_ADMIN, KELAS_KEPALA_TABEL, KELAS_TABEL, KepalaKolom, KepalaUrut, useUrutan, KELAS_WADAH_TABEL } from "./halaman-admin";
+import { useKlikBaris } from "./klik-baris";
 
 const PetaAduan = dynamic(() => import("./peta-aduan").then((m) => m.PetaAduan), {
   ssr: false,
@@ -94,6 +95,7 @@ export function DaftarAduan({
   /** Filter OPD awal (mis. dari tombol Detail di Kinerja OPD). */
   opdAwal?: string;
 }) {
+  const klikBaris = useKlikBaris();
   const tingkatDari = useTingkatPrioritas();
   const [sekarang] = React.useState(() => Date.now());
   const [tampilan, setTampilan] = React.useState<Tampilan>("aduan");
@@ -450,7 +452,7 @@ export function DaftarAduan({
                     </thead>
                     <tbody>
                       {aduanUrut.slice(mulai, mulai + perHalaman).map((a, i) => (
-                        <tr key={a.id} style={{ animationDelay: `${Math.min(i, 10) * 25}ms` }} className={kelasBaris}>
+                        <tr key={a.id} style={{ animationDelay: `${Math.min(i, 10) * 25}ms` }} {...klikBaris(hrefAduan(a.id, a.status))} className={cn(kelasBaris, "cursor-pointer")}>
                           <td className={cn(kelasSel, "tabular-nums text-fg-muted")}>{nomorAduan.get(a.id)}</td>
                           <td className={cn(kelasSel, "whitespace-nowrap font-medium tabular-nums text-fg")}>{a.kode}</td>
                           <td className={cn(kelasSel, "py-2.5")}>
@@ -505,7 +507,7 @@ export function DaftarAduan({
                       {laporanTersaring.slice(mulai, mulai + perHalaman).map((l, i) => {
                         const st = tampilanStatusLaporan(l);
                         return (
-                          <tr key={l.id} style={{ animationDelay: `${Math.min(i, 10) * 25}ms` }} className={kelasBaris}>
+                          <tr key={l.id} style={{ animationDelay: `${Math.min(i, 10) * 25}ms` }} {...(l.aduan ? klikBaris(hrefAduan(l.aduan.id, l.aduan.status)) : {})} className={cn(kelasBaris, l.aduan && "cursor-pointer")}>
                             <td className={cn(kelasSel, "tabular-nums text-fg-muted")}>{nomorLaporan(l)}</td>
                             <td className={cn(kelasSel, "whitespace-nowrap font-medium tabular-nums text-fg")}>{l.kode}</td>
                             <td className={cn(kelasSel, "py-2.5")}>

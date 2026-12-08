@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Pencil, UserPlus, Users } from "lucide-react";
+import { Pencil, Search, UserPlus, Users } from "lucide-react";
 import { aturAktifAkunAksi, aturAktifOpdAksi, tambahOperator } from "@/app/admin/actions";
 import { cn } from "@/lib/cn";
 import {
@@ -15,7 +15,9 @@ import {
   Input,
   LencanaOpd,
   ModalKonfirmasi,
+  Pagination,
   ResponsiveDialog,
+  Select,
   useToast,
 } from "@/components/ui";
 import type { AkunDinas, DetailOpd as Detail } from "@/server/dal/admin-kelola";
@@ -150,6 +152,7 @@ export function DetailOpd({ opd }: { opd: Detail }) {
             akun={opd.petugas}
             kolomTambahan={{ judul: "Wilayah kerja", isi: (a) => a.kecamatanNama ?? "–" }}
             tampilkanTugas
+            dapatDicari
             onAtur={(a) => setKonfirmasi({ jenis: "akun", akun: a, peran: "petugas", aktif: !a.aktif })}
           />
         )}
@@ -215,15 +218,25 @@ function TabelAkun({
   akun,
   kolomTambahan,
   tampilkanTugas = false,
+  dapatDicari = false,
   onAtur,
 }: {
   akun: AkunDinas[];
   kolomTambahan: { judul: string; isi: (a: AkunDinas) => React.ReactNode; kunci?: (a: AkunDinas) => string | number | null };
   tampilkanTugas?: boolean;
+  /** Tampilkan pencarian, jumlah baris, dan halaman (untuk daftar petugas yang bisa panjang). */
+  dapatDicari?: boolean;
   onAtur: (a: AkunDinas) => void;
 }) {
-  const { urut, ubah, terurut, nomor } = useUrutan(
-    akun,
+  const [cari, setCari] = React.useState("");
+  const [per, setPer] = React.useState(10);
+  const [hal, setHal] = React.useState(1);
+  const q = cari.trim().toLowerCase();
+  const saring = q
+    ? akun.filter((a) => [a.nama, a.email ?? "", a.kecamatanNama ?? ""].some((t) => t.toLowerCase().includes(q)))
+    : akun;
+  const { urut, ubah, terurut: semuaUrut, nomor } = useUrutan(
+    saring,
     { kolom: "nama", arah: "naik" },
     {
       nama: (a) => a.nama,
@@ -233,9 +246,47 @@ function TabelAkun({
       status: (a) => (a.aktif ? 0 : 1),
     },
     ["tugas"],
+    akun,
   );
+  const totalHal = dapatDicari ? Math.max(1, Math.ceil(semuaUrut.length / per)) : 1;
+  const halAman = Math.min(hal, totalHal);
+  const mulai = (halAman - 1) * per;
+  const terurut = dapatDicari ? semuaUrut.slice(mulai, mulai + per) : semuaUrut;
   return (
     <div className="-mx-5 mt-3">
+      {dapatDicari && (
+        <div className="flex flex-wrap items-center gap-3 px-5 pb-3">
+          <label className="flex h-10 w-full items-center gap-2 rounded-control border border-border-control bg-card px-3 transition-colors focus-within:border-brand sm:w-72">
+            <Search className="h-4 w-4 shrink-0 text-fg-muted" strokeWidth={2} aria-hidden="true" />
+            <input
+              type="search"
+              value={cari}
+              onChange={(e) => {
+                setCari(e.target.value);
+                setHal(1);
+              }}
+              placeholder="Cari nama, email, atau wilayah…"
+              aria-label="Cari petugas"
+              className="w-full bg-transparent text-[14px] text-fg outline-none placeholder:text-fg-muted"
+            />
+          </label>
+          <label className="ml-auto flex items-center gap-2 text-[13px] text-fg-muted">
+            Tampilkan
+            <div className="w-20">
+              <Select
+                value={String(per)}
+                onValueChange={(v) => {
+                  setPer(Number(v));
+                  setHal(1);
+                }}
+                options={["10", "25", "50"].map((v) => ({ value: v, label: v }))}
+              />
+            </div>
+            baris
+          </label>
+        </div>
+      )}
+      {dapatDicari && semuaUrut.length === 0 && <p className="border-t border-border py-8 text-center text-[14px] text-fg-muted">Tidak ada petugas yang cocok.</p>}
       <div className={KELAS_WADAH_TABEL}><table className={KELAS_TABEL}>
         <thead className={cn(KELAS_KEPALA_TABEL, "border-t")}>
           <tr>
@@ -280,6 +331,18 @@ function TabelAkun({
           ))}
         </tbody>
       </table></div>
+      {dapatDicari && semuaUrut.length > 0 && (
+        <div className="border-t border-border px-5 py-3">
+          <Pagination
+            halaman={halAman}
+            totalHalaman={totalHal}
+            mulai={mulai + 1}
+            selesai={Math.min(mulai + per, semuaUrut.length)}
+            totalItem={semuaUrut.length}
+            onPindah={setHal}
+          />
+        </div>
+      )}
     </div>
   );
 }
