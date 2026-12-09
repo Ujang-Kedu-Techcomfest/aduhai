@@ -14,7 +14,8 @@ export async function GET(request: NextRequest) {
     },
     bacaProfil,
     async keluar() {
-      await supabase.auth.signOut();
+      // Lokal saja: jangan cabut sesi akun ini di perangkat lain (mis. sesi kantor akun dinas).
+      await supabase.auth.signOut({ scope: "local" });
     },
   });
 

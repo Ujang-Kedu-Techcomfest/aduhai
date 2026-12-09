@@ -43,6 +43,20 @@ describe("prosesCallbackGoogle", () => {
     expect(deps.keluar).toHaveBeenCalledTimes(1);
   });
 
+  it("bacaProfil melempar (mis. DB mati) → keluar, /masuk?galat=google", async () => {
+    const deps = buatDeps({});
+    deps.bacaProfil.mockRejectedValueOnce(new Error("DB mati"));
+    expect(await prosesCallbackGoogle("kode", deps)).toBe("/masuk?galat=google");
+    expect(deps.keluar).toHaveBeenCalledTimes(1);
+  });
+
+  it("tukarKode melempar → /masuk?galat=google tanpa keluar", async () => {
+    const deps = buatDeps({});
+    deps.tukarKode.mockRejectedValueOnce(new Error("jaringan"));
+    expect(await prosesCallbackGoogle("kode", deps)).toBe("/masuk?galat=google");
+    expect(deps.keluar).not.toHaveBeenCalled();
+  });
+
   it("warga nonaktif → keluar, /masuk?galat=nonaktif", async () => {
     const deps = buatDeps({ profil: { role: "warga", aktif: false } });
     expect(await prosesCallbackGoogle("kode", deps)).toBe("/masuk?galat=nonaktif");

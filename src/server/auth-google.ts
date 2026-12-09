@@ -15,10 +15,24 @@ const GAGAL = "/masuk?galat=google";
 /** Inti callback OAuth Google: mengembalikan path tujuan setelah kode ditukar. */
 export async function prosesCallbackGoogle(code: string | null, deps: DepsCallbackGoogle): Promise<string> {
   if (!code) return GAGAL;
-  const userId = await deps.tukarKode(code);
+  let userId: string | null;
+  try {
+    userId = await deps.tukarKode(code);
+  } catch {
+    return GAGAL;
+  }
   if (!userId) return GAGAL;
 
-  const tujuan = tujuanSetelahOAuth(await deps.bacaProfil(userId));
+  let profil: Awaited<ReturnType<DepsCallbackGoogle["bacaProfil"]>>;
+  try {
+    profil = await deps.bacaProfil(userId);
+  } catch {
+    // Sesi sudah terbentuk tapi profil tak terbaca: buang sesi agar tidak menggantung.
+    await deps.keluar().catch(() => {});
+    return GAGAL;
+  }
+
+  const tujuan = tujuanSetelahOAuth(profil);
   switch (tujuan.jenis) {
     case "beranda":
       return BERANDA_ROLE.warga;
