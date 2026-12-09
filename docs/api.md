@@ -44,6 +44,7 @@ Frontend dan backend ADUHAI ada di satu project Next.js, jadi tidak ada REST API
 34c. [Catatan frontend: sub-rencana 07A](#catatan-frontend-sub-rencana-07a)
 35. [Pengaturan, prioritas, dan cron (sub-rencana 07B)](#pengaturan-prioritas-dan-cron-sub-rencana-07b)
 36. [Catatan frontend: sub-rencana 07B](#catatan-frontend-sub-rencana-07b)
+36a. [Login Google (07C)](#login-google-07c)
 37. [Belum tersedia](#belum-tersedia)
 
 ## Tiga jenis fungsi
@@ -196,7 +197,7 @@ Status: **Tersedia** (data warga). Pengiriman dan verifikasi OTP nomor HP **dire
 
 ### Masuk dengan nomor HP + OTP dan Google
 
-Status: **Direncanakan** (`TODO(hamim)`). Frontend `/masuk` sudah punya layar Nomor HP → Kode OTP, tombol Google, dan layar email admin & dinas (tersambung ke `masuk`). Sementara OTP belum ada: bila `DEMO_LOGIN_ENABLED=true`, tombol "Masuk" di layar OTP memakai `masukCepat("warga")`.
+Status: OTP nomor HP **direncanakan** (`TODO(hamim)`). Login Google warga **tersedia**, lihat [Login Google (07C)](#login-google-07c). Sementara OTP belum ada: bila `DEMO_LOGIN_ENABLED=true`, tombol "Masuk" di layar OTP memakai `masukCepat("warga")`.
 
 ### `getProfilSaya(sesi)`
 
@@ -262,7 +263,7 @@ Contoh lengkap ada di `src/app/masuk/form-masuk.tsx`.
 - **Lokasi:** `@/server/auth`, hanya di server.
 - **Input:** satu atau lebih `Role` yang boleh mengakses.
 - **Hasil:** `SesiPengguna`.
-- **Redirect:** kalau belum login, ke `/masuk`. Kalau role-nya tidak diizinkan, ke beranda role-nya sendiri.
+- **Redirect:** kalau belum login atau akun nonaktif, ke `/masuk`. Login Google yang belum melengkapi data, ke `/daftar?mode=google`. Kalau role-nya tidak diizinkan, ke beranda role-nya sendiri.
 - **Contoh:** `const sesi = await requireRole("admin");`
 
 ### `getSesi()`: sesi saat ini tanpa redirect
@@ -2176,6 +2177,104 @@ Tiga sumber digabung di SQL oleh `listLogAktivitas`: `riwayat_status` (perubahan
 - **Shell petugas.** Badge lonceng belum dipasang: panggil `hitungBelumDibaca(sesi)` di layout/shell petugas dan pasang `useNotifikasiRealtime`, lalu muat ulang angka dari server (tanpa menambah/mengurangi dari payload).
 - **Notifikasi warga.** Kelompokkan memakai field `kategori` (`status` | `penilaian`) dari DAL, bukan menurunkannya dari `jenis` di klien.
 - **Log aktivitas.** Filter tanggal `dari` / `sampai` diteruskan ke `listLogAktivitas` dan URL `/admin/log/csv`.
+
+## Login Google (07C)
+
+Hanya untuk **warga**. Akun dinas (admin, operator, petugas) tetap masuk dengan email + kata sandi; bila akun dinas mencoba lewat Google, sesi dibuang dan diarahkan ke `/masuk?galat=google-dinas`. Google sudah membuktikan kepemilikan email, jadi warga Google tidak memakai kata sandi maupun OTP email.
+
+Alur singkat:
+
+```
+Tombol Google (/masuk atau /daftar) → mulaiGoogleAksi → Google → GET /auth/callback?code=…
+  ├─ profil warga aktif       → /warga
+  ├─ belum punya profil       → /daftar?mode=google (layar "Lengkapi data") → lengkapiGoogleAksi → /warga
+  └─ gagal / dinas / nonaktif → /masuk?galat=…
+```
+
+### `mulaiGoogleAksi()`: mulai login Google
+
+- **Lokasi:** `@/app/masuk/actions`, server action. Dipakai tombol "Masuk dengan Google" (`/masuk`) dan "Daftar dengan Google" (`/daftar`); keduanya sama.
+- **Input:** tidak ada. **Hasil:** tidak pernah kembali (`Promise<never>`): redirect ke halaman pilih akun Google (`prompt=select_account`), atau ke `/masuk?galat=google` bila URL OAuth gagal dibuat.
+- **Cara kerja:** `signInWithOAuth({ provider: "google" })` dengan PKCE; verifier ditulis ke cookie oleh client Supabase server. `redirectTo` = origin permintaan + `/auth/callback` (`bangunRedirectGoogle` di `@/domain/oauth`: host divalidasi, jatuh ke `NEXT_PUBLIC_SITE_URL` bila header host tidak sah). Tidak ada parameter `next`; tujuan akhir ditentukan server.
+- **Pemanggilan dari klien:** di dalam `startTransition` atau sebagai `<form action>`, supaya redirect ke URL luar (Google) dijalankan Next.js sebagai navigasi penuh.
+
+```tsx
+const [proses, mulai] = React.useTransition();
+<TombolGoogle label="Masuk dengan Google" onClick={() => !proses && mulai(() => mulaiGoogleAksi())} />
+```
+
+### `GET /auth/callback`: tukar kode OAuth jadi sesi
+
+- **Lokasi:** `src/app/auth/callback/route.ts`, logika di `prosesCallbackGoogle(code, deps)` (`@/server/auth-google`) dan `tujuanSetelahOAuth(profil)` (`@/domain/oauth`, murni).
+- **Input:** query `code` dari Supabase. Redirect akhir memakai origin tervalidasi (`originSah`).
+
+| Keadaan | Tindakan | Arah |
+|---|---|---|
+| Tanpa `code`, kode gagal ditukar, atau galat tak terduga | (sesi dibuang bila sudah terbentuk) | `/masuk?galat=google` |
+| Profil warga aktif | sesi dipertahankan | `/warga` |
+| Belum ada profil | sesi dipertahankan | `/daftar?mode=google` |
+| Profil admin, operator, atau petugas | `signOut({ scope: "local" })` | `/masuk?galat=google-dinas` |
+| Profil warga nonaktif | `signOut({ scope: "local" })` | `/masuk?galat=nonaktif` |
+
+`signOut` lokal hanya menghapus sesi di peramban ini; sesi akun yang sama di perangkat lain tidak dicabut.
+
+### `bacaAkunGoogleTertunda()`: data awal layar "Lengkapi data"
+
+- **Lokasi:** `@/server/akun-google`, hanya di server. Dipanggil `src/app/daftar/page.tsx` saat `?mode=google`, di dalam `<Suspense>`.
+- **Hasil:** `{ email, nama } | null`. `email` dari sesi (`auth.getUser()`); `nama` dari metadata Google (`full_name`, lalu `name`, kosong bila tidak ada).
+- **Redirect:** tidak ada user → `null` (halaman lalu mengarahkan ke `/masuk?galat=google`). Profil sudah ada → beranda role-nya (`BERANDA_ROLE`); profil nonaktif → `/masuk?galat=nonaktif`.
+
+### `lengkapiGoogleAksi(input)`: buat profil warga untuk akun Google
+
+- **Lokasi:** `@/app/daftar/actions`, server action. Logika di `lengkapiProfilGoogle(user, input)` (`@/server/daftar-google`).
+- **Input:** `InputDataWarga` (objek biasa, sama dengan daftar biasa): `nama`, `nik`, `noHp`, `email`, `kota`, `kecamatan`, `kelurahan`, `setuju`. **`email` dari input diabaikan**; server selalu memakai email sesi. Tanpa kata sandi dan OTP.
+- **Hasil (`HasilDaftar`):** `{ ok: true }` (profil `warga` aktif dibuat, sesi sudah ada; arahkan ke `/warga`) atau `{ ok: false, pesan, field? }`.
+
+| Keadaan | Hasil |
+|---|---|
+| Tidak ada sesi | `{ ok: false, pesan: "Sesi Google berakhir. Masuk dengan Google lagi." }` |
+| Format data salah | sama dengan `validasiDataWarga` (`field` + pesan) |
+| Profil sudah ada | `{ ok: false, pesan: "Akun ini sudah terdaftar. Silakan masuk." }` |
+| NIK / nomor HP / email dipakai akun lain | `{ ok: false, field, pesan }` dari `PESAN_TERPAKAI` |
+| Kecamatan tidak ada di kota itu | `{ ok: false, field: "kecamatan", pesan: "Pilih kecamatan." }` |
+| Galat lain | `{ ok: false, pesan: "Pendaftaran gagal. Coba lagi." }` |
+
+Bila gagal, user auth Google **tidak** dihapus (beda dengan daftar email): pengguna bisa langsung mencoba lagi dengan sesi yang sama.
+
+### `gantiAkunGoogleAksi()`: ganti akun Google
+
+- **Lokasi:** `@/app/daftar/actions`, server action. Tombol "Ganti akun" di layar Lengkapi data.
+- **Hasil:** `signOut()` lalu redirect ke `/daftar` (form daftar biasa). Panggil dalam `startTransition`.
+
+### `providerAkunEmail(email)`: provider identitas sebuah email
+
+- **Lokasi:** `@/server/dal/profil`, internal (server-only). Membaca `auth.identities` join `auth.users` (email dibandingkan huruf kecil).
+- **Hasil:** `string[]`, mis. `["google"]`, `["email", "google"]`, atau `[]`.
+- **Dipakai:** `mulaiDaftarWarga` (`kirimOtpDaftarAksi`). Bila email sudah terdaftar dan hanya punya identitas Google, daftar email + kata sandi menjawab `{ ok: false, field: "email", pesan: "Email ini sudah terhubung dengan Google. Lanjutkan dengan tombol Google." }`. Selain itu tetap `"Email sudah dipakai akun lain."`.
+
+### `statusAkun()`: status login lengkap
+
+- **Lokasi:** `@/server/auth`, hanya di server. Di-cache per request.
+- **Hasil:** `"tamu"` (belum login) | `"tanpa-profil"` (login Google, data belum dilengkapi) | `"nonaktif"` | `SesiPengguna`.
+- `getSesi()` dan `requireRole()` memakai fungsi ini. `requireRole`: tamu/nonaktif → `/masuk`, tanpa profil → `/daftar?mode=google`, role salah → beranda role-nya. Jadi akun Google yang belum melengkapi data tidak bisa membuka halaman warga mana pun.
+
+### Nilai `?galat=` di `/masuk`
+
+Dibaca `bacaGalatMasuk(searchParams.galat)` (`@/domain/oauth`); nilai lain diabaikan. Pesan dari `PESAN_GALAT_MASUK`:
+
+| `galat` | Pesan |
+|---|---|
+| `google` | "Masuk dengan Google gagal atau dibatalkan. Coba lagi." |
+| `google-dinas` | "Akun dinas masuk dengan email dan kata sandi, bukan Google." |
+| `nonaktif` | "Akun tidak aktif. Hubungi admin." |
+
+### Catatan frontend: 07C
+
+- **`/masuk`:** `page.tsx` membaca `?galat=` di dalam `<Suspense>` (fallback: form tanpa galat) dan meneruskan `galatAwal` ke `FormMasuk`. Pesan tampil di `PesanGalat` yang sudah ada sampai form email dikirim.
+- **`/daftar`:** `?mode=google` merender `FormDaftar akunGoogle={{ email, nama }}`; tanpa sesi Google → `/masuk?galat=google`. Mode Google: email terisi dari sesi dan read-only (hanya tampilan), kata sandi disembunyikan, tombol kirim memanggil `lengkapiGoogleAksi` lalu layar "Pendaftaran berhasil" → `/warga`. Tanpa `?mode=google` form berjalan seperti biasa (kata sandi + OTP email).
+- **Persetujuan:** isi Kebijakan Privasi diekspor sebagai `IsiKebijakanPrivasi` (`@/components/auth/dokumen-legal`), dipakai dialog persetujuan dan halaman publik `/privasi`. `/privasi` juga dipakai sebagai URL Privacy policy di layar persetujuan OAuth Google.
+- **Akun lama:** akun email + kata sandi yang emailnya sama dengan akun Google otomatis tertaut oleh Supabase; kata sandinya tetap berlaku.
+- Konfigurasi Google Cloud dan Supabase: [panduan-setup.md](panduan-setup.md#login-google-warga).
 
 ## Belum tersedia
 
