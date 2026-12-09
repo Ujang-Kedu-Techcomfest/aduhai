@@ -1,5 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
+import { COOKIE_SESI_SINGKAT, opsiCookieSesi } from "./ingat-saya";
 
 // Supabase di server (Server Components, Server Actions, Route Handlers).
 export async function createClient() {
@@ -15,8 +16,9 @@ export async function createClient() {
         },
         setAll(cookiesToSet) {
           try {
+            const sesiSingkat = cookieStore.get(COOKIE_SESI_SINGKAT)?.value === "1";
             cookiesToSet.forEach(({ name, value, options }) =>
-              cookieStore.set(name, value, options),
+              cookieStore.set(name, value, opsiCookieSesi(options, sesiSingkat)),
             );
           } catch {
             // Dipanggil dari Server Component: cookie tidak bisa ditulis di sini.

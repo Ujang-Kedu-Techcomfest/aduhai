@@ -1,10 +1,19 @@
 "use client";
 
 import * as React from "react";
+import { buatElemenKantor } from "@/components/peta/marker-kantor";
+import { pasangKantorOpd, useKantorOpd } from "@/components/peta/kantor-opd";
 import Link from "next/link";
 import "maplibre-gl/dist/maplibre-gl.css";
 import type { Map as PetaMapLibre } from "maplibre-gl";
-import { Camera, ExternalLink, LocateFixed, MapPin, Navigation, Search, X } from "lucide-react";
+import { Building2, Camera, Play, ExternalLink, LocateFixed, MapPin, Navigation, Search, X } from "lucide-react";
+import {
+  GAYA_LOKASI,
+  TombolLokasiPenting,
+  lokasiTerdekat,
+  pasangLokasiPenting,
+  useLokasiPenting,
+} from "@/components/admin/lokasi-penting-peta";
 import { useTingkatPrioritas } from "@/components/ambang-prioritas";
 import { Thumbnail } from "@/components/admin/thumbnail";
 import { formatJenisKerusakan } from "@/components/opd/halaman-opd";
@@ -22,7 +31,8 @@ import {
   urlNavigasiGoogleMaps,
 } from "./halaman-petugas";
 
-const KANTOR_SEMARANG: { lat: number; lng: number } = { lat: -6.9847, lng: 110.4098 };
+/** Cadangan bila titik kantor OPD belum diisi admin (pusat kota). */
+const PUSAT_KOTA: { lat: number; lng: number } = { lat: -6.9847, lng: 110.4098 };
 
 const LABEL_PRIORITAS: Record<TingkatPrioritas, string> = {
   kritis: "Kritis",
@@ -77,6 +87,8 @@ export function PetaTugasPetugasClient({
   singkatanOpd: string;
 }) {
   const tingkatDari = useTingkatPrioritas();
+  const { sendiri: kantorSendiri } = useKantorOpd();
+  const kantor = React.useMemo(() => (kantorSendiri ? { lat: kantorSendiri.lat, lng: kantorSendiri.lng } : PUSAT_KOTA), [kantorSendiri]);
   const [cari, setCari] = React.useState("");
   const [filterHp, setFilterHp] = React.useState<"semua" | "kritis" | "dikerjakan" | "dekat">("semua");
   const [filterStatusDesktop, setFilterStatusDesktop] = React.useState<"aktif" | "menunggu_cek" | "semua">("aktif");
@@ -155,7 +167,7 @@ export function PetaTugasPetugasClient({
     [daftarDesktop, dipilihId],
   );
 
-  const titikAwalRute = posisiSaya ?? KANTOR_SEMARANG;
+  const titikAwalRute = posisiSaya ?? kantor;
   const ruteDesktop = React.useMemo(
     () => susunRuteTerdekat(daftarDesktop, titikAwalRute),
     [daftarDesktop, titikAwalRute],
@@ -205,6 +217,7 @@ export function PetaTugasPetugasClient({
           singkatanOpd={singkatanOpd}
           tampilkanKantor={false}
           onPilih={(t) => setDipilihId(t.id)}
+          kelasTombolLokasi="absolute left-3 top-[112px]"
         />
 
         {/* Bar atas mengambang: Cari + Lonceng + Chip filter (M14) */}
@@ -284,7 +297,9 @@ export function PetaTugasPetugasClient({
                       <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                         <PilPrioritasPetugas skor={dipilihHp.skorPrioritas} />
                         <BadgeStatusPetugas status={dipilihHp.status} label={dipilihHp.label} />
+                        <TeksSisaPeta sisaHari={dipilihHp.sisaHari} />
                       </div>
+                      <BarisTerdekat titik={dipilihHp.titik} />
                     </div>
                   </Link>
 
@@ -299,11 +314,24 @@ export function PetaTugasPetugasClient({
                       Navigasi
                     </a>
                     <Link
-                      href={`/petugas/bukti/${dipilihHp.id}`}
-                      className="inline-flex h-11 items-center justify-center gap-1.5 rounded-[10px] bg-brand px-3 text-[13.5px] font-semibold text-fg-inverse transition-colors hover:bg-brand/92"
+                      href={
+                        dipilihHp.label === "baru_diterima"
+                          ? `/petugas/aduan/${dipilihHp.id}?dari=peta`
+                          : `/petugas/bukti/${dipilihHp.id}`
+                      }
+                      className="inline-flex h-11 items-center justify-center gap-1.5 rounded-[10px] bg-brand whitespace-nowrap px-2.5 text-[13.5px] font-semibold text-fg-inverse transition-colors hover:bg-brand/92"
                     >
-                      <Camera className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
-                      Ambil foto bukti
+                      {dipilihHp.label === "baru_diterima" ? (
+                        <>
+                          <Play className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+                          Mulai kerjakan
+                        </>
+                      ) : (
+                        <>
+                          <Camera className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+                          Foto bukti
+                        </>
+                      )}
                     </Link>
                   </div>
                 </>
@@ -463,46 +491,65 @@ export function PetaTugasPetugasClient({
             />
 
             {dipilihDesktop && (
-              <div className="absolute bottom-4 left-4 z-20 w-80 rounded-card border border-border bg-card p-4 shadow-card">
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <p className="text-[11.5px] font-semibold text-fg-muted tabular-nums">{dipilihDesktop.kode}</p>
-                    <p className="truncate text-[14.5px] font-bold text-fg">
-                      {formatJenisKerusakan(infoAduan[dipilihDesktop.id]?.jenisKerusakan, dipilihDesktop.kategoriNama)}
-                    </p>
-                  </div>
+              <div className="absolute bottom-4 left-4 z-20 w-[320px] overflow-hidden rounded-card border border-border bg-card shadow-card animate-[aduhai-muncul_180ms_var(--ease-out)_both]">
+                <div className="relative h-[120px] w-full bg-subtle">
+                  {infoAduan[dipilihDesktop.id]?.fotoUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={infoAduan[dipilihDesktop.id]!.fotoUrl!}
+                      alt={`Foto aduan ${dipilihDesktop.kode}`}
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    <span className="flex h-full w-full items-center justify-center text-fg-muted">
+                      <Camera className="h-7 w-7" strokeWidth={1.75} aria-hidden="true" />
+                    </span>
+                  )}
                   <button
                     type="button"
                     onClick={() => setDipilihId(null)}
                     aria-label="Tutup ringkasan titik"
-                    className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-full text-fg-muted hover:bg-subtle"
+                    className="absolute right-2 top-2 grid h-7 w-7 cursor-pointer place-items-center rounded-full bg-card/90 text-fg-muted-strong shadow-sm hover:bg-card hover:text-fg"
                   >
                     <X className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
                   </button>
+                  <span className="absolute bottom-2 left-2 rounded-badge bg-card/90 px-2 py-0.5 text-[11.5px] font-semibold tabular-nums text-fg shadow-sm">
+                    {dipilihDesktop.kode}
+                  </span>
                 </div>
-                <p className="mt-1 truncate text-[12.5px] text-fg-muted">
-                  {dipilihDesktop.alamat || "Lokasi terpin"}
-                </p>
-                <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                  <PilPrioritasPetugas skor={dipilihDesktop.skorPrioritas} ringkas />
-                  <BadgeStatusPetugas status={dipilihDesktop.status} label={dipilihDesktop.label} />
-                </div>
-                <div className="mt-3 grid grid-cols-2 gap-2">
-                  <a
-                    href={urlNavigasiGoogleMaps(dipilihDesktop.titik.lat, dipilihDesktop.titik.lng)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex h-9 items-center justify-center gap-1.5 rounded-control border border-border bg-card text-[12.5px] font-semibold text-fg hover:bg-subtle"
-                  >
-                    <Navigation className="h-3.5 w-3.5 text-brand" strokeWidth={2} aria-hidden="true" />
-                    Navigasi
-                  </a>
-                  <Link
-                    href={`/petugas/aduan/${dipilihDesktop.id}?dari=peta`}
-                    className="inline-flex h-9 items-center justify-center rounded-control bg-brand text-[12.5px] font-semibold text-fg-inverse hover:bg-brand/92"
-                  >
-                    Lihat Detail
-                  </Link>
+                <div className="p-3.5">
+                  <p className="text-[14.5px] font-bold leading-snug text-fg">
+                    {formatJenisKerusakan(infoAduan[dipilihDesktop.id]?.jenisKerusakan, dipilihDesktop.kategoriNama)}
+                  </p>
+                  <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                    <PilPrioritasPetugas skor={dipilihDesktop.skorPrioritas} />
+                    <BadgeStatusPetugas status={dipilihDesktop.status} label={dipilihDesktop.label} />
+                    <TeksSisaPeta sisaHari={dipilihDesktop.sisaHari} />
+                  </div>
+                  <p className="mt-2 flex items-start gap-1.5 text-[12.5px] text-fg-muted-strong">
+                    <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-fg-muted" strokeWidth={2} aria-hidden="true" />
+                    {[dipilihDesktop.alamat, infoAduan[dipilihDesktop.id]?.kecamatanNama ? `Kec. ${infoAduan[dipilihDesktop.id]!.kecamatanNama}` : null]
+                      .filter(Boolean)
+                      .join(", ") || "Lokasi terpin"}
+                  </p>
+                  <BarisTerdekat titik={dipilihDesktop.titik} />
+                  <div className="mt-3 grid grid-cols-2 gap-2">
+                    <a
+                      href={urlNavigasiGoogleMaps(dipilihDesktop.titik.lat, dipilihDesktop.titik.lng)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex h-9 items-center justify-center gap-1.5 rounded-control border border-border bg-card text-[12.5px] font-semibold text-fg hover:border-border-control hover:bg-subtle"
+                    >
+                      <Navigation className="h-3.5 w-3.5 text-brand" strokeWidth={2} aria-hidden="true" />
+                      Navigasi
+                    </a>
+                    <Link
+                      href={`/petugas/aduan/${dipilihDesktop.id}?dari=peta`}
+                      className="inline-flex h-9 items-center justify-center rounded-control bg-brand text-[12.5px] font-semibold text-fg-inverse hover:bg-brand/92"
+                    >
+                      Lihat Detail
+                    </Link>
+                  </div>
                 </div>
               </div>
             )}
@@ -521,7 +568,9 @@ function KanvasPetaPetugas({
   singkatanOpd,
   tampilkanKantor,
   onPilih,
+  kelasTombolLokasi = "absolute left-2.5 top-2.5",
 }: {
+  kelasTombolLokasi?: string;
   daftar: TugasPetugas[];
   urutanRute: TugasPetugas[];
   dipilih: TugasPetugas | null;
@@ -531,11 +580,21 @@ function KanvasPetaPetugas({
   onPilih: (t: TugasPetugas) => void;
 }) {
   const tingkatDari = useTingkatPrioritas();
+  const { daftar: semuaKantor, sendiri: kantorSendiri } = useKantorOpd();
+  const kantor = React.useMemo(() => (kantorSendiri ? { lat: kantorSendiri.lat, lng: kantorSendiri.lng } : PUSAT_KOTA), [kantorSendiri]);
   const wadah = React.useRef<HTMLDivElement>(null);
   const petaRef = React.useRef<PetaMapLibre | null>(null);
   const markersRef = React.useRef<{ remove: () => void }[]>([]);
   const onPilihRef = React.useRef(onPilih);
   const [siap, setSiap] = React.useState(false);
+  const lokasi = useLokasiPenting();
+  const aturLokasi = React.useRef<(tampil: boolean) => void>(() => {});
+  const [tampilLokasi, setTampilLokasi] = React.useState(true);
+  const tampilRef = React.useRef(tampilLokasi);
+  React.useEffect(() => {
+    tampilRef.current = tampilLokasi;
+    aturLokasi.current(tampilLokasi);
+  }, [tampilLokasi]);
 
   React.useEffect(() => {
     onPilihRef.current = onPilih;
@@ -549,7 +608,7 @@ function KanvasPetaPetugas({
         maplibregl.setWorkerUrl("/maplibre/maplibre-gl-worker.mjs");
         const pusat: [number, number] = daftar[0]
           ? [daftar[0].titik.lng, daftar[0].titik.lat]
-          : [KANTOR_SEMARANG.lng, KANTOR_SEMARANG.lat];
+          : [kantor.lng, kantor.lat];
         const p = new maplibregl.Map({
           container: wadah.current,
           style: "https://tiles.openfreemap.org/styles/positron",
@@ -559,7 +618,10 @@ function KanvasPetaPetugas({
         });
         petaRef.current = p;
         p.on("load", () => {
-          if (!batal) setSiap(true);
+          if (batal) return;
+          aturLokasi.current = pasangLokasiPenting(p, maplibregl, lokasi);
+          aturLokasi.current(tampilRef.current);
+          setSiap(true);
         });
       })
       .catch(() => {});
@@ -593,7 +655,7 @@ function KanvasPetaPetugas({
 
         if (urutanRute.length > 0) {
           const koordinat: [number, number][] = [
-            [KANTOR_SEMARANG.lng, KANTOR_SEMARANG.lat],
+            [kantor.lng, kantor.lat],
             ...urutanRute.map((r): [number, number] => [r.titik.lng, r.titik.lat]),
           ];
           p.addSource(idSumber, {
@@ -617,15 +679,14 @@ function KanvasPetaPetugas({
           });
         }
 
-        if (tampilkanKantor) {
-          const elKantor = document.createElement("div");
-          elKantor.className =
-            "rounded-full bg-[#0F2C59] px-2.5 py-1 text-[11px] font-bold text-white shadow ring-2 ring-white";
-          elKantor.textContent = `Kantor ${singkatanOpd}`;
-          const mKantor = new maplibregl.Marker({ element: elKantor })
-            .setLngLat([KANTOR_SEMARANG.lng, KANTOR_SEMARANG.lat])
-            .addTo(p);
-          markersRef.current.push(mKantor);
+        // Kantor sendiri (navy) + kantor OPD lain (abu kecil). HP: hanya kantor sendiri agar peta tidak penuh.
+        if (kantorSendiri) {
+          const lepas = pasangKantorOpd(p, maplibregl, semuaKantor, { sendiriId: kantorSendiri.id, tampilkanLain: tampilkanKantor });
+          markersRef.current.push({ remove: lepas });
+        } else if (tampilkanKantor) {
+          const elKantor = buatElemenKantor(`Kantor ${singkatanOpd}`, "utama", "Titik kantor belum diatur admin");
+          markersRef.current.push(new maplibregl.Marker({ element: elKantor }).setLngLat([kantor.lng, kantor.lat]).addTo(p));
+          markersRef.current.push({ remove: pasangKantorOpd(p, maplibregl, semuaKantor, { sendiriId: "__tidak_ada__" }) });
         }
 
         if (posisiSaya) {
@@ -639,7 +700,7 @@ function KanvasPetaPetugas({
           markersRef.current.push(mSaya);
         }
 
-        daftar.forEach((t) => {
+        daftar.forEach((t, idxDaftar) => {
           const idxRute = urutanRute.findIndex((r) => r.id === t.id);
           const warna = warnaPrioritas(t.skorPrioritas, tingkatDari);
           const aktifIni = dipilih?.id === t.id;
@@ -647,7 +708,9 @@ function KanvasPetaPetugas({
           el.type = "button";
           const ukuran = aktifIni ? 30 : 24;
           el.style.cssText = `width:${ukuran}px;height:${ukuran}px;border-radius:9999px;background:${warna};color:#fff;font-size:11px;font-weight:700;border:2.5px solid #fff;box-shadow:0 3px 10px rgba(0,0,0,0.28);cursor:pointer;display:flex;align-items:center;justify-content:center;`;
-          el.textContent = idxRute >= 0 ? String(idxRute + 1) : "";
+          // Desktop: nomor urut rute. HP (tanpa rute): nomor sesuai urutan daftar/prioritas.
+          el.textContent =
+            idxRute >= 0 ? String(idxRute + 1) : urutanRute.length === 0 ? String(idxDaftar + 1) : "";
           el.setAttribute("aria-label", `Tugas ${t.kode}`);
           el.addEventListener("click", (ev) => {
             ev.stopPropagation();
@@ -662,7 +725,7 @@ function KanvasPetaPetugas({
     return () => {
       aktif = false;
     };
-  }, [daftar, urutanRute, dipilih?.id, posisiSaya, siap, singkatanOpd, tampilkanKantor, tingkatDari]);
+  }, [daftar, urutanRute, dipilih?.id, posisiSaya, siap, singkatanOpd, tampilkanKantor, tingkatDari, kantor, kantorSendiri, semuaKantor]);
 
   React.useEffect(() => {
     const p = petaRef.current;
@@ -670,5 +733,46 @@ function KanvasPetaPetugas({
     p.easeTo({ center: [dipilih.titik.lng, dipilih.titik.lat], duration: 380 });
   }, [dipilih, siap]);
 
-  return <div ref={wadah} className="h-full w-full" />;
+  return (
+    <>
+      <div ref={wadah} className="h-full w-full" />
+      <TombolLokasiPenting
+        jumlah={lokasi.length}
+        tampil={tampilLokasi}
+        onUbah={setTampilLokasi}
+        className={cn("z-10", kelasTombolLokasi)}
+      />
+    </>
+  );
+}
+
+/** Sisa waktu ringkas: merah bila lewat, kuning bila ≤ 2 hari. */
+function TeksSisaPeta({ sisaHari }: { sisaHari: number | null }) {
+  if (sisaHari === null) return null;
+  const teks = sisaHari < 0 ? `Lewat ${-sisaHari} hari` : sisaHari === 0 ? "Jatuh tempo hari ini" : `Sisa ${sisaHari} hari`;
+  return (
+    <span
+      className={cn(
+        "text-[12px] font-semibold",
+        sisaHari < 0 ? "text-status-bahaya-fg" : sisaHari <= 2 ? "text-status-menunggu-fg" : "text-fg-muted",
+      )}
+    >
+      {teks}
+    </span>
+  );
+}
+
+/** Satu baris "fasilitas terdekat" (≤ 500 m) untuk ringkasan titik di peta. */
+function BarisTerdekat({ titik }: { titik: { lat: number; lng: number } }) {
+  const lokasi = useLokasiPenting();
+  const t = lokasiTerdekat(titik, lokasi, 500);
+  if (!t) return null;
+  return (
+    <p className="mt-1.5 flex items-center gap-1.5 truncate text-[12.5px] text-fg-muted-strong">
+      <Building2 className="h-3.5 w-3.5 shrink-0" style={{ color: GAYA_LOKASI[t.l.jenis]?.warna }} strokeWidth={2} aria-hidden="true" />
+      <span className="truncate">
+        {t.dalamRadius ? "Dalam radius" : "Dekat"} {t.l.nama} · {Math.round(t.jarak)} m
+      </span>
+    </p>
+  );
 }

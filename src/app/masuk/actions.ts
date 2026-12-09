@@ -1,6 +1,8 @@
 "use server";
 
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { COOKIE_SESI_SINGKAT } from "@/lib/supabase/ingat-saya";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { AKUN_DEMO } from "@/lib/akun-demo";
@@ -13,7 +15,11 @@ const ROLE_SCHEMA = z.enum(["warga", "admin", "operator", "petugas"]);
 
 const GAGAL = { ok: false, pesan: "Email atau password salah." } as const;
 
-async function masukDenganPassword(email: string, password: string): Promise<HasilMasuk> {
+async function masukDenganPassword(email: string, password: string, ingat = true): Promise<HasilMasuk> {
+  // Tandai dulu sebelum sign-in agar cookie sesi Supabase langsung ditulis sesuai pilihan.
+  const toko = await cookies();
+  if (ingat) toko.delete(COOKIE_SESI_SINGKAT);
+  else toko.set(COOKIE_SESI_SINGKAT, "1", { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/" });
   const supabase = await createClient();
   const { data, error } = await supabase.auth.signInWithPassword({ email, password });
   if (error || !data.user) return GAGAL;
@@ -31,7 +37,8 @@ export async function masuk(_state: HasilMasuk, formData: FormData): Promise<Has
   const email = String(formData.get("email") ?? "").trim();
   const password = String(formData.get("password") ?? "");
   if (!email || !password) return { ok: false, pesan: "Email dan password wajib diisi." };
-  return masukDenganPassword(email, password);
+  const ingat = formData.get("ingat") === "on";
+  return masukDenganPassword(email, password, ingat);
 }
 
 /** Login cepat akun demo. Melempar error jika DEMO_LOGIN_ENABLED bukan true. */

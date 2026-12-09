@@ -5,6 +5,7 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import type { Map as PetaMapLibre } from "maplibre-gl";
 import { useTingkatPrioritas } from "@/components/ambang-prioritas";
 import type { TingkatPrioritas } from "@/domain/prioritas";
+import { pasangLokasiPenting, useLokasiPenting } from "@/components/admin/lokasi-penting-peta";
 
 export type TitikMiniOpd = {
   id: string;
@@ -38,6 +39,7 @@ export function PetaMiniOpd({
   const wadah = React.useRef<HTMLDivElement>(null);
   const petaRef = React.useRef<PetaMapLibre | null>(null);
   const onPilihRef = React.useRef(onPilih);
+  const lokasi = useLokasiPenting();
 
   React.useEffect(() => {
     onPilihRef.current = onPilih;
@@ -64,6 +66,8 @@ export function PetaMiniOpd({
 
         p.on("load", () => {
           if (batal) return;
+          // Fasilitas umum (sekolah, RS, dst.) sebagai titik kecil di bawah marker tugas.
+          if (lokasi.length > 0) pasangLokasiPenting(p, maplibregl, lokasi)(true);
           titik.slice(0, 12).forEach((t, idx) => {
             const el = document.createElement("button");
             el.type = "button";
@@ -100,7 +104,7 @@ export function PetaMiniOpd({
       petaRef.current?.remove();
       petaRef.current = null;
     };
-  }, [titik, tingkatDari]);
+  }, [titik, tingkatDari, lokasi]);
 
   return (
     <div className={`relative w-full overflow-hidden rounded-control border border-border bg-[#EAF0F7] ${className}`}>

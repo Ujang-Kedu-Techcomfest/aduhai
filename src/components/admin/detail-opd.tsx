@@ -3,7 +3,8 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Pencil, Search, UserPlus, Users } from "lucide-react";
+import dynamic from "next/dynamic";
+import { Building2, Pencil, Search, UserPlus, Users } from "lucide-react";
 import { aturAktifAkunAksi, aturAktifOpdAksi, tambahOperator } from "@/app/admin/actions";
 import { cn } from "@/lib/cn";
 import {
@@ -34,6 +35,8 @@ import {
   KepalaUrut,
   gayaBarisMasuk,
   useUrutan, KELAS_WADAH_TABEL } from "./halaman-admin";
+
+const PetaTitik = dynamic(() => import("./peta-titik").then((m) => m.PetaTitik), { ssr: false });
 
 
 const WAKTU = new Intl.DateTimeFormat("id-ID", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Jakarta" });
@@ -83,7 +86,8 @@ export function DetailOpd({ opd }: { opd: Detail }) {
 
       <section className={cn(KELAS_KARTU, "p-5")}>
         <h2 className="text-[16px] font-semibold text-fg">Informasi OPD</h2>
-        <dl className="mt-3 divide-y divide-border">
+        <div className="mt-3 grid gap-5 xl:grid-cols-[minmax(0,1fr)_360px]">
+          <dl className="divide-y divide-border">
           <Baris label="Nama OPD">
             <span className="flex items-center gap-3">
               <LencanaOpd singkatan={opd.singkatan} ukuran="sm" className={cn(!opd.aktif && "grayscale")} />
@@ -110,7 +114,33 @@ export function DetailOpd({ opd }: { opd: Detail }) {
           <Baris label="Status OPD">
             <Badge tone={opd.aktif ? "sukses" : "netral"}>{opd.aktif ? "Aktif" : "Nonaktif"}</Badge>
           </Baris>
-        </dl>
+          <Baris label="Alamat kantor">
+            {opd.kantor ? (
+              <span>
+                {opd.kantor.alamat ?? <span className="text-fg-muted">Alamat belum diisi</span>}
+                <span className="mt-0.5 block text-[12.5px] font-normal tabular-nums text-fg-muted">
+                  {opd.kantor.lat.toFixed(6)}, {opd.kantor.lng.toFixed(6)}
+                </span>
+              </span>
+            ) : (
+              <span className="text-fg-muted">Titik kantor belum diatur</span>
+            )}
+          </Baris>
+          </dl>
+          {opd.kantor ? (
+            <div className="relative h-[240px] overflow-hidden rounded-control border border-border">
+              <PetaTitik lat={opd.kantor.lat} lng={opd.kantor.lng} radiusM={0} zoomAwal={15.5} />
+            </div>
+          ) : (
+            <div className="flex h-[240px] flex-col items-center justify-center gap-2 rounded-control border border-dashed border-border-control bg-subtle px-6 text-center">
+              <Building2 className="h-6 w-6 text-fg-muted" strokeWidth={1.75} aria-hidden="true" />
+              <p className="text-[13px] text-fg-muted-strong">Titik kantor belum diatur. Peta OPD &amp; petugas memakai pusat kota sebagai titik awal rute.</p>
+              <Link href={`/admin/opd/${opd.id}/edit`} className="text-[13px] font-semibold text-brand hover:underline">
+                Atur lokasi kantor
+              </Link>
+            </div>
+          )}
+        </div>
       </section>
 
       <section className={cn(KELAS_KARTU, "p-5")}>

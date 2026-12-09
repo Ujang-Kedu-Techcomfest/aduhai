@@ -10,6 +10,7 @@ import { getTampilanStatus } from "@/lib/status-tampilan";
 import { WARNA_VARIAN } from "./warna-peta";
 import { LocateFixed } from "lucide-react";
 import { TombolLokasiPenting, pasangLokasiPenting, useLokasiPenting } from "./lokasi-penting-peta";
+import { pasangKantorOpd, useKantorOpd } from "@/components/peta/kantor-opd";
 
 export { WARNA_VARIAN };
 
@@ -63,6 +64,10 @@ export function PetaAduan({
   const data = React.useRef(aduan);
   const lokasi = useLokasiPenting();
   const lokasiRef = React.useRef(lokasi);
+  const { daftar: kantorOpd } = useKantorOpd();
+  const kantorRef = React.useRef(kantorOpd);
+  /** Pasang/lepas ikon kantor OPD; ikut kotak "Lokasi penting". */
+  const aturKantor = React.useRef<(tampil: boolean) => void>(() => {});
   const aturLokasi = React.useRef<(tampil: boolean) => void>(() => {});
   const [tampilLokasi, setTampilLokasi] = React.useState(true);
   const panggilan = React.useRef({ onPilih, onAreaBerubah, onTutupPopup });
@@ -166,6 +171,13 @@ export function PetaAduan({
 
           // Lokasi penting di bawah lapisan aduan (radius) dengan penanda ikon.
           aturLokasi.current = pasangLokasiPenting(p, maplibregl, lokasiRef.current, "klaster-halo");
+          // Kantor semua OPD (ikon gedung; klik untuk nama & alamat).
+          let lepasKantor: (() => void) | null = null;
+          aturKantor.current = (tampil) => {
+            lepasKantor?.();
+            lepasKantor = tampil ? pasangKantorOpd(p, maplibregl, kantorRef.current) : null;
+          };
+          aturKantor.current(true);
 
           p.on("click", "klaster", async (e) => {
             const f = e.features?.[0];
@@ -255,7 +267,9 @@ export function PetaAduan({
   }, [adaPopup, dipilih, siap, aduan]);
 
   React.useEffect(() => {
-    if (siap) aturLokasi.current(tampilLokasi);
+    if (!siap) return;
+    aturLokasi.current(tampilLokasi);
+    aturKantor.current(tampilLokasi);
   }, [siap, tampilLokasi]);
 
   const aduanPopup = renderPopup && dipilih ? aduan.find((x) => x.id === dipilih) : undefined;

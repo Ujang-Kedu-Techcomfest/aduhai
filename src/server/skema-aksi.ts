@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { KODE_KATEGORI } from "@/domain/kategori";
+import { BATAS_INDONESIA } from "@/domain/lokasi-penting";
 import { adalahKategori } from "@/domain/notifikasi";
 import type { Role } from "@/lib/role";
 import { bersihkanPeriode, pesanPeriodeTidakSah } from "@/domain/periode-dashboard";
@@ -183,10 +184,20 @@ const namaAkun = z.string().trim().min(2, "Nama 2–80 karakter.").max(80, "Nama
 const emailAkun = z.string().trim().email("Format email tidak valid.");
 const passwordAkun = z.string().min(8, "Password sementara minimal 8 karakter.");
 
+/** Titik kantor OPD (opsional). `null` saat ubah = hapus titik. */
+const kantorOpd = z
+  .object({
+    lat: z.number({ message: "Titik kantor tidak valid." }).min(BATAS_INDONESIA.latMin, "Titik kantor di luar Indonesia.").max(BATAS_INDONESIA.latMax, "Titik kantor di luar Indonesia."),
+    lng: z.number({ message: "Titik kantor tidak valid." }).min(BATAS_INDONESIA.lngMin, "Titik kantor di luar Indonesia.").max(BATAS_INDONESIA.lngMax, "Titik kantor di luar Indonesia."),
+    alamat: z.string().trim().max(200, "Alamat kantor maksimal 200 karakter.").optional(),
+  })
+  .nullable();
+
 export const skemaTambahOpd = z.object({
   nama: namaOpd,
   singkatan: singkatanOpd,
   kategoriKode: kategoriOpd,
+  kantor: kantorOpd.optional(),
   operator: z.object({ nama: namaAkun, email: emailAkun, password: passwordAkun }),
 });
 
@@ -196,8 +207,9 @@ export const skemaUbahOpd = z
     nama: namaOpd.optional(),
     singkatan: singkatanOpd.optional(),
     kategoriKode: kategoriOpd.optional(),
+    kantor: kantorOpd.optional(),
   })
-  .refine((v) => v.nama !== undefined || v.singkatan !== undefined || v.kategoriKode !== undefined, {
+  .refine((v) => v.nama !== undefined || v.singkatan !== undefined || v.kategoriKode !== undefined || v.kantor !== undefined, {
     message: "Isi data OPD yang diubah.",
   });
 

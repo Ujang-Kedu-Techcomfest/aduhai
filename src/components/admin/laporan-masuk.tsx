@@ -82,7 +82,7 @@ function KartuAntrean({ a, foto, terpilih, onPilih }: { a: AduanMasuk; foto: str
         <span className="min-w-0 flex-1">
         <div className="flex items-center justify-between gap-2">
           <p className={cn("min-w-0 truncate text-[13.5px] font-semibold leading-snug", terpilih ? "text-brand" : "text-fg group-hover:text-brand")}>
-            {a.kategoriNama}
+            {a.jenisKerusakan ?? a.kategoriNama}
           </p>
           <PrioritasBadge skor={a.skorPrioritas} className="h-5 shrink-0 px-2 text-[11px]" />
         </div>
@@ -618,7 +618,7 @@ export function LaporanMasuk({
   const q = cari.trim().toLowerCase();
   const daftar = antrean
     .filter((a) => (tab === "tinggi" ? a.skorPrioritas >= 60 : tab === "serupa" ? a.kemungkinanDuplikat : true))
-    .filter((a) => !q || [a.kode, a.kategoriNama, a.alamat, a.kecamatanNama].some((v) => v?.toLowerCase().includes(q)))
+    .filter((a) => !q || [a.kode, a.jenisKerusakan, a.kategoriNama, a.alamat, a.kecamatanNama].some((v) => v?.toLowerCase().includes(q)))
     .sort((x, y) =>
       urutTerbaru ? new Date(y.dibuatPada).getTime() - new Date(x.dibuatPada).getTime() : y.skorPrioritas - x.skorPrioritas,
     );

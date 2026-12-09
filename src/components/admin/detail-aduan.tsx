@@ -199,7 +199,38 @@ export function DetailAduan({
     d.status === "selesai";
   const t = d.tanggapan;
   const totalTanggapan = t.beres + t.belumBeres;
-  const riwayat = [...d.riwayat].reverse();
+  // Timeline runtut: riwayat status + kejadian yang tidak mengubah status (mulai dikerjakan oleh petugas).
+  type Kejadian = {
+    ke: (typeof d.riwayat)[number]["ke"];
+    label?: string;
+    oleh: string;
+    tambahan?: string;
+    catatan: string | null;
+    dibuatPada: Date;
+  };
+  const idxTerimaTerakhir = d.riwayat.map((r) => r.ke === "dikerjakan" && r.dari === "didisposisikan").lastIndexOf(true);
+  const kejadian: Kejadian[] = d.riwayat.map((r, i) => {
+    const terimaOpd = r.ke === "dikerjakan" && r.dari === "didisposisikan";
+    return {
+      ke: r.ke,
+      label: terimaOpd ? "Diterima OPD" : undefined,
+      oleh: r.olehRole ? (PERAN[r.olehRole] ?? r.olehRole) : "Sistem",
+      tambahan: terimaOpd && i === idxTerimaTerakhir && d.petugas ? `Ditugaskan ke ${d.petugas.nama}` : undefined,
+      catatan: r.catatan,
+      dibuatPada: new Date(r.dibuatPada),
+    };
+  });
+  if (d.mulaiDikerjakanPada) {
+    kejadian.push({
+      ke: "dikerjakan",
+      label: "Mulai Dikerjakan",
+      oleh: d.petugas ? `Petugas · ${d.petugas.nama}` : "Petugas",
+      tambahan: "Petugas tiba di lokasi dan memulai perbaikan",
+      catatan: null,
+      dibuatPada: new Date(d.mulaiDikerjakanPada),
+    });
+  }
+  const riwayat = kejadian.sort((a, b) => b.dibuatPada.getTime() - a.dibuatPada.getTime());
   const jenisKerusakan = bacaAi(utama?.hasilAi).jenis;
   const sisa = sisaTarget(d.targetSelesai, d.status);
   const peta = (
@@ -510,14 +541,15 @@ export function DetailAduan({
                     </div>
                     <div className={cn("min-w-0", !terakhir && "pb-6")}>
                       <div className="flex min-h-[26px] flex-wrap items-center gap-x-2 gap-y-1">
-                        <Badge tone={st.varian}>{st.label}</Badge>
+                        <Badge tone={st.varian}>{r.label ?? st.label}</Badge>
                         {sekarang && <span className="text-[11.5px] font-semibold uppercase tracking-wide text-fg-muted">Terkini</span>}
                       </div>
                       <p className="mt-1 text-[12.5px] text-fg-muted">
-                        <span className="font-medium text-fg-muted-strong">{r.olehRole ? (PERAN[r.olehRole] ?? r.olehRole) : "Sistem"}</span>
+                        <span className="font-medium text-fg-muted-strong">{r.oleh}</span>
                         {" · "}
-                        {WAKTU.format(new Date(r.dibuatPada))}
+                        {WAKTU.format(r.dibuatPada)}
                       </p>
+                      {r.tambahan && <p className="mt-1 text-[13px] font-medium text-fg">{r.tambahan}</p>}
                       {r.catatan && (
                         <p className="mt-2 rounded-control border-l-2 border-border bg-page py-2 pl-3 pr-3 text-[13px] leading-relaxed text-fg-muted-strong">
                           {r.catatan}

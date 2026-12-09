@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { perluLogin } from "@/lib/rute";
+import { COOKIE_SESI_SINGKAT, opsiCookieSesi } from "./ingat-saya";
 
 // Memperbarui token login Supabase di setiap request.
 export async function updateSession(request: NextRequest) {
@@ -19,8 +20,9 @@ export async function updateSession(request: NextRequest) {
             request.cookies.set(name, value),
           );
           supabaseResponse = NextResponse.next({ request });
+          const sesiSingkat = request.cookies.get(COOKIE_SESI_SINGKAT)?.value === "1";
           cookiesToSet.forEach(({ name, value, options }) =>
-            supabaseResponse.cookies.set(name, value, options),
+            supabaseResponse.cookies.set(name, value, opsiCookieSesi(options, sesiSingkat)),
           );
           // Header anti-cache agar sesi tidak ikut ter-cache di CDN.
           Object.entries(headers ?? {}).forEach(([key, value]) =>

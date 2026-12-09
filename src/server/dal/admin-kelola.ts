@@ -51,6 +51,8 @@ export type DetailOpd = {
   aktif: boolean;
   aduanAktif: number;
   aduanSelesai: number;
+  /** Titik kantor; null bila belum diisi. */
+  kantor: { lat: number; lng: number; alamat: string | null } | null;
   kategori: { kode: string; nama: string }[];
   operator: AkunDinas[];
   petugas: AkunDinas[];
@@ -66,6 +68,8 @@ export async function getDetailOpd(sesi: SesiPengguna, opdId: string): Promise<D
       aktif: opd.aktif,
       aduanAktif: sql<number>`(select count(*)::int from aduan a where a.opd_id = "opd"."id" and a.status::text not in (${daftarNonaktif}))`,
       aduanSelesai: sql<number>`(select count(*)::int from aduan a where a.opd_id = "opd"."id" and a.status in ('selesai', 'selesai_terverifikasi'))`,
+      lokasiKantor: opd.lokasiKantor,
+      alamatKantor: opd.alamatKantor,
     })
     .from(opd)
     .where(eq(opd.id, opdId))
@@ -102,10 +106,12 @@ export async function getDetailOpd(sesi: SesiPengguna, opdId: string): Promise<D
     tugasAktif: Number(r.tugasAktif),
     terakhirMasuk: r.terakhirMasuk ? new Date(r.terakhirMasuk).toISOString() : null,
   });
+  const { lokasiKantor, alamatKantor, ...dasar } = o;
   return {
-    ...o,
+    ...dasar,
     aduanAktif: Number(o.aduanAktif),
     aduanSelesai: Number(o.aduanSelesai),
+    kantor: lokasiKantor ? { lat: lokasiKantor.y, lng: lokasiKantor.x, alamat: alamatKantor } : null,
     kategori: kats.map((k) => ({ kode: k.kode, nama: k.nama })),
     operator: akun.filter((a) => a.role === "operator").map(peta),
     petugas: akun.filter((a) => a.role === "petugas").map(peta),
@@ -640,6 +646,19 @@ export async function listLokasiPeta(sesi: SesiPengguna): Promise<LokasiPeta[]> 
   return baris.map((b) => ({ ...b, lat: Number(b.lat), lng: Number(b.lng) }));
 }
 export type LokasiPeta = { nama: string; jenis: JenisLokasi; radiusM: number; lat: number; lng: number };
+
+export type KantorOpdPeta = { id: string; nama: string; singkatan: string; alamat: string | null; lat: number; lng: number };
+
+/** Kantor semua OPD aktif yang sudah punya titik (untuk peta admin, OPD, dan petugas). */
+export async function listKantorOpdPeta(sesi: SesiPengguna): Promise<KantorOpdPeta[]> {
+  if (sesi.role !== "admin" && sesi.role !== "operator" && sesi.role !== "petugas") throw new AksesDitolakError();
+  const baris = await db
+    .select({ id: opd.id, nama: opd.nama, singkatan: opd.singkatan, alamat: opd.alamatKantor, lokasi: opd.lokasiKantor })
+    .from(opd)
+    .where(and(eq(opd.aktif, true), sql`${opd.lokasiKantor} is not null`))
+    .orderBy(asc(opd.singkatan));
+  return baris.flatMap((b) => (b.lokasi ? [{ id: b.id, nama: b.nama, singkatan: b.singkatan, alamat: b.alamat, lat: b.lokasi.y, lng: b.lokasi.x }] : []));
+}
 
 export type InputLokasi = { nama: string; jenis: JenisLokasi; lat: number; lng: number; radiusM: number; tambahanSkor: number };
 

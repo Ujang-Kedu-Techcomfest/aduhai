@@ -6,6 +6,7 @@ import { Info } from "lucide-react";
 import { tambahOpd } from "@/app/admin/actions";
 import { cn } from "@/lib/cn";
 import { Button, FormField, Input, useToast } from "@/components/ui";
+import { IsianKantorOpd, KANTOR_KOSONG, keKantorAksi, type IsianKantor } from "./isian-kantor-opd";
 import { PilihKategori } from "./daftar-opd";
 import { HalamanAdmin, KELAS_KARTU, KepalaHalaman } from "./halaman-admin";
 
@@ -20,6 +21,7 @@ export function TambahOpd({ kategori }: { kategori: KategoriOpsi[] }) {
   const [memproses, mulai] = React.useTransition();
   const [isian, setIsian] = React.useState(KOSONG);
   const [kode, setKode] = React.useState<string[]>([]);
+  const [kantor, setKantor] = React.useState<IsianKantor>(KANTOR_KOSONG);
   const [galat, setGalat] = React.useState<string | null>(null);
 
   const set = (k: keyof typeof KOSONG) => (e: React.ChangeEvent<HTMLInputElement>) => setIsian((s) => ({ ...s, [k]: e.target.value }));
@@ -33,6 +35,7 @@ export function TambahOpd({ kategori }: { kategori: KategoriOpsi[] }) {
         singkatan: isian.singkatan.toUpperCase(),
         kategoriKode: kode,
         operator: { nama: isian.opNama, email: isian.opEmail, password: isian.opPassword },
+        kantor: keKantorAksi(kantor),
       });
       if (!h.ok) {
         setGalat(h.pesan);
@@ -83,6 +86,10 @@ export function TambahOpd({ kategori }: { kategori: KategoriOpsi[] }) {
             <Info className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={2} aria-hidden="true" />
             Setelah disimpan, operator langsung bisa masuk dengan email dan password sementara ini.
           </p>
+        </div>
+
+        <div className="border-t border-border pt-5">
+          <IsianKantorOpd nilai={kantor} onUbah={setKantor} />
         </div>
 
         {galat && (

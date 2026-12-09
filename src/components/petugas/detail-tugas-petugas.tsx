@@ -238,7 +238,11 @@ export function DetailTugasPetugasClient({
                 ? `, lewat ${Math.abs(d.progres.sisaHari)} hari.`
                 : `, sisa ${d.progres.sisaHari} hari.`
               : "."
-          } Langkah berikutnya: ambil foto bukti di lokasi; status Selesai keluar otomatis setelah foto lolos pemeriksaan.`;
+          } ${
+            belumDimulai
+              ? "Langkah berikutnya: tekan Mulai Kerjakan saat tiba di lokasi, lalu ambil foto bukti setelah perbaikan selesai."
+              : "Langkah berikutnya: ambil foto bukti di lokasi; status Selesai keluar otomatis setelah foto lolos pemeriksaan."
+          }`;
 
   return (
     <div className={cn(bisaAmbilBukti && "pb-24 lg:pb-0")}>
@@ -679,25 +683,50 @@ export function DetailTugasPetugasClient({
               )}
             </div>
 
-            <ol className="mt-3.5 space-y-3.5">
+            <ol className="mt-4">
               {riwayatTampil.map((r, i) => {
                 const st = getTampilanStatus(r.ke);
                 const peran = r.olehRole ? r.olehRole.charAt(0).toUpperCase() + r.olehRole.slice(1) : "Sistem";
+                const terkini = i === 0;
+                const selesai = r.ke === "selesai";
+                const terakhir = i === riwayatTampil.length - 1;
                 return (
-                  <li key={`${r.ke}-${i}`} className="flex items-start gap-2.5">
+                  <li key={`${r.ke}-${i}`} className="relative flex gap-3 pb-4 last:pb-0">
+                    {!terakhir && (
+                      <span aria-hidden="true" className="absolute left-[11px] top-7 bottom-0 w-0.5 rounded-full bg-border" />
+                    )}
                     <span
                       aria-hidden="true"
                       className={cn(
-                        "mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full",
-                        i === 0 ? "bg-brand" : "bg-border-control",
+                        "relative z-10 flex h-6 w-6 shrink-0 items-center justify-center rounded-full",
+                        terkini
+                          ? selesai
+                            ? "bg-status-sukses-fg text-fg-inverse ring-4 ring-status-sukses-bg"
+                            : "bg-brand text-fg-inverse ring-4 ring-selection-bg"
+                          : "bg-brand/85 text-fg-inverse",
                       )}
-                    />
-                    <div className="min-w-0">
-                      <p className="text-[13.5px] font-semibold text-fg">{st.label}</p>
-                      <p className="text-[12px] text-fg-muted">
+                    >
+                      {terkini && !selesai ? (
+                        <span className="h-2 w-2 rounded-full bg-fg-inverse" />
+                      ) : (
+                        <Check className="h-3.5 w-3.5" strokeWidth={2.75} />
+                      )}
+                    </span>
+                    <div className="min-w-0 flex-1 pt-0.5">
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                        <p className={cn("text-[13.5px] font-semibold", terkini ? "text-fg" : "text-fg-muted-strong")}>{st.label}</p>
+                        {terkini && (
+                          <span className="rounded-badge bg-selection-bg px-1.5 py-px text-[10.5px] font-semibold text-brand">Terkini</span>
+                        )}
+                      </div>
+                      <p className="mt-0.5 text-[12px] text-fg-muted">
                         {peran} · {formatTanggalJamWib(r.dibuatPada)}
                       </p>
-                      {r.catatan && <p className="mt-1 text-[12.5px] text-fg-muted-strong">“{r.catatan}”</p>}
+                      {r.catatan && (
+                        <p className="mt-1.5 rounded-control border border-border bg-subtle px-2.5 py-1.5 text-[12.5px] leading-relaxed text-fg-muted-strong">
+                          {r.catatan}
+                        </p>
+                      )}
                     </div>
                   </li>
                 );
@@ -754,24 +783,25 @@ export function DetailTugasPetugasClient({
       {bisaAmbilBukti && (
         <div className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card/95 px-4 pb-[calc(0.875rem+env(safe-area-inset-bottom))] pt-3 backdrop-blur-sm lg:hidden">
           <div className="mx-auto flex max-w-lg items-center gap-2.5">
-            {belumDimulai && (
+            {belumDimulai ? (
               <button
                 type="button"
                 disabled={sedangMulai}
                 onClick={tanganiMulaiKerjakan}
-                className="inline-flex h-12 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-[10px] border border-border bg-card px-3.5 text-[14px] font-semibold text-fg hover:bg-subtle disabled:opacity-60"
+                className="inline-flex h-12 flex-1 cursor-pointer items-center justify-center gap-2 rounded-[10px] bg-brand px-4 text-[15px] font-semibold text-fg-inverse shadow-xs transition-colors hover:bg-brand/92 active:scale-[0.99] disabled:opacity-60"
               >
-                <Play className="h-4 w-4 text-brand" strokeWidth={2} aria-hidden="true" />
-                {sedangMulai ? "Mencatat…" : "Mulai"}
+                <Play className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
+                {sedangMulai ? "Mencatat…" : "Mulai Kerjakan"}
               </button>
+            ) : (
+              <Link
+                href={`/petugas/bukti/${d.id}`}
+                className="inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-[10px] bg-brand px-4 text-[15px] font-semibold text-fg-inverse shadow-xs transition-colors hover:bg-brand/92 active:scale-[0.99]"
+              >
+                <Camera className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
+                {d.status === "foto_ulang" ? "Foto Ulang Bukti" : "Ambil Foto Bukti"}
+              </Link>
             )}
-            <Link
-              href={`/petugas/bukti/${d.id}`}
-              className="inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-[10px] bg-brand px-4 text-[15px] font-semibold text-fg-inverse shadow-xs transition-colors hover:bg-brand/92 active:scale-[0.99]"
-            >
-              <Camera className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
-              {d.status === "foto_ulang" ? "Foto Ulang Bukti" : "Ambil Foto Bukti"}
-            </Link>
           </div>
         </div>
       )}

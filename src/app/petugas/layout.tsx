@@ -4,6 +4,9 @@ import { requireRole } from "@/server/auth";
 import { ringkasShellPetugas, type ShellPetugasData } from "@/server/dal/petugas-tampilan";
 import { PetugasShell } from "@/components/petugas/petugas-shell";
 import { Skeleton } from "@/components/ui";
+import { listKantorOpdPeta, listLokasiPeta, type KantorOpdPeta, type LokasiPeta } from "@/server/dal/admin-kelola";
+import { PenyediaKantorOpd } from "@/components/peta/kantor-opd";
+import { PenyediaLokasiPenting } from "@/components/admin/lokasi-penting-peta";
 
 /**
  * Shell Petugas Lapangan dipasang sekali di layout agar sidebar desktop & bottom nav HP
@@ -20,12 +23,20 @@ async function MuatShellPetugas({ children }: { children: React.ReactNode }) {
     badge: { tugasAktif: 0, tindakLanjut: 0 },
     jumlahNotifikasi: 0,
   };
+  const lokasiP: Promise<LokasiPeta[]> = listLokasiPeta(sesi).catch(() => []);
+  const kantorP: Promise<KantorOpdPeta[]> = listKantorOpdPeta(sesi).catch(() => []);
   try {
     data = await ringkasShellPetugas(sesi);
   } catch (e) {
     console.error("[layout-petugas] gagal membaca ringkasan shell", e);
   }
-  return <PetugasShell awal={data}>{children}</PetugasShell>;
+  return (
+    <PetugasShell awal={data}>
+      <PenyediaKantorOpd daftar={await kantorP} opdSendiriId={sesi.opdId}>
+        <PenyediaLokasiPenting lokasi={await lokasiP}>{children}</PenyediaLokasiPenting>
+      </PenyediaKantorOpd>
+    </PetugasShell>
+  );
 }
 
 export default function PetugasLayout({ children }: { children: React.ReactNode }) {

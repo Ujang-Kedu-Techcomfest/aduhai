@@ -117,7 +117,14 @@ export async function buatOpd(
       if (!idKat) return { pesan: PESAN_KATEGORI };
       const [baru] = await tx
         .insert(opd)
-        .values({ kabupatenKotaId: kota.id, nama: v.nama, singkatan: v.singkatan, aktif: false })
+        .values({
+          kabupatenKotaId: kota.id,
+          nama: v.nama,
+          singkatan: v.singkatan,
+          aktif: false,
+          lokasiKantor: v.kantor ? { x: v.kantor.lng, y: v.kantor.lat } : null,
+          alamatKantor: v.kantor?.alamat || null,
+        })
         .returning({ id: opd.id });
       await tx.insert(opdKategori).values(idKat.map((kategoriId) => ({ opdId: baru.id, kategoriId })));
       return { id: baru.id };
@@ -173,9 +180,13 @@ export async function ubahOpd(sesi: SesiPengguna, opdId: string, input: InputUba
         idKat = await idKategori(tx, v.kategoriKode);
         if (!idKat) return { ok: false, pesan: PESAN_KATEGORI };
       }
-      const set: { nama?: string; singkatan?: string } = {};
+      const set: { nama?: string; singkatan?: string; lokasiKantor?: { x: number; y: number } | null; alamatKantor?: string | null } = {};
       if (v.nama !== undefined) set.nama = v.nama;
       if (v.singkatan !== undefined) set.singkatan = v.singkatan;
+      if (v.kantor !== undefined) {
+        set.lokasiKantor = v.kantor ? { x: v.kantor.lng, y: v.kantor.lat } : null;
+        set.alamatKantor = v.kantor?.alamat || null;
+      }
       if (Object.keys(set).length > 0) await tx.update(opd).set(set).where(eq(opd.id, opdId));
       if (idKat) {
         await tx.delete(opdKategori).where(eq(opdKategori.opdId, opdId));
@@ -185,7 +196,12 @@ export async function ubahOpd(sesi: SesiPengguna, opdId: string, input: InputUba
         pelaku: sesi,
         tindakan: "ubah_opd",
         objek: { jenis: "opd", id: opdId, label: v.singkatan ?? o.singkatan },
-        rincian: { nama: v.nama, singkatanLama: v.singkatan !== undefined ? o.singkatan : undefined, kategori: v.kategoriKode },
+        rincian: {
+          nama: v.nama,
+          singkatanLama: v.singkatan !== undefined ? o.singkatan : undefined,
+          kategori: v.kategoriKode,
+          kantor: v.kantor === undefined ? undefined : v.kantor ? "diubah" : "dihapus",
+        },
       });
       return { ok: true };
     });

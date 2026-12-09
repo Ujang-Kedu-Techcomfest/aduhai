@@ -196,9 +196,11 @@ export function BerandaPetugasClient({
             judul="Dikerjakan"
             nilai={ringkasan.dikerjakan}
             keterangan={
-              ringkasan.mendekatiBatas > 0
-                ? `${ringkasan.mendekatiBatas} mendekati batas waktu`
-                : "Sesuai target waktu"
+              ringkasan.lewatBatas > 0
+                ? `${ringkasan.lewatBatas} lewat batas waktu`
+                : ringkasan.mendekatiBatas > 0
+                  ? `${ringkasan.mendekatiBatas} mendekati batas waktu`
+                  : "Sesuai target waktu"
             }
           />
           <KartuKpiDesktop

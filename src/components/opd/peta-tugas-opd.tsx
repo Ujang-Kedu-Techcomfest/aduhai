@@ -1,6 +1,8 @@
 "use client";
 
 import * as React from "react";
+import { buatElemenKantor } from "@/components/peta/marker-kantor";
+import { pasangKantorOpd, useKantorOpd } from "@/components/peta/kantor-opd";
 import Link from "next/link";
 import "maplibre-gl/dist/maplibre-gl.css";
 import type { GeoJSONSource, Map as PetaMapLibre } from "maplibre-gl";
@@ -22,7 +24,8 @@ import {
 } from "./halaman-opd";
 
 /** Titik acuan Balai Kota / Kantor Dinas Semarang (Jl. Pemuda). */
-const KANTOR_DINAS = { lat: -6.9825, lng: 110.4132 };
+/** Cadangan bila titik kantor OPD belum diisi admin (pusat kota). */
+const PUSAT_KOTA = { lat: -6.9825, lng: 110.4132 };
 
 const LABEL_PRIORITAS: Record<TingkatPrioritas, string> = {
   kritis: "Kritis",
@@ -51,11 +54,11 @@ function jarakKm(a: { lat: number; lng: number }, b: { lat: number; lng: number 
 }
 
 /** Urutkan maks 5 titik prioritas teratas menggunakan nearest-neighbor dari kantor dinas untuk rute efisien. */
-function susunRuteHariIni(daftar: TugasAktif[]): { urutan: TugasAktif[]; totalKm: number } {
+function susunRuteHariIni(daftar: TugasAktif[], asal: { lat: number; lng: number }): { urutan: TugasAktif[]; totalKm: number } {
   const kandidat = [...daftar].slice(0, 5);
   const sisa = [...kandidat];
   const urutan: TugasAktif[] = [];
-  let posisi = KANTOR_DINAS;
+  let posisi = asal;
   let totalKm = 0;
   while (sisa.length > 0) {
     let idxTerdekat = 0;
@@ -87,6 +90,8 @@ export function PetaTugasOpd({
   opd: { nama: string; singkatan: string };
 }) {
   const tingkatDari = useTingkatPrioritas();
+  const { sendiri: kantorSendiri } = useKantorOpd();
+  const KANTOR_DINAS = React.useMemo(() => (kantorSendiri ? { lat: kantorSendiri.lat, lng: kantorSendiri.lng } : PUSAT_KOTA), [kantorSendiri]);
   const [cari, setCari] = React.useState("");
   const [filterStatus, setFilterStatus] = React.useState<"aktif" | "menunggu_cek" | "semua">("aktif");
   const [filterPrioritas, setFilterPrioritas] = React.useState<string>("");
@@ -115,7 +120,7 @@ export function PetaTugasOpd({
     [semuaTugas, filterStatus, filterPrioritas, q, infoAduan, tingkatDari],
   );
 
-  const rute = React.useMemo(() => susunRuteHariIni(tersaring), [tersaring]);
+  const rute = React.useMemo(() => susunRuteHariIni(tersaring, KANTOR_DINAS), [tersaring, KANTOR_DINAS]);
   const estimasiJam = Math.max(1, Math.round(rute.urutan.length * 0.65 + rute.totalKm / 22));
 
   const urlGoogleMaps = React.useMemo(() => {
@@ -128,7 +133,7 @@ export function PetaTugasOpd({
     return `https://www.google.com/maps/dir/?api=1&origin=${KANTOR_DINAS.lat},${KANTOR_DINAS.lng}&destination=${tujuan.lat},${tujuan.lng}${
       singgah ? `&waypoints=${encodeURIComponent(singgah)}` : ""
     }&travelmode=driving`;
-  }, [rute]);
+  }, [rute, KANTOR_DINAS]);
 
   // Daftar mengikuti urutan rute (1..k) dulu, sisanya sesudahnya, sama dengan nomor di peta.
   const daftarTampil = React.useMemo(() => {
@@ -309,6 +314,9 @@ function KanvasPetaRute({
   const [posisiPopup, setPosisiPopup] = React.useState<{ x: number; y: number } | null>(null);
   const onPilihRef = React.useRef(onPilih);
   const lokasi = useLokasiPenting();
+  const { daftar: semuaKantor, sendiri: kantorSendiri } = useKantorOpd();
+  const KANTOR_DINAS = React.useMemo(() => (kantorSendiri ? { lat: kantorSendiri.lat, lng: kantorSendiri.lng } : PUSAT_KOTA), [kantorSendiri]);
+  const lepasKantor = React.useRef<() => void>(() => {});
   const aturLokasi = React.useRef<(tampil: boolean) => void>(() => {});
   const [tampilLokasi, setTampilLokasi] = React.useState(true);
   const tampilRef = React.useRef(tampilLokasi);
@@ -333,7 +341,7 @@ function KanvasPetaRute({
         { padding: { top: 56, bottom: 56, left: 56, right: 56 }, maxZoom: 14.5, duration: durasi },
       );
     },
-    [daftar],
+    [daftar, KANTOR_DINAS],
   );
 
   React.useEffect(() => {
@@ -419,10 +427,20 @@ function KanvasPetaRute({
       }
 
       // Marker Kantor OPD
-      const kantorEl = document.createElement("div");
-      kantorEl.style.cssText = "display:flex;flex-direction:column;align-items:center;pointer-events:none;";
-      kantorEl.innerHTML = `<span style="width:18px;height:18px;border-radius:4px;background:#CA8A04;border:2px solid #fff;box-shadow:0 2px 6px rgba(15,23,42,.25);display:block;"></span><span style="margin-top:3px;padding:1px 6px;border-radius:4px;background:rgba(255,255,255,.92);color:#78350f;font:600 11px/1.3 var(--font-inter),sans-serif;white-space:nowrap;">Kantor ${singkatanOpd}</span>`;
-      markersRef.current.push(new maplibregl.Marker({ element: kantorEl }).setLngLat([KANTOR_DINAS.lng, KANTOR_DINAS.lat]).addTo(p));
+      // Kantor sendiri (navy) + kantor OPD lain (abu kecil). Belum diisi admin: ikon di pusat kota.
+      lepasKantor.current();
+      if (kantorSendiri) {
+        lepasKantor.current = pasangKantorOpd(p, maplibregl, semuaKantor, { sendiriId: kantorSendiri.id });
+      } else {
+        const kantorEl = buatElemenKantor(`Kantor ${singkatanOpd}`, "utama", "Titik kantor belum diatur admin");
+        const m = new maplibregl.Marker({ element: kantorEl }).setLngLat([KANTOR_DINAS.lng, KANTOR_DINAS.lat]).addTo(p);
+        lepasKantor.current = pasangKantorOpd(p, maplibregl, semuaKantor, { sendiriId: "__tidak_ada__" });
+        const lepasLain = lepasKantor.current;
+        lepasKantor.current = () => {
+          m.remove();
+          lepasLain();
+        };
+      }
 
       // Marker tugas
       daftar.forEach((t) => {
@@ -451,7 +469,7 @@ function KanvasPetaRute({
     return () => {
       aktif = false;
     };
-  }, [daftar, urutanRute, dipilih?.id, siap, singkatanOpd, tingkatDari]);
+  }, [daftar, urutanRute, dipilih?.id, siap, singkatanOpd, tingkatDari, KANTOR_DINAS, kantorSendiri, semuaKantor]);
 
   // Saat saringan berubah (dan tidak ada yang dipilih), bingkai ulang semua titik.
   React.useEffect(() => {

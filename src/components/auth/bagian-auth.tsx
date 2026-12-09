@@ -207,12 +207,18 @@ export function PesanGalat({
  */
 export function KotakCentang({
   id,
+  name,
   checked,
+  defaultChecked,
   onChange,
   invalid,
   children,
+  kelasTeks,
 }: {
   id?: string;
+  name?: string;
+  defaultChecked?: boolean;
+  kelasTeks?: string;
   checked?: boolean;
   onChange?: (v: boolean) => void;
   invalid?: boolean;
@@ -223,7 +229,9 @@ export function KotakCentang({
       <input
         id={id}
         type="checkbox"
+        name={name}
         checked={checked}
+        defaultChecked={defaultChecked}
         onChange={onChange ? (e) => onChange(e.target.checked) : undefined}
         className="peer sr-only"
       />
@@ -239,7 +247,7 @@ export function KotakCentang({
       >
         <Check className="h-3 w-3" strokeWidth={3.5} />
       </span>
-      <span className="text-[13.5px] leading-[1.45] text-fg">{children}</span>
+      <span className={cn("text-[13.5px] leading-[1.45] text-fg", kelasTeks)}>{children}</span>
     </label>
   );
 }

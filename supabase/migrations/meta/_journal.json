@@ -169,6 +169,13 @@
       "when": 1796488243881,
       "tag": "20261205163043_cron_jadwal",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1796829576821,
+      "tag": "20261209151936_opd_lokasi_kantor",
+      "breakpoints": true
     }
   ]
 }

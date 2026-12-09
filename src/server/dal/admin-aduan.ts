@@ -27,6 +27,7 @@ export type AduanMasuk = AduanRingkas & {
   keparahan: number;
   jumlahPelapor: number;
   kecamatanNama: string | null;
+  jenisKerusakan: string | null;
   kemungkinanDuplikat: boolean;
   /** Status terakhirnya adalah pengembalian dari OPD (didisposisikan -> menunggu_verifikasi). */
   dikembalikanOpd: boolean;
@@ -104,6 +105,10 @@ export async function listLaporanMasuk(
       keparahan: aduan.keparahan,
       kecamatanNama: kecamatan.nama,
       kemungkinanDuplikat: duplikat,
+      jenisKerusakan: sql<string | null>`(
+        select l.hasil_ai ->> 'jenisKerusakan' from laporan l
+        where l.aduan_id = ${aduan.id} and l.hasil_ai ? 'jenisKerusakan'
+        order by l.dibuat_pada asc limit 1)`,
       dikembalikanOpd: sql<boolean>`coalesce((
         select r.dari = 'didisposisikan' from riwayat_status r
         where r.aduan_id = ${aduan.id} order by r.dibuat_pada desc limit 1), false)`,
@@ -143,6 +148,8 @@ export type DetailAduan = {
   kecamatanNama: string | null;
   opd: { id: string; nama: string; singkatan: string } | null;
   petugas: { id: string; nama: string } | null;
+  /** Waktu petugas menekan "Mulai kerjakan" (tidak tercatat di riwayat_status). */
+  mulaiDikerjakanPada: Date | null;
   targetSelesai: string | null;
   dibuatPada: Date;
   laporan: Array<{
@@ -207,6 +214,7 @@ export async function getDetailAduan(
       petugasId: profil.id,
       petugasNama: profil.nama,
       targetSelesai: aduan.targetSelesai,
+      mulaiDikerjakanPada: aduan.mulaiDikerjakanPada,
       dibuatPada: aduan.dibuatPada,
       aduanAsalId: aduan.aduanAsalId,
       jenisUlang: aduan.jenisUlang,
@@ -340,6 +348,7 @@ export async function getDetailAduan(
       ? { id: a.opdId, nama: a.opdNama, singkatan: a.opdSingkatan }
       : null,
     petugas: a.petugasId && a.petugasNama ? { id: a.petugasId, nama: a.petugasNama } : null,
+    mulaiDikerjakanPada: a.mulaiDikerjakanPada,
     targetSelesai: a.targetSelesai,
     dibuatPada: a.dibuatPada,
     laporan: lap.map(({ fotoPath, lokasi, ...l }) => ({

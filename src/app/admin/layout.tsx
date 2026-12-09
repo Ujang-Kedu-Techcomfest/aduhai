@@ -4,7 +4,8 @@ import { requireRole } from "@/server/auth";
 import { AdminShell } from "@/components/admin/admin-shell";
 import { Skeleton } from "@/components/ui";
 import { ambilBadgeAdmin } from "./badge-admin";
-import { listLokasiPeta } from "@/server/dal/admin-kelola";
+import { listKantorOpdPeta, listLokasiPeta } from "@/server/dal/admin-kelola";
+import { PenyediaKantorOpd } from "@/components/peta/kantor-opd";
 import { PenyediaLokasiPenting } from "@/components/admin/lokasi-penting-peta";
 
 /**
@@ -14,10 +15,16 @@ import { PenyediaLokasiPenting } from "@/components/admin/lokasi-penting-peta";
 async function ShellAdmin({ children }: { children: React.ReactNode }) {
   await connection();
   const sesi = await requireRole("admin");
-  const [{ badge, jumlahNotifikasi }, lokasi] = await Promise.all([ambilBadgeAdmin(sesi), listLokasiPeta(sesi).catch(() => [])]);
+  const [{ badge, jumlahNotifikasi }, lokasi, kantor] = await Promise.all([
+    ambilBadgeAdmin(sesi),
+    listLokasiPeta(sesi).catch(() => []),
+    listKantorOpdPeta(sesi).catch(() => []),
+  ]);
   return (
     <AdminShell nama={sesi.nama} badge={badge} jumlahNotifikasi={jumlahNotifikasi}>
-      <PenyediaLokasiPenting lokasi={lokasi}>{children}</PenyediaLokasiPenting>
+      <PenyediaKantorOpd daftar={kantor} opdSendiriId={null}>
+        <PenyediaLokasiPenting lokasi={lokasi}>{children}</PenyediaLokasiPenting>
+      </PenyediaKantorOpd>
     </AdminShell>
   );
 }

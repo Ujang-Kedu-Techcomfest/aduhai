@@ -44,6 +44,12 @@ export function ResponsiveDialog({
   const judulId = React.useId();
   const deskripsiId = React.useId();
   const panelRef = React.useRef<HTMLDivElement>(null);
+  // Simpan onTutup di ref: pemanggil sering mengirim fungsi baru tiap render. Bila masuk dependensi efek,
+  // setiap ketikan di dalam dialog menjalankan ulang efek dan fokus melompat ke panel (kursor hilang).
+  const onTutupRef = React.useRef(onTutup);
+  React.useEffect(() => {
+    onTutupRef.current = onTutup;
+  });
 
   React.useEffect(() => {
     if (!terbuka) return;
@@ -57,7 +63,7 @@ export function ResponsiveDialog({
 
     function handleKeyDown(e: KeyboardEvent) {
       if (e.key === "Escape") {
-        onTutup();
+        onTutupRef.current();
       }
     }
     document.addEventListener("keydown", handleKeyDown);
@@ -67,7 +73,7 @@ export function ResponsiveDialog({
       document.removeEventListener("keydown", handleKeyDown);
       fokusSebelumnya?.focus?.();
     };
-  }, [terbuka, onTutup]);
+  }, [terbuka]);
 
   // Portal ke <body>: dialog selalu menutup seluruh layar dan berada di tengah, tidak terkurung
   // elemen induk yang beranimasi transform (mis. blok halaman admin yang muncul bertahap).

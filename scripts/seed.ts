@@ -121,6 +121,13 @@ export async function seed(db: Db, authAdmin: AuthAdmin, storage?: StorageAdmin)
   }
 
   // OPD dan relasi kategori
+  const KANTOR_CONTOH: Record<string, { lat: number; lng: number }> = {
+    DPU: { lat: -6.9826, lng: 110.413 },
+    Dishub: { lat: -6.9938, lng: 110.3995 },
+    Disperkim: { lat: -6.979, lng: 110.4175 },
+    Distaru: { lat: -6.9862, lng: 110.4065 },
+    DLH: { lat: -7.001, lng: 110.418 },
+  };
   const opdId = new Map<string, string>();
   const opdPerKategori = new Map<string, string>();
   for (const o of OPD) {
@@ -133,6 +140,11 @@ export async function seed(db: Db, authAdmin: AuthAdmin, storage?: StorageAdmin)
           .values({ kabupatenKotaId: kota.id, nama: o.nama, singkatan: o.singkatan })
           .returning()
       )[0];
+    }
+    // Titik kantor contoh (perkiraan); hanya diisi bila masih kosong agar koreksi admin tidak ditimpa.
+    const titikKantor = KANTOR_CONTOH[o.singkatan];
+    if (titikKantor && !r.lokasiKantor) {
+      await db.update(opd).set({ lokasiKantor: { x: titikKantor.lng, y: titikKantor.lat } }).where(eq(opd.id, r.id));
     }
     opdId.set(o.singkatan, r.id);
     for (const kode of o.kategori) {

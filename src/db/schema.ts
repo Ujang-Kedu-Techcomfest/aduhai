@@ -109,6 +109,9 @@ export const opd = pgTable(
     nama: text("nama").notNull(),
     singkatan: text("singkatan").notNull(),
     aktif: boolean("aktif").notNull().default(true),
+    /** Titik kantor dinas: titik awal usulan rute & jarak tugas di peta. Kosong = memakai pusat kota. */
+    lokasiKantor: titik4326("lokasi_kantor"),
+    alamatKantor: text("alamat_kantor"),
   },
   // Singkatan unik per kabupaten/kota tanpa membedakan huruf besar/kecil (menutup balapan antar pembuatan OPD).
   (t) => [uniqueIndex("opd_kota_singkatan_lower_idx").on(t.kabupatenKotaId, sql`lower(${t.singkatan})`)],

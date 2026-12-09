@@ -305,7 +305,7 @@ export function PanduanInteraktif({ alur: ALUR, judulAlur, ketAlur, status: STAT
               <p className="mt-0.5 text-[13px] text-fg-muted">Sama dengan yang dilihat warga di papan publik.</p>
               <dl className="mt-3 divide-y divide-border">
                 {STATUS.map((x) => (
-                  <div key={x.s} className="grid grid-cols-[170px_1fr] items-center gap-3 py-2">
+                  <div key={x.s} className="grid gap-1.5 py-2.5 sm:grid-cols-[170px_1fr] sm:items-center sm:gap-3 sm:py-2">
                     <dt>
                       <StatusBadge status={x.s} />
                     </dt>

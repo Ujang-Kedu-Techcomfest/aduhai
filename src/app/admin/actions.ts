@@ -176,6 +176,7 @@ export async function tambahOpd(input: {
   singkatan: string;
   kategoriKode: string[];
   operator: { nama: string; email: string; password: string };
+  kantor?: { lat: number; lng: number; alamat?: string } | null;
 }): Promise<HasilAksi<{ opdId: string; operatorId: string }>> {
   const sesi = await requireRole("admin");
   const p = skemaTambahOpd.safeParse(input);
@@ -191,6 +192,7 @@ export async function ubahOpdAksi(input: {
   nama?: string;
   singkatan?: string;
   kategoriKode?: string[];
+  kantor?: { lat: number; lng: number; alamat?: string } | null;
 }): Promise<HasilAksi> {
   const sesi = await requireRole("admin");
   const p = skemaUbahOpd.safeParse(input);

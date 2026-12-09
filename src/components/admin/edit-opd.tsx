@@ -6,6 +6,7 @@ import { aturAktifOpdAksi, ubahOpdAksi } from "@/app/admin/actions";
 import { cn } from "@/lib/cn";
 import { Button, FormField, Input, LencanaOpd, ModalKonfirmasi, useToast } from "@/components/ui";
 import type { DetailOpd } from "@/server/dal/admin-kelola";
+import { IsianKantorOpd, keKantorAksi, type IsianKantor } from "./isian-kantor-opd";
 import { PilihKategori } from "./daftar-opd";
 import { HalamanAdmin, KELAS_KARTU, KepalaHalaman } from "./halaman-admin";
 
@@ -19,18 +20,27 @@ export function EditOpd({ opd, kategori }: { opd: DetailOpd; kategori: KategoriO
   const [nama, setNama] = React.useState(opd.nama);
   const [singkatan, setSingkatan] = React.useState(opd.singkatan);
   const [kode, setKode] = React.useState(opd.kategori.map((k) => k.kode));
+  const kantorAwal: IsianKantor = { lat: opd.kantor?.lat ?? null, lng: opd.kantor?.lng ?? null, alamat: opd.kantor?.alamat ?? "" };
+  const [kantor, setKantor] = React.useState<IsianKantor>(kantorAwal);
+  const kantorBerubah = kantor.lat !== kantorAwal.lat || kantor.lng !== kantorAwal.lng || kantor.alamat.trim() !== kantorAwal.alamat;
   const [galat, setGalat] = React.useState<string | null>(null);
   const [konfirmasi, setKonfirmasi] = React.useState(false);
   const kembali = `/admin/opd/${opd.id}`;
 
   const awal = opd.kategori.map((k) => k.kode).sort().join();
-  const berubah = nama !== opd.nama || singkatan.toUpperCase() !== opd.singkatan || [...kode].sort().join() !== awal;
+  const berubah = nama !== opd.nama || singkatan.toUpperCase() !== opd.singkatan || [...kode].sort().join() !== awal || kantorBerubah;
 
   function simpan(e: React.FormEvent) {
     e.preventDefault();
     setGalat(null);
     mulai(async () => {
-      const h = await ubahOpdAksi({ opdId: opd.id, nama, singkatan: singkatan.toUpperCase(), kategoriKode: kode });
+      const h = await ubahOpdAksi({
+        opdId: opd.id,
+        nama,
+        singkatan: singkatan.toUpperCase(),
+        kategoriKode: kode,
+        ...(kantorBerubah ? { kantor: keKantorAksi(kantor) } : {}),
+      });
       if (!h.ok) {
         setGalat(h.pesan);
         return;
@@ -73,6 +83,9 @@ export function EditOpd({ opd, kategori }: { opd: DetailOpd; kategori: KategoriO
         <div className="flex flex-col gap-2">
           <span className="text-[13px] font-medium text-fg">Kategori aduan ditangani</span>
           <PilihKategori kategori={kategori} terpilih={kode} onUbah={setKode} />
+        </div>
+        <div className="border-t border-border pt-5">
+          <IsianKantorOpd nilai={kantor} onUbah={setKantor} />
         </div>
         {galat && (
           <p role="alert" className="rounded-control bg-status-bahaya-bg px-3 py-2 text-[13.5px] text-status-bahaya-fg animate-[aduhai-muncul_220ms_var(--ease-out)_both]">

@@ -11,6 +11,7 @@ import {
   Pemisah,
   PesanGalat,
   TombolGoogle,
+  KotakCentang,
 } from "@/components/auth/bagian-auth";
 import { TeksDokumenLegal } from "@/components/auth/dokumen-legal";
 import { cn } from "@/lib/cn";
@@ -121,9 +122,14 @@ export function FormMasuk() {
                   )}
                 </button>
               </div>
-              <Link href="/lupa-sandi" className={cn(kelasTautan, "mt-2 inline-block text-[14px]")}>
-                Lupa kata sandi?
-              </Link>
+              <div className="mt-2.5 flex items-center justify-between gap-3">
+                <KotakCentang name="ingat" defaultChecked kelasTeks="select-none text-[14px] text-fg-muted-strong">
+                  Ingat saya
+                </KotakCentang>
+                <Link href="/lupa-sandi" className={cn(kelasTautan, "text-[14px]")}>
+                  Lupa kata sandi?
+                </Link>
+              </div>
             </div>
             {pesan && <PesanGalat pesan={pesan} />}
             <Button
@@ -132,7 +138,7 @@ export function FormMasuk() {
               loading={prosesEmail}
               disabled={sibuk}
             >
-              Lanjut
+              Masuk
             </Button>
           </form>
           <p className="mt-5 text-center text-[14px] text-fg-muted-strong">

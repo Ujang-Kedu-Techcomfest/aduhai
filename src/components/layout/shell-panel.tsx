@@ -624,7 +624,7 @@ function BottomNavPetugas({
   return (
     <nav
       aria-label="Navigasi bawah petugas"
-      className="fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-40 mx-auto max-w-md rounded-full bg-gradient-to-b from-[#173A73] to-[#0B1F3F] p-1.5 shadow-[0_12px_28px_-6px_rgb(11_31_63/0.48)] ring-1 ring-white/10 lg:hidden"
+      className="fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-40 mx-auto max-w-xl rounded-full bg-gradient-to-b from-[#173A73] to-[#0B1F3F] p-1.5 shadow-[0_12px_28px_-6px_rgb(11_31_63/0.48)] ring-1 ring-white/10 lg:hidden"
     >
       <ul className="flex items-center justify-between gap-1">
         {items.map((item) => {

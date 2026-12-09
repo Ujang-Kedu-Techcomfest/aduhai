@@ -365,7 +365,7 @@ export function DaftarTugasPetugasClient({
               {halamanData.map((t) => {
                 const info = infoAduan[t.id];
                 const judul = formatJenisKerusakan(info?.jenisKerusakan, t.kategoriNama);
-                const bisaFoto = tab === "aktif";
+                const bisaFoto = (tab === "aktif") && t.label !== "baru_diterima";
                 return (
                   <li key={t.id} className="flex items-center gap-3 p-4">
                     <Link
