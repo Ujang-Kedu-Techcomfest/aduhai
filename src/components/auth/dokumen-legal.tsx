@@ -65,7 +65,7 @@ export function TeksDokumenLegal({
           </Button>
         }
       >
-        {dokumen === "ketentuan" ? <IsiKetentuan /> : <IsiPrivasi />}
+        {dokumen === "ketentuan" ? <IsiKetentuan /> : <IsiKebijakanPrivasi />}
       </ResponsiveDialog>
     </>
   );
@@ -103,15 +103,18 @@ function IsiKetentuan() {
   );
 }
 
-function IsiPrivasi() {
+/** Isi Kebijakan Privasi; dipakai di dialog ini dan halaman publik /privasi. */
+export function IsiKebijakanPrivasi() {
   return (
     <div className="space-y-4 text-[13.5px] leading-relaxed text-fg">
       <section className="space-y-1.5">
         <h3 className="font-semibold text-fg">1. Data yang Dikumpulkan</h3>
         <p className="text-fg-muted-strong">
-          ADUHAI mengumpulkan nama lengkap, NIK, nomor HP, wilayah domisili,
-          opsional email, serta koordinat GPS dan foto kerusakan untuk
-          keperluan verifikasi dan tindak lanjut oleh dinas terkait.
+          ADUHAI mengumpulkan nama lengkap, NIK, nomor HP, email, wilayah
+          domisili, serta koordinat GPS dan foto kerusakan untuk keperluan
+          verifikasi dan tindak lanjut oleh dinas terkait. Bila Anda masuk
+          dengan Google, ADUHAI hanya menerima nama dan alamat email dari akun
+          Google Anda.
         </p>
       </section>
       <section className="space-y-1.5">

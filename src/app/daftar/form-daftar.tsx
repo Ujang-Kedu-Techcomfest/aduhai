@@ -11,10 +11,13 @@ import {
   Lock,
 } from "lucide-react";
 import {
+  gantiAkunGoogleAksi,
   kirimOtpDaftarAksi,
   kirimUlangOtpDaftarAksi,
+  lengkapiGoogleAksi,
   verifikasiDaftarAksi,
 } from "./actions";
+import { mulaiGoogleAksi } from "../masuk/actions";
 import { validasiKataSandi } from "@/domain/kata-sandi";
 import {
   normalisasiNik,
@@ -118,11 +121,24 @@ function Field({
   );
 }
 
-export function FormDaftar() {
+/**
+ * Daftar warga. Tanpa `akunGoogle`: data + kata sandi + OTP email.
+ * Dengan `akunGoogle` (sudah masuk Google, belum punya profil): lengkapi data saja, email dikunci dari sesi.
+ */
+export function FormDaftar({
+  akunGoogle,
+}: {
+  akunGoogle?: { email: string; nama: string } | null;
+}) {
   const [layar, setLayar] = React.useState<Layar>("data");
   const [arah, setArah] = React.useState<1 | -1>(1);
-  const [google, setGoogle] = React.useState(false);
-  const [data, setData] = React.useState<InputDataWarga>(KOSONG);
+  const google = !!akunGoogle;
+  const [data, setData] = React.useState<InputDataWarga>(() =>
+    akunGoogle
+      ? { ...KOSONG, email: akunGoogle.email, nama: akunGoogle.nama }
+      : KOSONG,
+  );
+  const [prosesAlih, mulaiAlih] = React.useTransition();
   const [galatField, setGalatField] = React.useState<{
     field: FieldDataWarga;
     pesan: string;
@@ -136,6 +152,12 @@ export function FormDaftar() {
   const [tampilSandi, setTampilSandi] = React.useState(false);
   const [galatSandi, setGalatSandi] = React.useState<string | null>(null);
   const mundur = useHitungMundur(45);
+
+  // Aksi yang berakhir redirect (ke Google, atau keluar lalu ke /daftar) dijalankan dalam transisi.
+  function alihkan(aksi: () => Promise<never>) {
+    if (prosesAlih) return;
+    mulaiAlih(() => aksi());
+  }
 
   const ubah = <K extends keyof InputDataWarga>(k: K, v: InputDataWarga[K]) => {
     setData((d) => ({
@@ -168,6 +190,21 @@ export function FormDaftar() {
         () => document.getElementById(`daftar-${lokal.field}`)?.focus(),
         30,
       );
+      return;
+    }
+    if (google) {
+      // Mode Google: tanpa kata sandi dan OTP; email diambil server dari sesi.
+      setProses(true);
+      const hasil = await lengkapiGoogleAksi(data);
+      setProses(false);
+      if (!hasil.ok) {
+        if (hasil.field)
+          setGalatField({ field: hasil.field, pesan: hasil.pesan });
+        else setGalatUmum(hasil.pesan);
+        setGetar((g) => g + 1);
+        return;
+      }
+      pindah("berhasil");
       return;
     }
     const vs = validasiKataSandi(sandi, ulangSandi);
@@ -251,7 +288,7 @@ export function FormDaftar() {
                   </span>
                   <button
                     type="button"
-                    onClick={() => setGoogle(false)}
+                    onClick={() => alihkan(gantiAkunGoogleAksi)}
                     className={cn(kelasTautan, "min-h-11 text-[14px] text-fg")}
                   >
                     Ganti akun
@@ -259,10 +296,9 @@ export function FormDaftar() {
                 </div>
               ) : (
                 <>
-                  {/* TODO(hamim): Supabase signInWithOAuth({ provider: "google" }), lalu kembali ke mode lengkapi. */}
                   <TombolGoogle
                     label="Daftar dengan Google"
-                    onClick={() => setGoogle(true)}
+                    onClick={() => alihkan(mulaiGoogleAksi)}
                   />
                   <div className="mt-5">
                     <Pemisah teks="atau isi data" />
@@ -355,6 +391,7 @@ export function FormDaftar() {
                     autoComplete="email"
                     placeholder="nama@email.com"
                     value={data.email}
+                    readOnly={google}
                     onChange={(e) => ubah("email", e.target.value)}
                     aria-invalid={!!galatDari("email") || undefined}
                     aria-describedby="daftar-email-ket"
@@ -545,7 +582,7 @@ export function FormDaftar() {
               className={cn(TOMBOL_UTAMA, "mt-7")}
               loading={proses}
             >
-              Daftar &amp; kirim kode verifikasi
+              {google ? "Selesaikan pendaftaran" : "Daftar & kirim kode verifikasi"}
             </Button>
             <p className="mt-5 text-center text-[14px] text-fg-muted-strong">
               Sudah punya akun?{" "}

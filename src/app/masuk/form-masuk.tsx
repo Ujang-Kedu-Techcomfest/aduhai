@@ -4,7 +4,7 @@ import * as React from "react";
 import { useActionState } from "react";
 import Link from "next/link";
 import { Eye, EyeOff } from "lucide-react";
-import { masuk } from "./actions";
+import { masuk, mulaiGoogleAksi } from "./actions";
 import { Button } from "@/components/ui";
 import { KartuAuth } from "@/components/auth/kerangka-auth";
 import {
@@ -35,21 +35,29 @@ function Judul({ judul, sub }: { judul: string; sub: React.ReactNode }) {
 
 const kelasTautan = TAUTAN;
 
-/** Masuk untuk semua peran (warga, petugas, operator, admin): email + kata sandi. */
-export function FormMasuk() {
+/** Masuk untuk semua peran (warga, petugas, operator, admin): email + kata sandi; warga juga bisa lewat Google. */
+export function FormMasuk({ galatAwal }: { galatAwal?: string }) {
   const [tampilSandi, setTampilSandi] = React.useState(false);
   // Email disimpan di state agar tidak ikut dikosongkan React setelah login gagal; kata sandi sengaja dikosongkan.
   const [email, setEmail] = React.useState("");
   const sandiRef = React.useRef<HTMLInputElement>(null);
   const [hasilEmail, kirimEmail, prosesEmail] = useActionState(masuk, null);
+  const [prosesGoogle, mulaiTransisiGoogle] = React.useTransition();
+  // Galat dari URL (?galat=, mis. kembali dari Google) tampil sampai pengguna mengirim form.
+  const [galatUrl, setGalatUrl] = React.useState(galatAwal ?? null);
   const sibuk = prosesEmail;
+
+  function masukGoogle() {
+    if (prosesGoogle) return;
+    mulaiTransisiGoogle(() => mulaiGoogleAksi());
+  }
 
   // Login gagal: fokus langsung ke kata sandi supaya cukup ketik ulang.
   React.useEffect(() => {
     if (hasilEmail?.pesan) sandiRef.current?.focus();
   }, [hasilEmail]);
 
-  const pesan = hasilEmail?.pesan ?? null;
+  const pesan = hasilEmail?.pesan ?? galatUrl;
 
   return (
     <div className="space-y-5">
@@ -59,12 +67,11 @@ export function FormMasuk() {
             judul="Masuk"
             sub="Masuk dengan email dan kata sandi akun ADUHAI Anda."
           />
-          {/* TODO(hamim): Supabase signInWithOAuth({ provider: "google" }). */}
-          <TombolGoogle label="Masuk dengan Google" onClick={() => {}} />
+          <TombolGoogle label="Masuk dengan Google" onClick={masukGoogle} />
           <div className="my-5">
             <Pemisah teks="atau pakai email" />
           </div>
-          <form action={kirimEmail} className="space-y-4">
+          <form action={kirimEmail} onSubmit={() => setGalatUrl(null)} className="space-y-4">
             <div>
               <label htmlFor="masuk-email" className={LABEL}>
                 Email
