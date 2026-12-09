@@ -150,7 +150,7 @@ Semua migrasi yang sudah ada di `main` (termasuk 07A: publikasi Realtime `notifi
 - Authentication -> Sign In / Providers -> Email: aktifkan **Secure email change**.
 - Ganti nomor HP wajib **OTP** (Phone). Tanpa dua pengaturan ini, pengguna bisa memanggil `auth.updateUser` dari browser dan mengubah email/HP sendiri, melewati kunci identitas profil.
 - Authentication -> URL Configuration: isi **Site URL** dan redirect URL dengan domain produksi (detail untuk login Google ada di [Login Google (warga)](#login-google-warga)).
-- **Confirm email:** bawaan aktif dengan SMTP bawaan yang sangat terbatas. Untuk demo, matikan di Email -> Confirm email (`daftar` lalu langsung redirect ke `/warga`), atau pasang SMTP kustom.
+- **Confirm email:** harus tetap **aktif** (Email -> Confirm email). Daftar warga memakai OTP email dari templat "Confirm signup" (`{{ .Token }}`). Jangan dimatikan, juga untuk demo: tanpa konfirmasi, penyerang bisa mendaftarkan Gmail milik orang lain dengan kata sandinya sendiri, dan akses itu tetap ada setelah pemilik asli masuk dengan Google (identitas Google ditautkan ke akun yang sama). SMTP bawaan Supabase sangat terbatas (beberapa email per jam); pasang SMTP kustom bila kuota itu tidak cukup.
 
 ### 3. Rahasia cron di Vault
 
