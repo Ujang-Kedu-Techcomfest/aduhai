@@ -22,11 +22,26 @@ export type DepsDaftar = {
   hapusUser: (userId: string) => Promise<void>;
 };
 
-const PESAN_TERPAKAI: Record<FieldUnik, string> = {
+export const PESAN_TERPAKAI: Record<FieldUnik, string> = {
   nik: "NIK sudah terdaftar. Silakan masuk dengan nomor HP Anda.",
   noHp: "Nomor HP sudah dipakai akun lain.",
   email: "Email sudah dipakai akun lain.",
 };
+
+export const PESAN_EMAIL_GOOGLE = "Email ini sudah terhubung dengan Google. Lanjutkan dengan tombol Google.";
+
+/**
+ * Hasil untuk email yang sudah dipakai: akun yang hanya punya identitas Google diarahkan ke tombol Google,
+ * selain itu "Email sudah dipakai akun lain.". `providerAkun` = provider identitas akun pemilik email.
+ */
+export async function hasilEmailTerpakai(
+  email: string,
+  providerAkun: (email: string) => Promise<string[]>,
+): Promise<HasilDaftar> {
+  const provider = await providerAkun(email);
+  const hanyaGoogle = provider.includes("google") && !provider.includes("email");
+  return { ok: false, field: "email", pesan: hanyaGoogle ? PESAN_EMAIL_GOOGLE : PESAN_TERPAKAI.email };
+}
 
 /**
  * Langkah 1 pendaftaran ("Daftar & kirim kode OTP"): validasi format dan keunikan NIK/HP/email.

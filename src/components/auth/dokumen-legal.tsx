@@ -65,7 +65,7 @@ export function TeksDokumenLegal({
           </Button>
         }
       >
-        {dokumen === "ketentuan" ? <IsiKetentuan /> : <IsiPrivasi />}
+        {dokumen === "ketentuan" ? <IsiKetentuan /> : <IsiKebijakanPrivasi />}
       </ResponsiveDialog>
     </>
   );
@@ -103,15 +103,18 @@ function IsiKetentuan() {
   );
 }
 
-function IsiPrivasi() {
+/** Isi Kebijakan Privasi; dipakai di dialog ini dan halaman publik /privasi. */
+export function IsiKebijakanPrivasi() {
   return (
     <div className="space-y-4 text-[13.5px] leading-relaxed text-fg">
       <section className="space-y-1.5">
         <h3 className="font-semibold text-fg">1. Data yang Dikumpulkan</h3>
         <p className="text-fg-muted-strong">
-          ADUHAI mengumpulkan nama lengkap, NIK, nomor HP, wilayah domisili,
-          opsional email, serta koordinat GPS dan foto kerusakan untuk
-          keperluan verifikasi dan tindak lanjut oleh dinas terkait.
+          ADUHAI mengumpulkan nama lengkap, NIK, nomor HP, email, wilayah
+          domisili, serta koordinat GPS dan foto kerusakan untuk keperluan
+          verifikasi dan tindak lanjut oleh dinas terkait. Bila Anda masuk
+          dengan Google, ADUHAI menerima nama, alamat email, dan foto profil
+          dari akun Google Anda; foto profil tidak digunakan maupun ditampilkan.
         </p>
       </section>
       <section className="space-y-1.5">
@@ -126,8 +129,23 @@ function IsiPrivasi() {
         <h3 className="font-semibold text-fg">3. Hak Pemilik Data (UU PDP)</h3>
         <p className="text-fg-muted-strong">
           Pengguna dapat mengajukan pembaruan atau penghapusan data pribadi
-          melalui Admin Kota. Riwayat aduan fasilitas umum tetap dipertahankan
+          melalui admin. Riwayat aduan fasilitas umum tetap dipertahankan
           dalam bentuk anonim untuk akuntabilitas layanan publik.
+        </p>
+      </section>
+      <section className="space-y-1.5">
+        <h3 className="font-semibold text-fg">4. Penyimpanan Data</h3>
+        <p className="text-fg-muted-strong">
+          Data disimpan di server Supabase wilayah Singapura. Data disimpan
+          selama akun Anda aktif dan selama diperlukan untuk menindaklanjuti
+          laporan. Anda dapat meminta admin menghapus akun Anda.
+        </p>
+      </section>
+      <section className="space-y-1.5">
+        <h3 className="font-semibold text-fg">5. Kontak</h3>
+        <p className="text-fg-muted-strong">
+          Pertanyaan seputar privasi dapat disampaikan melalui halaman Bantuan
+          di /bantuan.
         </p>
       </section>
     </div>

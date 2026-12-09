@@ -1,12 +1,13 @@
 "use server";
 
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { COOKIE_SESI_SINGKAT } from "@/lib/supabase/ingat-saya";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { AKUN_DEMO } from "@/lib/akun-demo";
 import { serverEnv } from "@/lib/env";
+import { bangunRedirectGoogle } from "@/domain/oauth";
 import { BERANDA_ROLE, getSesiDariUserId, type Role } from "@/server/auth";
 
 export type HasilMasuk = { ok: false; pesan: string } | null;
@@ -48,6 +49,31 @@ export async function masukCepat(role: Role): Promise<HasilMasuk> {
   if (!cek.success) return { ok: false, pesan: "Role tidak dikenal." };
   const akun = AKUN_DEMO[cek.data];
   return masukDenganPassword(akun.email, akun.password);
+}
+
+/** Mulai OAuth Google (PKCE): verifier ditulis ke cookie lewat client server, lalu arahkan ke Google. */
+export async function mulaiGoogleAksi(): Promise<never> {
+  let url: string | null = null;
+  try {
+    // Sesi Google selalu "ingat saya": buang pilihan "tidak ingat" dari login sandi sebelumnya.
+    (await cookies()).delete(COOKIE_SESI_SINGKAT);
+    const h = await headers();
+    const redirectTo = bangunRedirectGoogle({
+      host: h.get("host"),
+      forwardedHost: h.get("x-forwarded-host"),
+      forwardedProto: h.get("x-forwarded-proto"),
+      siteUrl: process.env.NEXT_PUBLIC_SITE_URL,
+    });
+    const supabase = await createClient();
+    const { data, error } = await supabase.auth.signInWithOAuth({
+      provider: "google",
+      options: { redirectTo, queryParams: { prompt: "select_account" } },
+    });
+    if (!error && data.url) url = data.url;
+  } catch {
+    url = null;
+  }
+  redirect(url ?? "/masuk?galat=google");
 }
 
 export async function keluar(): Promise<void> {

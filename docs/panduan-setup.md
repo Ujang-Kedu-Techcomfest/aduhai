@@ -30,6 +30,7 @@ Isi `.env.local` dengan nilai dari `supabase status`:
 | `CRON_SECRET` | Rahasia untuk endpoint cron (header `Authorization: Bearer ...`). Opsional di lokal, wajib di produksi |
 | `DEMO_LOGIN_ENABLED` | `true` untuk menampilkan tombol login cepat |
 | `DEMO_PASSWORD` | Password akun demo. Opsional di lokal (bawaan `aduhai-demo-2026`), wajib kuat untuk database cloud |
+| `NEXT_PUBLIC_SITE_URL` | URL situs tanpa `/` di akhir, mis. `http://localhost:3000`. Cadangan origin untuk redirect login Google bila header host tidak sah. Opsional di lokal |
 
 Lalu:
 
@@ -148,8 +149,8 @@ Semua migrasi yang sudah ada di `main` (termasuk 07A: publikasi Realtime `notifi
 
 - Authentication -> Sign In / Providers -> Email: aktifkan **Secure email change**.
 - Ganti nomor HP wajib **OTP** (Phone). Tanpa dua pengaturan ini, pengguna bisa memanggil `auth.updateUser` dari browser dan mengubah email/HP sendiri, melewati kunci identitas profil.
-- Authentication -> URL Configuration: isi **Site URL** dan redirect URL dengan domain produksi.
-- **Confirm email:** bawaan aktif dengan SMTP bawaan yang sangat terbatas. Untuk demo, matikan di Email -> Confirm email (`daftar` lalu langsung redirect ke `/warga`), atau pasang SMTP kustom.
+- Authentication -> URL Configuration: isi **Site URL** dan redirect URL dengan domain produksi (detail untuk login Google ada di [Login Google (warga)](#login-google-warga)).
+- **Confirm email:** harus tetap **aktif** (Email -> Confirm email). Daftar warga memakai OTP email dari templat "Confirm signup" (`{{ .Token }}`). Jangan dimatikan, juga untuk demo: tanpa konfirmasi, penyerang bisa mendaftarkan Gmail milik orang lain dengan kata sandinya sendiri, dan akses itu tetap ada setelah pemilik asli masuk dengan Google (identitas Google ditautkan ke akun yang sama). SMTP bawaan Supabase sangat terbatas (beberapa email per jam); pasang SMTP kustom bila kuota itu tidak cukup.
 
 ### 3. Rahasia cron di Vault
 
@@ -167,6 +168,7 @@ Hubungkan repo ke Vercel (root directory = root repo; region function `sin1` sud
 | `CRON_SECRET` | Wajib di produksi; sama dengan `aduhai_cron_secret` di Vault |
 | `VERCEL_ANALYTICS_TOKEN`, `VERCEL_PROJECT_ID` (`VERCEL_TEAM_ID` untuk project Team) | Statistik pengunjung, lihat bagian di bawah; opsional |
 | `DEMO_LOGIN_ENABLED` | `true` **hanya** selama penjurian. `false` hanya menyembunyikan tombol login cepat; akun demo tetap bisa login lewat email/password |
+| `NEXT_PUBLIC_SITE_URL` | `https://aduhai-tawny.vercel.app` (Production). Cadangan origin redirect login Google |
 | `DEMO_PASSWORD` | Kuat; nilai yang **sama** dipakai untuk seed cloud dan di Vercel (login cepat memakainya; tanpa variabel ini dipakai password bawaan dan login cepat gagal ke DB cloud) |
 
 ### 5. Setelah deploy
@@ -180,6 +182,36 @@ Hubungkan repo ke Vercel (root directory = root repo; region function `sin1` sud
 ### 6. Hanya untuk lokal
 
 `npm run bersihkan:lokal` membersihkan sisa notifikasi dan log akun demo di database **lokal**. Skrip menolak berjalan bila `DATABASE_URL` bukan 127.0.0.1/localhost. Jangan dijalankan untuk cloud.
+
+## Login Google (warga)
+
+Login Google hanya untuk warga (lihat [api.md](api.md#login-google-07c)). Konfigurasinya di luar kode, dikerjakan sekali di Google Cloud dan Supabase cloud. Project Supabase cloud: `otmuftcfxprhnoaxenkm`; domain produksi: `https://aduhai-tawny.vercel.app`.
+
+### 1. Google Cloud Console
+
+1. APIs & Services -> **OAuth consent screen**: tipe **External**. Isi nama aplikasi (ADUHAI), email dukungan, **Home page** `https://aduhai-tawny.vercel.app`, **Privacy policy** `https://aduhai-tawny.vercel.app/privasi`, dan **Authorized domains** `aduhai-tawny.vercel.app` serta `otmuftcfxprhnoaxenkm.supabase.co`. Scope cukup bawaan (`openid`, `email`, `profile`).
+2. APIs & Services -> **Credentials** -> Create credentials -> **OAuth client ID**, tipe **Web application**:
+   - **Authorized JavaScript origins:** `http://localhost:3000` dan `https://aduhai-tawny.vercel.app`.
+   - **Authorized redirect URIs:** `https://otmuftcfxprhnoaxenkm.supabase.co/auth/v1/callback` (callback milik Supabase, bukan `/auth/callback` aplikasi).
+   - Catat **Client ID** dan **Client secret**.
+3. Kembali ke OAuth consent screen lalu **Publish app** (status *In production*). Selama masih *Testing*, hanya akun yang terdaftar sebagai test user yang bisa masuk.
+
+### 2. Supabase (cloud)
+
+1. Authentication -> Sign In / Providers -> **Google**: aktifkan, isi Client ID dan Client secret dari langkah 1.
+2. Authentication -> **URL Configuration**:
+   - **Site URL:** `https://aduhai-tawny.vercel.app`.
+   - **Redirect URLs:** `http://localhost:3000/auth/callback` dan `https://aduhai-tawny.vercel.app/auth/callback`. Supabase menolak `redirectTo` yang tidak ada di daftar ini (pengguna kembali ke Site URL tanpa sesi). URL preview Vercel tidak terdaftar, jadi login Google hanya jalan di produksi dan localhost.
+
+### 3. Vercel
+
+`NEXT_PUBLIC_SITE_URL=https://aduhai-tawny.vercel.app` di environment Production (sudah diisi). Nilai ini hanya cadangan: origin redirect diambil dari header host permintaan yang sudah divalidasi.
+
+### 4. Lokal dan pemeriksaan
+
+- Supabase lokal (Docker) tidak dikonfigurasi untuk Google. Untuk mencoba login Google di laptop, arahkan `.env.local` ke Supabase cloud lalu buka `http://localhost:3000/masuk`.
+- Periksa alur: akun Google baru -> layar "Lengkapi data" (`/daftar?mode=google`) -> isi NIK, HP, wilayah -> `/warga`. Masuk lagi dengan akun yang sama -> langsung `/warga`. Akun dinas yang emailnya Gmail -> `/masuk` dengan pesan "Akun dinas masuk dengan email dan kata sandi, bukan Google.".
+- Halaman `https://aduhai-tawny.vercel.app/privasi` harus bisa dibuka tanpa login (Google memeriksanya saat verifikasi consent screen).
 
 ## Statistik pengunjung (Vercel Web Analytics)
 

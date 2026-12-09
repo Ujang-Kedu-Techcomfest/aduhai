@@ -1,5 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
-import { daftarWarga, periksaDataWarga, type DepsDaftar } from "./daftar";
+import {
+  daftarWarga,
+  hasilEmailTerpakai,
+  periksaDataWarga,
+  PESAN_EMAIL_GOOGLE,
+  PESAN_TERPAKAI,
+  type DepsDaftar,
+} from "./daftar";
 
 const INPUT = {
   nama: "Sumiyati",
@@ -111,5 +118,20 @@ describe("daftarWarga", () => {
     const deps = buatDeps({ cariKecamatanId: vi.fn(async () => null) });
     expect(await daftarWarga(INPUT, deps)).toEqual({ ok: false, field: "kecamatan", pesan: "Pilih kecamatan." });
     expect(deps.buatUser).not.toHaveBeenCalled();
+  });
+});
+
+describe("hasilEmailTerpakai", () => {
+  it("akun hanya Google → arahkan ke tombol Google", async () => {
+    const provider = vi.fn(async () => ["google"]);
+    expect(await hasilEmailTerpakai("A@x.id", provider)).toEqual({ ok: false, field: "email", pesan: PESAN_EMAIL_GOOGLE });
+    expect(provider).toHaveBeenCalledWith("A@x.id");
+  });
+
+  it("akun email (dengan atau tanpa Google) → email sudah dipakai", async () => {
+    const pesan = { ok: false, field: "email", pesan: PESAN_TERPAKAI.email };
+    expect(await hasilEmailTerpakai("a@x.id", async () => ["email"])).toEqual(pesan);
+    expect(await hasilEmailTerpakai("a@x.id", async () => ["email", "google"])).toEqual(pesan);
+    expect(await hasilEmailTerpakai("a@x.id", async () => [])).toEqual(pesan);
   });
 });
