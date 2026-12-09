@@ -20,7 +20,7 @@ export const metadata: Metadata = {
     "Telusuri seluruh aduan infrastruktur publik berdasarkan kode laporan, alamat, status, kategori, atau kecamatan di Kota Semarang.",
 };
 
-const UKURAN_HALAMAN = 10;
+const UKURAN_HALAMAN = 12;
 
 const OPSI_STATUS = STATUS_ADUAN.filter((s) => s !== "ditolak").map((s) => ({
   value: s,
@@ -157,7 +157,7 @@ async function KontenDaftarAduanPublik({
         <div className="grid grid-cols-1 gap-3 md:grid-cols-12">
           <div className="md:col-span-5">
             <label htmlFor="cari-q" className="mb-1.5 block text-xs font-semibold text-fg-muted-strong">
-              Kode laporan atau alamat
+              Kode aduan atau alamat
             </label>
             <div className="relative">
               <Search
@@ -169,7 +169,7 @@ async function KontenDaftarAduanPublik({
                 name="q"
                 type="search"
                 defaultValue={q}
-                placeholder="ADH-000001, ADU-2026-..., atau Jl. Pandanaran"
+                placeholder="Contoh: ADH-000001 atau Jl. Pandanaran"
                 className="h-10 w-full rounded-control border border-border-control bg-page pl-9 pr-3 text-sm text-fg placeholder:text-fg-muted focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20"
               />
             </div>
@@ -284,7 +284,7 @@ async function KontenDaftarAduanPublik({
         />
       ) : (
         <>
-          <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {hasil.item.map((a) => (
               <li key={a.kode}>
                 <KartuAduan
@@ -353,8 +353,8 @@ function KerangkaDaftarAduanPublik() {
     <div className="wadah space-y-6 py-8" aria-busy="true" aria-label="Memuat daftar aduan publik">
       <Skeleton className="h-20 rounded-card" />
       <Skeleton className="h-36 rounded-large" />
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        {[0, 1, 2, 3].map((i) => (
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {[0, 1, 2, 3, 4, 5].map((i) => (
           <Skeleton key={i} className="h-52 rounded-card" />
         ))}
       </div>

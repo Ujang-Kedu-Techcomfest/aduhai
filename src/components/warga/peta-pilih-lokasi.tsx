@@ -25,6 +25,8 @@ export interface PetaPilihLokasiProps {
   onChangeKoordinat?: (lat: number, lng: number) => void;
   tinggiClass?: string;
   interaktif?: boolean;
+  /** Bila true bersama `interaktif`, peta bisa digeser & diperbesar tanpa memindahkan pin. */
+  hanyaLihat?: boolean;
   posisiKontrol?: "top-right" | "bottom-right";
   zoom?: number;
 }
@@ -39,6 +41,7 @@ export function PetaPilihLokasi({
   onChangeKoordinat,
   tinggiClass = "h-[220px]",
   interaktif = true,
+  hanyaLihat = false,
   posisiKontrol = "bottom-right",
   zoom = 16,
 }: PetaPilihLokasiProps) {
@@ -81,20 +84,21 @@ export function PetaPilihLokasi({
           );
         }
 
+        const bisaUbahPin = interaktif && !hanyaLihat;
         const el = document.createElement("span");
-        el.className = interaktif
+        el.className = bisaUbahPin
           ? "block h-5 w-5 cursor-grab rounded-full border-[3px] border-white bg-[#DC2626] shadow-[0_0_0_5px_rgb(220_38_38/0.22)] active:cursor-grabbing"
           : "block h-4 w-4 rounded-full border-[3px] border-white bg-[#DC2626] shadow-[0_0_0_4px_rgb(220_38_38/0.22)]";
 
         const marker = new maplibregl.Marker({
           element: el,
-          draggable: interaktif,
+          draggable: bisaUbahPin,
         })
           .setLngLat([lng, lat])
           .addTo(peta);
         markerRef.current = marker;
 
-        if (interaktif) {
+        if (bisaUbahPin) {
           marker.on("dragend", () => {
             const pos = marker.getLngLat();
             onChangeRef.current?.(
@@ -151,7 +155,7 @@ export function PetaPilihLokasi({
     };
     // Peta hanya diinisialisasi saat mount; perubahan lat/lng ditangani effect di bawah.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [interaktif, posisiKontrol, zoom]);
+  }, [interaktif, hanyaLihat, posisiKontrol, zoom]);
 
   React.useEffect(() => {
     const peta = petaRef.current;
@@ -169,7 +173,7 @@ export function PetaPilihLokasi({
   }, [lat, lng]);
 
   function handleKlikFallback(e: React.MouseEvent<HTMLDivElement>) {
-    if (!interaktif || !onChangeKoordinat) return;
+    if (!interaktif || hanyaLihat || !onChangeKoordinat) return;
     const rect = e.currentTarget.getBoundingClientRect();
     const rx = (e.clientX - rect.left) / rect.width - 0.5;
     const ry = (e.clientY - rect.top) / rect.height - 0.5;
@@ -205,7 +209,7 @@ export function PetaPilihLokasi({
             <MapPin className="h-5 w-5" aria-hidden="true" />
           </span>
           <p className="mt-2 text-xs font-semibold text-fg">
-            {interaktif
+            {interaktif && !hanyaLihat
               ? "Klik area peta untuk menempatkan pin lokasi"
               : "Pratinjau titik lokasi laporan"}
           </p>

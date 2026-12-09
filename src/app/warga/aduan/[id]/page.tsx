@@ -24,12 +24,19 @@ export const metadata = {
 
 async function KontenDetailAduan({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ dari?: string }>;
 }) {
   await connection();
-  const [{ id }, sesi] = await Promise.all([params, requireRole("warga")]);
+  const [{ id }, sp, sesi] = await Promise.all([
+    params,
+    searchParams,
+    requireRole("warga"),
+  ]);
   const bersih = decodeURIComponent(id).trim();
+  const dariSemua = sp.dari === "semua";
   const [{ jumlahNotifikasi }, { ambang }] = await Promise.all([ambilBadgeWarga(sesi), bacaPengaturan()]);
 
   // Aduan milik warga ini (uuid atau kode ADH-/ADU-) dicari langsung di DB bersama timeline-nya. Aduan warga lain
@@ -60,9 +67,9 @@ async function KontenDetailAduan({
     const publik = isUuid(bersih)
       ? null
       : await getAduanPublikTanpaCache(bersih).catch((e) => {
-          console.error("Gagal memuat aduan publik untuk detail", e);
-          return null;
-        });
+        console.error("Gagal memuat aduan publik untuk detail", e);
+        return null;
+      });
     if (!publik) notFound();
     const timelinePublik = publik.timeline.map((t, idx) => ({
       dari: idx > 0 ? publik.timeline[idx - 1].ke : null,
@@ -74,11 +81,27 @@ async function KontenDetailAduan({
     detail = petakanDetailDariDb(publik, timelinePublik, ambang);
   }
 
+  const milikSaya = Boolean(milik);
+  const dariLaporanku = milikSaya && !dariSemua;
+
   return (
     <div className="flex min-h-screen flex-col bg-[#F8FAFC]">
-      <NavbarWarga namaWarga={sesi.nama} jumlahNotifikasi={jumlahNotifikasi} />
+      <NavbarWarga
+        namaWarga={sesi.nama}
+        jumlahNotifikasi={jumlahNotifikasi}
+        sorotLaporanku={dariLaporanku}
+      />
       <main className="flex-1 pb-12">
-        <DetailAduanClient detail={detail} />
+        <DetailAduanClient
+          detail={detail}
+          milikSaya={milikSaya}
+          kembaliHref={dariLaporanku ? "/warga/laporanku" : "/warga/semua-laporan"}
+          kembaliLabel={
+            dariLaporanku
+              ? "Kembali ke Laporanku"
+              : "Kembali ke Semua Aduan"
+          }
+        />
       </main>
       <FooterWarga />
     </div>
@@ -87,8 +110,10 @@ async function KontenDetailAduan({
 
 export default function HalamanDetailAduanWarga({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ dari?: string }>;
 }) {
   return (
     <Suspense
@@ -107,7 +132,7 @@ export default function HalamanDetailAduanWarga({
         </div>
       }
     >
-      <KontenDetailAduan params={params} />
+      <KontenDetailAduan params={params} searchParams={searchParams} />
     </Suspense>
   );
 }

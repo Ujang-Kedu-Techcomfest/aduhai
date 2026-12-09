@@ -12,15 +12,15 @@ import {
   Star,
   Users,
 } from "lucide-react";
-import type { StatusAduan } from "@/domain/status";
-import { STATUS_TAMPILAN } from "@/lib/status-tampilan";
 import { getAduanPublik } from "@/server/dal/publik";
 import { Badge, Skeleton, StatusBadge } from "@/components/ui";
 import {
   BadgeTingkatPrioritas,
   FotoPublikKartu,
+  PetaDetailLokasi,
   StatusBadgePublik,
 } from "@/components/publik";
+import { TimelineStatusPenanganan } from "@/components/warga/timeline-status-penanganan";
 
 export const metadata: Metadata = {
   title: "Detail Aduan Publik — ADUHAI",
@@ -38,11 +38,6 @@ const FORMAT_WAKTU = new Intl.DateTimeFormat("id-ID", {
   timeZone: "Asia/Jakarta",
 });
 
-function labelStatusTimeline(ke: StatusAduan): string {
-  if (ke === "menunggu_verifikasi") return "Belum Terverifikasi";
-  return STATUS_TAMPILAN[ke].label;
-}
-
 async function KontenDetailAduanPublik({
   params,
 }: {
@@ -53,9 +48,12 @@ async function KontenDetailAduanPublik({
   const detail = await getAduanPublik(bersih);
   if (!detail) notFound();
 
-  const timelineTerbaru = [...detail.timeline].reverse();
   const totalTanggapan =
     detail.ringkasanTanggapan.beres + detail.ringkasanTanggapan.belumBeres;
+  const tampilkanPenilaian =
+    totalTanggapan > 0 ||
+    detail.status === "selesai" ||
+    detail.status === "selesai_terverifikasi";
 
   return (
     <div className="wadah space-y-6 py-7 sm:py-9 text-fg">
@@ -88,28 +86,12 @@ async function KontenDetailAduanPublik({
 
       {/* Navigasi Kembali */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-3 text-sm">
-          <Link
-            href="/aduan"
-            className="inline-flex items-center gap-1.5 font-semibold text-brand hover:underline"
-          >
-            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-            <span>Semua Aduan Publik</span>
-          </Link>
-          <span className="text-fg-muted" aria-hidden="true">
-            ·
-          </span>
-          <Link href="/peta" className="font-medium text-fg-muted-strong hover:text-brand hover:underline">
-            Kembali ke Peta
-          </Link>
-        </div>
-
         <Link
-          href={`/peta?kode=${encodeURIComponent(detail.kode)}`}
-          className="inline-flex h-9 items-center gap-1.5 rounded-control border border-border bg-card px-3.5 text-xs font-semibold text-brand hover:border-selection-border hover:bg-subtle"
+          href="/aduan"
+          className="inline-flex items-center gap-1.5 text-sm font-semibold text-brand hover:underline"
         >
-          <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>Lihat Titik di Peta</span>
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+          <span>Kembali ke Daftar Aduan</span>
         </Link>
       </div>
 
@@ -173,23 +155,10 @@ async function KontenDetailAduanPublik({
           </div>
         </div>
 
-        {detail.deskripsi && (
-          <div className="space-y-1.5">
-            <h2 className="text-sm font-semibold text-fg">Deskripsi Laporan</h2>
-            <p className="text-sm sm:text-[15px] leading-relaxed text-fg-muted-strong">
-              {detail.deskripsi}
-            </p>
-          </div>
-        )}
-      </section>
-
-      {/* Grid 2 Kolom: Foto Before-After + Tanggapan | Timeline & Tautan */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        {/* Kolom Kiri: Bukti Foto & Tanggapan */}
-        <div className="space-y-6 lg:col-span-7">
-          <section className="rounded-large border border-border bg-card p-5 sm:p-6 shadow-card space-y-4">
+        {detail.fotoSesudahUrl ? (
+          <div className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-lg font-bold text-fg">
+              <h2 className="text-base font-bold text-fg">
                 Dokumentasi Sebelum &amp; Sesudah Perbaikan
               </h2>
               {detail.skorAi !== null && (
@@ -224,84 +193,95 @@ async function KontenDetailAduanPublik({
               </div>
             </div>
 
-            <div className="rounded-card border border-border bg-subtle p-3.5 text-xs leading-relaxed text-fg-muted-strong space-y-1">
-              <p>
-                <strong className="text-fg">[Sistem]</strong> Foto bukti perbaikan wajib diambil langsung dari kamera lapangan pada radius lokasi aduan dengan stempel waktu server.
-              </p>
-              <p>
-                <strong className="text-fg">[AI]</strong> AI menilai apakah perbaikan terlihat, bukan menjamin keaslian foto.
-              </p>
+            <p className="rounded-control border border-border bg-subtle px-3.5 py-2.5 text-xs leading-relaxed text-fg-muted-strong">
+              <strong className="text-fg">[Sistem]</strong> Foto diambil dari kamera lapangan dalam radius lokasi aduan ·{" "}
+              <strong className="text-fg">[AI]</strong> AI menilai apakah perbaikan terlihat, bukan menjamin keaslian foto.
+            </p>
+          </div>
+        ) : (
+          <div className="space-y-2">
+            <FotoPublikKartu
+              src={detail.fotoSebelumUrl}
+              alt={`Foto kerusakan ${detail.kategoriNama}`}
+              pesanKosong="Foto laporan belum tersedia"
+            />
+          </div>
+        )}
+
+        {detail.deskripsi && (
+          <div className="space-y-1.5">
+            <h2 className="text-sm font-semibold text-fg">Deskripsi Laporan</h2>
+            <p className="text-sm sm:text-[15px] leading-relaxed text-fg-muted-strong">
+              {detail.deskripsi}
+            </p>
+          </div>
+        )}
+      </section>
+
+      {/* Grid 2 Kolom: Timeline + Penilaian | Peta Lokasi & Tautan */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        {/* Kolom Kiri: Timeline Aduan & Penilaian Warga */}
+        <div className="space-y-6 lg:col-span-7">
+          <section className="rounded-large border border-border bg-card p-5 sm:p-6 shadow-card space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
+              <h2 className="text-lg font-bold text-fg">Timeline Aduan</h2>
+              <span className="text-xs font-medium text-fg-muted">
+                Terbaru di atas
+              </span>
             </div>
+            <TimelineStatusPenanganan
+              riwayat={detail.timeline}
+              tampilkanPeran={false}
+            />
           </section>
 
-          <section className="rounded-large border border-border bg-card p-5 sm:p-6 shadow-card space-y-3">
-            <h2 className="text-lg font-bold text-fg">Ringkasan Penilaian Warga</h2>
-            {totalTanggapan === 0 ? (
-              <p className="rounded-card border border-border bg-subtle p-4 text-sm text-fg-muted-strong">
-                Belum ada tanggapan penilaian dari warga untuk aduan ini.
-              </p>
-            ) : (
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                <div className="rounded-card border border-border bg-page p-3.5">
-                  <p className="text-xs text-fg-muted-strong">Rata-rata Kepuasan</p>
-                  <p className="mt-1 flex items-center gap-1.5 text-lg font-bold text-fg tabular-nums">
-                    <Star className="h-4 w-4 fill-oranye text-oranye" aria-hidden="true" />
-                    <span>
-                      {detail.ringkasanTanggapan.rataBintang !== null
-                        ? `${detail.ringkasanTanggapan.rataBintang} / 5`
-                        : "—"}
-                    </span>
-                  </p>
+          {tampilkanPenilaian && (
+            <section className="rounded-large border border-border bg-card p-5 sm:p-6 shadow-card space-y-3">
+              <h2 className="text-lg font-bold text-fg">Ringkasan Penilaian Warga</h2>
+              {totalTanggapan === 0 ? (
+                <p className="rounded-card border border-border bg-subtle p-4 text-sm text-fg-muted-strong">
+                  Belum ada tanggapan penilaian dari warga untuk aduan ini.
+                </p>
+              ) : (
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  <div className="rounded-card border border-border bg-page p-3.5">
+                    <p className="text-xs text-fg-muted-strong">Rata-rata Kepuasan</p>
+                    <p className="mt-1 flex items-center gap-1.5 text-lg font-bold text-fg tabular-nums">
+                      <Star className="h-4 w-4 fill-oranye text-oranye" aria-hidden="true" />
+                      <span>
+                        {detail.ringkasanTanggapan.rataBintang !== null
+                          ? `${detail.ringkasanTanggapan.rataBintang} / 5`
+                          : "—"}
+                      </span>
+                    </p>
+                  </div>
+                  <div className="rounded-card border border-border bg-page p-3.5">
+                    <p className="text-xs text-fg-muted-strong">Menilai Sudah Beres</p>
+                    <p className="mt-1 text-lg font-bold text-status-sukses-fg tabular-nums">
+                      {detail.ringkasanTanggapan.beres}
+                    </p>
+                  </div>
+                  <div className="rounded-card border border-border bg-page p-3.5">
+                    <p className="text-xs text-fg-muted-strong">Menilai Belum Beres</p>
+                    <p className="mt-1 text-lg font-bold text-status-bahaya-fg tabular-nums">
+                      {detail.ringkasanTanggapan.belumBeres}
+                    </p>
+                  </div>
                 </div>
-                <div className="rounded-card border border-border bg-page p-3.5">
-                  <p className="text-xs text-fg-muted-strong">Menilai Sudah Beres</p>
-                  <p className="mt-1 text-lg font-bold text-status-sukses-fg tabular-nums">
-                    {detail.ringkasanTanggapan.beres}
-                  </p>
-                </div>
-                <div className="rounded-card border border-border bg-page p-3.5">
-                  <p className="text-xs text-fg-muted-strong">Menilai Belum Beres</p>
-                  <p className="mt-1 text-lg font-bold text-status-bahaya-fg tabular-nums">
-                    {detail.ringkasanTanggapan.belumBeres}
-                  </p>
-                </div>
-              </div>
-            )}
-          </section>
+              )}
+            </section>
+          )}
         </div>
 
-        {/* Kolom Kanan: Timeline & Tautan Aduan */}
+        {/* Kolom Kanan: Peta Lokasi Kejadian & Tautan Aduan */}
         <div className="space-y-6 lg:col-span-5">
-          <section className="rounded-large border border-border bg-card p-5 sm:p-6 shadow-card space-y-4">
-            <h2 className="text-lg font-bold text-fg">Riwayat Status Penanganan</h2>
-            {timelineTerbaru.length === 0 ? (
-              <p className="rounded-card border border-border bg-subtle p-4 text-sm text-fg-muted-strong">
-                Belum ada catatan perubahan status lanjutan.
-              </p>
-            ) : (
-              <ol className="space-y-4">
-                {timelineTerbaru.map((item, idx) => (
-                  <li
-                    key={`${item.ke}-${item.dibuatPada.toISOString()}-${idx}`}
-                    className="relative flex items-start gap-3 pb-1"
-                  >
-                    <span
-                      className="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full bg-brand"
-                      aria-hidden="true"
-                    />
-                    <div className="min-w-0 flex-1">
-                      <p className="text-sm font-semibold text-fg">
-                        {labelStatusTimeline(item.ke)}
-                      </p>
-                      <p className="text-xs text-fg-muted tabular-nums">
-                        {FORMAT_WAKTU.format(item.dibuatPada)} WIB
-                      </p>
-                    </div>
-                  </li>
-                ))}
-              </ol>
-            )}
-          </section>
+          <PetaDetailLokasi
+            kode={detail.kode}
+            alamat={detail.alamat ?? "Kota Semarang"}
+            lat={detail.titik.lat}
+            lng={detail.titik.lng}
+            tautanPetaSebaran={`/peta?kode=${encodeURIComponent(detail.kode)}`}
+          />
 
           {(detail.aduanAsal || detail.laporanUlang.length > 0) && (
             <section className="rounded-large border border-border bg-card p-5 sm:p-6 shadow-card space-y-4">

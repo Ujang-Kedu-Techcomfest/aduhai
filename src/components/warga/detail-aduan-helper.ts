@@ -8,6 +8,10 @@ import { type StatusAduan } from "@/domain/status";
 import { STATUS_TAMPILAN } from "@/lib/status-tampilan";
 import type { LangkahTimeline } from "@/server/dal/laporan";
 import { CONTOH_SEMUA_ADUAN } from "./data-contoh-aduan";
+import {
+  susunRiwayatWarga,
+  type ItemTimelineResmi,
+} from "./timeline-status-penanganan";
 
 export interface DetailAduanData {
   id: string;
@@ -39,14 +43,7 @@ export interface DetailAduanData {
     keyakinanPersen: number;
     namaFileFoto: string;
   };
-  timeline: Array<{
-    judul: string;
-    waktu: string;
-    aktorLabel: string;
-    catatan: string;
-    statusKode: StatusAduan;
-    aktif: boolean;
-  }>;
+  timelineRiwayat: ItemTimelineResmi[];
   fotoSebelumUrl?: string | null;
   fotoSesudahUrl?: string | null;
   adaBuktiSesudah: boolean;
@@ -166,117 +163,6 @@ function normalisasiStatus(status: string): StatusAduan {
   return "menunggu_verifikasi";
 }
 
-/**
- * Bangun timeline resmi sesuai diagram transisi `src/domain/status.ts`
- * dan alur aplikasi di `docs/arsitektur.md`.
- */
-function bangunTimelineContoh(
-  status: StatusAduan,
-  opdNama: string,
-  jenisKerusakan: string,
-  jumlahPelapor: number,
-  tanggalDilaporkan: string,
-): DetailAduanData["timeline"] {
-  const urutan: StatusAduan[] = [
-    "menunggu_verifikasi",
-    "didisposisikan",
-    "dikerjakan",
-    "menunggu_cek_bukti",
-    "selesai",
-  ];
-
-  const langkah: DetailAduanData["timeline"] = [
-    {
-      judul: "Laporan Masuk & Analisis AI",
-      waktu: tanggalDilaporkan,
-      aktorLabel: "Sistem AI · Gemini Vision",
-      catatan: `Foto terverifikasi relevan (${jenisKerusakan}). Cek duplikat radius 20 m ${jumlahPelapor > 1 ? `menyatukan ${jumlahPelapor} laporan warga` : "tidak menemukan duplikat aktif"}.`,
-      statusKode: "menunggu_verifikasi",
-      aktif: status === "menunggu_verifikasi",
-    },
-  ];
-
-  if (status === "ditolak") {
-    langkah.push({
-      judul: "Laporan Ditolak Admin",
-      waktu: "17 Okt 2026, 14.10",
-      aktorLabel: "Admin Kota",
-      catatan:
-        "Laporan tidak memenuhi kriteria fasilitas umum atau foto tidak menunjukkan kerusakan yang valid.",
-      statusKode: "ditolak",
-      aktif: true,
-    });
-    return langkah;
-  }
-
-  const indeksSaatIni =
-    status === "perlu_tinjau_bukti" || status === "foto_ulang"
-      ? 3
-      : status === "selesai_terverifikasi" || status === "dibuka_kembali"
-        ? 4
-        : Math.max(0, urutan.indexOf(status));
-
-  if (indeksSaatIni >= 1) {
-    langkah.push({
-      judul: "Didisposisikan oleh Admin Kota",
-      waktu: "17 Okt 2026, 14.20",
-      aktorLabel: "Admin Kota",
-      catatan: `Laporan diverifikasi dan diteruskan ke ${opdNama} untuk penjadwalan penanganan.`,
-      statusKode: "didisposisikan",
-      aktif: status === "didisposisikan",
-    });
-  }
-
-  if (indeksSaatIni >= 2) {
-    langkah.push({
-      judul: "Diterima Operator & Ditugaskan ke Petugas",
-      waktu: "18 Okt 2026, 08.15",
-      aktorLabel: "Operator OPD",
-      catatan:
-        "Operator OPD menerima disposisi dan menugaskan petugas lapangan menuju titik koordinat aduan.",
-      statusKode: "dikerjakan",
-      aktif: status === "dikerjakan",
-    });
-  }
-
-  if (indeksSaatIni >= 3) {
-    langkah.push({
-      judul: "Bukti Lapangan Dikirim & Diperiksa AI",
-      waktu: "19 Okt 2026, 15.30",
-      aktorLabel: "Petugas Lapangan & Sistem AI",
-      catatan:
-        "Petugas mengunggah foto kamera langsung (jarak ≤ 30 m dari titik aduan) untuk perbandingan Vision AI sebelum–sesudah.",
-      statusKode: "menunggu_cek_bukti",
-      aktif:
-        status === "menunggu_cek_bukti" ||
-        status === "perlu_tinjau_bukti" ||
-        status === "foto_ulang",
-    });
-  }
-
-  if (indeksSaatIni >= 4) {
-    langkah.push({
-      judul:
-        status === "selesai_terverifikasi"
-          ? "Perbaikan Terverifikasi Tuntas"
-          : "Perbaikan Selesai · Masa Penilaian Warga (14 Hari)",
-      waktu: "19 Okt 2026, 16.00",
-      aktorLabel: "Sistem · Verifikasi Bukti Lolos",
-      catatan:
-        status === "selesai_terverifikasi"
-          ? "Hasil perbaikan dinyatakan tuntas dan terverifikasi tanpa sengketa terbuka."
-          : "Bukti sesudah dinyatakan lolos. Warga memiliki waktu 14 hari untuk menilai apakah perbaikan sudah beres.",
-      statusKode: status === "selesai_terverifikasi" ? "selesai_terverifikasi" : "selesai",
-      aktif:
-        status === "selesai" ||
-        status === "selesai_terverifikasi" ||
-        status === "dibuka_kembali",
-    });
-  }
-
-  return langkah;
-}
-
 const BULAN_ID: Record<string, string> = {
   jan: "01",
   feb: "02",
@@ -379,18 +265,14 @@ export function cariDetailContohAduan(idAtauKode: string, ambang: AmbangTingkat)
       keyakinanPersen: 89 + (idAngka % 9),
       namaFileFoto: `${item.kode.toLowerCase()}_bukti_warga.jpg`,
     },
-    timeline: bangunTimelineContoh(
+    timelineRiwayat: susunRiwayatWarga(
       status,
-      opd.nama,
-      jenisKerusakan,
-      jumlahPelapor,
-      `${item.tanggal} WIB`,
+      status === "ditolak" ? "ditolak" : "jadi_aduan",
+      parseTanggalContoh(item.tanggal),
+      [],
     ),
     adaBuktiSesudah:
-      status === "menunggu_cek_bukti" ||
-      status === "perlu_tinjau_bukti" ||
-      status === "selesai" ||
-      status === "selesai_terverifikasi",
+      status === "selesai" || status === "selesai_terverifikasi",
     statusNonAktif: STATUS_AKHIR.includes(status),
   };
 }
@@ -424,45 +306,18 @@ export function petakanDetailDariDb(
   const opdFallback = petakanOpdDariKategori(aduanDb.kategoriNama);
   const opd = aduanDb.opd
     ? {
-        nama: aduanDb.opd.nama,
-        singkatan: aduanDb.opd.singkatan || opdFallback.singkatan,
-      }
+      nama: aduanDb.opd.nama,
+      singkatan: aduanDb.opd.singkatan || opdFallback.singkatan,
+    }
     : opdFallback;
   const jenisKerusakan = petakanJenisKerusakan(aduanDb.kategoriNama, alamat);
   const skor = aduanDb.skorPrioritas ?? 50;
-  const labelRole: Record<string, string> = {
-    admin: "Admin Kota",
-    operator: "Operator OPD",
-    petugas: "Petugas Lapangan",
-    warga: "Warga",
-  };
-
-  const timelineTerformat: DetailAduanData["timeline"] =
-    timelineDb.length > 0
-      ? timelineDb.map((step, idx) => ({
-          judul: STATUS_TAMPILAN[step.ke]?.label ?? step.ke,
-          waktu: formatWaktuIndonesia(new Date(step.dibuatPada)),
-          aktorLabel: step.olehRole
-            ? labelRole[step.olehRole] ?? step.olehRole
-            : "Sistem ADUHAI",
-          catatan:
-            step.catatan ??
-            (step.dari === null
-              ? "Laporan warga masuk ke sistem dan menunggu verifikasi admin."
-              : `Status aduan diperbarui menjadi ${STATUS_TAMPILAN[step.ke]?.label ?? step.ke}.`),
-          statusKode: step.ke,
-          aktif: idx === timelineDb.length - 1,
-        }))
-      : [
-          {
-            judul: STATUS_TAMPILAN[aduanDb.status]?.label ?? aduanDb.status,
-            waktu: formatWaktuIndonesia(new Date(aduanDb.dibuatPada)),
-            aktorLabel: "Sistem ADUHAI",
-            catatan: "Laporan warga tercatat di sistem ADUHAI.",
-            statusKode: aduanDb.status,
-            aktif: true,
-          },
-        ];
+  const timelineRiwayat = susunRiwayatWarga(
+    aduanDb.status,
+    aduanDb.status === "ditolak" ? "ditolak" : "jadi_aduan",
+    aduanDb.dibuatPada,
+    timelineDb,
+  );
 
   const keparahan = (
     aduanDb.keparahan
@@ -509,13 +364,11 @@ export function petakanDetailDariDb(
       keyakinanPersen: aduanDb.skorAi ?? 92,
       namaFileFoto: `${aduanDb.kode.toLowerCase()}_bukti_warga.jpg`,
     },
-    timeline: timelineTerformat,
+    timelineRiwayat,
     fotoSebelumUrl: aduanDb.fotoSebelumUrl ?? null,
     fotoSesudahUrl: aduanDb.fotoSesudahUrl ?? null,
     adaBuktiSesudah:
       Boolean(aduanDb.fotoSesudahUrl) ||
-      aduanDb.status === "menunggu_cek_bukti" ||
-      aduanDb.status === "perlu_tinjau_bukti" ||
       aduanDb.status === "selesai" ||
       aduanDb.status === "selesai_terverifikasi",
     statusNonAktif: STATUS_AKHIR.includes(aduanDb.status),

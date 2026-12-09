@@ -34,7 +34,7 @@ export function HalamanSemuaAduanClient({
   const [kategoriFilter, setKategoriFilter] = React.useState("semua");
 
   const [halamanSekarang, setHalamanSekarang] = React.useState(1);
-  const [jumlahPerHalaman, setJumlahPerHalaman] = React.useState(20);
+  const [jumlahPerHalaman, setJumlahPerHalaman] = React.useState(12);
 
   const aduanTerfilter = React.useMemo(() => {
     return daftarAduan.filter((item) => {
@@ -139,7 +139,7 @@ export function HalamanSemuaAduanClient({
                   setKataKunci(e.target.value);
                   setHalamanSekarang(1);
                 }}
-                placeholder="Cari kode laporan, alamat, atau kata kunci..."
+                placeholder="Cari kode aduan (ADH-...), alamat, atau kata kunci..."
                 className="w-full bg-transparent text-sm text-fg placeholder:text-fg-muted focus:outline-none"
               />
             </div>
@@ -218,7 +218,7 @@ export function HalamanSemuaAduanClient({
                 className="cursor-pointer appearance-none bg-transparent pr-6 text-xs font-semibold text-brand focus:outline-none"
               >
                 <option value={12}>12 Laporan</option>
-                <option value={20}>20 Laporan</option>
+                <option value={18}>18 Laporan</option>
                 <option value={24}>24 Laporan</option>
               </select>
               <ChevronDown className="pointer-events-none absolute right-2.5 h-3.5 w-3.5 text-[#B45309]" aria-hidden="true" />
@@ -229,7 +229,7 @@ export function HalamanSemuaAduanClient({
         {/* Grid Kartu Aduan terpadu (sama persis dengan gaya KartuAduan Beranda + tautan detail) */}
         {dataHalaman.length > 0 ? (
           <>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {dataHalaman.map((item) => (
                 <KartuAduan
                   key={item.kode}
@@ -239,7 +239,7 @@ export function HalamanSemuaAduanClient({
                   dibuatPada={new Date(item.dibuatPadaIso)}
                   alamat={item.alamat}
                   deskripsi={item.deskripsi}
-                  href={`/warga/aduan/${encodeURIComponent(item.kode)}`}
+                  href={`/warga/aduan/${encodeURIComponent(item.kode)}?dari=semua`}
                 />
               ))}
             </div>
@@ -296,11 +296,10 @@ export function HalamanSemuaAduanClient({
                           type="button"
                           onClick={() => keHalaman(p)}
                           aria-current={p === halamanAktif ? "page" : undefined}
-                          className={`flex h-8 min-w-8 items-center justify-center rounded-control px-2 text-xs font-semibold transition-colors ${
-                            p === halamanAktif
-                              ? "border-b-2 border-[#CA8A04] bg-brand text-fg-inverse"
-                              : "border border-border bg-card text-fg hover:border-brand/40 hover:bg-subtle"
-                          }`}
+                          className={`flex h-8 min-w-8 items-center justify-center rounded-control px-2 text-xs font-semibold transition-colors ${p === halamanAktif
+                            ? "border-b-2 border-[#CA8A04] bg-brand text-fg-inverse"
+                            : "border border-border bg-card text-fg hover:border-brand/40 hover:bg-subtle"
+                            }`}
                         >
                           {p}
                         </button>

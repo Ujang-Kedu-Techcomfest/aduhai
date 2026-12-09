@@ -1,4 +1,5 @@
 import type { KodeKategori } from "@/domain/kategori";
+import type { DetailVerifikasiPerbaikan } from "@/server/dal/tanggapan";
 import { CONTOH_SEMUA_ADUAN } from "./data-contoh-aduan";
 import {
   ekstrakKecamatan,
@@ -384,71 +385,73 @@ export function cariKategoriByNama(nama: string): OpsiKategoriLaporan {
 }
 
 export interface DataAwalLaporUlang {
+  aduanIdAsal: string;
   kodeAsal: string;
   kategoriKode: KodeKategori;
+  kategoriNama: string;
   jenisKerusakan: string;
   alamat: string;
   lat: number;
   lng: number;
   keparahan: 1 | 2 | 3 | 4 | 5;
-  deskripsi: string;
-  fotoUrl: string;
+  deskripsiLama: string;
+  fotoUrl: string | null;
+  fotoSesudahUrl: string | null;
+  opdNama: string | null;
+  sisaHari: number;
 }
 
 /**
- * Menyusun data awal Step 3 saat warga memilih "Belum beres" dari halaman
- * Verifikasi Perbaikan agar seluruh informasi aduan lama otomatis terisi.
+ * Menyusun data awal Step 3 dari database saat warga memilih "Belum beres"
+ * di halaman Verifikasi Perbaikan agar seluruh informasi aduan asal otomatis terisi.
  */
-export function buatDataLaporUlangAwal(params: {
-  ulang?: string;
-  kategori?: string;
-  jenis?: string;
-  alamat?: string;
-  keparahan?: string;
-  deskripsi?: string;
-}): DataAwalLaporUlang | null {
-  const kode = params.ulang?.trim();
-  if (!kode) return null;
-
-  const cocokContoh = CONTOH_SEMUA_ADUAN.find(
-    (c) => c.kode.toLowerCase() === kode.toLowerCase(),
-  );
-  const namaKategori =
-    params.kategori?.trim() || cocokContoh?.kategori || "Jalan & Jembatan";
-  const kat = cariKategoriByNama(namaKategori);
-  const alamat =
-    params.alamat?.trim() ||
-    cocokContoh?.lokasi ||
-    "Jl. Wonodri, Kec. Semarang Selatan";
+export function buatDataLaporUlangAwalDariDb(
+  detail: DetailVerifikasiPerbaikan,
+  publik?: {
+    titik?: { lat: number; lng: number } | null;
+    deskripsi?: string | null;
+    fotoSebelumUrl?: string | null;
+    fotoSesudahUrl?: string | null;
+  } | null,
+): DataAwalLaporUlang {
+  const kat = cariKategoriByNama(detail.kategoriNama);
+  const alamat = detail.alamat?.trim() || "Kota Semarang";
   const kec = ekstrakKecamatan(alamat);
-  const k = koordinatUntukId(cocokContoh?.id ?? kode, kec);
+  const titikFallback = koordinatUntukId(detail.aduanId, kec);
+  const lat = publik?.titik?.lat ?? titikFallback.lat;
+  const lng = publik?.titik?.lng ?? titikFallback.lng;
+  const keparahan = Math.min(5, Math.max(1, Math.round(detail.keparahan))) as
+    | 1
+    | 2
+    | 3
+    | 4
+    | 5;
 
-  const angkaKeparahan = Number(params.keparahan);
-  const keparahan: 1 | 2 | 3 | 4 | 5 =
-    angkaKeparahan >= 1 && angkaKeparahan <= 5
-      ? (Math.round(angkaKeparahan) as 1 | 2 | 3 | 4 | 5)
-      : 4;
-
-  const jenisKerusakan =
-    params.jenis?.trim() || kat.jenisKerusakan[0];
-  const deskripsi =
-    params.deskripsi?.trim() ||
-    `Laporan ulang untuk #${kode}: perbaikan sebelumnya belum tuntas dan kerusakan masih ditemukan di lokasi (${alamat}).`;
-
-  const galeriCocok =
-    CONTOH_GALERI_PERANGKAT.find((g) => g.kategoriKode === kat.kode) ??
-    CONTOH_GALERI_PERANGKAT[0];
+  const sisaHari = detail.batasTanggapan
+    ? Math.max(
+        0,
+        Math.ceil(
+          (new Date(detail.batasTanggapan).getTime() - Date.now()) /
+            (24 * 60 * 60 * 1000),
+        ),
+      )
+    : 0;
 
   return {
-    kodeAsal: kode,
+    aduanIdAsal: detail.aduanId,
+    kodeAsal: detail.kode,
     kategoriKode: kat.kode,
-    jenisKerusakan,
+    kategoriNama: kat.nama,
+    jenisKerusakan: kat.jenisKerusakan[0],
     alamat,
-    lat: k.lat,
-    lng: k.lng,
+    lat,
+    lng,
     keparahan,
-    deskripsi,
-    fotoUrl: galeriCocok.dataUrl,
+    deskripsiLama: publik?.deskripsi?.trim() || "",
+    fotoUrl: detail.fotoSebelumUrl ?? publik?.fotoSebelumUrl ?? null,
+    fotoSesudahUrl: detail.fotoSesudahUrl ?? publik?.fotoSesudahUrl ?? null,
+    opdNama: detail.opdNama,
+    sisaHari,
   };
 }
 

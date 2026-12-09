@@ -70,16 +70,15 @@ async function BagianDataBerandaPublik() {
             <div className="grid gap-5 lg:grid-cols-[1.15fr_1.45fr] lg:items-center">
               <div>
                 <h2 className="text-[20px] font-bold tracking-tight text-fg sm:text-[22px]">
-                  Lacak kode laporan atau alamat
+                  Lacak kode aduan atau alamat
                 </h2>
                 <p className="mt-1 text-[14px] text-fg-muted-strong">
-                  Masukkan kode aduan (<code className="font-mono text-[13px] text-fg">ADH-...</code>), kode laporan (
-                  <code className="font-mono text-[13px] text-fg">ADU-...</code>), atau nama jalan di Kota Semarang.
+                  Masukkan kode aduan (<code className="font-mono text-[13px] text-fg">ADH-...</code>) atau nama jalan di Kota Semarang.
                 </p>
               </div>
               <form action="/aduan" method="get" className="flex flex-col gap-2.5 sm:flex-row">
                 <label htmlFor="beranda-cari-aduan" className="sr-only">
-                  Cari kode laporan atau alamat
+                  Cari kode aduan atau alamat
                 </label>
                 <div className="relative flex-1">
                   <Search

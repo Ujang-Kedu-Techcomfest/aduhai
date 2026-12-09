@@ -16,6 +16,7 @@ import {
   Map as MapIcon,
   MapPin,
   Pencil,
+  RotateCcw,
   Sparkles,
   ThumbsUp,
 } from "lucide-react";
@@ -46,6 +47,7 @@ import {
   type DataAwalLaporUlang,
 } from "@/components/warga/lapor-helper";
 import type { KandidatCek } from "@/server/lapor/cek-duplikat";
+import { kirimTanggapanAksi } from "../verifikasi/actions";
 import { analisisFoto, cekDuplikat, kirimLaporan } from "./actions";
 
 type LangkahWizard = 1 | 2 | 3;
@@ -117,17 +119,19 @@ export function BuatLaporanClient({
   const [modeLangkah1, setModeLangkah1] = React.useState<ModeLangkah1>("ringkas");
 
   // Data Langkah 1 (Foto & Lokasi)
-  const [foto, setFoto] = React.useState<FotoTerlampir | null>(() =>
-    ulangAwal
-      ? {
-          url: ulangAwal.fotoUrl,
-          file: null,
-          nama: `Foto Aduan #${ulangAwal.kodeAsal}`,
-          sumber: "kamera",
-          waktu: "Data laporan sebelumnya",
-        }
-      : null,
-  );
+  const fotoReferensiAwal = React.useMemo<FotoTerlampir | null>(() => {
+    const urlRef = ulangAwal?.fotoSesudahUrl || ulangAwal?.fotoUrl;
+    if (!ulangAwal || !urlRef) return null;
+    return {
+      url: urlRef,
+      file: null,
+      nama: `Foto Aduan #${ulangAwal.kodeAsal}`,
+      sumber: "kamera",
+      waktu: `Data laporan #${ulangAwal.kodeAsal}`,
+    };
+  }, [ulangAwal]);
+
+  const [foto, setFoto] = React.useState<FotoTerlampir | null>(fotoReferensiAwal);
   const [lat, setLat] = React.useState<number>(ulangAwal?.lat ?? -7.0014);
   const [lng, setLng] = React.useState<number>(ulangAwal?.lng ?? 110.4281);
   const [alamat, setAlamat] = React.useState<string>(
@@ -158,10 +162,8 @@ export function BuatLaporanClient({
   const [keparahan, setKeparahan] = React.useState<1 | 2 | 3 | 4 | 5>(
     ulangAwal?.keparahan ?? 4,
   );
-  const [deskripsi, setDeskripsi] = React.useState<string>(
-    ulangAwal?.deskripsi ?? "",
-  );
-  const [modeIsiAi, setModeIsiAi] = React.useState<boolean>(Boolean(ulangAwal));
+  const [deskripsi, setDeskripsi] = React.useState<string>("");
+  const [modeIsiAi, setModeIsiAi] = React.useState<boolean>(false);
   const [sedangIsiAi, setSedangIsiAi] = React.useState<boolean>(false);
 
   // State Langkah 3 (Analisis AI, Duplikat, Anonim, Kirim)
@@ -175,11 +177,16 @@ export function BuatLaporanClient({
   );
   const [kirimAnonim, setKirimAnonim] = React.useState<boolean>(false);
   const [terkirim, setTerkirim] = React.useState<{
-    kode: string;
-    laporanKode: string;
+    aduanId?: string | null;
+    aduanKode: string | null;
+    laporanKode: string | null;
     menungguAi: boolean;
     sebagaiPendukung: boolean;
     anonim: boolean;
+    laporanUlang?: {
+      kodeAsal: string;
+      baru: boolean;
+    };
   } | null>(null);
 
   // Hentikan track kamera di ref tanpa memanggil setState (aman di cleanup effect)
@@ -276,7 +283,9 @@ export function BuatLaporanClient({
     setKameraSiap(false);
     setLangkah(1);
     setModeLangkah1("kamera");
-    bacaLokasiPerangkat("gps_kamera");
+    if (!ulangAwal) {
+      bacaLokasiPerangkat("gps_kamera");
+    }
   }
 
   function handleSimpanLokasiModal({
@@ -322,12 +331,19 @@ export function BuatLaporanClient({
         sumber: "kamera",
         waktu,
       });
-      bacaLokasiPerangkat("gps_kamera");
+      if (!ulangAwal) {
+        bacaLokasiPerangkat("gps_kamera");
+      }
       hentikanStreamKamera();
       setModeLangkah1("ringkas");
+      if (ulangAwal) {
+        setLangkah(3);
+      }
       tampilkanToast({
         jenis: "sukses",
-        pesan: "Foto kamera berhasil diambil dan lokasi GPS otomatis direkam.",
+        pesan: ulangAwal
+          ? "Foto kondisi terbaru berhasil diambil."
+          : "Foto kamera berhasil diambil dan lokasi GPS otomatis direkam.",
       });
     } catch {
       tampilkanToast({
@@ -360,6 +376,9 @@ export function BuatLaporanClient({
       const urlHasil = URL.createObjectURL(file);
       hentikanStreamKamera();
       setModeLangkah1("ringkas");
+      if (ulangAwal) {
+        setLangkah(3);
+      }
       setFoto({
         url: urlHasil,
         file,
@@ -367,11 +386,14 @@ export function BuatLaporanClient({
         sumber: "galeri",
         waktu: formatTimestampSekarang(),
       });
-      bacaLokasiPerangkat("lokasi_terkini");
+      if (!ulangAwal) {
+        bacaLokasiPerangkat("lokasi_terkini");
+      }
       tampilkanToast({
         jenis: "sukses",
-        pesan:
-          "Foto dari penyimpanan perangkat berhasil diunggah. Lokasi terkini otomatis terbaca dan dapat disesuaikan.",
+        pesan: ulangAwal
+          ? "Foto kondisi terbaru berhasil dilampirkan."
+          : "Foto dari penyimpanan perangkat berhasil diunggah. Lokasi terkini otomatis terbaca dan dapat disesuaikan.",
       });
     } catch {
       tampilkanToast({
@@ -502,7 +524,68 @@ export function BuatLaporanClient({
     }
   }
 
+  async function handleKirimLaporanUlang() {
+    if (!ulangAwal) return;
+    const alasan = deskripsi.trim();
+    if (alasan.length < 5 || alasan.length > 500) {
+      tampilkanToast({
+        jenis: "gagal",
+        pesan: "Tuliskan alasan perbaikan belum beres minimal 5–500 karakter.",
+      });
+      return;
+    }
+
+    setSedangKirim(true);
+    try {
+      const fd = new FormData();
+      fd.set("aduanId", ulangAwal.aduanIdAsal);
+      fd.set("nilai", "belum_beres");
+      fd.set("alasan", alasan);
+      if (foto?.file) {
+        fd.set("foto", foto.file);
+      }
+
+      const res = await kirimTanggapanAksi(fd);
+      if (!res.ok) {
+        tampilkanToast({ jenis: "gagal", pesan: res.pesan });
+        return;
+      }
+
+      setTerkirim({
+        aduanId: res.laporanUlang?.aduanId ?? null,
+        aduanKode: res.laporanUlang?.kode ?? null,
+        laporanKode: null,
+        menungguAi: false,
+        sebagaiPendukung: false,
+        anonim: false,
+        laporanUlang: {
+          kodeAsal: ulangAwal.kodeAsal,
+          baru: res.laporanUlang?.baru ?? true,
+        },
+      });
+      tampilkanToast({
+        jenis: "sukses",
+        pesan: res.laporanUlang
+          ? res.laporanUlang.baru
+            ? `Tiket laporan ulang #${res.laporanUlang.kode} berhasil dibuka.`
+            : `Laporan Anda digabungkan ke tiket laporan ulang aktif #${res.laporanUlang.kode}.`
+          : "Laporan ulang berhasil dikirim ke sistem.",
+      });
+    } catch {
+      tampilkanToast({
+        jenis: "gagal",
+        pesan: "Terjadi gangguan jaringan saat mengirim laporan ulang. Coba lagi.",
+      });
+    } finally {
+      setSedangKirim(false);
+    }
+  }
+
   async function handleKirimLaporan() {
+    if (ulangAwal) {
+      await handleKirimLaporanUlang();
+      return;
+    }
     if (!foto?.file) {
       tampilkanToast({
         jenis: "gagal",
@@ -531,7 +614,8 @@ export function BuatLaporanClient({
       fd.set("deskripsi", isi);
       fd.set("kategoriKode", kategoriKode);
       fd.set("keparahan", String(keparahan));
-      fd.set("dariAi", String(modeIsiAi));
+      // Tetap minta pemeriksaan AI di server (baik mode manual maupun Isi Otomatis) agar bila AI aktif langsung terbit kode ADH-.
+      fd.set("dariAi", "true");
       if (sebagaiPendukung && kandidatDuplikat) {
         fd.set("dukungAduanId", kandidatDuplikat.aduanId);
       }
@@ -542,9 +626,8 @@ export function BuatLaporanClient({
         return;
       }
 
-      const kodeTampil = res.aduanKode ?? res.laporanKode;
       setTerkirim({
-        kode: kodeTampil,
+        aduanKode: res.aduanKode,
         laporanKode: res.laporanKode,
         menungguAi: res.menungguAi,
         sebagaiPendukung,
@@ -552,9 +635,12 @@ export function BuatLaporanClient({
       });
       tampilkanToast({
         jenis: "sukses",
-        pesan: sebagaiPendukung
-          ? `Dukungan Anda pada aduan #${kodeTampil} berhasil dikirim.`
-          : `Laporan #${res.laporanKode} berhasil dikirim ke sistem ADUHAI.`,
+        pesan:
+          sebagaiPendukung && res.aduanKode
+            ? `Dukungan Anda (${res.laporanKode}) pada aduan #${res.aduanKode} berhasil dikirim.`
+            : res.aduanKode
+              ? `Aduan #${res.aduanKode} (Laporan ${res.laporanKode}) berhasil masuk ke sistem.`
+              : `Laporan ${res.laporanKode} berhasil dikirim dan masuk antrean analisis AI.`,
       });
     } catch {
       tampilkanToast({
@@ -594,6 +680,85 @@ export function BuatLaporanClient({
         : "Disesuaikan di Peta";
 
   if (terkirim) {
+    if (terkirim.laporanUlang) {
+      return (
+        <div className="wadah space-y-6 py-7 sm:py-9 text-fg">
+          <div className="mx-auto max-w-2xl rounded-large border border-border bg-card p-6 sm:p-10 text-center shadow-card">
+            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-status-sukses-bg text-status-sukses-fg">
+              <CheckCircle2 className="h-8 w-8" aria-hidden="true" />
+            </div>
+            <h1 className="mt-4 text-2xl sm:text-[28px] font-bold text-fg">
+              {terkirim.laporanUlang.baru
+                ? "Tiket Laporan Ulang Berhasil Dibuka!"
+                : "Tergabung ke Tiket Laporan Ulang Aktif!"}
+            </h1>
+            <p className="mt-2 text-sm sm:text-base text-fg-muted-strong">
+              {terkirim.aduanKode
+                ? `Penilaian "Belum beres" untuk #${terkirim.laporanUlang.kodeAsal} telah tercatat dan tiket baru #${terkirim.aduanKode} siap diproses admin.`
+                : `Penilaian "Belum beres" untuk #${terkirim.laporanUlang.kodeAsal} telah berhasil dicatat di sistem.`}
+            </p>
+
+            <div className="mt-6 rounded-card border border-border bg-subtle p-4 text-left text-sm space-y-2">
+              {terkirim.aduanKode && (
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-fg-muted-strong">Kode Aduan Baru</span>
+                  <span className="font-bold text-brand tabular-nums">
+                    #{terkirim.aduanKode}
+                  </span>
+                </div>
+              )}
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-fg-muted-strong">Tertaut ke Aduan Asal</span>
+                <span className="font-semibold text-fg tabular-nums">
+                  #{terkirim.laporanUlang.kodeAsal}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-fg-muted-strong">Status Tiket Baru</span>
+                <span className="rounded-full bg-attention-bg px-2.5 py-0.5 text-xs font-semibold text-attention-fg">
+                  Menunggu Verifikasi
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-fg-muted-strong">Kategori</span>
+                <span className="font-semibold text-fg">
+                  {ulangAwal?.kategoriNama ?? kategoriAktif.nama}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-fg-muted-strong">Tingkat Keparahan</span>
+                <span className="font-semibold text-fg">
+                  {keparahan}/5 ({labelTingkatKeparahan(keparahan)})
+                </span>
+              </div>
+            </div>
+
+            <div className="mt-7 flex flex-col-reverse gap-3 sm:flex-row sm:justify-center">
+              <Link
+                href={`/warga/verifikasi?kode=${encodeURIComponent(terkirim.laporanUlang.kodeAsal)}`}
+                className="inline-flex h-10 items-center justify-center rounded-control border border-border bg-card px-5 text-sm font-semibold text-fg transition-colors hover:bg-subtle"
+              >
+                Kembali ke Verifikasi Perbaikan
+              </Link>
+              <Link
+                href={
+                  terkirim.aduanId
+                    ? `/warga/aduan/${terkirim.aduanId}`
+                    : "/warga/laporanku"
+                }
+                className="inline-flex h-10 items-center justify-center gap-2 rounded-control bg-brand px-5 text-sm font-semibold text-fg-inverse shadow-xs transition-colors hover:bg-brand-hover"
+              >
+                <ClipboardCheck className="h-4 w-4" aria-hidden="true" />
+                <span>
+                  {terkirim.aduanId ? "Lihat Detail Tiket Baru" : "Lihat di Laporanku"}
+                </span>
+              </Link>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
     return (
       <div className="wadah space-y-6 py-7 sm:py-9 text-fg">
         <div className="mx-auto max-w-2xl rounded-large border border-border bg-card p-6 sm:p-10 text-center shadow-card">
@@ -606,21 +771,35 @@ export function BuatLaporanClient({
               : "Laporan Kerusakan Berhasil Dikirim!"}
           </h1>
           <p className="mt-2 text-sm sm:text-base text-fg-muted-strong">
-            {terkirim.sebagaiPendukung
-              ? `Laporan Anda telah digabungkan sebagai pelapor pendukung untuk aduan #${terkirim.kode} agar penanganannya diprioritaskan bersama.`
-              : `Aduan Anda telah masuk ke sistem dengan kode pelacakan #${terkirim.kode} dan sedang diteruskan ke dinas terkait.`}
+            {terkirim.sebagaiPendukung && terkirim.aduanKode
+              ? `Laporan Anda (${terkirim.laporanKode}) telah digabungkan sebagai pelapor pendukung pada aduan #${terkirim.aduanKode}.`
+              : terkirim.aduanKode
+                ? `Aduan Anda sudah tercatat dengan kode #${terkirim.aduanKode} dan siap diverifikasi admin.`
+                : `Laporan Anda (${terkirim.laporanKode}) telah diterima sistem dan menunggu analisis AI untuk mendapatkan kode aduan (ADH-...).`}
           </p>
 
           <div className="mt-6 rounded-card border border-border bg-subtle p-4 text-left text-sm space-y-2">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-fg-muted-strong">Kode Laporan / Aduan</span>
-              <span className="font-bold text-brand tabular-nums">
-                #{terkirim.kode} ({terkirim.laporanKode})
+              <span className="text-fg-muted-strong">Nomor Laporan</span>
+              <span className="font-semibold text-fg tabular-nums">
+                {terkirim.laporanKode}
               </span>
+            </div>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-fg-muted-strong">Kode Aduan</span>
+              {terkirim.aduanKode ? (
+                <span className="font-bold text-brand tabular-nums">
+                  #{terkirim.aduanKode}
+                </span>
+              ) : (
+                <span className="rounded-full bg-attention-bg px-2.5 py-0.5 text-xs font-semibold text-attention-fg">
+                  Menunggu Analisis AI
+                </span>
+              )}
             </div>
             {terkirim.menungguAi && (
               <p className="rounded-control bg-card px-3 py-2 text-xs text-fg-muted-strong">
-                Laporan masuk antrean analisis AI otomatis sebelum ditampilkan di papan aduan.
+                Kode aduan (<code className="font-mono">ADH-xxxxxx</code>) terbit otomatis setelah sistem/AI selesai memproses laporan ini (atau setelah cron AI berjalan).
               </p>
             )}
             <div className="flex items-center justify-between gap-2">
@@ -674,21 +853,33 @@ export function BuatLaporanClient({
       {/* Header Judul Halaman */}
       <div className="space-y-2">
         <Link
-          href="/warga/laporanku"
+          href={
+            ulangAwal
+              ? `/warga/verifikasi?kode=${encodeURIComponent(ulangAwal.kodeAsal)}`
+              : "/warga/laporanku"
+          }
           className="inline-flex items-center gap-1.5 text-sm font-semibold text-brand hover:underline"
         >
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-          <span>Kembali ke Laporanku</span>
+          <span>
+            {ulangAwal
+              ? "Kembali ke Verifikasi Perbaikan"
+              : "Kembali ke Laporanku"}
+          </span>
         </Link>
         <h1 className="text-[28px] sm:text-[34px] font-bold tracking-tight text-fg leading-tight">
-          {langkah === 3
-            ? "Laporkan Kerusakan Fasilitas Umum"
-            : "Buat Laporan Kerusakan"}
+          {ulangAwal
+            ? `Buka Tiket Laporan Ulang (#${ulangAwal.kodeAsal})`
+            : langkah === 3
+              ? "Laporkan Kerusakan Fasilitas Umum"
+              : "Buat Laporan Kerusakan"}
         </h1>
         <p className="max-w-3xl text-sm sm:text-[16px] text-fg-muted-strong">
-          {langkah === 3
-            ? "Ambil foto kerusakan di lokasi. Sistem akan membantu mengidentifikasi jenis dan tingkat kerusakan serta memeriksa apakah kerusakan serupa sudah pernah dilaporkan."
-            : "Ambil foto kerusakan langsung di lokasi, kemudian lengkapi informasi dan pilih kategori yang sesuai agar laporan dapat diproses dengan tepat."}
+          {ulangAwal
+            ? "Data kategori, lokasi, dan keparahan diambil langsung dari aduan sebelumnya. Jelaskan bagian yang belum beres untuk membuka tiket aduan baru."
+            : langkah === 3
+              ? "Ambil foto kerusakan di lokasi. Sistem akan membantu mengidentifikasi jenis dan tingkat kerusakan serta memeriksa apakah kerusakan serupa sudah pernah dilaporkan."
+              : "Ambil foto kerusakan langsung di lokasi, kemudian lengkapi informasi dan pilih kategori yang sesuai agar laporan dapat diproses dengan tepat."}
         </p>
       </div>
 
@@ -700,7 +891,7 @@ export function BuatLaporanClient({
             {LANGKAH_STEPPER.map((item, index) => {
               const selesai = langkah > item.nomor;
               const aktif = langkah === item.nomor;
-              const bisaKlik = item.nomor < langkah;
+              const bisaKlik = !ulangAwal && item.nomor < langkah;
 
               return (
                 <React.Fragment key={item.nomor}>
@@ -769,7 +960,9 @@ export function BuatLaporanClient({
           {langkah === 2 &&
             "Langkah 2 dari 3: Lengkapi informasi laporan kerusakan, seperti kategori kerusakan, lokasi, tingkat keparahan, dan deskripsi kondisi di lapangan."}
           {langkah === 3 &&
-            "Langkah 3 dari 3: Periksa kembali data laporan, lalu jalankan analisis AI untuk memeriksa foto dan mencocokkan laporan serupa sebelum mengirimkan aduan."}
+            (ulangAwal
+              ? `Langkah 3 dari 3: Data aduan #${ulangAwal.kodeAsal} sudah dimuat otomatis. Tuliskan alasan perbaikan belum beres (dan foto kondisi terbaru bila ada) untuk membuka tiket laporan ulang.`
+              : "Langkah 3 dari 3: Periksa kembali data laporan, lalu jalankan analisis AI untuk memeriksa foto dan mencocokkan laporan serupa sebelum mengirimkan aduan.")}
         </p>
 
         {/* ==================== LANGKAH 1: AMBIL FOTO & LOKASI ==================== */}
@@ -833,6 +1026,9 @@ export function BuatLaporanClient({
                       onClick={() => {
                         hentikanStreamKamera();
                         setModeLangkah1("ringkas");
+                        if (ulangAwal) {
+                          setLangkah(3);
+                        }
                       }}
                     >
                       Batal
@@ -1244,18 +1440,236 @@ export function BuatLaporanClient({
         {langkah === 3 && (
           <div className="space-y-4">
             {ulangAwal && (
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-control border border-selection-border bg-selection-bg px-4 py-3 text-xs sm:text-sm text-fg">
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-control border border-status-bahaya-fg/30 bg-status-bahaya-bg/20 px-4 py-3 text-xs sm:text-sm text-fg">
                 <span>
-                  <strong className="text-brand">
+                  <strong className="text-status-bahaya-fg">
                     Laporan Ulang dari #{ulangAwal.kodeAsal}:
                   </strong>{" "}
-                  data aduan lama sudah dimuat otomatis ke tahap analisis AI.
-                  Anda dapat mengganti foto kondisi terbaru atau langsung mengirim
-                  laporan.
+                  data kategori, lokasi, dan keparahan diambil otomatis dari laporan
+                  lama. Pengiriman ini membuka tiket aduan baru yang tertaut ke{" "}
+                  <strong>#{ulangAwal.kodeAsal}</strong>.
                 </span>
+                {ulangAwal.sisaHari > 0 && (
+                  <span className="rounded-full bg-card px-2.5 py-0.5 text-xs font-semibold text-status-bahaya-fg tabular-nums">
+                    Sisa {ulangAwal.sisaHari} hari masa tanggapan
+                  </span>
+                )}
               </div>
             )}
-            {sedangAnalisisStep3 ? (
+            {ulangAwal ? (
+              <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+                {/* Kolom Kiri (Laporan Ulang): 1. Foto Kondisi Terbaru (Opsional) & 2. Lokasi Aduan Asal */}
+                <div className="space-y-5 lg:col-span-6">
+                  <div className="rounded-large border border-border bg-card p-4 sm:p-5 shadow-2xs space-y-3.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 text-sm sm:text-base font-bold text-fg">
+                        <Camera className="h-4 w-4 text-brand" aria-hidden="true" />
+                        <span>1. Foto Kondisi Terbaru (Opsional)</span>
+                      </div>
+                      <span
+                        className={cn(
+                          "rounded-full px-3 py-0.5 text-xs font-semibold",
+                          foto?.file
+                            ? "bg-status-sukses-bg text-status-sukses-fg"
+                            : "bg-subtle text-fg-muted-strong",
+                        )}
+                      >
+                        {foto?.file
+                          ? "Foto Baru Terlampir"
+                          : foto
+                            ? `Referensi #${ulangAwal.kodeAsal}`
+                            : "Opsional"}
+                      </span>
+                    </div>
+
+                    {foto ? (
+                      <div className="relative aspect-[16/10] w-full overflow-hidden rounded-card border border-border bg-subtle">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={foto.url}
+                          alt={foto.nama}
+                          className="h-full w-full object-cover"
+                        />
+                        <div className="absolute bottom-2.5 left-2.5 inline-flex items-center gap-1.5 rounded-control bg-card/95 px-2.5 py-1 text-[11px] font-semibold text-fg shadow-xs tabular-nums">
+                          <MapPin className="h-3 w-3 text-brand" aria-hidden="true" />
+                          <span>
+                            {lat.toFixed(4)}, {lng.toFixed(4)} • {foto.waktu}
+                          </span>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="flex aspect-[16/10] w-full flex-col items-center justify-center rounded-card border border-dashed border-border bg-subtle p-4 text-center text-xs text-fg-muted-strong">
+                        <Camera className="mb-2 h-6 w-6 text-fg-muted" aria-hidden="true" />
+                        <p>Belum ada foto terbaru dilampirkan (opsional).</p>
+                      </div>
+                    )}
+
+                    <p className="text-xs leading-relaxed text-fg-muted-strong">
+                      Anda dapat melampirkan foto kondisi terkini sebagai bukti bahwa perbaikan belum tuntas, atau langsung kirim alasan di sebelah kanan.
+                    </p>
+
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      <button
+                        type="button"
+                        onClick={bukaModeKamera}
+                        className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-control bg-brand px-3.5 text-xs font-semibold text-fg-inverse transition-colors hover:bg-brand-hover"
+                      >
+                        <Camera className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>Ambil Foto Terbaru</span>
+                      </button>
+                      {izinGaleri && (
+                        <Button
+                          variant="sekunder"
+                          className="h-9 text-xs"
+                          onClick={bukaGaleriLokal}
+                        >
+                          <ImagePlus className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>Unggah Galeri</span>
+                        </Button>
+                      )}
+                      {foto?.file && (
+                        <button
+                          type="button"
+                          onClick={() => setFoto(fotoReferensiAwal)}
+                          className="cursor-pointer text-xs font-medium text-status-bahaya-fg hover:underline"
+                        >
+                          Hapus foto baru
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* 2. Titik Lokasi Aduan Asal */}
+                  <div className="rounded-large border border-border bg-card p-4 sm:p-5 shadow-2xs space-y-3.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 text-sm sm:text-base font-bold text-fg">
+                        <MapIcon className="h-4 w-4 text-brand" aria-hidden="true" />
+                        <span>2. Lokasi Aduan Asal</span>
+                      </div>
+                      <span className="rounded-full bg-subtle px-2.5 py-0.5 text-[11px] font-semibold text-fg-muted-strong">
+                        Terkunci ke #{ulangAwal.kodeAsal}
+                      </span>
+                    </div>
+
+                    <PetaPilihLokasi
+                      lat={lat}
+                      lng={lng}
+                      interaktif={false}
+                      tinggiClass="h-[210px]"
+                    />
+
+                    <div className="rounded-control border border-border bg-subtle px-3.5 py-2.5 text-xs space-y-1">
+                      <div className="font-semibold text-fg">{alamat}</div>
+                      <div className="text-fg-muted-strong tabular-nums">
+                        Koordinat: {lat.toFixed(5)}, {lng.toFixed(5)} · Titik lokasi disalin otomatis ke tiket laporan ulang.
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Kolom Kanan (Laporan Ulang): Ringkasan Data Asal + Alasan Belum Beres */}
+                <div className="space-y-5 lg:col-span-6">
+                  <div className="rounded-large border border-status-bahaya-fg/30 bg-status-bahaya-bg/15 p-4 sm:p-5 space-y-2.5">
+                    <div className="flex items-center gap-2 text-sm sm:text-base font-bold text-status-bahaya-fg">
+                      <RotateCcw className="h-4 w-4 shrink-0" aria-hidden="true" />
+                      <span>Tiket Baru Laporan Ulang</span>
+                    </div>
+                    <p className="text-xs sm:text-[13px] leading-relaxed text-fg">
+                      Menandai hasil perbaikan sebagai <strong>Belum beres</strong> akan
+                      membuka tiket laporan ulang baru (status <em>Menunggu Verifikasi</em>)
+                      yang tertaut ke <strong>#{ulangAwal.kodeAsal}</strong> atau menggabungkan
+                      Anda ke tiket laporan ulang yang sedang aktif, sekaligus tercatat di audit kinerja OPD.
+                    </p>
+                  </div>
+
+                  <div className="rounded-large border border-border bg-card p-4 sm:p-5 shadow-2xs space-y-4">
+                    <div className="flex items-center gap-2 text-sm sm:text-base font-bold text-fg">
+                      <ClipboardCheck className="h-4 w-4 text-brand" aria-hidden="true" />
+                      <span>3. Data Aduan Asal &amp; Alasan Belum Beres</span>
+                    </div>
+
+                    <div className="grid grid-cols-1 gap-2.5 rounded-control border border-border bg-subtle p-3.5 text-xs sm:grid-cols-2">
+                      <div>
+                        <span className="text-fg-muted-strong">Kategori</span>
+                        <div className="mt-0.5 font-semibold text-fg">
+                          {ulangAwal.kategoriNama}
+                        </div>
+                      </div>
+                      <div>
+                        <span className="text-fg-muted-strong">Tingkat Keparahan</span>
+                        <div className="mt-0.5 font-semibold text-fg tabular-nums">
+                          {keparahan}/5 ({labelTingkatKeparahan(keparahan)})
+                        </div>
+                      </div>
+                      {ulangAwal.opdNama && (
+                        <div className="sm:col-span-2">
+                          <span className="text-fg-muted-strong">Dinas Penanganan Sebelumnya</span>
+                          <div className="mt-0.5 font-semibold text-fg">
+                            {ulangAwal.opdNama}
+                          </div>
+                        </div>
+                      )}
+                      {ulangAwal.deskripsiLama && (
+                        <div className="sm:col-span-2 border-t border-border pt-2">
+                          <span className="text-fg-muted-strong">Deskripsi Laporan Sebelumnya</span>
+                          <div className="mt-0.5 text-fg leading-relaxed">
+                            {ulangAwal.deskripsiLama}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <label
+                          htmlFor="alasan-laporan-ulang"
+                          className="text-xs font-semibold text-fg"
+                        >
+                          Alasan Perbaikan Belum Beres (5–500 karakter)
+                        </label>
+                        <span className="text-[11px] text-fg-muted tabular-nums">
+                          {deskripsi.length}/500
+                        </span>
+                      </div>
+                      <Textarea
+                        id="alasan-laporan-ulang"
+                        value={deskripsi}
+                        maxLength={500}
+                        onChange={(e) => setDeskripsi(e.target.value)}
+                        placeholder="Jelaskan bagian yang masih rusak, muncul kembali, atau hasil perbaikan yang belum sesuai..."
+                        rows={4}
+                      />
+                    </div>
+
+                    <button
+                      type="button"
+                      disabled={sedangKirim}
+                      onClick={handleKirimLaporan}
+                      className="inline-flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-control bg-status-bahaya-fg text-sm font-semibold text-white shadow-xs transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
+                    >
+                      {sedangKirim && (
+                        <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                      )}
+                      <span>
+                        {sedangKirim
+                          ? "Membuka Tiket Laporan Ulang..."
+                          : `Kirim Laporan Ulang (#${ulangAwal.kodeAsal})`}
+                      </span>
+                    </button>
+
+                    <div className="pt-1">
+                      <Link
+                        href={`/warga/verifikasi?kode=${encodeURIComponent(ulangAwal.kodeAsal)}`}
+                        className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand hover:underline"
+                      >
+                        <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>Kembali ke Verifikasi Perbaikan</span>
+                      </Link>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            ) : sedangAnalisisStep3 ? (
               <div className="flex min-h-[320px] flex-col items-center justify-center rounded-large border border-border bg-page p-8 text-center">
                 <Loader2
                   className="h-8 w-8 animate-spin text-brand"

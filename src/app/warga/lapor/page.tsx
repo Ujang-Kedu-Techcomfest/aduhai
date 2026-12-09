@@ -1,12 +1,24 @@
 import { Suspense } from "react";
+import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { requireRole } from "@/server/auth";
 import { bacaPengaturan } from "@/server/dal/pengaturan";
+import { getAduanPublikTanpaCache } from "@/server/dal/publik";
+import {
+  getVerifikasiPerbaikan,
+  listVerifikasiPerbaikan,
+} from "@/server/dal/tanggapan";
 import { Skeleton } from "@/components/ui";
 import { FooterWarga, NavbarWarga } from "@/components/warga";
-import { buatDataLaporUlangAwal } from "@/components/warga/lapor-helper";
+import {
+  buatDataLaporUlangAwalDariDb,
+  type DataAwalLaporUlang,
+} from "@/components/warga/lapor-helper";
 import { ambilBadgeWarga } from "../badge-warga";
 import { BuatLaporanClient } from "./buat-laporan-client";
+
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export const metadata = {
   title: "Buat Laporan Kerusakan — ADUHAI",
@@ -17,11 +29,6 @@ export const metadata = {
 type SearchParamsLapor = Promise<{
   step?: string;
   ulang?: string;
-  kategori?: string;
-  jenis?: string;
-  alamat?: string;
-  keparahan?: string;
-  deskripsi?: string;
 }>;
 
 async function KontenBuatLaporan({
@@ -35,7 +42,36 @@ async function KontenBuatLaporan({
     ambilBadgeWarga(sesi),
     bacaPengaturan().catch(() => ({ izinGaleriWarga: true })),
   ]);
-  const ulangAwal = sp.step === "3" ? buatDataLaporUlangAwal(sp) : null;
+
+  let ulangAwal: DataAwalLaporUlang | null = null;
+  const targetUlang = typeof sp.ulang === "string" ? sp.ulang.trim() : "";
+  if (targetUlang) {
+    let targetId = UUID_REGEX.test(targetUlang) ? targetUlang : null;
+    if (!targetId) {
+      const daftar = await listVerifikasiPerbaikan(sesi, { tab: "semua" }).catch(
+        () => [],
+      );
+      const cocok = daftar.find(
+        (d) => d.kode.toLowerCase() === targetUlang.toLowerCase(),
+      );
+      targetId = cocok?.aduanId ?? null;
+    }
+
+    const detail = targetId
+      ? await getVerifikasiPerbaikan(sesi, targetId).catch(() => null)
+      : null;
+
+    if (!detail || !detail.bolehMenilai) {
+      redirect(
+        detail
+          ? `/warga/verifikasi?kode=${encodeURIComponent(detail.kode)}`
+          : "/warga/verifikasi",
+      );
+    }
+
+    const publik = await getAduanPublikTanpaCache(detail.kode).catch(() => null);
+    ulangAwal = buatDataLaporUlangAwalDariDb(detail, publik);
+  }
 
   return (
     <div className="flex min-h-screen flex-col bg-page">

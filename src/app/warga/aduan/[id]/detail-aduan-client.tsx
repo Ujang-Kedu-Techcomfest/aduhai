@@ -5,26 +5,21 @@ import Image from "next/image";
 import Link from "next/link";
 import {
   ArrowLeft,
-  Camera,
   CheckCircle2,
-  ClipboardCheck,
   Construction,
-  FileCheck2,
   ImagePlus,
   LampFloor,
   Loader2,
-  MapPin,
   ShieldAlert,
   Sparkles,
   ThumbsUp,
   Trees,
-  TriangleAlert,
 } from "lucide-react";
 import { AvatarInisial, Button, StatusBadge, Textarea, useToast } from "@/components/ui";
+import { PetaDetailLokasi } from "@/components/publik/peta-detail-publik";
 import type { DetailAduanData } from "@/components/warga/detail-aduan-helper";
 import { siapkanFileFoto } from "@/components/warga/kompres-foto";
-import { PetaPilihLokasi } from "@/components/warga/peta-pilih-lokasi";
-import type { StatusAduan } from "@/domain/status";
+import { TimelineStatusPenanganan } from "@/components/warga/timeline-status-penanganan";
 import { dukungAduanWargaAksi } from "./actions";
 
 function VisualFotoAduan({
@@ -94,53 +89,17 @@ function VisualFotoAduan({
   );
 }
 
-function ikonLangkahTimeline(statusKode: StatusAduan, aktif: boolean) {
-  const dasar =
-    "flex h-8 w-8 shrink-0 items-center justify-center rounded-full";
-
-  if (statusKode === "ditolak") {
-    return (
-      <span className={`${dasar} bg-[#B91C1C] text-white`}>
-        <TriangleAlert className="h-4 w-4" aria-hidden="true" />
-      </span>
-    );
-  }
-  if (statusKode === "selesai" || statusKode === "selesai_terverifikasi") {
-    return (
-      <span className={`${dasar} bg-[#15803D] text-white`}>
-        <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-      </span>
-    );
-  }
-  if (aktif) {
-    return (
-      <span className={`${dasar} bg-[#B45309] text-white`}>
-        <Construction className="h-4 w-4" aria-hidden="true" />
-      </span>
-    );
-  }
-  if (statusKode === "didisposisikan") {
-    return (
-      <span className={`${dasar} bg-[#0F2C59] text-white`}>
-        <ClipboardCheck className="h-4 w-4" aria-hidden="true" />
-      </span>
-    );
-  }
-  if (statusKode === "menunggu_verifikasi") {
-    return (
-      <span className={`${dasar} bg-[#E2E8F0] text-[#0F2C59]`}>
-        <Camera className="h-4 w-4" aria-hidden="true" />
-      </span>
-    );
-  }
-  return (
-    <span className={`${dasar} bg-[#E2E8F0] text-[#1E293B]`}>
-      <FileCheck2 className="h-4 w-4" aria-hidden="true" />
-    </span>
-  );
-}
-
-export function DetailAduanClient({ detail }: { detail: DetailAduanData }) {
+export function DetailAduanClient({
+  detail,
+  milikSaya = false,
+  kembaliHref = "/warga/semua-laporan",
+  kembaliLabel = "Kembali ke Semua Aduan",
+}: {
+  detail: DetailAduanData;
+  milikSaya?: boolean;
+  kembaliHref?: string;
+  kembaliLabel?: string;
+}) {
   const { tampilkanToast } = useToast();
   const [didukung, setDidukung] = React.useState(false);
   const [panelDukungTerbuka, setPanelDukungTerbuka] = React.useState(false);
@@ -235,11 +194,11 @@ export function DetailAduanClient({ detail }: { detail: DetailAduanData }) {
       <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#E2E8F0] pb-6">
         <div className="flex flex-col gap-1.5">
           <Link
-            href="/warga/semua-laporan"
+            href={kembaliHref}
             className="inline-flex items-center gap-1.5 self-start text-sm font-semibold text-[#0F2C59] hover:underline"
           >
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-            <span>Kembali ke Semua Laporan</span>
+            <span>{kembaliLabel}</span>
           </Link>
 
           <div className="mt-1 flex flex-wrap items-center gap-2.5">
@@ -247,6 +206,14 @@ export function DetailAduanClient({ detail }: { detail: DetailAduanData }) {
               #{detail.kode}
             </span>
             <StatusBadge status={detail.status} />
+            <span
+              className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${milikSaya
+                ? "bg-status-info-bg text-brand"
+                : "bg-subtle text-fg-muted-strong"
+                }`}
+            >
+              {milikSaya ? "Laporan Anda" : "Aduan Warga Lain"}
+            </span>
             <span className="text-[13px] font-medium text-[#1E293B]/65 tabular-nums">
               Dilaporkan: {detail.tanggalDilaporkan}
             </span>
@@ -266,17 +233,21 @@ export function DetailAduanClient({ detail }: { detail: DetailAduanData }) {
                 : "Selesai · Dukungan Ditutup"}
             </span>
           </div>
+        ) : milikSaya ? (
+          <div className="inline-flex items-center gap-2 rounded-lg border border-selection-border bg-selection-bg px-4 py-2.5 text-sm font-semibold text-brand">
+            <CheckCircle2 className="h-4 w-4 text-brand" aria-hidden="true" />
+            <span>Anda Pelapor Aduan Ini ({jumlahPelaporTampil})</span>
+          </div>
         ) : (
           <button
             type="button"
             disabled={didukung}
             onClick={() => setPanelDukungTerbuka((prev) => !prev)}
             aria-expanded={panelDukungTerbuka}
-            className={`inline-flex items-center gap-2 rounded-lg px-5 py-2.5 text-sm font-semibold transition-colors cursor-pointer disabled:cursor-default ${
-              didukung
-                ? "bg-[#15803D] text-[#F8FAFC]"
-                : "bg-[#0F2C59] text-[#F8FAFC] hover:bg-[#1E293B]"
-            }`}
+            className={`inline-flex items-center gap-2 rounded-lg px-5 py-2.5 text-sm font-semibold transition-colors cursor-pointer disabled:cursor-default ${didukung
+              ? "bg-[#15803D] text-[#F8FAFC]"
+              : "bg-[#0F2C59] text-[#F8FAFC] hover:bg-[#1E293B]"
+              }`}
           >
             <ThumbsUp className="h-4 w-4" aria-hidden="true" />
             <span>
@@ -465,81 +436,33 @@ export function DetailAduanClient({ detail }: { detail: DetailAduanData }) {
             </section>
           )}
 
-          {/* Timeline Penanganan */}
+          {/* Timeline Aduan (selaras dengan tracker Admin & OPD) */}
           <section className="flex flex-col gap-4 rounded-xl border border-[#E2E8F0] bg-white p-6">
             <div className="flex items-center justify-between gap-2 border-b border-[#E2E8F0] pb-3">
               <h2 className="text-lg font-semibold text-[#1E293B]">
-                Riwayat Penanganan
+                Timeline Aduan
               </h2>
               <span className="text-xs font-medium text-[#1E293B]/60">
-                Alur Resmi ADUHAI
+                Terbaru di atas
               </span>
             </div>
 
-            <ol className="flex flex-col gap-4">
-              {detail.timeline.map((step, idx) => {
-                const terakhir = idx === detail.timeline.length - 1;
-                return (
-                  <li key={`${step.statusKode}-${idx}`} className="flex gap-4">
-                    <div className="flex flex-col items-center">
-                      {ikonLangkahTimeline(step.statusKode, step.aktif)}
-                      {!terakhir && (
-                        <div
-                          className="my-1 w-px flex-1 bg-[#E2E8F0]"
-                          aria-hidden="true"
-                        />
-                      )}
-                    </div>
-                    <div className={`flex flex-col gap-0.5 ${terakhir ? "" : "pb-1"}`}>
-                      <span className="text-[15px] font-semibold text-[#1E293B]">
-                        {step.judul}
-                      </span>
-                      <span className="text-xs font-medium text-[#1E293B]/60 tabular-nums">
-                        {step.waktu} · {step.aktorLabel}
-                      </span>
-                      <p className="mt-0.5 text-sm leading-relaxed text-[#1E293B]/75">
-                        {step.catatan}
-                      </p>
-                    </div>
-                  </li>
-                );
-              })}
-            </ol>
+            <TimelineStatusPenanganan
+              riwayat={detail.timelineRiwayat ?? []}
+              tampilkanPeran={milikSaya}
+            />
           </section>
         </div>
 
         {/* Right Column (5 cols): Lokasi Kejadian, Pelapor & Dukungan, Hasil Analisis AI */}
         <aside className="flex flex-col gap-6 lg:col-span-5">
-          {/* Map Location Card */}
-          <section className="flex flex-col overflow-hidden rounded-xl border border-[#E2E8F0] bg-white">
-            <div className="flex items-center gap-2 bg-[#0F2C59] px-6 py-3 text-[#F8FAFC]">
-              <MapPin className="h-4 w-4 text-[#CA8A04]" aria-hidden="true" />
-              <h2 className="text-base font-semibold">Lokasi Kejadian</h2>
-            </div>
-
-            <div className="flex flex-col gap-3 p-4">
-              <div className="overflow-hidden rounded-lg border border-[#E2E8F0]">
-                <PetaPilihLokasi
-                  lat={detail.koordinat.lat}
-                  lng={detail.koordinat.lng}
-                  interaktif={false}
-                  tinggiClass="h-52"
-                />
-              </div>
-
-              <div className="flex flex-col gap-1 px-1">
-                <span className="text-base font-semibold text-[#1E293B]">
-                  {detail.alamatLengkap.split(",")[0]}
-                </span>
-                <span className="text-sm text-[#1E293B]/75">
-                  Kec. {detail.kecamatan}, Kota Semarang, Jawa Tengah
-                </span>
-                <span className="pt-1 text-[13px] font-medium text-[#1E293B]/60 tabular-nums">
-                  Koordinat: {detail.koordinat.lat}, {detail.koordinat.lng}
-                </span>
-              </div>
-            </div>
-          </section>
+          {/* Map Location Card (klik peta untuk perbesar) */}
+          <PetaDetailLokasi
+            kode={detail.kode}
+            alamat={`${detail.alamatLengkap.split(",")[0]}, Kec. ${detail.kecamatan}, Kota Semarang`}
+            lat={detail.koordinat.lat}
+            lng={detail.koordinat.lng}
+          />
 
           {/* Pelapor & Dukungan Warga */}
           <section className="flex flex-col gap-3 rounded-xl border border-[#E2E8F0] bg-white p-6">

@@ -5,6 +5,10 @@ import type { AduanRingkas } from "@/server/dal/aduan";
 import type { DetailAduanPublik } from "@/server/dal/publik";
 import { CONTOH_SEMUA_ADUAN } from "./data-contoh-aduan";
 import {
+  susunRiwayatWarga,
+  type ItemTimelineResmi,
+} from "./timeline-status-penanganan";
+import {
   ekstrakKecamatan,
   formatWaktuIndonesia,
   koordinatUntukId,
@@ -45,166 +49,8 @@ export interface ItemLaporanku {
   fotoSebelumUrl?: string | null;
   fotoSesudahUrl?: string | null;
   detailDimuat?: boolean;
-  timelineSteps: LangkahTimelineLaporanku[];
+  timelineRiwayat: ItemTimelineResmi[];
   pendukungList: Array<{ label: string; waktu: string; tag: string }>;
-}
-
-const PENjelasan_STATUS: Record<StatusAduan, number> = {
-  menunggu_verifikasi: 2,
-  ditolak: 2,
-  didisposisikan: 3,
-  dikerjakan: 4,
-  menunggu_cek_bukti: 5,
-  perlu_tinjau_bukti: 5,
-  foto_ulang: 4,
-  dibuka_kembali: 4,
-  selesai: 5,
-  selesai_terverifikasi: 6,
-};
-
-function bangunSixStepTimeline(
-  status: StatusAduan,
-  statusLaporan: StatusLaporan,
-  tanggalMasuk: string,
-  timelineDb: LangkahTimeline[],
-): LangkahTimelineLaporanku[] {
-  if (statusLaporan === "menunggu_ai") {
-    return [
-      {
-        nomor: 1,
-        judul: "Menunggu Analisis AI",
-        waktu: tanggalMasuk,
-        deskripsi:
-          "Sistem sedang memeriksa foto, lokasi GPS, dan kemungkinan laporan serupa di radius 20 m.",
-        state: "aktif",
-      },
-      {
-        nomor: 2,
-        judul: "Menunggu Verifikasi",
-        waktu: null,
-        deskripsi:
-          "Laporan akan diperiksa oleh admin kota untuk memastikan kelengkapan dan keabsahannya.",
-        state: "menunggu",
-      },
-      {
-        nomor: 3,
-        judul: "Didisposisikan",
-        waktu: null,
-        deskripsi:
-          "Laporan diteruskan kepada dinas teknis yang bertanggung jawab untuk ditindaklanjuti.",
-        state: "menunggu",
-      },
-      {
-        nomor: 4,
-        judul: "Dalam Pengerjaan",
-        waktu: null,
-        deskripsi: "Petugas lapangan melakukan penanganan kerusakan di lokasi.",
-        state: "menunggu",
-      },
-      {
-        nomor: 5,
-        judul: "Selesai",
-        waktu: null,
-        deskripsi:
-          "Petugas menyelesaikan perbaikan, mengunggah bukti kamera langsung, dan siap dinilai warga.",
-        state: "menunggu",
-      },
-      {
-        nomor: 6,
-        judul: "Selesai Terverifikasi",
-        waktu: null,
-        deskripsi: "Hasil perbaikan telah diperiksa dan dinyatakan tuntas.",
-        state: "menunggu",
-      },
-    ];
-  }
-
-  const tahapSekarang = PENjelasan_STATUS[status] ?? 2;
-  const waktuUntuk = (k: StatusAduan[]): string | null => {
-    const cocok = timelineDb.find((t) => k.includes(t.ke));
-    return cocok ? formatWaktuIndonesia(new Date(cocok.dibuatPada)) : null;
-  };
-  const catatanUntuk = (k: StatusAduan[]): string | null => {
-    const cocok = timelineDb.find((t) => k.includes(t.ke));
-    return cocok?.catatan ?? null;
-  };
-
-  const langkahDasar: Array<{
-    nomor: number;
-    judul: string;
-    waktu: string | null;
-    deskripsi: string;
-  }> = [
-    {
-      nomor: 1,
-      judul: "Menunggu Analisis AI",
-      waktu: tanggalMasuk,
-      deskripsi:
-        "Sistem memeriksa foto, koordinat GPS, dan mencocokkan laporan serupa dalam radius 20 m.",
-    },
-    {
-      nomor: 2,
-      judul: status === "ditolak" ? "Ditolak pada Verifikasi" : "Menunggu Verifikasi",
-      waktu: waktuUntuk(["menunggu_verifikasi", "ditolak"]) ?? tanggalMasuk,
-      deskripsi:
-        catatanUntuk(["ditolak"]) ??
-        (status === "ditolak"
-          ? "Laporan tidak memenuhi kriteria fasilitas umum atau bukti foto belum relevan."
-          : "Laporan diperiksa oleh admin kota untuk memastikan kelengkapan dan keabsahannya."),
-    },
-    {
-      nomor: 3,
-      judul: "Didisposisikan",
-      waktu: waktuUntuk(["didisposisikan"]),
-      deskripsi:
-        catatanUntuk(["didisposisikan"]) ??
-        "Laporan telah diteruskan kepada dinas yang bertanggung jawab untuk ditindaklanjuti.",
-    },
-    {
-      nomor: 4,
-      judul:
-        status === "foto_ulang"
-          ? "Foto Ulang Bukti Lapangan"
-          : status === "dibuka_kembali"
-            ? "Dibuka Kembali"
-            : "Dalam Pengerjaan",
-      waktu: waktuUntuk(["dikerjakan", "foto_ulang", "dibuka_kembali"]),
-      deskripsi:
-        catatanUntuk(["dikerjakan", "foto_ulang", "dibuka_kembali"]) ??
-        "Petugas dinas sedang melakukan penanganan kerusakan di lokasi.",
-    },
-    {
-      nomor: 5,
-      judul:
-        status === "perlu_tinjau_bukti" || status === "menunggu_cek_bukti"
-          ? "Pemeriksaan Bukti Perbaikan"
-          : "Selesai",
-      waktu: waktuUntuk(["menunggu_cek_bukti", "perlu_tinjau_bukti", "selesai"]),
-      deskripsi:
-        catatanUntuk(["selesai", "perlu_tinjau_bukti"]) ??
-        "Petugas telah mengunggah bukti perbaikan dari lokasi (≤ 30 m) dan menunggu atau siap dinilai warga.",
-    },
-    {
-      nomor: 6,
-      judul: "Selesai Terverifikasi",
-      waktu: waktuUntuk(["selesai_terverifikasi"]),
-      deskripsi:
-        catatanUntuk(["selesai_terverifikasi"]) ??
-        "Hasil perbaikan telah diperiksa dan dinyatakan tuntas.",
-    },
-  ];
-
-  return langkahDasar.map((item) => {
-    let state: "selesai" | "aktif" | "menunggu" = "menunggu";
-    if (status === "selesai_terverifikasi") {
-      state = "selesai";
-    } else if (item.nomor < tahapSekarang) {
-      state = "selesai";
-    } else if (item.nomor === tahapSekarang) {
-      state = "aktif";
-    }
-    return { ...item, state };
-  });
 }
 
 function buatPendukungContoh(jumlahPelapor: number): ItemLaporanku["pendukungList"] {
@@ -273,11 +119,12 @@ export function petakanLaporanSayaKeItem(
     fotoSebelumUrl: publikDetail?.fotoSebelumUrl ?? null,
     fotoSesudahUrl: publikDetail?.fotoSesudahUrl ?? null,
     detailDimuat: Boolean(aduanRingkas || publikDetail || timelineDb.length > 0 || !lap.aduan),
-    timelineSteps: bangunSixStepTimeline(
+    timelineRiwayat: susunRiwayatWarga(
       status,
       lap.statusLaporan,
-      tanggalMasuk,
+      lap.dibuatPada,
       timelineDb,
+      lap.alasanTolak,
     ),
     pendukungList: [],
   };
@@ -298,7 +145,8 @@ export function buatContohLaporanku(): ItemLaporanku[] {
       jumlahPelapor,
       umurHari: idx + 3,
     });
-    const tanggalMasuk = formatWaktuIndonesia(parseTanggalContoh(c.tanggal));
+    const tanggalContoh = parseTanggalContoh(c.tanggal);
+    const tanggalMasuk = formatWaktuIndonesia(tanggalContoh);
     const statusLaporan: StatusLaporan =
       idx % 3 === 1 ? "digabung" : "jadi_aduan";
 
@@ -323,7 +171,12 @@ export function buatContohLaporanku(): ItemLaporanku[] {
       ringkasan: `${c.deskripsi} Digabung dari ${jumlahPelapor} pelapor warga dalam radius 20 m. GPS: ${koordinat.lat}, ${koordinat.lng}.`,
       tanggalMasuk,
       alasanTolak: null,
-      timelineSteps: bangunSixStepTimeline(status, statusLaporan, tanggalMasuk, []),
+      timelineRiwayat: susunRiwayatWarga(
+        status,
+        statusLaporan,
+        tanggalContoh,
+        [],
+      ),
       pendukungList: buatPendukungContoh(jumlahPelapor),
     };
   });

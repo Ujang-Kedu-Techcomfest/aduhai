@@ -63,7 +63,13 @@ export function DaftarAduanTerbaru({
                   status={a.status}
                   dibuatPada={a.dibuatPada}
                   alamat={a.alamat}
-                  href={denganTautanDetail ? `${awalanDetail}/${encodeURIComponent(a.kode)}` : undefined}
+                  href={
+                    denganTautanDetail
+                      ? `${awalanDetail}/${encodeURIComponent(a.kode)}${
+                          awalanDetail === "/warga/aduan" ? "?dari=semua" : ""
+                        }`
+                      : undefined
+                  }
                 />
               </Muncul>
             ))}

@@ -10,6 +10,11 @@ import { MenuUtamaDesktop, MenuUtamaHp } from "@/components/layout/menu-utama";
 export interface NavbarWargaProps {
   namaWarga: string;
   jumlahNotifikasi?: number;
+  /**
+   * Default `true`: mengikuti aturan `MENU_WARGA` (`/warga/aduan/*` menyorot `Laporanku`).
+   * Set `false` saat melihat daftar Semua Aduan atau detail aduan milik warga lain agar tidak masuk ke tab `Laporanku`.
+   */
+  sorotLaporanku?: boolean;
 }
 
 /**
@@ -20,8 +25,18 @@ export interface NavbarWargaProps {
 export function NavbarWarga({
   namaWarga,
   jumlahNotifikasi = 0,
+  sorotLaporanku = true,
 }: NavbarWargaProps) {
   const [menuHpTerbuka, setMenuHpTerbuka] = React.useState(false);
+  const itemsNavigasi = React.useMemo(
+    () =>
+      sorotLaporanku
+        ? MENU_WARGA
+        : MENU_WARGA.map((item) =>
+            item.id === "laporanku" ? { ...item, aktifAwalan: undefined } : item,
+          ),
+    [sorotLaporanku],
+  );
 
   return (
     <header className="sticky top-0 z-40 border-b border-border bg-[#F8FAFC]/95 backdrop-blur-md">
@@ -48,7 +63,7 @@ export function NavbarWarga({
 
         </div>
 
-        <MenuUtamaDesktop items={MENU_WARGA} berandaHref="/warga" />
+        <MenuUtamaDesktop items={itemsNavigasi} berandaHref="/warga" />
 
         {/* Bagian Kanan: Notifikasi & Profil */}
         <div className="flex items-center gap-2.5 justify-self-end">
@@ -99,7 +114,7 @@ export function NavbarWarga({
       </div>
 
       {menuHpTerbuka && (
-        <MenuUtamaHp items={MENU_WARGA} berandaHref="/warga" onPilih={() => setMenuHpTerbuka(false)} />
+        <MenuUtamaHp items={itemsNavigasi} berandaHref="/warga" onPilih={() => setMenuHpTerbuka(false)} />
       )}
     </header>
   );

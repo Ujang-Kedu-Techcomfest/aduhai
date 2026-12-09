@@ -40,7 +40,11 @@ async function KontenSemuaLaporan() {
 
   return (
     <div className="flex min-h-screen flex-col bg-page">
-      <NavbarWarga namaWarga={sesi.nama} jumlahNotifikasi={jumlahNotifikasi} />
+      <NavbarWarga
+        namaWarga={sesi.nama}
+        jumlahNotifikasi={jumlahNotifikasi}
+        sorotLaporanku={false}
+      />
 
       <main className="flex-1 pb-16">
         {gagalMuat ? (
@@ -73,8 +77,8 @@ export default function HalamanSemuaLaporan() {
           <main className="wadah py-8">
             <Skeleton className="mb-4 h-8 w-64" />
             <Skeleton className="mb-8 h-5 w-96" />
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-              {[...Array(8)].map((_, i) => (
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {[...Array(6)].map((_, i) => (
                 <Skeleton key={i} className="h-56 w-full rounded-card" />
               ))}
             </div>
