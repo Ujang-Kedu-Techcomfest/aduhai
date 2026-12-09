@@ -11,7 +11,13 @@ import {
   cekDataWargaTerpakai,
   providerAkunEmail,
 } from "@/server/dal/profil";
-import { daftarWarga, periksaDataWarga, type DepsDaftar, type HasilDaftar } from "@/server/lapor/daftar";
+import {
+  daftarWarga,
+  hasilEmailTerpakai,
+  periksaDataWarga,
+  type DepsDaftar,
+  type HasilDaftar,
+} from "@/server/lapor/daftar";
 
 /*
  * Alur daftar warga (email + kata sandi, OTP lewat email):
@@ -52,7 +58,7 @@ export async function mulaiDaftarWarga(
 
     await bersihkanTertunda(cek.data.email);
     const periksa = await periksaDataWarga(input, { cekTerpakai: cekDataWargaTerpakai });
-    if (!periksa.ok) return periksa;
+    if (!periksa.ok) return periksa.field === "email" ? hasilEmailTerpakai(cek.data.email, providerAkunEmail) : periksa;
 
     const { data, error } = await supabase.auth.signUp({
       email: cek.data.email,
@@ -63,18 +69,8 @@ export async function mulaiDaftarWarga(
       console.error("[daftar] signUp gagal", error.code, error.message);
       return { ok: false, pesan: pesanGalatAuth(error) };
     }
-    // Email sudah terdaftar & terverifikasi: Supabase mengembalikan user tanpa identitas (anti-enumerasi).
-    if (data.user && data.user.identities?.length === 0) {
-      const provider = await providerAkunEmail(cek.data.email);
-      if (provider.includes("google") && !provider.includes("email")) {
-        return {
-          ok: false,
-          field: "email",
-          pesan: "Email ini sudah terhubung dengan Google. Lanjutkan dengan tombol Google.",
-        };
-      }
-      return { ok: false, field: "email", pesan: "Email sudah dipakai akun lain." };
-    }
+    // Cadangan bila akun dibuat di sela cek di atas dan signUp: Supabase mengembalikan user tanpa identitas (anti-enumerasi).
+    if (data.user && data.user.identities?.length === 0) return hasilEmailTerpakai(cek.data.email, providerAkunEmail);
     return { ok: true };
   } catch (e) {
     console.error("[daftar] kirim OTP gagal", e);

@@ -1,8 +1,10 @@
 import { afterEach, afterAll, describe, expect, it } from "vitest";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { profil } from "@/db/schema";
 import { bacaProfil, providerAkunEmail } from "@/server/dal/profil";
 import { lengkapiProfilGoogle } from "@/server/daftar-google";
+import { mulaiDaftarWarga } from "@/server/daftar-warga";
 import { adminAuthClient, closeTestDb, testDb } from "./helpers";
 
 const dibuat: string[] = [];
@@ -90,5 +92,43 @@ describe("providerAkunEmail", () => {
     const u = await buatUser();
     expect(await providerAkunEmail(u.email.toUpperCase())).toContain("email");
     expect(await providerAkunEmail(`tidak-ada-${acak()}@aduhai.test`)).toEqual([]);
+  });
+});
+
+describe("mulaiDaftarWarga untuk email yang sudah terhubung Google", () => {
+  /** Jadikan user hanya punya identitas Google (seperti akun yang dibuat lewat OAuth). */
+  async function jadikanAkunGoogle(u: { id: string; email: string }) {
+    await testDb.execute(sql`delete from auth.identities where user_id = ${u.id}`);
+    await testDb.execute(sql`
+      insert into auth.identities (provider_id, user_id, identity_data, provider, last_sign_in_at, created_at, updated_at)
+      values (${"google-" + u.id}, ${u.id}, ${JSON.stringify({ sub: "google-" + u.id, email: u.email })}::jsonb,
+        'google', now(), now(), now())
+    `);
+  }
+  // signUp tidak boleh tercapai: email sudah ditolak oleh cek keunikan sebelum itu.
+  const supabaseTakTerpakai = {
+    auth: {
+      signUp: () => {
+        throw new Error("signUp tidak boleh dipanggil");
+      },
+    },
+  } as unknown as SupabaseClient;
+
+  it("mengarahkan ke tombol Google, bukan 'Email sudah dipakai'", async () => {
+    const u = await buatUser();
+    await jadikanAkunGoogle(u);
+    expect(await providerAkunEmail(u.email)).toEqual(["google"]);
+    const hasil = await mulaiDaftarWarga(supabaseTakTerpakai, input({ email: u.email }), "RahasiaKuat123", "RahasiaKuat123");
+    expect(hasil).toEqual({
+      ok: false,
+      field: "email",
+      pesan: "Email ini sudah terhubung dengan Google. Lanjutkan dengan tombol Google.",
+    });
+  });
+
+  it("akun email biasa tetap 'Email sudah dipakai akun lain.'", async () => {
+    const u = await buatUser();
+    const hasil = await mulaiDaftarWarga(supabaseTakTerpakai, input({ email: u.email }), "RahasiaKuat123", "RahasiaKuat123");
+    expect(hasil).toEqual({ ok: false, field: "email", pesan: "Email sudah dipakai akun lain." });
   });
 });

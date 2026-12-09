@@ -15,7 +15,7 @@ export default function HalamanPrivasi() {
           Kebijakan Privasi ADUHAI
         </h1>
         <p className="w-full text-sm sm:text-[17px] text-fg-muted-strong">
-          Pemerintah Kota Semarang · Layanan Pengaduan Infrastruktur Publik
+          ADUHAI · Layanan Pengaduan Infrastruktur Publik
         </p>
       </div>
       <article className="max-w-3xl rounded-card border border-border bg-card p-6 shadow-card sm:p-8">

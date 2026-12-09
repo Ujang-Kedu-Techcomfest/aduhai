@@ -19,11 +19,17 @@ export async function GET(request: NextRequest) {
     },
   });
 
-  const origin = originSah({
-    host: request.headers.get("host"),
-    forwardedHost: request.headers.get("x-forwarded-host"),
-    forwardedProto: request.headers.get("x-forwarded-proto"),
-    siteUrl: process.env.NEXT_PUBLIC_SITE_URL,
-  });
+  let origin: string;
+  try {
+    origin = originSah({
+      host: request.headers.get("host"),
+      forwardedHost: request.headers.get("x-forwarded-host"),
+      forwardedProto: request.headers.get("x-forwarded-proto"),
+      siteUrl: process.env.NEXT_PUBLIC_SITE_URL,
+    });
+  } catch {
+    // Host tidak sah dan NEXT_PUBLIC_SITE_URL kosong: pakai origin permintaan daripada error 500.
+    origin = request.nextUrl.origin;
+  }
   return NextResponse.redirect(new URL(path, origin));
 }

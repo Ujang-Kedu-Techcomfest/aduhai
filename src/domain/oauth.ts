@@ -24,6 +24,11 @@ export function tujuanSetelahOAuth(profil: { role: Role; aktif: boolean } | unde
   return { jenis: "beranda" };
 }
 
+/** User yang masuk lewat Google (punya identitas provider `google`), bukan hanya email + kata sandi. */
+export function punyaIdentitasGoogle(user: { identities?: { provider: string }[] | null }): boolean {
+  return user.identities?.some((i) => i.provider === "google") ?? false;
+}
+
 const HOST_SAH = /^[a-z0-9.-]+(:\d{1,5})?$/;
 
 type HeaderHost = { host: string | null; forwardedHost: string | null; forwardedProto: string | null; siteUrl?: string };

@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { bacaGalatMasuk, bangunRedirectGoogle, originSah, PESAN_GALAT_MASUK, tujuanSetelahOAuth } from "./oauth";
+import {
+  bacaGalatMasuk,
+  bangunRedirectGoogle,
+  originSah,
+  PESAN_GALAT_MASUK,
+  punyaIdentitasGoogle,
+  tujuanSetelahOAuth,
+} from "./oauth";
 
 const SITE = "https://aduhai-tawny.vercel.app";
 
@@ -49,5 +56,15 @@ describe("oauth", () => {
     it("host tidak sah tanpa siteUrl melempar galat", () => {
       expect(() => fn({ host: null, forwardedHost: "evil.com/x", forwardedProto: null })).toThrow("Host tidak sah");
     });
+  });
+});
+
+describe("punyaIdentitasGoogle", () => {
+  it("hanya true bila ada identitas provider google", () => {
+    expect(punyaIdentitasGoogle({ identities: [{ provider: "google" }] })).toBe(true);
+    expect(punyaIdentitasGoogle({ identities: [{ provider: "email" }, { provider: "google" }] })).toBe(true);
+    expect(punyaIdentitasGoogle({ identities: [{ provider: "email" }] })).toBe(false);
+    expect(punyaIdentitasGoogle({ identities: [] })).toBe(false);
+    expect(punyaIdentitasGoogle({})).toBe(false);
   });
 });

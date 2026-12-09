@@ -55,6 +55,8 @@ export async function masukCepat(role: Role): Promise<HasilMasuk> {
 export async function mulaiGoogleAksi(): Promise<never> {
   let url: string | null = null;
   try {
+    // Sesi Google selalu "ingat saya": buang pilihan "tidak ingat" dari login sandi sebelumnya.
+    (await cookies()).delete(COOKIE_SESI_SINGKAT);
     const h = await headers();
     const redirectTo = bangunRedirectGoogle({
       host: h.get("host"),

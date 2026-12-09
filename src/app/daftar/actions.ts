@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 
 import type { InputDataWarga } from "@/domain/data-warga";
+import { punyaIdentitasGoogle } from "@/domain/oauth";
 import { createClient } from "@/lib/supabase/server";
 import { lengkapiProfilGoogle } from "@/server/daftar-google";
 import { kirimUlangOtpDaftar, mulaiDaftarWarga, selesaikanDaftarWarga } from "@/server/daftar-warga";
@@ -29,13 +30,14 @@ export async function lengkapiGoogleAksi(input: InputDataWarga): Promise<HasilDa
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user?.email) return { ok: false, pesan: "Sesi Google berakhir. Masuk dengan Google lagi." };
+  // Hanya sesi Google: akun email + sandi melengkapi profil lewat OTP email, bukan jalur ini.
+  if (!user?.email || !punyaIdentitasGoogle(user)) return { ok: false, pesan: "Sesi Google berakhir. Masuk dengan Google lagi." };
   return lengkapiProfilGoogle({ id: user.id, email: user.email }, input);
 }
 
 /** Keluar dari akun Google yang sedang dipakai lalu kembali ke halaman daftar. */
 export async function gantiAkunGoogleAksi(): Promise<never> {
   const supabase = await createClient();
-  await supabase.auth.signOut();
+  await supabase.auth.signOut({ scope: "local" });
   redirect("/daftar");
 }
