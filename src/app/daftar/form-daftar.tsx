@@ -8,10 +8,8 @@ import {
   CircleCheckBig,
   Eye,
   EyeOff,
-  Lock,
 } from "lucide-react";
 import {
-  gantiAkunGoogleAksi,
   kirimOtpDaftarAksi,
   kirimUlangOtpDaftarAksi,
   lengkapiGoogleAksi,
@@ -153,7 +151,7 @@ export function FormDaftar({
   const [galatSandi, setGalatSandi] = React.useState<string | null>(null);
   const mundur = useHitungMundur(45);
 
-  // Aksi yang berakhir redirect (ke Google, atau keluar lalu ke /daftar) dijalankan dalam transisi.
+  // Aksi yang berakhir redirect (ke Google) dijalankan dalam transisi.
   function alihkan(aksi: () => Promise<never>) {
     if (prosesAlih) return;
     mulaiAlih(() => aksi());
@@ -198,7 +196,8 @@ export function FormDaftar({
       const hasil = await lengkapiGoogleAksi(data);
       setProses(false);
       if (!hasil.ok) {
-        if (hasil.field)
+        // Field email tidak tampil di mode Google, jadi galatnya ditampilkan sebagai galat umum.
+        if (hasil.field && hasil.field !== "email")
           setGalatField({ field: hasil.field, pesan: hasil.pesan });
         else setGalatUmum(hasil.pesan);
         setGetar((g) => g + 1);
@@ -265,8 +264,9 @@ export function FormDaftar({
       <GantiLayar kunci={layar} arah={arah}>
         {layar === "data" && (
           <form onSubmit={kirimData} noValidate key={getar}>
-            <StepperDaftar langkah={1} />
-            <h1 className="mt-5 text-[26px] font-bold tracking-tight text-fg">
+            {/* Mode Google tanpa OTP: tidak ada langkah 2, jadi stepper disembunyikan. */}
+            {!google && <StepperDaftar langkah={1} />}
+            <h1 className={cn("text-[26px] font-bold tracking-tight text-fg", !google && "mt-5")}>
               {google ? "Lengkapi data Anda" : "Buat akun"}
             </h1>
             <p className="mt-1.5 text-[14.5px] leading-relaxed text-fg-muted-strong">
@@ -277,22 +277,13 @@ export function FormDaftar({
 
             <div className="mt-5">
               {google ? (
-                <div className="flex items-center justify-between gap-3 rounded-control border border-border bg-subtle px-4 py-3">
-                  <span className="text-[14px]">
-                    <span className="block font-semibold text-fg">
-                      Terhubung dengan Google
-                    </span>
-                    <span className="block text-[13px] text-fg-muted-strong">
-                      Email diisi dari akun Google
-                    </span>
+                <div className="rounded-control border border-border bg-subtle px-4 py-3 text-[14px]">
+                  <span className="block font-semibold text-fg">
+                    Terhubung dengan Google
                   </span>
-                  <button
-                    type="button"
-                    onClick={() => alihkan(gantiAkunGoogleAksi)}
-                    className={cn(kelasTautan, "min-h-11 text-[14px] text-fg")}
-                  >
-                    Ganti akun
-                  </button>
+                  <span className="block break-all text-[13px] text-fg-muted-strong">
+                    {data.email}
+                  </span>
                 </div>
               ) : (
                 <>
@@ -373,17 +364,13 @@ export function FormDaftar({
                 />
               </Field>
 
-              <Field
-                id="daftar-email"
-                label="Email"
-                ket={
-                  google
-                    ? "Gunakan email akun Google Anda."
-                    : "Kode verifikasi dikirim ke email ini. Email dipakai untuk masuk."
-                }
-                galat={galatDari("email")}
-              >
-                <div className="relative">
+              {!google && (
+                <Field
+                  id="daftar-email"
+                  label="Email"
+                  ket="Kode verifikasi dikirim ke email ini. Email dipakai untuk masuk."
+                  galat={galatDari("email")}
+                >
                   <input
                     id="daftar-email"
                     type="email"
@@ -391,25 +378,13 @@ export function FormDaftar({
                     autoComplete="email"
                     placeholder="nama@email.com"
                     value={data.email}
-                    readOnly={google}
                     onChange={(e) => ubah("email", e.target.value)}
                     aria-invalid={!!galatDari("email") || undefined}
                     aria-describedby="daftar-email-ket"
-                    className={cn(
-                      INPUT_AUTH,
-                      google && "pr-11",
-                      galatDari("email") && INPUT_GALAT,
-                    )}
+                    className={cn(INPUT_AUTH, galatDari("email") && INPUT_GALAT)}
                   />
-                  {google && (
-                    <Lock
-                      className="absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-fg-muted"
-                      strokeWidth={2}
-                      aria-hidden="true"
-                    />
-                  )}
-                </div>
-              </Field>
+                </Field>
+              )}
 
               {!google && (
                 <div className="grid gap-5 sm:grid-cols-2 sm:gap-4">

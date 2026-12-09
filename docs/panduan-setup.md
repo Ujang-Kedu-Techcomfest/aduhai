@@ -189,7 +189,7 @@ Login Google hanya untuk warga (lihat [api.md](api.md#login-google-07c)). Konfig
 
 ### 1. Google Cloud Console
 
-1. APIs & Services -> **OAuth consent screen**: tipe **External**. Isi nama aplikasi (ADUHAI), email dukungan, **Home page** `https://aduhai-tawny.vercel.app`, **Privacy policy** `https://aduhai-tawny.vercel.app/privasi`, dan **Authorized domains** `aduhai-tawny.vercel.app` serta `otmuftcfxprhnoaxenkm.supabase.co`. Scope cukup bawaan (`openid`, `email`, `profile`).
+1. APIs & Services -> **OAuth consent screen**: tipe **External**. Isi nama aplikasi (ADUHAI), email dukungan, **Home page** `https://aduhai-tawny.vercel.app`, **Privacy policy** `https://aduhai-tawny.vercel.app/privasi`, **Terms of service** `https://aduhai-tawny.vercel.app/ketentuan`, dan **Authorized domains** `aduhai-tawny.vercel.app` serta `otmuftcfxprhnoaxenkm.supabase.co`. Scope cukup bawaan (`openid`, `email`, `profile`).
 2. APIs & Services -> **Credentials** -> Create credentials -> **OAuth client ID**, tipe **Web application**:
    - **Authorized JavaScript origins:** `http://localhost:3000` dan `https://aduhai-tawny.vercel.app`.
    - **Authorized redirect URIs:** `https://otmuftcfxprhnoaxenkm.supabase.co/auth/v1/callback` (callback milik Supabase, bukan `/auth/callback` aplikasi).
@@ -211,7 +211,7 @@ Login Google hanya untuk warga (lihat [api.md](api.md#login-google-07c)). Konfig
 
 - Supabase lokal (Docker) tidak dikonfigurasi untuk Google. Untuk mencoba login Google di laptop, arahkan `.env.local` ke Supabase cloud lalu buka `http://localhost:3000/masuk`.
 - Periksa alur: akun Google baru -> layar "Lengkapi data" (`/daftar?mode=google`) -> isi NIK, HP, wilayah -> `/warga`. Masuk lagi dengan akun yang sama -> langsung `/warga`. Akun dinas yang emailnya Gmail -> `/masuk` dengan pesan "Akun dinas masuk dengan email dan kata sandi, bukan Google.".
-- Halaman `https://aduhai-tawny.vercel.app/privasi` harus bisa dibuka tanpa login (Google memeriksanya saat verifikasi consent screen).
+- Halaman `https://aduhai-tawny.vercel.app/privasi` dan `/ketentuan` harus bisa dibuka tanpa login (Google memeriksanya saat verifikasi consent screen).
 
 ## Statistik pengunjung (Vercel Web Analytics)
 

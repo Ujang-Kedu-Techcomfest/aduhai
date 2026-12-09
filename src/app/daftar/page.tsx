@@ -12,7 +12,7 @@ type Params = { mode?: string | string[] };
 
 /** Bagian dinamis: `?mode=google` = layar "Lengkapi data" untuk akun Google yang belum punya profil. */
 async function Isi({ searchParams }: { searchParams: Promise<Params> }) {
-  // `key` beda per mode: "Ganti akun" (navigasi klien ke /daftar) memulai form baru tanpa sisa data Google.
+  // `key` beda per mode: pindah antara /daftar dan /daftar?mode=google memulai form baru tanpa sisa data.
   if ((await searchParams).mode !== "google") return <FormDaftar key="biasa" />;
   const akunGoogle = await bacaAkunGoogleTertunda();
   if (!akunGoogle) redirect("/masuk?galat=google");

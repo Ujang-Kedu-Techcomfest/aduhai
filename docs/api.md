@@ -2241,11 +2241,6 @@ const [proses, mulai] = React.useTransition();
 
 Bila gagal, user auth Google **tidak** dihapus (beda dengan daftar email): pengguna bisa langsung mencoba lagi dengan sesi yang sama.
 
-### `gantiAkunGoogleAksi()`: ganti akun Google
-
-- **Lokasi:** `@/app/daftar/actions`, server action. Tombol "Ganti akun" di layar Lengkapi data.
-- **Hasil:** `signOut({ scope: "local" })` (hanya sesi di peramban ini) lalu redirect ke `/daftar` (form daftar biasa). Panggil dalam `startTransition`.
-
 ### `providerAkunEmail(email)`: provider identitas sebuah email
 
 - **Lokasi:** `@/server/dal/profil`, internal (server-only). Membaca `auth.identities` join `auth.users` (email dibandingkan huruf kecil).
@@ -2272,7 +2267,8 @@ Dibaca `bacaGalatMasuk(searchParams.galat)` (`@/domain/oauth`); nilai lain diaba
 
 - **`/masuk`:** `page.tsx` membaca `?galat=` di dalam `<Suspense>` (fallback: form tanpa galat) dan meneruskan `galatAwal` ke `FormMasuk`. Pesan tampil di `PesanGalat` yang sudah ada sampai form email dikirim.
 - **`/daftar`:** `?mode=google` merender `FormDaftar akunGoogle={{ email, nama }}`; tanpa sesi Google → `/masuk?galat=google`. Mode Google: email terisi dari sesi dan read-only (hanya tampilan), kata sandi disembunyikan, tombol kirim memanggil `lengkapiGoogleAksi` lalu layar "Pendaftaran berhasil" → `/warga`. Tanpa `?mode=google` form berjalan seperti biasa (kata sandi + OTP email).
-- **Persetujuan:** isi Kebijakan Privasi diekspor sebagai `IsiKebijakanPrivasi` (`@/components/auth/dokumen-legal`), dipakai dialog persetujuan dan halaman publik `/privasi`. `/privasi` juga dipakai sebagai URL Privacy policy di layar persetujuan OAuth Google.
+- **Persetujuan:** isi Kebijakan Privasi diekspor sebagai `IsiKebijakanPrivasi` (`@/components/auth/dokumen-legal`), dipakai dialog persetujuan dan halaman publik `/privasi`. `/privasi` juga dipakai sebagai URL Privacy policy di layar persetujuan OAuth Google. Isi Ketentuan Layanan diekspor sebagai `IsiKetentuanLayanan`, dipakai dialog yang sama dan halaman publik `/ketentuan` (URL Terms of service di Branding Google).
+- **Layar Lengkapi data (mode Google):** tanpa stepper, tanpa field email (email tampil sebagai teks di kotak "Terhubung dengan Google"), tanpa tombol ganti akun. Galat server untuk field `email` ditampilkan sebagai galat umum.
 - **Akun lama:** akun email + kata sandi yang emailnya sama dengan akun Google otomatis tertaut oleh Supabase; kata sandinya tetap berlaku.
 - Konfigurasi Google Cloud dan Supabase: [panduan-setup.md](panduan-setup.md#login-google-warga).
 
