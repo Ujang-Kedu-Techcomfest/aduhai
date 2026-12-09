@@ -9,6 +9,7 @@ import {
   cariKecamatanId,
   cariPendaftaranTertunda,
   cekDataWargaTerpakai,
+  providerAkunEmail,
 } from "@/server/dal/profil";
 import { daftarWarga, periksaDataWarga, type DepsDaftar, type HasilDaftar } from "@/server/lapor/daftar";
 
@@ -64,6 +65,14 @@ export async function mulaiDaftarWarga(
     }
     // Email sudah terdaftar & terverifikasi: Supabase mengembalikan user tanpa identitas (anti-enumerasi).
     if (data.user && data.user.identities?.length === 0) {
+      const provider = await providerAkunEmail(cek.data.email);
+      if (provider.includes("google") && !provider.includes("email")) {
+        return {
+          ok: false,
+          field: "email",
+          pesan: "Email ini sudah terhubung dengan Google. Lanjutkan dengan tombol Google.",
+        };
+      }
       return { ok: false, field: "email", pesan: "Email sudah dipakai akun lain." };
     }
     return { ok: true };

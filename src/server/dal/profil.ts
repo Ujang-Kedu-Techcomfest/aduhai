@@ -92,6 +92,16 @@ export async function cariPendaftaranTertunda(email: string): Promise<string | n
   return b?.id ?? null;
 }
 
+/** Daftar provider identitas (`email`, `google`, ...) milik user dengan email ini; `[]` bila tidak ada. */
+export async function providerAkunEmail(email: string): Promise<string[]> {
+  const baris = await db.execute<{ provider: string }>(sql`
+    select distinct i.provider from auth.identities i
+    join auth.users u on u.id = i.user_id
+    where lower(u.email) = ${email.trim().toLowerCase()}
+  `);
+  return baris.map((b) => b.provider);
+}
+
 export const PESAN_IDENTITAS_TERKUNCI = "Email, nomor HP, dan NIK belum bisa diubah. Hubungi admin.";
 
 export type HasilPerbaruiProfilWarga = { ok: true } | { ok: false; pesan: string };

@@ -1,7 +1,10 @@
 "use server";
 
+import { redirect } from "next/navigation";
+
 import type { InputDataWarga } from "@/domain/data-warga";
 import { createClient } from "@/lib/supabase/server";
+import { lengkapiProfilGoogle } from "@/server/daftar-google";
 import { kirimUlangOtpDaftar, mulaiDaftarWarga, selesaikanDaftarWarga } from "@/server/daftar-warga";
 import type { HasilDaftar } from "@/server/lapor/daftar";
 
@@ -18,4 +21,21 @@ export async function kirimUlangOtpDaftarAksi(email: string): Promise<HasilDafta
 /** Daftar mandiri langkah 2: verifikasi kode; berhasil = warga langsung masuk (sesi cookie). */
 export async function verifikasiDaftarAksi(input: InputDataWarga, kode: string): Promise<HasilDaftar> {
   return selesaikanDaftarWarga(await createClient(), input, kode);
+}
+
+/** Daftar via Google: lengkapi data warga untuk user yang sudah masuk dengan Google. */
+export async function lengkapiGoogleAksi(input: InputDataWarga): Promise<HasilDaftar> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user?.email) return { ok: false, pesan: "Sesi Google berakhir. Masuk dengan Google lagi." };
+  return lengkapiProfilGoogle({ id: user.id, email: user.email }, input);
+}
+
+/** Keluar dari akun Google yang sedang dipakai lalu kembali ke halaman daftar. */
+export async function gantiAkunGoogleAksi(): Promise<never> {
+  const supabase = await createClient();
+  await supabase.auth.signOut();
+  redirect("/daftar");
 }

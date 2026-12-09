@@ -22,7 +22,7 @@ export type DepsDaftar = {
   hapusUser: (userId: string) => Promise<void>;
 };
 
-const PESAN_TERPAKAI: Record<FieldUnik, string> = {
+export const PESAN_TERPAKAI: Record<FieldUnik, string> = {
   nik: "NIK sudah terdaftar. Silakan masuk dengan nomor HP Anda.",
   noHp: "Nomor HP sudah dipakai akun lain.",
   email: "Email sudah dipakai akun lain.",
