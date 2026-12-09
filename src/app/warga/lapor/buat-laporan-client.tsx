@@ -28,6 +28,7 @@ import {
   useToast,
 } from "@/components/ui";
 import type { KodeKategori } from "@/domain/kategori";
+import type { LokasiPeta } from "@/server/dal/admin-kelola";
 import { cn } from "@/lib/cn";
 import { PetaPilihLokasi } from "@/components/warga/peta-pilih-lokasi";
 import { ModalPilihLokasi } from "@/components/warga/modal-pilih-lokasi";
@@ -71,10 +72,12 @@ const LANGKAH_STEPPER: Array<{ nomor: LangkahWizard; judul: string }> = [
 function PratinjauPetaKlik({
   lat,
   lng,
+  lokasiPenting = [],
   onBukaModal,
 }: {
   lat: number;
   lng: number;
+  lokasiPenting?: LokasiPeta[];
   onBukaModal: () => void;
 }) {
   return (
@@ -82,13 +85,14 @@ function PratinjauPetaKlik({
       <PetaPilihLokasi
         lat={lat}
         lng={lng}
+        lokasiPenting={lokasiPenting}
         interaktif={false}
-        tinggiClass="h-[210px]"
+        tinggiClass="h-[220px]"
       />
       <button
         type="button"
         onClick={onBukaModal}
-        aria-label="Ubah pin lokasi di jendela peta"
+        aria-label="Cari alamat atau ubah pin lokasi di jendela peta"
         className="absolute inset-0 cursor-pointer bg-black/0 transition-colors group-hover:bg-black/5"
       />
       <button
@@ -97,7 +101,7 @@ function PratinjauPetaKlik({
         className="absolute bottom-3 right-3 inline-flex cursor-pointer items-center gap-1.5 rounded-control border border-border bg-card/95 px-3 py-1.5 text-xs font-semibold text-brand shadow-md transition-colors hover:bg-card"
       >
         <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
-        <span>Ubah Pin Lokasi</span>
+        <span>Cari Alamat &amp; Pin</span>
       </button>
     </div>
   );
@@ -106,9 +110,11 @@ function PratinjauPetaKlik({
 export function BuatLaporanClient({
   ulangAwal = null,
   izinGaleri = true,
+  lokasiPenting = [],
 }: {
   ulangAwal?: DataAwalLaporUlang | null;
   izinGaleri?: boolean;
+  lokasiPenting?: LokasiPeta[];
 }) {
   const { tampilkanToast } = useToast();
 
@@ -170,6 +176,7 @@ export function BuatLaporanClient({
   const [sedangAnalisisStep3, setSedangAnalisisStep3] =
     React.useState<boolean>(false);
   const [sedangKirim, setSedangKirim] = React.useState<boolean>(false);
+  const [sedangSeretFoto, setSedangSeretFoto] = React.useState<boolean>(false);
   const [kandidatServer, setKandidatServer] = React.useState<KandidatCek[]>([]);
   const [pesanCekAi, setPesanCekAi] = React.useState<string | null>(null);
   const [modeStep3, setModeStep3] = React.useState<ModePilihanStep3>(
@@ -224,9 +231,16 @@ export function BuatLaporanClient({
           setLat(nextLat);
           setLng(nextLng);
           if (!alamatDieditManual) {
+            const fallback = perkirakanAlamatDariKoordinat(
+              nextLat,
+              nextLng,
+              lokasiPenting,
+            );
+            setAlamat(fallback.alamat);
             const hasil = await reverseGeocodeKoordinat(nextLat, nextLng);
-            const fallback = perkirakanAlamatDariKoordinat(nextLat, nextLng);
-            setAlamat(hasil?.alamat ?? fallback.alamat);
+            if (hasil?.alamat) {
+              setAlamat(hasil.alamat);
+            }
           }
           setSedangBacaGps(false);
         },
@@ -241,7 +255,7 @@ export function BuatLaporanClient({
         { enableHighAccuracy: true, timeout: 4500 },
       );
     },
-    [alamatDieditManual],
+    [alamatDieditManual, lokasiPenting],
   );
 
   // Aktifkan stream kamera saat mode kamera dibuka
@@ -364,17 +378,20 @@ export function BuatLaporanClient({
     fileInputRef.current?.click();
   }
 
-  async function handleUnggahFilePerangkat(
-    e: React.ChangeEvent<HTMLInputElement>,
-  ) {
-    const mentah = e.target.files?.[0];
-    e.target.value = "";
-    if (!mentah) return;
+  async function prosesBerkasFoto(mentah: File) {
+    if (!mentah.type.startsWith("image/")) {
+      tampilkanToast({
+        jenis: "gagal",
+        pesan: "Berkas yang dipilih bukan gambar. Gunakan format JPEG, PNG, atau WebP.",
+      });
+      return;
+    }
 
     try {
       const file = await siapkanFileFoto(mentah);
       const urlHasil = URL.createObjectURL(file);
       hentikanStreamKamera();
+      setSedangSeretFoto(false);
       setModeLangkah1("ringkas");
       if (ulangAwal) {
         setLangkah(3);
@@ -402,6 +419,61 @@ export function BuatLaporanClient({
       });
     }
   }
+
+  async function handleUnggahFilePerangkat(
+    e: React.ChangeEvent<HTMLInputElement>,
+  ) {
+    const mentah = e.target.files?.[0];
+    e.target.value = "";
+    if (!mentah) return;
+    await prosesBerkasFoto(mentah);
+  }
+
+  function handleDragOverFoto(e: React.DragEvent<HTMLDivElement>) {
+    e.preventDefault();
+    if (!izinGaleri) return;
+    e.dataTransfer.dropEffect = "copy";
+    if (!sedangSeretFoto) {
+      setSedangSeretFoto(true);
+    }
+  }
+
+  function handleDragLeaveFoto(e: React.DragEvent<HTMLDivElement>) {
+    if (e.currentTarget.contains(e.relatedTarget as Node | null)) return;
+    setSedangSeretFoto(false);
+  }
+
+  async function handleDropFoto(e: React.DragEvent<HTMLDivElement>) {
+    e.preventDefault();
+    setSedangSeretFoto(false);
+    if (!izinGaleri) {
+      tampilkanToast({
+        jenis: "gagal",
+        pesan: "Pengaturan sistem mewajibkan pengambilan foto langsung dari kamera.",
+      });
+      return;
+    }
+    const berkas = e.dataTransfer.files?.[0];
+    if (!berkas) return;
+    await prosesBerkasFoto(berkas);
+  }
+
+  const propsAreaSeretFoto = {
+    onDragOver: handleDragOverFoto,
+    onDragLeave: handleDragLeaveFoto,
+    onDrop: handleDropFoto,
+  };
+
+  const overlaySeretFoto = izinGaleri && sedangSeretFoto && (
+    <div className="pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-center gap-1.5 rounded-card border-2 border-dashed border-brand bg-card/90 p-4 text-center backdrop-blur-[2px]">
+      <span className="flex h-10 w-10 items-center justify-center rounded-full bg-brand/10 text-brand shadow-xs">
+        <ImagePlus className="h-5 w-5" aria-hidden="true" />
+      </span>
+      <p className="text-xs sm:text-sm font-semibold text-brand">
+        Lepaskan foto di sini untuk mengunggah
+      </p>
+    </div>
+  );
 
   function handleUbahKategori(kodeBaru: string) {
     const kat = cariKategoriByKode(kodeBaru as KodeKategori);
@@ -746,6 +818,7 @@ export function BuatLaporanClient({
                     ? `/warga/aduan/${terkirim.aduanId}`
                     : "/warga/laporanku"
                 }
+                prefetch={false}
                 className="inline-flex h-10 items-center justify-center gap-2 rounded-control bg-brand px-5 text-sm font-semibold text-fg-inverse shadow-xs transition-colors hover:bg-brand-hover"
               >
                 <ClipboardCheck className="h-4 w-4" aria-hidden="true" />
@@ -828,6 +901,7 @@ export function BuatLaporanClient({
             </Button>
             <Link
               href="/warga/laporanku"
+              prefetch={false}
               className="inline-flex h-10 items-center justify-center gap-2 rounded-control bg-brand px-5 text-sm font-semibold text-fg-inverse shadow-xs transition-colors hover:bg-brand-hover"
             >
               <ClipboardCheck className="h-4 w-4" aria-hidden="true" />
@@ -858,6 +932,7 @@ export function BuatLaporanClient({
               ? `/warga/verifikasi?kode=${encodeURIComponent(ulangAwal.kodeAsal)}`
               : "/warga/laporanku"
           }
+          prefetch={false}
           className="inline-flex items-center gap-1.5 text-sm font-semibold text-brand hover:underline"
         >
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />
@@ -1074,16 +1149,24 @@ export function BuatLaporanClient({
                     </span>
                   </div>
 
-                  <div className="p-4 sm:p-5 space-y-4">
+                  <div className="p-4 sm:p-5 space-y-4" {...propsAreaSeretFoto}>
                     {foto ? (
                       <>
-                        <div className="relative aspect-[16/10] w-full overflow-hidden rounded-card border border-border bg-subtle">
+                        <div
+                          className={cn(
+                            "relative aspect-[16/10] w-full overflow-hidden rounded-card border bg-subtle transition-colors",
+                            sedangSeretFoto && izinGaleri
+                              ? "border-brand ring-2 ring-brand/25"
+                              : "border-border",
+                          )}
+                        >
                           {/* eslint-disable-next-line @next/next/no-img-element */}
                           <img
                             src={foto.url}
                             alt={foto.nama}
                             className="h-full w-full object-cover"
                           />
+                          {overlaySeretFoto}
                         </div>
                         <div className={cn("grid grid-cols-1 gap-2.5", izinGaleri && "sm:grid-cols-2")}>
                           <button
@@ -1106,7 +1189,15 @@ export function BuatLaporanClient({
                         </div>
                       </>
                     ) : (
-                      <div className="flex min-h-[270px] flex-col items-center justify-center rounded-card border border-dashed border-selection-border bg-[#EBF1F9] p-6 text-center">
+                      <div
+                        className={cn(
+                          "relative flex min-h-[270px] flex-col items-center justify-center rounded-card border border-dashed p-6 text-center transition-colors",
+                          sedangSeretFoto && izinGaleri
+                            ? "border-2 border-brand bg-brand/10"
+                            : "border-selection-border bg-[#EBF1F9]",
+                        )}
+                      >
+                        {overlaySeretFoto}
                         <span className="flex h-12 w-12 items-center justify-center rounded-full bg-brand/10 text-brand">
                           <ImageIcon className="h-6 w-6" aria-hidden="true" />
                         </span>
@@ -1114,8 +1205,9 @@ export function BuatLaporanClient({
                           Belum ada foto terlampir
                         </h2>
                         <p className="mt-1.5 max-w-sm text-xs sm:text-sm text-fg-muted-strong">
-                          Ambil foto langsung di lokasi (GPS otomatis aktif) atau
-                          unggah foto dari galeri perangkat Anda.
+                          {izinGaleri
+                            ? "Ambil foto langsung di lokasi (GPS otomatis aktif), atau seret dan lepas foto dari perangkat Anda ke area ini."
+                            : "Ambil foto langsung di lokasi (GPS otomatis aktif) untuk melaporkan kerusakan."}
                         </p>
                         <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
                           <button
@@ -1155,7 +1247,7 @@ export function BuatLaporanClient({
                           onClick={() => setModalPetaTerbuka(true)}
                           className="cursor-pointer text-xs font-semibold text-brand hover:underline"
                         >
-                          Ubah pin lokasi
+                          Cari alamat / Ubah pin
                         </button>
                       ) : (
                         <span className="rounded-full bg-brand px-3 py-0.5 text-xs font-semibold text-fg-inverse">
@@ -1169,6 +1261,7 @@ export function BuatLaporanClient({
                         <PratinjauPetaKlik
                           lat={lat}
                           lng={lng}
+                          lokasiPenting={lokasiPenting}
                           onBukaModal={() => setModalPetaTerbuka(true)}
                         />
 
@@ -1460,7 +1553,15 @@ export function BuatLaporanClient({
               <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
                 {/* Kolom Kiri (Laporan Ulang): 1. Foto Kondisi Terbaru (Opsional) & 2. Lokasi Aduan Asal */}
                 <div className="space-y-5 lg:col-span-6">
-                  <div className="rounded-large border border-border bg-card p-4 sm:p-5 shadow-2xs space-y-3.5">
+                  <div
+                    {...propsAreaSeretFoto}
+                    className={cn(
+                      "rounded-large border bg-card p-4 sm:p-5 shadow-2xs space-y-3.5 transition-colors",
+                      sedangSeretFoto && izinGaleri
+                        ? "border-brand ring-2 ring-brand/20"
+                        : "border-border",
+                    )}
+                  >
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2 text-sm sm:text-base font-bold text-fg">
                         <Camera className="h-4 w-4 text-brand" aria-hidden="true" />
@@ -1496,11 +1597,17 @@ export function BuatLaporanClient({
                             {lat.toFixed(4)}, {lng.toFixed(4)} • {foto.waktu}
                           </span>
                         </div>
+                        {overlaySeretFoto}
                       </div>
                     ) : (
-                      <div className="flex aspect-[16/10] w-full flex-col items-center justify-center rounded-card border border-dashed border-border bg-subtle p-4 text-center text-xs text-fg-muted-strong">
+                      <div className="relative flex aspect-[16/10] w-full flex-col items-center justify-center rounded-card border border-dashed border-border bg-subtle p-4 text-center text-xs text-fg-muted-strong">
+                        {overlaySeretFoto}
                         <Camera className="mb-2 h-6 w-6 text-fg-muted" aria-hidden="true" />
-                        <p>Belum ada foto terbaru dilampirkan (opsional).</p>
+                        <p>
+                          {izinGaleri
+                            ? "Seret & lepas foto ke sini, atau gunakan tombol di bawah (opsional)."
+                            : "Belum ada foto terbaru dilampirkan (opsional)."}
+                        </p>
                       </div>
                     )}
 
@@ -1554,8 +1661,9 @@ export function BuatLaporanClient({
                     <PetaPilihLokasi
                       lat={lat}
                       lng={lng}
+                      lokasiPenting={lokasiPenting}
                       interaktif={false}
-                      tinggiClass="h-[210px]"
+                      tinggiClass="h-[220px]"
                     />
 
                     <div className="rounded-control border border-border bg-subtle px-3.5 py-2.5 text-xs space-y-1">
@@ -1687,7 +1795,15 @@ export function BuatLaporanClient({
                 {/* Kolom Kiri: 1. Foto Kerusakan & 2. Titik Lokasi di Peta */}
                 <div className="space-y-5 lg:col-span-6">
                   {/* 1. Foto Kerusakan */}
-                  <div className="rounded-large border border-border bg-card p-4 sm:p-5 shadow-2xs space-y-3.5">
+                  <div
+                    {...propsAreaSeretFoto}
+                    className={cn(
+                      "rounded-large border bg-card p-4 sm:p-5 shadow-2xs space-y-3.5 transition-colors",
+                      sedangSeretFoto && izinGaleri
+                        ? "border-brand ring-2 ring-brand/20"
+                        : "border-border",
+                    )}
+                  >
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2 text-sm sm:text-base font-bold text-fg">
                         <Camera className="h-4 w-4 text-brand" aria-hidden="true" />
@@ -1712,6 +1828,7 @@ export function BuatLaporanClient({
                             {lat.toFixed(4)}, {lng.toFixed(4)} • {foto.waktu}
                           </span>
                         </div>
+                        {overlaySeretFoto}
                       </div>
                     )}
 
@@ -1754,13 +1871,14 @@ export function BuatLaporanClient({
                         onClick={() => setModalPetaTerbuka(true)}
                         className="cursor-pointer text-xs font-semibold text-oranye-strong hover:underline"
                       >
-                        Ubah pin lokasi
+                        Cari alamat / Ubah pin
                       </button>
                     </div>
 
                     <PratinjauPetaKlik
                       lat={lat}
                       lng={lng}
+                      lokasiPenting={lokasiPenting}
                       onBukaModal={() => setModalPetaTerbuka(true)}
                     />
 
@@ -2079,6 +2197,7 @@ export function BuatLaporanClient({
         latAwal={lat}
         lngAwal={lng}
         alamatAwal={alamat}
+        lokasiPenting={lokasiPenting}
         onTutup={() => setModalPetaTerbuka(false)}
         onSimpan={handleSimpanLokasiModal}
       />

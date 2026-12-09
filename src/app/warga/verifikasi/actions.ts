@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidateTag } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 import {
   petakanVerifikasiKeUi,
   type ItemVerifikasiUi,
@@ -48,5 +48,11 @@ export async function kirimTanggapanAksi(formData: FormData): Promise<HasilTangg
       },
     ),
   );
+  if (h.ok && h.data.ok) {
+    revalidatePath("/warga/laporanku");
+    revalidatePath("/warga/verifikasi");
+    revalidatePath("/warga");
+    revalidatePath("/warga/semua-laporan");
+  }
   return h.ok ? h.data : h;
 }

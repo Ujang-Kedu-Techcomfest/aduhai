@@ -1,7 +1,11 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
+import { asc, sql } from "drizzle-orm";
+import { db } from "@/db";
+import { lokasiPenting } from "@/db/schema";
 import { requireRole } from "@/server/auth";
+import type { LokasiPeta } from "@/server/dal/admin-kelola";
 import { bacaPengaturan } from "@/server/dal/pengaturan";
 import { getAduanPublikTanpaCache } from "@/server/dal/publik";
 import {
@@ -12,6 +16,7 @@ import { Skeleton } from "@/components/ui";
 import { FooterWarga, NavbarWarga } from "@/components/warga";
 import {
   buatDataLaporUlangAwalDariDb,
+  gabungLokasiPentingWarga,
   type DataAwalLaporUlang,
 } from "@/components/warga/lapor-helper";
 import { ambilBadgeWarga } from "../badge-warga";
@@ -38,10 +43,30 @@ async function KontenBuatLaporan({
 }) {
   await connection();
   const [sesi, sp] = await Promise.all([requireRole("warga"), searchParams]);
-  const [{ jumlahNotifikasi }, pengaturan] = await Promise.all([
+  const [{ jumlahNotifikasi }, pengaturan, lokasiBaris] = await Promise.all([
     ambilBadgeWarga(sesi),
     bacaPengaturan().catch(() => ({ izinGaleriWarga: true })),
+    db
+      .select({
+        nama: lokasiPenting.nama,
+        jenis: lokasiPenting.jenis,
+        radiusM: lokasiPenting.radiusM,
+        lat: sql<number>`ST_Y(${lokasiPenting.lokasi})`,
+        lng: sql<number>`ST_X(${lokasiPenting.lokasi})`,
+      })
+      .from(lokasiPenting)
+      .orderBy(asc(lokasiPenting.nama))
+      .catch(() => []),
   ]);
+  const lokasiPeta: LokasiPeta[] = gabungLokasiPentingWarga(
+    lokasiBaris.map((b) => ({
+      nama: b.nama,
+      jenis: b.jenis,
+      radiusM: b.radiusM,
+      lat: Number(b.lat),
+      lng: Number(b.lng),
+    })),
+  );
 
   let ulangAwal: DataAwalLaporUlang | null = null;
   const targetUlang = typeof sp.ulang === "string" ? sp.ulang.trim() : "";
@@ -81,6 +106,7 @@ async function KontenBuatLaporan({
         <BuatLaporanClient
           ulangAwal={ulangAwal}
           izinGaleri={pengaturan.izinGaleriWarga}
+          lokasiPenting={lokasiPeta}
         />
       </main>
 

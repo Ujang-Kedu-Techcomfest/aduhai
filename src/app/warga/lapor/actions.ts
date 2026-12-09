@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidateTag } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { KODE_KATEGORI } from "@/domain/kategori";
 import { ALASAN_TOLAK_BAWAAN, analisisFotoLaporan } from "@/server/ai/analisis-laporan";
 import { bandingkanFotoLaporan } from "@/server/ai/bandingkan-foto";
@@ -84,7 +84,12 @@ export async function kirimLaporan(
     },
     { analisis: analisisFotoLaporan, simpanFoto: simpanFotoLaporan, hapusFoto: hapusFotoLaporan },
   );
-  // Setiap laporan sukses mengubah total laporan statistik publik (juga yang masih menunggu AI), selain dukungan/aduan baru.
-  if (hasil.ok) revalidateTag("aduan-publik", "max");
+  // Setiap laporan sukses mengubah total laporan statistik publik dan daftar laporan warga.
+  if (hasil.ok) {
+    revalidateTag("aduan-publik", "max");
+    revalidatePath("/warga/laporanku");
+    revalidatePath("/warga");
+    revalidatePath("/warga/semua-laporan");
+  }
   return hasil;
 }

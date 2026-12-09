@@ -1,7 +1,65 @@
+import {
+  Bus,
+  Construction,
+  Droplets,
+  Footprints,
+  LampFloor,
+  ShieldAlert,
+  Sparkles,
+  Trees,
+} from "lucide-react";
 import type { StatusAduan } from "@/domain/status";
 import type { TingkatPrioritas } from "@/domain/prioritas";
 import { cn } from "@/lib/cn";
 import { Badge, StatusBadge } from "@/components/ui";
+
+export function IkonKategoriPublik({
+  kategori,
+  className = "h-4 w-4",
+}: {
+  kategori: string;
+  className?: string;
+}) {
+  const k = kategori.toLowerCase();
+  if (k.includes("drainase") || k.includes("saluran")) {
+    return <Droplets className={className} aria-hidden="true" />;
+  }
+  if (k.includes("trotoar")) {
+    return <Footprints className={className} aria-hidden="true" />;
+  }
+  if (k.includes("lampu") || k.includes("penerangan")) {
+    return <LampFloor className={className} aria-hidden="true" />;
+  }
+  if (k.includes("rambu") || k.includes("marka")) {
+    return <ShieldAlert className={className} aria-hidden="true" />;
+  }
+  if (k.includes("pohon")) {
+    return <Trees className={className} aria-hidden="true" />;
+  }
+  if (k.includes("halte")) {
+    return <Bus className={className} aria-hidden="true" />;
+  }
+  if (k.includes("taman")) {
+    return <Sparkles className={className} aria-hidden="true" />;
+  }
+  return <Construction className={className} aria-hidden="true" />;
+}
+
+export function umurLaporanPublik(
+  tanggalIso: string | null,
+  waktuReferensiMs: number,
+): string {
+  if (!tanggalIso) return "Baru masuk";
+  const waktu = Date.parse(tanggalIso);
+  if (Number.isNaN(waktu)) return "Baru masuk";
+  const hari = Math.max(0, Math.floor((waktuReferensiMs - waktu) / 86_400_000));
+  if (hari === 0) return "Hari ini";
+  if (hari === 1) return "Kemarin";
+  if (hari < 30) return `${hari} hari lalu`;
+  const bulan = Math.floor(hari / 30);
+  if (bulan < 12) return `${bulan} bulan lalu`;
+  return `${Math.floor(bulan / 12)} tahun lalu`;
+}
 
 export const KONFIG_TINGKAT_PRIORITAS: Record<
   TingkatPrioritas,

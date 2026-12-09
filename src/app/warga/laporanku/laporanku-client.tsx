@@ -3,6 +3,7 @@
 import * as React from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   ArrowRight,
   Camera,
@@ -128,14 +129,93 @@ export function LaporankuClient({
   kueriAwal?: string;
   gagalMuat?: boolean;
 }) {
-  const [daftarItem, setDaftarItem] = React.useState<ItemLaporanku[]>(daftarLaporan);
+  const router = useRouter();
+  const [detailTambahanById, setDetailTambahanById] = React.useState<
+    Record<string, ItemLaporanku>
+  >({});
   const [inputCari, setInputCari] = React.useState(kueriAwal);
   const [kataKunci, setKataKunci] = React.useState(kueriAwal);
   const [statusFilter, setStatusFilter] = React.useState("semua");
-  const [terpilihId, setTerpilihId] = React.useState<string>(
-    daftarLaporan[0]?.id ?? "",
-  );
+  const [chipCepat, setChipCepat] = React.useState<
+    "semua" | "aktif" | "siap_nilai" | "tuntas"
+  >("semua");
+  const idPertama = daftarLaporan[0]?.id ?? "";
+  const [pilihanState, setPilihanState] = React.useState<{
+    topId: string;
+    id: string;
+  } | null>(null);
   const [memuatDetailId, setMemuatDetailId] = React.useState<string | null>(null);
+  const sudahRefreshAwal = React.useRef(false);
+
+  React.useEffect(() => {
+    if (sudahRefreshAwal.current) return;
+    sudahRefreshAwal.current = true;
+    router.refresh();
+  }, [router]);
+
+  const daftarItem = React.useMemo(() => {
+    return daftarLaporan.map((baru) => {
+      const detail = detailTambahanById[baru.id];
+      if (
+        detail &&
+        detail.detailDimuat &&
+        !baru.detailDimuat &&
+        detail.aduanId === baru.aduanId &&
+        detail.statusLaporan === baru.statusLaporan &&
+        detail.status === baru.status
+      ) {
+        return detail;
+      }
+      return baru;
+    });
+  }, [daftarLaporan, detailTambahanById]);
+
+  const terpilihId =
+    pilihanState &&
+    pilihanState.topId === idPertama &&
+    daftarItem.some((item) => item.id === pilihanState.id)
+      ? pilihanState.id
+      : idPertama;
+
+  const ringkasanKpi = React.useMemo(() => {
+    let induk = 0;
+    let menungguDisposisi = 0;
+    let pengerjaan = 0;
+    let siapNilai = 0;
+    let tuntas = 0;
+    for (const it of daftarItem) {
+      if (it.peran === "utama") induk += 1;
+      if (
+        it.statusLaporan === "menunggu_ai" ||
+        it.status === "menunggu_verifikasi" ||
+        it.status === "didisposisikan"
+      ) {
+        menungguDisposisi += 1;
+      } else if (
+        it.status === "dikerjakan" ||
+        it.status === "menunggu_cek_bukti" ||
+        it.status === "perlu_tinjau_bukti" ||
+        it.status === "foto_ulang" ||
+        it.status === "dibuka_kembali"
+      ) {
+        pengerjaan += 1;
+      } else if (it.status === "selesai") {
+        siapNilai += 1;
+      } else if (it.status === "selesai_terverifikasi") {
+        tuntas += 1;
+      }
+    }
+    return {
+      total: daftarItem.length,
+      induk,
+      pendukung: daftarItem.length - induk,
+      menungguDisposisi,
+      pengerjaan,
+      siapNilai,
+      tuntas,
+      selesaiTotal: siapNilai + tuntas,
+    };
+  }, [daftarItem]);
 
   const laporanTersaring = React.useMemo(() => {
     const q = kataKunci.trim().toLowerCase();
@@ -149,9 +229,19 @@ export function LaporankuClient({
         item.alamat.toLowerCase().includes(q);
       const cocokStatus =
         statusFilter === "semua" || item.status === statusFilter;
-      return cocokQ && cocokStatus;
+      const cocokChip =
+        chipCepat === "semua"
+          ? true
+          : chipCepat === "aktif"
+            ? item.status !== "selesai" &&
+              item.status !== "selesai_terverifikasi" &&
+              item.status !== "ditolak"
+            : chipCepat === "siap_nilai"
+              ? item.status === "selesai"
+              : item.status === "selesai_terverifikasi";
+      return cocokQ && cocokStatus && cocokChip;
     });
-  }, [daftarItem, kataKunci, statusFilter]);
+  }, [daftarItem, kataKunci, statusFilter, chipCepat]);
 
   const itemAktif =
     laporanTersaring.find((i) => i.id === terpilihId) ??
@@ -159,7 +249,7 @@ export function LaporankuClient({
     null;
 
   async function pilihLaporan(item: ItemLaporanku) {
-    setTerpilihId(item.id);
+    setPilihanState({ topId: idPertama, id: item.id });
     if (item.aduanId && !item.detailDimuat) {
       setMemuatDetailId(item.id);
       try {
@@ -169,9 +259,10 @@ export function LaporankuClient({
           item.aduanKode,
         );
         if (detail) {
-          setDaftarItem((prev) =>
-            prev.map((it) => (it.id === item.id ? detail : it)),
-          );
+          setDetailTambahanById((prev) => ({
+            ...prev,
+            [item.id]: detail,
+          }));
         }
       } catch {
         // Pertahankan ringkasan daftar bila detail tambahan gagal dimuat.
@@ -188,65 +279,189 @@ export function LaporankuClient({
 
   return (
     <div className="wadah space-y-6 py-7 sm:py-9 text-fg">
-      {/* Search Bar Atas (sesuai Frame 13 + Frame 14 Figma) */}
-      <form
-        onSubmit={handleCariSubmit}
-        className="flex h-12 sm:h-14 w-full items-stretch overflow-hidden rounded-large border border-border bg-card shadow-card focus-within:border-brand focus-within:ring-2 focus-within:ring-brand/15"
-      >
-        <div className="flex flex-1 items-center gap-3 px-4 sm:px-5">
-          <Search className="h-4 w-4 shrink-0 text-fg-muted" aria-hidden="true" />
-          <input
-            type="text"
-            value={inputCari}
-            onChange={(e) => {
-              setInputCari(e.target.value);
-              setKataKunci(e.target.value);
-            }}
-            placeholder="Cari dengan kode aduan (contoh: ADH-000018) atau alamat..."
-            className="w-full bg-transparent text-sm sm:text-[15px] text-fg placeholder:text-fg-muted focus:outline-none"
-          />
-        </div>
-        <button
-          type="submit"
-          className="flex cursor-pointer items-center justify-center bg-brand px-6 sm:px-9 text-sm sm:text-base font-bold text-fg-inverse transition-colors hover:bg-brand-hover"
-        >
-          Cari
-        </button>
-      </form>
-
-      {/* Header Judul & Baris Filter + CTA */}
-      <div className="space-y-4">
-        <div>
-          <h1 className="text-[28px] sm:text-[34px] font-bold tracking-tight text-fg leading-tight">
+      {/* Header Halaman Laporanku */}
+      <header className="flex flex-col justify-between gap-4 rounded-large border border-border bg-card px-6 py-5 shadow-card sm:flex-row sm:items-center sm:px-7 sm:py-6">
+        <div className="max-w-2xl space-y-1.5">
+          <h1 className="text-[26px] sm:text-[32px] font-bold tracking-tight text-fg leading-tight">
             Laporanku
           </h1>
-          <p className="mt-1 text-sm sm:text-[16px] text-fg-muted-strong">
-            Pantau setiap tahap penanganan laporan Anda, dari pemeriksaan AI sampai Anda menilai hasil perbaikannya.
+          <p className="text-sm sm:text-[15px] leading-relaxed text-fg-muted-strong">
+            Pantau setiap tahap penanganan laporan Anda, dari pemeriksaan AI
+            hingga verifikasi hasil perbaikannya.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="flex items-center gap-2.5">
-            <span className="text-sm font-medium text-fg whitespace-nowrap">
-              Filter Status:
-            </span>
-            <div className="w-52 sm:w-56">
-              <Select
-                value={statusFilter}
-                onValueChange={setStatusFilter}
-                options={OPSI_FILTER_STATUS}
-                placeholder="Semua"
-              />
-            </div>
-          </div>
-
+        <div className="flex shrink-0 flex-wrap items-center gap-2.5">
+          <Link
+            href="/warga/semua-laporan"
+            className="inline-flex h-10 items-center gap-1.5 rounded-control border border-border bg-card px-4 text-sm font-semibold text-fg shadow-2xs transition-colors hover:border-selection-border hover:bg-subtle"
+          >
+            <span>Semua Aduan</span>
+          </Link>
           <Link
             href="/warga/lapor"
-            className="inline-flex h-10 items-center gap-2 rounded-control bg-fg px-4 text-sm font-semibold text-fg-inverse shadow-xs transition-colors hover:bg-brand"
+            className="inline-flex h-10 items-center gap-2 rounded-control bg-brand px-4 text-sm font-semibold text-fg-inverse shadow-xs transition-colors hover:bg-brand-hover"
           >
             <Camera className="h-4 w-4" aria-hidden="true" />
             <span>Buat Laporan Baru</span>
           </Link>
+        </div>
+      </header>
+
+      {/* 4 Kartu Ringkasan KPI Biru Navy (seragam dengan halaman Publik) */}
+      <section
+        aria-label="Ringkasan laporan saya"
+        className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4"
+      >
+        <article className="flex flex-col justify-between gap-2.5 rounded-large border border-brand bg-brand p-5 text-white shadow-card">
+          <span className="text-[13px] font-medium text-white/80">
+            Total Laporan Saya
+          </span>
+          <p className="text-[30px] font-bold leading-none tracking-tight text-white tabular-nums">
+            {ringkasanKpi.total}
+          </p>
+          <p className="truncate text-xs text-white/75 tabular-nums">
+            {ringkasanKpi.induk} laporan induk · {ringkasanKpi.pendukung}{" "}
+            dukungan
+          </p>
+        </article>
+
+        <article className="flex flex-col justify-between gap-2.5 rounded-large border border-brand bg-brand p-5 text-white shadow-card">
+          <span className="text-[13px] font-medium text-white/80">
+            Menunggu &amp; Disposisi
+          </span>
+          <p className="text-[30px] font-bold leading-none tracking-tight text-white tabular-nums">
+            {ringkasanKpi.menungguDisposisi}
+          </p>
+          <p className="truncate text-xs text-white/75">
+            Pemeriksaan AI, admin, atau antrean OPD
+          </p>
+        </article>
+
+        <article className="flex flex-col justify-between gap-2.5 rounded-large border border-brand bg-brand p-5 text-white shadow-card">
+          <span className="text-[13px] font-medium text-white/80">
+            Dalam Pengerjaan
+          </span>
+          <p className="text-[30px] font-bold leading-none tracking-tight text-white tabular-nums">
+            {ringkasanKpi.pengerjaan}
+          </p>
+          <p className="truncate text-xs text-white/75">
+            Ditangani petugas atau cek bukti perbaikan
+          </p>
+        </article>
+
+        <article className="flex flex-col justify-between gap-2.5 rounded-large border border-brand bg-brand p-5 text-white shadow-card">
+          <span className="text-[13px] font-medium text-white/80">
+            Siap Dinilai / Tuntas
+          </span>
+          <p className="text-[30px] font-bold leading-none tracking-tight text-white tabular-nums">
+            {ringkasanKpi.selesaiTotal}
+          </p>
+          <p className="truncate text-xs text-white/75 tabular-nums">
+            {ringkasanKpi.siapNilai} menunggu penilaian · {ringkasanKpi.tuntas}{" "}
+            tuntas
+          </p>
+        </article>
+      </section>
+
+      {/* Panel Pencarian & Filter Terpadu */}
+      <div className="rounded-large border border-border bg-card p-4 sm:p-5 shadow-card space-y-3.5">
+        <form
+          onSubmit={handleCariSubmit}
+          className="grid grid-cols-1 gap-3 lg:grid-cols-12"
+        >
+          <div className="lg:col-span-7">
+            <label htmlFor="laporanku-cari" className="sr-only">
+              Cari laporan saya
+            </label>
+            <div className="relative">
+              <Search
+                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-fg-muted"
+                aria-hidden="true"
+              />
+              <input
+                id="laporanku-cari"
+                type="search"
+                value={inputCari}
+                onChange={(e) => {
+                  setInputCari(e.target.value);
+                  setKataKunci(e.target.value);
+                }}
+                placeholder="Cari kode aduan (contoh: ADH-000018), jenis kerusakan, atau alamat..."
+                className="h-10 w-full rounded-control border border-border-control bg-page/70 pl-9 pr-3 text-sm text-fg placeholder:text-fg-muted focus:border-brand focus:bg-card focus:outline-none focus:ring-2 focus:ring-brand/20"
+              />
+            </div>
+          </div>
+
+          <div className="lg:col-span-3">
+            <Select
+              value={statusFilter}
+              onValueChange={setStatusFilter}
+              options={OPSI_FILTER_STATUS}
+              placeholder="Semua Status"
+            />
+          </div>
+
+          <div className="lg:col-span-2">
+            <button
+              type="submit"
+              className="inline-flex h-10 w-full cursor-pointer items-center justify-center rounded-control bg-brand px-4 text-sm font-semibold text-fg-inverse transition-colors hover:bg-brand-hover"
+            >
+              Terapkan
+            </button>
+          </div>
+        </form>
+
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {(
+              [
+                { id: "semua", label: `Semua (${ringkasanKpi.total})` },
+                {
+                  id: "aktif",
+                  label: `Sedang Diproses (${ringkasanKpi.menungguDisposisi + ringkasanKpi.pengerjaan})`,
+                },
+                {
+                  id: "siap_nilai",
+                  label: `Siap Verifikasi (${ringkasanKpi.siapNilai})`,
+                },
+                { id: "tuntas", label: `Tuntas (${ringkasanKpi.tuntas})` },
+              ] as const
+            ).map((chip) => {
+              const aktif = chipCepat === chip.id;
+              return (
+                <button
+                  key={chip.id}
+                  type="button"
+                  onClick={() => setChipCepat(chip.id)}
+                  aria-pressed={aktif}
+                  className={cn(
+                    "cursor-pointer rounded-full border px-3 py-1 text-xs font-medium transition-colors tabular-nums",
+                    aktif
+                      ? "border-brand bg-brand text-white"
+                      : "border-border bg-page/70 text-fg-muted-strong hover:border-selection-border hover:bg-card",
+                  )}
+                >
+                  {chip.label}
+                </button>
+              );
+            })}
+          </div>
+
+          {(kataKunci || statusFilter !== "semua" || chipCepat !== "semua") && (
+            <button
+              type="button"
+              onClick={() => {
+                setInputCari("");
+                setKataKunci("");
+                setStatusFilter("semua");
+                setChipCepat("semua");
+              }}
+              className="cursor-pointer text-xs font-semibold text-brand hover:underline"
+            >
+              Reset filter
+            </button>
+          )}
         </div>
       </div>
 
@@ -263,17 +478,17 @@ export function LaporankuClient({
           <EmptyState
             ikon={<FileText className="h-5 w-5" aria-hidden="true" />}
             judul={
-              daftarLaporan.length === 0
+              daftarItem.length === 0
                 ? "Belum Ada Laporan"
                 : "Tidak Ada Laporan yang Cocok"
             }
             deskripsi={
-              daftarLaporan.length === 0
+              daftarItem.length === 0
                 ? "Anda belum pernah membuat laporan kerusakan infrastruktur. Jika melihat jalan berlubang atau fasilitas rusak, laporkan sekarang."
                 : "Tidak ditemukan laporan dengan kata kunci atau filter status tersebut."
             }
             aksi={
-              daftarLaporan.length === 0 ? (
+              daftarItem.length === 0 ? (
                 <Link
                   href="/warga/lapor"
                   className="inline-flex h-10 items-center gap-2 rounded-control bg-brand px-4 text-sm font-semibold text-fg-inverse shadow-xs transition-colors hover:bg-brand-hover"
@@ -288,6 +503,7 @@ export function LaporankuClient({
                     setInputCari("");
                     setKataKunci("");
                     setStatusFilter("semua");
+                    setChipCepat("semua");
                   }}
                 >
                   Reset Pencarian &amp; Filter
@@ -299,89 +515,109 @@ export function LaporankuClient({
       ) : (
         <div className="rounded-large border border-border bg-card p-4 sm:p-6 shadow-card">
           <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
-            {/* Kolom Kiri: Daftar Kartu Laporan Saya (Frame 40) */}
-            <div className="space-y-3.5 lg:col-span-5 lg:max-h-[1120px] lg:overflow-y-auto lg:pr-1">
-              {laporanTersaring.map((item) => {
-                const terpilih = itemAktif?.id === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => pilihLaporan(item)}
-                    aria-pressed={terpilih}
-                    className={cn(
-                      "w-full cursor-pointer rounded-card border p-4 text-left transition-all",
-                      terpilih
-                        ? "border-brand bg-selection-bg shadow-2xs"
-                        : "border-border bg-page hover:border-selection-border hover:bg-card",
-                    )}
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="min-w-0">
-                        <span className="text-[13px] font-semibold text-fg-muted-strong tabular-nums">
-                          {item.aduanId ? `#${item.aduanKode}` : item.kodeLaporan}
-                        </span>
-                        {item.aduanId && (
-                          <span className="ml-1.5 text-[11px] text-fg-muted tabular-nums">
-                            ({item.kodeLaporan})
-                          </span>
-                        )}
-                      </div>
-                      {item.statusLaporan === "menunggu_ai" ? (
-                        <span className="rounded-full bg-attention-bg px-2.5 py-0.5 text-[11.5px] font-semibold text-attention-fg whitespace-nowrap">
-                          Menunggu Cek AI
-                        </span>
-                      ) : (
-                        <StatusBadge status={item.status} />
+            {/* Kolom Kiri: Daftar Kartu Laporan Saya */}
+            <div className="space-y-3 lg:col-span-5">
+              <div className="flex items-center justify-between px-1 text-xs font-medium text-fg-muted-strong">
+                <span className="tabular-nums">
+                  Menampilkan {laporanTersaring.length} dari {daftarItem.length} laporan
+                </span>
+                <span>Klik kartu untuk pratinjau</span>
+              </div>
+
+              <div className="space-y-3 lg:max-h-[1120px] lg:overflow-y-auto lg:pr-1">
+                {laporanTersaring.map((item) => {
+                  const terpilih = itemAktif?.id === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => pilihLaporan(item)}
+                      aria-pressed={terpilih}
+                      className={cn(
+                        "w-full cursor-pointer rounded-card border p-3.5 text-left transition-all",
+                        terpilih
+                          ? "border-brand bg-selection-bg shadow-2xs ring-1 ring-brand/15"
+                          : "border-border bg-page/65 hover:border-selection-border hover:bg-card",
                       )}
-                    </div>
+                    >
+                      <div className="flex items-start gap-3">
+                        <div className="h-20 w-20 shrink-0 overflow-hidden rounded-control border border-border bg-subtle">
+                          <FotoLaporanLaporanku
+                            src={item.fotoSebelumUrl}
+                            kategori={item.kategori}
+                            ringkas
+                          />
+                        </div>
 
-                    <h2 className="mt-2 text-[17px] font-bold text-fg line-clamp-1">
-                      {item.kategori}
-                    </h2>
-                    <p className="mt-0.5 text-[14px] text-fg-muted-strong line-clamp-1">
-                      {item.alamat}
-                    </p>
+                        <div className="min-w-0 flex-1 space-y-1.5">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="truncate text-xs font-semibold text-fg-muted-strong tabular-nums">
+                              {item.aduanId ? `#${item.aduanKode}` : item.kodeLaporan}
+                            </span>
+                            {item.statusLaporan === "menunggu_ai" ? (
+                              <span className="rounded-full bg-attention-bg px-2 py-0.5 text-[11px] font-semibold text-attention-fg whitespace-nowrap">
+                                Menunggu Cek AI
+                              </span>
+                            ) : (
+                              <StatusBadge status={item.status} />
+                            )}
+                          </div>
 
-                    <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs">
-                      <div className="flex items-center gap-1.5">
-                        <span
-                          className={cn(
-                            "rounded-control px-2.5 py-1 font-medium text-fg",
-                            terpilih ? "bg-card" : "bg-subtle",
-                          )}
-                        >
-                          {item.opdSingkatan}
-                        </span>
-                        <span
-                          className={cn(
-                            "rounded-control px-2.5 py-1 font-medium text-fg tabular-nums",
-                            terpilih ? "bg-card" : "bg-subtle",
-                          )}
-                        >
-                          Keparahan {item.keparahan}/5
+                          <div>
+                            <h2 className="text-[15.5px] font-bold text-fg line-clamp-1">
+                              {item.kategori}
+                            </h2>
+                            <p className="text-xs font-medium text-brand/90 line-clamp-1">
+                              {item.jenisKerusakan}
+                            </p>
+                          </div>
+
+                          <p className="text-xs text-fg-muted-strong line-clamp-1">
+                            {item.alamat}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border/70 pt-2.5 text-[11.5px]">
+                        <div className="flex items-center gap-1.5">
+                          <span
+                            className={cn(
+                              "rounded px-2 py-0.5 font-semibold text-fg",
+                              terpilih ? "bg-card" : "bg-subtle",
+                            )}
+                          >
+                            {item.opdSingkatan}
+                          </span>
+                          <span
+                            className={cn(
+                              "rounded px-2 py-0.5 font-medium text-fg tabular-nums",
+                              terpilih ? "bg-card" : "bg-subtle",
+                            )}
+                          >
+                            Keparahan {item.keparahan}/5
+                          </span>
+                        </div>
+                        <span className="font-medium text-fg-muted-strong tabular-nums">
+                          {item.jumlahPelapor} Pelapor · {item.tanggalMasuk.split(",")[0]}
                         </span>
                       </div>
-                      <span className="font-medium text-fg-muted-strong tabular-nums">
-                        {item.jumlahPelapor} Pelapor
-                      </span>
-                    </div>
-                  </button>
-                );
-              })}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
 
-            {/* Kolom Kanan: Detail Laporan Terpilih (Frame 41) */}
+            {/* Kolom Kanan: Detail Laporan Terpilih */}
             {itemAktif && (
-              <div className="rounded-large border border-border bg-page p-5 sm:p-6 space-y-6 lg:col-span-7">
-                {/* Header Detail */}
-                <div className="space-y-2">
+              <div className="rounded-large border border-border bg-page/75 p-4 sm:p-5 space-y-4 lg:col-span-7">
+                {/* Header Detail dalam Card Putih */}
+                <div className="rounded-card border border-border bg-card p-5 space-y-3.5 shadow-2xs">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-sm font-semibold text-fg-muted-strong tabular-nums">
+                      <span className="rounded bg-subtle px-2.5 py-0.5 text-xs font-semibold text-brand tabular-nums">
                         {itemAktif.aduanId
-                          ? `#${itemAktif.aduanKode} · Laporan ${itemAktif.kodeLaporan}`
-                          : `Laporan ${itemAktif.kodeLaporan}`}
+                          ? `#${itemAktif.aduanKode} · ${itemAktif.kodeLaporan}`
+                          : itemAktif.kodeLaporan}
                       </span>
                       {itemAktif.statusLaporan === "menunggu_ai" ? (
                         <span className="rounded-full bg-attention-bg px-2.5 py-0.5 text-xs font-semibold text-attention-fg">
@@ -402,19 +638,51 @@ export function LaporankuClient({
                     )}
                   </div>
 
-                  <h2 className="text-[20px] font-bold text-fg leading-snug">
-                    {itemAktif.kategori}
-                  </h2>
-                  <p className="text-sm text-fg-muted-strong">{itemAktif.alamat}</p>
-
-                  <div className="flex flex-wrap items-center gap-2 pt-0.5 text-sm text-fg">
-                    <span className="font-medium">{itemAktif.opdNama}</span>
-                    <span className="text-fg-muted">·</span>
-                    <PrioritasBadge skor={itemAktif.skorPrioritas} awalan />
+                  <div>
+                    <h2 className="text-[20px] font-bold text-fg leading-snug">
+                      {itemAktif.kategori}
+                    </h2>
+                    <p className="mt-0.5 text-sm text-fg-muted-strong">
+                      {itemAktif.alamat}
+                    </p>
                   </div>
 
+                  <dl className="grid grid-cols-1 gap-x-6 gap-y-3 border-t border-border pt-3.5 text-xs sm:grid-cols-2">
+                    <div>
+                      <dt className="text-fg-muted">OPD Penanggung Jawab</dt>
+                      <dd className="mt-1 font-semibold text-fg">
+                        {itemAktif.opdNama}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-fg-muted">Prioritas &amp; Keparahan</dt>
+                      <dd className="mt-1 flex flex-wrap items-center gap-2">
+                        <PrioritasBadge skor={itemAktif.skorPrioritas} awalan />
+                        <span className="font-semibold text-fg tabular-nums">
+                          · Skala {itemAktif.keparahan}/5
+                        </span>
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-fg-muted">Masuk Sistem</dt>
+                      <dd className="mt-1 font-medium text-fg tabular-nums">
+                        {itemAktif.tanggalMasuk}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-fg-muted">Dukungan Warga</dt>
+                      <dd className="mt-1 font-semibold text-fg tabular-nums">
+                        {itemAktif.jumlahPelapor} pelapor (
+                        {itemAktif.peran === "utama"
+                          ? "Laporan induk"
+                          : "Pendukung"}
+                        )
+                      </dd>
+                    </div>
+                  </dl>
+
                   {itemAktif.status === "selesai" && (
-                    <div className="pt-2">
+                    <div className="border-t border-border pt-3">
                       <Link
                         href={`/warga/verifikasi?kode=${encodeURIComponent(itemAktif.aduanKode)}`}
                         className="inline-flex h-10 items-center gap-2 rounded-control bg-oranye px-4 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-oranye-strong"
@@ -426,35 +694,68 @@ export function LaporankuClient({
                   )}
                 </div>
 
-                {/* Foto Bukti & Box Ringkasan (Frame 42 + Frame 44) */}
+                {/* Foto Bukti & Box Ringkasan Terisi Penuh */}
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-12">
-                  <div className="h-44 overflow-hidden rounded-card border border-border sm:col-span-5">
+                  <div className="min-h-[190px] overflow-hidden rounded-card border border-border bg-card sm:col-span-5">
                     <FotoLaporanLaporanku
                       src={itemAktif.fotoSebelumUrl}
                       kategori={itemAktif.kategori}
                     />
                   </div>
-                  <div className="flex flex-col justify-center rounded-card border border-border bg-subtle p-4 sm:col-span-7">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-bold uppercase tracking-wide text-fg-muted-strong">
-                        Ringkasan
-                      </span>
-                      {memuatDetailId === itemAktif.id && (
-                        <span className="inline-flex items-center gap-1 text-[11px] text-fg-muted">
-                          <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
-                          Memuat detail...
+                  <div className="flex flex-col justify-between gap-3 rounded-card border border-border bg-card p-4 sm:col-span-7 shadow-2xs">
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-bold uppercase tracking-wide text-fg-muted-strong">
+                          Identifikasi &amp; Ringkasan
                         </span>
+                        {memuatDetailId === itemAktif.id && (
+                          <span className="inline-flex items-center gap-1 text-[11px] text-fg-muted">
+                            <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
+                            Memuat detail...
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-xs font-semibold text-brand">
+                        Jenis Kerusakan: {itemAktif.jenisKerusakan} · Kec.{" "}
+                        {itemAktif.kecamatan}
+                      </p>
+                      <p className="text-[13.5px] leading-relaxed text-fg">
+                        {itemAktif.ringkasan}
+                      </p>
+                      {itemAktif.alasanTolak && (
+                        <p className="rounded-control border border-status-bahaya-fg/25 bg-status-bahaya-bg/50 px-3 py-2 text-xs text-status-bahaya-fg">
+                          <strong>Catatan penolakan:</strong> {itemAktif.alasanTolak}
+                        </p>
                       )}
                     </div>
-                    <p className="mt-1.5 text-[13.5px] leading-relaxed text-fg">
-                      {itemAktif.ringkasan}
-                    </p>
+
+                    <div className="space-y-1.5 border-t border-border pt-2.5">
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="font-medium text-fg-muted-strong">
+                          Skor Prioritas Penanganan
+                        </span>
+                        <span className="font-bold text-brand tabular-nums">
+                          {itemAktif.skorPrioritas} / 100
+                        </span>
+                      </div>
+                      <div
+                        className="h-1.5 w-full overflow-hidden rounded-full bg-subtle"
+                        aria-hidden="true"
+                      >
+                        <div
+                          className="h-full rounded-full bg-brand"
+                          style={{
+                            width: `${Math.min(100, Math.max(8, itemAktif.skorPrioritas))}%`,
+                          }}
+                        />
+                      </div>
+                    </div>
                   </div>
                 </div>
 
-                {/* Timeline Aduan (selaras dengan tracker Admin & OPD) */}
-                <div className="space-y-4 border-t border-border pt-5">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
+                {/* Timeline Aduan dalam Card Putih */}
+                <div className="rounded-card border border-border bg-card p-5 space-y-4 shadow-2xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
                     <h3 className="text-base font-bold text-fg">
                       Timeline Aduan
                     </h3>
@@ -469,11 +770,11 @@ export function LaporankuClient({
                   />
                 </div>
 
-                {/* Warga Melaporkan Kerusakan Ini + Galeri & Pendukung (Group 1) */}
-                <div className="space-y-4 border-t border-border pt-5">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
+                {/* Warga Melaporkan Kerusakan Ini + Dokumentasi dalam Card Putih */}
+                <div className="rounded-card border border-border bg-card p-5 space-y-4 shadow-2xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
                     <div className="flex items-center gap-2">
-                      <Users className="h-5 w-5 text-fg" aria-hidden="true" />
+                      <Users className="h-5 w-5 text-brand" aria-hidden="true" />
                       <h3 className="text-base font-bold text-fg tabular-nums">
                         {itemAktif.jumlahPelapor} Warga Melaporkan Kerusakan Ini
                       </h3>
@@ -485,26 +786,47 @@ export function LaporankuClient({
                     </span>
                   </div>
 
-                  {/* Galeri Foto Laporan & Bukti */}
+                  {/* Dokumentasi Sebelum & Sesudah (2 slot seimbang) */}
                   <div className="space-y-2">
                     <div className="text-xs font-semibold text-fg-muted-strong">
                       Dokumentasi Laporan
                     </div>
-                    <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-                      <div className="h-20 overflow-hidden rounded-control border border-border bg-card">
-                        <FotoLaporanLaporanku
-                          src={itemAktif.fotoSebelumUrl}
-                          kategori={itemAktif.kategori}
-                          ringkas
-                        />
-                      </div>
-                      {itemAktif.fotoSesudahUrl && (
-                        <div className="h-20 overflow-hidden rounded-control border border-border bg-card">
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      <div className="overflow-hidden rounded-control border border-border bg-page/50">
+                        <div className="h-28 w-full">
                           <FotoLaporanLaporanku
-                            src={itemAktif.fotoSesudahUrl}
+                            src={itemAktif.fotoSebelumUrl}
                             kategori={itemAktif.kategori}
                             ringkas
                           />
+                        </div>
+                        <div className="border-t border-border bg-subtle/60 px-3 py-1.5 text-xs font-semibold text-fg">
+                          Foto Awal Laporan
+                        </div>
+                      </div>
+
+                      {itemAktif.fotoSesudahUrl ? (
+                        <div className="overflow-hidden rounded-control border border-border bg-page/50">
+                          <div className="h-28 w-full">
+                            <FotoLaporanLaporanku
+                              src={itemAktif.fotoSesudahUrl}
+                              kategori={itemAktif.kategori}
+                              ringkas
+                            />
+                          </div>
+                          <div className="border-t border-border bg-status-sukses-bg/50 px-3 py-1.5 text-xs font-semibold text-status-sukses-fg">
+                            Bukti Sesudah Perbaikan
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="flex h-full min-h-[120px] flex-col justify-center rounded-control border border-dashed border-border bg-page/50 px-4 py-3 text-xs text-fg-muted-strong">
+                          <span className="font-semibold text-fg">
+                            Foto Sesudah Perbaikan
+                          </span>
+                          <span className="mt-1 leading-relaxed">
+                            Belum tersedia. Foto bukti dari petugas lapangan akan
+                            muncul di sini setelah perbaikan dikerjakan.
+                          </span>
                         </div>
                       )}
                     </div>
@@ -512,7 +834,7 @@ export function LaporankuClient({
 
                   {/* Daftar Laporan Pendukung */}
                   {itemAktif.pendukungList.length > 0 && (
-                    <div className="space-y-2">
+                    <div className="space-y-2 border-t border-border pt-3">
                       <div className="text-xs font-semibold text-fg-muted-strong">
                         Daftar Laporan Pendukung
                       </div>

@@ -7,6 +7,7 @@ import { motion } from "motion/react";
 import {
   AlertTriangle,
   Bell,
+  Camera,
   CheckCheck,
   ClipboardList,
   Send,
@@ -50,19 +51,21 @@ function kelompokDariJenis(jenis: string): KelompokFilter {
 function visualDariJenis(jenis: string): {
   ikon: React.ElementType;
   nada: NadaIkon;
+  tag: string;
 } {
   switch (jenis) {
     case "aduan_selesai":
+      return { ikon: ShieldCheck, nada: "hijau", tag: "Verifikasi" };
     case "selesai_terverifikasi":
-      return { ikon: ShieldCheck, nada: "hijau" };
+      return { ikon: ShieldCheck, nada: "hijau", tag: "Tuntas" };
     case "aduan_dikerjakan":
-      return { ikon: Wrench, nada: "kuning" };
+      return { ikon: Wrench, nada: "kuning", tag: "Dikerjakan" };
     case "laporan_diteruskan":
-      return { ikon: Send, nada: "biru" };
+      return { ikon: Send, nada: "biru", tag: "Disposisi" };
     case "laporan_ditolak":
-      return { ikon: AlertTriangle, nada: "merah" };
+      return { ikon: AlertTriangle, nada: "merah", tag: "Perhatian" };
     default:
-      return { ikon: Bell, nada: "abu" };
+      return { ikon: Bell, nada: "abu", tag: "Info" };
   }
 }
 
@@ -160,19 +163,19 @@ export function NotifikasiWargaClient({
 
   return (
     <div className="wadah space-y-6 py-7 sm:py-9 text-fg">
-      {/* Header Judul & Aksi */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div className="space-y-1.5">
-          <h1 className="text-[28px] sm:text-[36px] font-bold tracking-tight text-fg leading-tight">
+      {/* Header Halaman Notifikasi dalam Card */}
+      <header className="flex flex-col justify-between gap-4 rounded-large border border-border bg-card px-6 py-5 shadow-card sm:flex-row sm:items-center sm:px-7 sm:py-6">
+        <div className="max-w-2xl space-y-1.5">
+          <h1 className="text-[26px] sm:text-[32px] font-bold tracking-tight text-fg leading-tight">
             Notifikasi
           </h1>
-          <p className="text-sm sm:text-[17px] text-fg-muted-strong">
+          <p className="text-sm sm:text-[15px] leading-relaxed text-fg-muted-strong">
             Pembaruan status laporan, disposisi ke dinas, dan pengingat
             verifikasi perbaikan Anda.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex shrink-0 flex-wrap items-center gap-2.5">
           <button
             type="button"
             disabled={jumlahBelumDibaca === 0 || memproses}
@@ -184,13 +187,13 @@ export function NotifikasiWargaClient({
           </button>
           <Link
             href="/warga/laporanku"
-            className="inline-flex h-10 items-center gap-2 rounded-control border border-border bg-card px-4 text-sm font-semibold text-fg shadow-2xs transition-colors hover:bg-subtle"
+            className="inline-flex h-10 items-center gap-2 rounded-control bg-brand px-4 text-sm font-semibold text-fg-inverse shadow-xs transition-colors hover:bg-brand-hover"
           >
-            <ClipboardList className="h-4 w-4 text-brand" aria-hidden="true" />
+            <ClipboardList className="h-4 w-4" aria-hidden="true" />
             <span>Laporanku</span>
           </Link>
         </div>
-      </div>
+      </header>
 
       {/* Filter Pill Bar (seragam dengan Notifikasi Admin) */}
       <div
@@ -267,7 +270,7 @@ export function NotifikasiWargaClient({
                         key={item.id}
                         className={cn(
                           "flex gap-3.5 px-5 py-4 transition-colors",
-                          belum && "bg-page/80",
+                          belum ? "bg-brand-soft/35" : "hover:bg-subtle/40",
                         )}
                         style={{
                           animationDelay: `${Math.min(idx, 10) * 25}ms`,
@@ -283,22 +286,33 @@ export function NotifikasiWargaClient({
                         </span>
 
                         <div className="min-w-0 flex-1">
-                          <div className="flex items-start justify-between gap-3">
-                            <p
-                              className={cn(
-                                "text-sm text-fg",
-                                belum ? "font-semibold" : "font-medium",
-                              )}
-                            >
-                              {item.judul}
-                            </p>
+                          <div className="flex flex-wrap items-start justify-between gap-2">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span
+                                className={cn(
+                                  "rounded px-2 py-0.5 text-[11px] font-semibold",
+                                  NADA_KELAS[visual.nada],
+                                )}
+                              >
+                                {visual.tag}
+                              </span>
+                              <p
+                                className={cn(
+                                  "text-sm text-fg",
+                                  belum ? "font-semibold" : "font-medium",
+                                )}
+                              >
+                                {item.judul}
+                              </p>
+                            </div>
                             <span className="flex shrink-0 items-center gap-2 text-xs tabular-nums text-fg-muted">
                               <span>{formatRelatifWarga(item.waktu, sekarang)}</span>
                               {belum && (
                                 <span
-                                  className="h-2 w-2 rounded-full bg-accent-gold"
-                                  aria-label="Belum dibaca"
-                                />
+                                  className="rounded-full bg-oranye/15 px-2 py-0.5 text-[10.5px] font-semibold text-oranye"
+                                >
+                                  Baru
+                                </span>
                               )}
                             </span>
                           </div>
@@ -350,11 +364,13 @@ export function NotifikasiWargaClient({
 
         {/* Sidebar Kanan: Ringkasan & Preferensi Saluran */}
         <aside className="space-y-4">
-          <div className="rounded-large border border-border bg-card p-5 shadow-card space-y-3.5">
-            <h2 className="text-[15px] font-bold text-fg">
-              Ringkasan Tindak Lanjut
-            </h2>
-            <div className="space-y-2.5 text-sm">
+          <div className="overflow-hidden rounded-large border border-border bg-card shadow-card">
+            <header className="border-b border-border px-5 py-3.5">
+              <h2 className="text-[15px] font-bold text-fg">
+                Ringkasan Tindak Lanjut
+              </h2>
+            </header>
+            <div className="space-y-2.5 p-5 text-sm">
               <Link
                 href="/warga/verifikasi"
                 className="flex items-center justify-between rounded-control border border-border bg-page px-3.5 py-2.5 transition-colors hover:border-brand/40"
@@ -377,55 +393,66 @@ export function NotifikasiWargaClient({
                   {jumlahPenanganan}
                 </span>
               </Link>
+              <Link
+                href="/warga/lapor"
+                className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-control bg-brand px-4 text-xs font-semibold text-white transition-colors hover:bg-brand-hover"
+              >
+                <Camera className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Buat Laporan Baru</span>
+              </Link>
             </div>
           </div>
 
-          <div className="rounded-large border border-border bg-card p-5 shadow-card space-y-3.5">
-            <h2 className="text-[15px] font-bold text-fg">Kirim juga ke</h2>
-            <ul className="space-y-3">
-              <li className="flex items-center justify-between gap-3 text-[13.5px] text-fg">
-                <span>Notifikasi dalam aplikasi</span>
-                <span className="rounded-full bg-subtle px-2.5 py-0.5 text-[11px] font-semibold text-fg-muted-strong">
-                  Selalu aktif
-                </span>
-              </li>
-              {(
-                [
-                  ["whatsapp", "WhatsApp"],
-                  ["email", "Email terdaftar"],
-                ] as const
-              ).map(([kunci, label]) => (
-                <li
-                  key={kunci}
-                  className="flex items-center justify-between gap-3 text-[13.5px] text-fg"
-                >
-                  <span>{label}</span>
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={prefSaluran[kunci]}
-                    aria-label={label}
-                    onClick={() => handleToggleSaluran(kunci, label)}
-                    className={cn(
-                      "relative h-6 w-11 shrink-0 cursor-pointer rounded-full transition-colors duration-[var(--duration-cepat)]",
-                      prefSaluran[kunci] ? "bg-brand" : "bg-border-control",
-                    )}
-                  >
-                    <span
-                      className={cn(
-                        "absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-[left] duration-200",
-                        prefSaluran[kunci] ? "left-[22px]" : "left-0.5",
-                      )}
-                    />
-                  </button>
+          <div className="overflow-hidden rounded-large border border-border bg-card shadow-card">
+            <header className="border-b border-border px-5 py-3.5">
+              <h2 className="text-[15px] font-bold text-fg">Kirim juga ke</h2>
+            </header>
+            <div className="space-y-3.5 p-5">
+              <ul className="space-y-3">
+                <li className="flex items-center justify-between gap-3 text-[13.5px] text-fg">
+                  <span>Notifikasi dalam aplikasi</span>
+                  <span className="rounded-full bg-subtle px-2.5 py-0.5 text-[11px] font-semibold text-fg-muted-strong">
+                    Selalu aktif
+                  </span>
                 </li>
-              ))}
-            </ul>
-            <p className="text-xs leading-relaxed text-fg-muted">
-              Notifikasi otomatis dikirim saat laporan diteruskan ke OPD, mulai
-              dikerjakan petugas, ditolak, atau selesai diperbaiki (batas
-              penilaian 14 hari).
-            </p>
+                {(
+                  [
+                    ["whatsapp", "WhatsApp"],
+                    ["email", "Email terdaftar"],
+                  ] as const
+                ).map(([kunci, label]) => (
+                  <li
+                    key={kunci}
+                    className="flex items-center justify-between gap-3 text-[13.5px] text-fg"
+                  >
+                    <span>{label}</span>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={prefSaluran[kunci]}
+                      aria-label={label}
+                      onClick={() => handleToggleSaluran(kunci, label)}
+                      className={cn(
+                        "relative h-6 w-11 shrink-0 cursor-pointer rounded-full transition-colors duration-[var(--duration-cepat)]",
+                        prefSaluran[kunci] ? "bg-brand" : "bg-border-control",
+                      )}
+                    >
+                      <span
+                        className={cn(
+                          "absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-[left] duration-200",
+                          prefSaluran[kunci] ? "left-[22px]" : "left-0.5",
+                        )}
+                      />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              <p className="border-t border-border pt-3 text-xs leading-relaxed text-fg-muted">
+                Notifikasi otomatis dikirim saat laporan diteruskan ke OPD,
+                mulai dikerjakan petugas, ditolak, atau selesai diperbaiki
+                (batas penilaian 14 hari).
+              </p>
+            </div>
           </div>
         </aside>
       </div>

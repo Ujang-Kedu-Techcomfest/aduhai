@@ -24,7 +24,8 @@ import {
   KOTA_KABUPATEN,
 } from "@/lib/wilayah-semarang";
 import { cn } from "@/lib/cn";
-import { AvatarInisial, Button, Select, useToast } from "@/components/ui";
+import { AvatarInisial, Badge, Button, Select, useToast } from "@/components/ui";
+import { FormKeluar } from "@/components/auth/form-keluar";
 import { InputHp, formatHp } from "@/components/auth/input-hp";
 import {
   INPUT_AUTH,
@@ -68,7 +69,7 @@ function buatNilaiAwalForm(profil: ProfilWarga): InputPembaruanProfilWarga {
   };
 }
 
-function FieldProfil({
+function BarisProfil({
   label,
   nilai,
   tabular = false,
@@ -80,15 +81,17 @@ function FieldProfil({
   kosong?: boolean;
 }) {
   return (
-    <div className="space-y-1.5">
-      <div className="text-sm font-semibold text-fg">{label}</div>
-      <div
-        className={`flex min-h-[46px] items-center rounded-control border border-border bg-page px-3.5 py-2.5 text-sm sm:text-[15px] ${
-          tabular ? "tabular-nums" : ""
-        } ${kosong ? "text-fg-muted" : "text-fg"}`}
+    <div className="grid items-center gap-1 px-5 py-3.5 sm:grid-cols-[165px_1fr] sm:gap-4">
+      <dt className="text-[13px] font-medium text-fg-muted">{label}</dt>
+      <dd
+        className={cn(
+          "text-[14px] font-medium break-words",
+          tabular && "tabular-nums",
+          kosong ? "text-fg-muted italic" : "text-fg",
+        )}
       >
-        <span className="break-words">{nilai}</span>
-      </div>
+        {nilai}
+      </dd>
     </div>
   );
 }
@@ -159,6 +162,16 @@ export function ProfilWargaClient({ profil }: { profil: ProfilWarga }) {
     !profilSaatIni.noHp ||
     !profilSaatIni.kecamatan ||
     !profilSaatIni.kelurahan;
+
+  const kolomTerisi = [
+    Boolean(profilSaatIni.nama),
+    Boolean(profilSaatIni.noHp),
+    Boolean(profilSaatIni.nik),
+    Boolean(profilSaatIni.email),
+    Boolean(profilSaatIni.kecamatan),
+    Boolean(profilSaatIni.kelurahan),
+  ].filter(Boolean).length;
+  const persenLengkap = Math.round((kolomTerisi / 6) * 100);
 
   const kelurahanPilihan =
     KELURAHAN_SEMARANG[form.kecamatan as KecamatanSemarang];
@@ -244,51 +257,81 @@ export function ProfilWargaClient({ profil }: { profil: ProfilWarga }) {
 
   return (
     <div className="wadah space-y-6 py-7 sm:py-9 text-fg">
-      {/* Header Judul */}
-      <div className="space-y-1.5">
-        <h1 className="text-[28px] sm:text-[36px] font-bold tracking-tight text-fg leading-tight">
-          Profil Warga
-        </h1>
-        <p className="w-full text-sm sm:text-[17px] text-fg-muted-strong">
-          Kelola informasi akun, wilayah domisili, dan ringkasan aktivitas
-          laporan Anda.
-        </p>
-      </div>
-
-      {/* Kartu Ringkasan Profil Atas */}
-      <section
-        aria-label="Ringkasan akun warga"
-        className="flex flex-col gap-5 rounded-large border border-border bg-card p-5 sm:flex-row sm:items-center sm:justify-between sm:p-7 shadow-card"
-      >
-        <div className="flex min-w-0 items-center gap-4 sm:gap-5">
-          <AvatarInisial
-            nama={profilSaatIni.nama}
-            ukuran="lg"
-            varian="brand"
-            className="h-16 w-16 shrink-0 text-xl sm:h-20 sm:w-20 sm:text-2xl"
-          />
-          <div className="min-w-0 space-y-0.5">
-            <h2 className="truncate text-xl sm:text-[26px] font-bold tracking-tight text-fg leading-snug">
-              {profilSaatIni.nama}
-            </h2>
-            <p className="truncate text-sm sm:text-base text-fg-muted-strong">
-              {emailTampil}
-            </p>
-          </div>
+      {/* Header Halaman Profil dalam Card */}
+      <header className="flex flex-col justify-between gap-4 rounded-large border border-border bg-card px-6 py-5 shadow-card sm:flex-row sm:items-center sm:px-7 sm:py-6">
+        <div className="max-w-2xl space-y-1.5">
+          <h1 className="text-[26px] sm:text-[32px] font-bold tracking-tight text-fg leading-tight">
+            Profil Warga
+          </h1>
+          <p className="text-sm sm:text-[15px] leading-relaxed text-fg-muted-strong">
+            Kelola informasi identitas, wilayah domisili, dan ringkasan
+            aktivitas pelaporan Anda.
+          </p>
         </div>
+
+        <div className="flex shrink-0 flex-wrap items-center gap-2.5">
+          <Link
+            href="/warga/laporanku"
+            className="inline-flex h-10 items-center gap-1.5 rounded-control border border-border bg-card px-4 text-sm font-semibold text-fg shadow-2xs transition-colors hover:border-selection-border hover:bg-subtle"
+          >
+            <span>Laporanku</span>
+          </Link>
+          {!sedangEdit && (
+            <Button variant="utama" size="md" onClick={mulaiEdit}>
+              <Pencil className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+              Perbarui Profil
+            </Button>
+          )}
+        </div>
+      </header>
+
+      {/* Ringkasan Identitas & Statistik Akun */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+        <section
+          aria-label="Ringkasan akun warga"
+          className="flex flex-col justify-between gap-4 rounded-large border border-border bg-card p-5 sm:flex-row sm:items-center sm:p-6 shadow-card lg:col-span-8"
+        >
+          <div className="flex min-w-0 items-center gap-4 sm:gap-5">
+            <AvatarInisial
+              nama={profilSaatIni.nama}
+              ukuran="lg"
+              varian="brand"
+              className="h-16 w-16 shrink-0 text-xl"
+            />
+            <div className="min-w-0 space-y-1">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <h2 className="truncate text-xl sm:text-2xl font-bold tracking-tight text-fg leading-snug">
+                  {profilSaatIni.nama}
+                </h2>
+                <Badge tone={profilSaatIni.aktif ? "sukses" : "bahaya"}>
+                  {profilSaatIni.aktif ? "Akun aktif" : "Akun nonaktif"}
+                </Badge>
+              </div>
+              <p className="truncate text-sm text-fg-muted-strong">
+                {profilSaatIni.email ?? hpTampil}
+                {profilSaatIni.kecamatan
+                  ? ` · Kec. ${profilSaatIni.kecamatan}, ${profilSaatIni.kota ?? "Kota Semarang"}`
+                  : ""}
+              </p>
+            </div>
+          </div>
+        </section>
 
         <Link
           href="/warga/laporanku"
-          className="flex min-w-[164px] shrink-0 flex-col items-center justify-center rounded-card bg-oranye px-6 py-4 text-center text-white shadow-xs transition-colors hover:bg-oranye-strong"
+          className="flex flex-col justify-between gap-2 rounded-large border border-brand bg-brand p-5 sm:p-6 text-white shadow-card transition-colors hover:bg-brand-hover lg:col-span-4"
         >
-          <span className="text-2xl sm:text-[30px] font-bold leading-none tabular-nums">
-            {profilSaatIni.totalLaporan}
+          <span className="text-[13px] font-medium text-white/80">
+            Total Laporan Anda
           </span>
-          <span className="mt-1.5 text-sm sm:text-[15px] font-medium text-white/95">
-            Total Laporan
+          <p className="text-[32px] font-bold leading-none tracking-tight text-white tabular-nums">
+            {profilSaatIni.totalLaporan}
+          </p>
+          <span className="text-xs font-medium text-white/80">
+            Lihat riwayat &amp; status di Laporanku →
           </span>
         </Link>
-      </section>
+      </div>
 
       {/* Notifikasi pembaruan atau pengingat kelengkapan data */}
       {tersimpanBaru && !sedangEdit && (
@@ -332,80 +375,161 @@ export function ProfilWargaClient({ profil }: { profil: ProfilWarga }) {
         </div>
       )}
 
-      {/* Kartu Informasi Akun (Kolom seragam dengan form /daftar) */}
-      <section
-        aria-labelledby="judul-informasi-akun"
-        className="rounded-large border border-border bg-card p-5 sm:p-7 shadow-card space-y-5"
-      >
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h2
-              id="judul-informasi-akun"
-              className="text-lg sm:text-xl font-bold text-fg"
-            >
-              Informasi Akun
-            </h2>
-            <p className="mt-0.5 text-xs sm:text-sm text-fg-muted-strong">
-              {sedangEdit
-                ? "Sesuaikan data identitas dan wilayah domisili Anda seperti saat mendaftar."
-                : "Data identitas dan wilayah domisili warga (tidak ditampilkan ke publik)."}
-            </p>
-          </div>
+      {/* Konten Utama: 2 Kolom ala ProfilAdmin saat mode baca, atau Form Edit penuh saat edit */}
+      {!sedangEdit ? (
+        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
+          <section
+            aria-labelledby="judul-informasi-akun"
+            className="overflow-hidden rounded-large border border-border bg-card shadow-card lg:col-span-7"
+          >
+            <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4">
+              <div>
+                <h2
+                  id="judul-informasi-akun"
+                  className="text-base sm:text-lg font-bold text-fg"
+                >
+                  Informasi Akun &amp; Domisili
+                </h2>
+                <p className="mt-0.5 text-xs sm:text-[13px] text-fg-muted">
+                  Data identitas warga hanya untuk verifikasi sistem dan tidak
+                  ditampilkan ke publik.
+                </p>
+              </div>
+              <Button variant="sekunder" size="sm" onClick={mulaiEdit}>
+                <Pencil className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
+                Ubah Data
+              </Button>
+            </header>
 
-          {!sedangEdit && (
-            <Button
-              variant="sekunder"
-              size="md"
-              onClick={mulaiEdit}
-              className="self-start sm:self-auto"
-            >
-              <Pencil className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
-              Perbarui Profil
-            </Button>
-          )}
-        </div>
-
-        {!sedangEdit ? (
-          <>
-            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-              <FieldProfil label="Nama Lengkap" nilai={profilSaatIni.nama} />
-              <FieldProfil
+            <dl className="divide-y divide-border">
+              <BarisProfil label="Nama Lengkap" nilai={profilSaatIni.nama} />
+              <BarisProfil
                 label="Nomor HP"
                 nilai={hpTampil}
                 tabular
                 kosong={!profilSaatIni.noHp}
               />
-              <FieldProfil
+              <BarisProfil
                 label="NIK"
                 nilai={nikTampil}
                 tabular
                 kosong={!profilSaatIni.nik}
               />
-              <FieldProfil
+              <BarisProfil
                 label="Email"
                 nilai={emailTampil}
                 kosong={!profilSaatIni.email}
               />
-            </div>
-
-            <div className="grid grid-cols-1 gap-5 sm:grid-cols-3">
-              <FieldProfil
-                label="Kota/Kabupaten"
+              <BarisProfil
+                label="Kota / Kabupaten"
                 nilai={profilSaatIni.kota ?? "Kota Semarang"}
               />
-              <FieldProfil
+              <BarisProfil
                 label="Kecamatan"
                 nilai={profilSaatIni.kecamatan ?? "Belum dilengkapi"}
                 kosong={!profilSaatIni.kecamatan}
               />
-              <FieldProfil
+              <BarisProfil
                 label="Kelurahan"
                 nilai={profilSaatIni.kelurahan ?? "Belum dilengkapi"}
                 kosong={!profilSaatIni.kelurahan}
               />
-            </div>
-          </>
-        ) : (
+            </dl>
+          </section>
+
+          <aside className="space-y-5 lg:col-span-5">
+            <section className="overflow-hidden rounded-large border border-border bg-card shadow-card">
+              <header className="border-b border-border px-5 py-4">
+                <h2 className="text-base font-bold text-fg">
+                  Privasi &amp; Keamanan Akun
+                </h2>
+              </header>
+
+              <dl className="divide-y divide-border text-sm">
+                <div className="space-y-2 px-5 py-4">
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <dt className="font-medium text-fg-muted">
+                      Kelengkapan Profil
+                    </dt>
+                    <dd className="font-bold text-brand tabular-nums">
+                      {kolomTerisi} / 6 data ({persenLengkap}%)
+                    </dd>
+                  </div>
+                  <div
+                    className="h-1.5 w-full overflow-hidden rounded-full bg-subtle"
+                    aria-hidden="true"
+                  >
+                    <div
+                      className="h-full rounded-full bg-brand"
+                      style={{ width: `${persenLengkap}%` }}
+                    />
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between gap-4 px-5 py-3.5">
+                  <dt className="text-[13px] text-fg-muted">Privasi Publik</dt>
+                  <dd className="text-right text-[13.5px] font-medium text-fg">
+                    Identitas disamarkan otomatis
+                  </dd>
+                </div>
+
+                <div className="flex items-center justify-between gap-4 px-5 py-3.5">
+                  <dt className="text-[13px] text-fg-muted">Status Sesi</dt>
+                  <dd className="text-right text-[13.5px] font-medium text-fg">
+                    Aktif di perangkat ini
+                  </dd>
+                </div>
+              </dl>
+
+              <div className="border-t border-border bg-page/55 px-5 py-4">
+                <FormKeluar>
+                  <button
+                    type="submit"
+                    className="inline-flex h-10 w-full cursor-pointer items-center justify-center rounded-control border border-status-bahaya-fg/30 bg-status-bahaya-bg px-4 text-sm font-semibold text-status-bahaya-fg transition-colors hover:brightness-95"
+                  >
+                    Keluar dari Akun
+                  </button>
+                </FormKeluar>
+              </div>
+            </section>
+
+            <section className="rounded-large border border-border bg-card p-5 shadow-card space-y-2.5">
+              <h2 className="text-sm font-bold text-fg">Pintasan Cepat</h2>
+              <div className="grid grid-cols-1 gap-2 text-xs sm:grid-cols-2">
+                <Link
+                  href="/warga/verifikasi"
+                  className="inline-flex h-9 items-center justify-center rounded-control border border-border bg-page/70 px-3 font-semibold text-fg transition-colors hover:border-selection-border hover:bg-subtle"
+                >
+                  Verifikasi Perbaikan
+                </Link>
+                <Link
+                  href="/warga/notifikasi"
+                  className="inline-flex h-9 items-center justify-center rounded-control border border-border bg-page/70 px-3 font-semibold text-fg transition-colors hover:border-selection-border hover:bg-subtle"
+                >
+                  Lihat Notifikasi
+                </Link>
+              </div>
+            </section>
+          </aside>
+        </div>
+      ) : (
+        <section
+          aria-labelledby="judul-edit-akun"
+          className="rounded-large border border-border bg-card p-5 sm:p-7 shadow-card space-y-5"
+        >
+          <div>
+            <h2
+              id="judul-edit-akun"
+              className="text-lg sm:text-xl font-bold text-fg"
+            >
+              Perbarui Informasi Akun
+            </h2>
+            <p className="mt-0.5 text-xs sm:text-sm text-fg-muted-strong">
+              Sesuaikan data identitas dan wilayah domisili Anda seperti saat
+              mendaftar.
+            </p>
+          </div>
+
           <form onSubmit={simpanPerubahan} noValidate className="space-y-5">
             <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
               <FieldEdit
@@ -613,8 +737,8 @@ export function ProfilWargaClient({ profil }: { profil: ProfilWarga }) {
               </div>
             </div>
           </form>
-        )}
-      </section>
+        </section>
+      )}
     </div>
   );
 }

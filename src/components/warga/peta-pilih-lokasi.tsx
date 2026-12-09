@@ -3,6 +3,16 @@
 import * as React from "react";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { MapPin } from "lucide-react";
+import type { LokasiPeta } from "@/server/dal/admin-kelola";
+import {
+  STYLE_PETA_MODERN,
+  hapusRadiusLokasiPenting,
+  rapikanLapisPetaModern,
+} from "@/lib/peta-style";
+import {
+  pasangLokasiPenting,
+  TombolLokasiPenting,
+} from "@/components/admin/lokasi-penting-peta";
 
 function lingkaran(lat: number, lng: number, radiusM: number) {
   const titik: [number, number][] = [];
@@ -29,11 +39,16 @@ export interface PetaPilihLokasiProps {
   hanyaLihat?: boolean;
   posisiKontrol?: "top-right" | "bottom-right";
   zoom?: number;
+  /** Daftar gedung/tempat penting (RS, sekolah, jalan utama, stasiun, dll.) gaya peta admin. */
+  lokasiPenting?: LokasiPeta[];
+  /** Tampilkan tombol toggle "Lokasi penting (N) | ?" seperti di dashboard admin. */
+  tampilkanKontrolLokasi?: boolean;
+  kelasKontrolLokasi?: string;
 }
 
 /**
- * Peta MapLibre untuk menampilkan pratinjau lokasi atau memilih titik pin secara interaktif.
- * Menyediakan fallback klik-koordinat yang aman jika WebGL/tile peta tidak tersedia.
+ * Peta MapLibre bergaya dashboard admin untuk menampilkan pratinjau lokasi atau memilih titik pin
+ * secara interaktif, lengkap dengan patokan lokasi penting beserta radius dan legendanya.
  */
 export function PetaPilihLokasi({
   lat,
@@ -44,17 +59,28 @@ export function PetaPilihLokasi({
   hanyaLihat = false,
   posisiKontrol = "bottom-right",
   zoom = 16,
+  lokasiPenting = [],
+  tampilkanKontrolLokasi = false,
+  kelasKontrolLokasi = "left-2.5 top-2.5",
 }: PetaPilihLokasiProps) {
   const wadah = React.useRef<HTMLDivElement>(null);
   const petaRef = React.useRef<import("maplibre-gl").Map | null>(null);
   const markerRef = React.useRef<import("maplibre-gl").Marker | null>(null);
   const onChangeRef = React.useRef(onChangeKoordinat);
+  const lokasiRef = React.useRef(lokasiPenting);
+  const aturLokasiRef = React.useRef<(tampil: boolean) => void>(() => {});
 
   const [galat, setGalat] = React.useState(false);
+  const [siap, setSiap] = React.useState(false);
+  const [tampilLokasi, setTampilLokasi] = React.useState(true);
 
   React.useEffect(() => {
     onChangeRef.current = onChangeKoordinat;
   }, [onChangeKoordinat]);
+
+  React.useEffect(() => {
+    lokasiRef.current = lokasiPenting;
+  }, [lokasiPenting]);
 
   React.useEffect(() => {
     let batal = false;
@@ -68,7 +94,7 @@ export function PetaPilihLokasi({
 
         const peta = new maplibregl.Map({
           container: wadah.current,
-          style: "https://tiles.openfreemap.org/styles/positron",
+          style: STYLE_PETA_MODERN,
           center: [lng, lat],
           zoom,
           interactive: interaktif,
@@ -76,6 +102,10 @@ export function PetaPilihLokasi({
         });
         petaLokal = peta;
         petaRef.current = peta;
+
+        const amati = new ResizeObserver(() => peta.resize());
+        amati.observe(wadah.current);
+        peta.once("remove", () => amati.disconnect());
 
         if (interaktif) {
           peta.addControl(
@@ -108,6 +138,16 @@ export function PetaPilihLokasi({
           });
 
           peta.on("click", (ev) => {
+            const lapisLokasi = ["lokasi-titik", "lokasi-ikon"].filter((l) =>
+              peta.getLayer(l),
+            );
+            if (
+              lapisLokasi.length > 0 &&
+              peta.queryRenderedFeatures(ev.point, { layers: lapisLokasi })
+                .length > 0
+            ) {
+              return;
+            }
             marker.setLngLat(ev.lngLat);
             onChangeRef.current?.(
               Number(ev.lngLat.lat.toFixed(4)),
@@ -119,6 +159,7 @@ export function PetaPilihLokasi({
         peta.on("load", () => {
           termuat = true;
           peta.resize();
+          rapikanLapisPetaModern(peta);
           peta.addSource("radius-lapor", {
             type: "geojson",
             data: lingkaran(lat, lng, 20),
@@ -139,6 +180,17 @@ export function PetaPilihLokasi({
               "line-dasharray": [2, 2],
             },
           });
+
+          if (lokasiRef.current.length > 0) {
+            aturLokasiRef.current = pasangLokasiPenting(
+              peta,
+              maplibregl,
+              lokasiRef.current,
+              "radius-lapor-isi",
+            );
+            hapusRadiusLokasiPenting(peta);
+          }
+          setSiap(true);
         });
 
         peta.on("error", () => {
@@ -158,6 +210,10 @@ export function PetaPilihLokasi({
   }, [interaktif, hanyaLihat, posisiKontrol, zoom]);
 
   React.useEffect(() => {
+    if (siap) aturLokasiRef.current(tampilLokasi);
+  }, [siap, tampilLokasi]);
+
+  React.useEffect(() => {
     const peta = petaRef.current;
     const marker = markerRef.current;
     if (!peta || !marker) return;
@@ -169,7 +225,21 @@ export function PetaPilihLokasi({
     if (source) {
       source.setData(lingkaran(lat, lng, 20));
     }
-    peta.easeTo({ center: [lng, lat], duration: 300 });
+
+    const pusatSekarang = peta.getCenter();
+    const jarakPindah = Math.hypot(
+      pusatSekarang.lat - lat,
+      pusatSekarang.lng - lng,
+    );
+    if (jarakPindah > 0.004) {
+      peta.flyTo({
+        center: [lng, lat],
+        zoom: Math.max(peta.getZoom(), 16),
+        duration: 500,
+      });
+    } else {
+      peta.easeTo({ center: [lng, lat], duration: 240 });
+    }
   }, [lat, lng]);
 
   function handleKlikFallback(e: React.MouseEvent<HTMLDivElement>) {
@@ -184,13 +254,35 @@ export function PetaPilihLokasi({
 
   return (
     <div
-      className={`relative w-full overflow-hidden rounded-card border border-border bg-[#EBF1F9] ${tinggiClass}`}
+      className={`relative w-full overflow-hidden rounded-card border border-border bg-[#EAF0F7] ${tinggiClass}`}
     >
       <div
         ref={wadah}
         className="h-full w-full"
         aria-label="Peta titik lokasi kerusakan"
       />
+      {tampilkanKontrolLokasi && lokasiPenting.length > 0 && (
+        <TombolLokasiPenting
+          jumlah={lokasiPenting.length}
+          tampil={tampilLokasi}
+          onUbah={setTampilLokasi}
+          className={`absolute ${kelasKontrolLokasi}`}
+          legendaTambahan={
+            <>
+              <li className="pb-0.5 text-[10.5px] font-semibold uppercase tracking-wide text-fg-muted">
+                Titik laporan
+              </li>
+              <li className="flex items-center gap-2 py-0.5">
+                <span
+                  className="h-3 w-3 rounded-full border-2 border-white bg-[#DC2626] ring-1 ring-[#DC2626]/30"
+                  aria-hidden="true"
+                />
+                Pin lokasi kerusakan (±20 m)
+              </li>
+            </>
+          }
+        />
+      )}
       {galat && (
         <div
           onClick={handleKlikFallback}

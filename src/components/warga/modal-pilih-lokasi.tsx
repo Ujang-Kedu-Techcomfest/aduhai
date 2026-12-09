@@ -2,10 +2,13 @@
 
 import * as React from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { LocateFixed, MapPin, Search, X } from "lucide-react";
+import { Loader2, LocateFixed, MapPin, Search, X } from "lucide-react";
+import type { LokasiPeta } from "@/server/dal/admin-kelola";
 import { Button } from "@/components/ui";
 import {
+  cariAlamatOnlineCepat,
   cariLokasiSemarang,
+  gabungLokasiPentingWarga,
   perkirakanAlamatDariKoordinat,
   reverseGeocodeKoordinat,
   type TitikLokasiSemarang,
@@ -17,14 +20,9 @@ export interface ModalPilihLokasiProps {
   latAwal: number;
   lngAwal: number;
   alamatAwal: string;
+  lokasiPenting?: LokasiPeta[];
   onTutup: () => void;
   onSimpan: (hasil: { lat: number; lng: number; alamat: string }) => void;
-}
-
-interface HasilNominatim {
-  display_name: string;
-  lat: string;
-  lon: string;
 }
 
 /**
@@ -36,6 +34,7 @@ export function ModalPilihLokasi({
   latAwal,
   lngAwal,
   alamatAwal,
+  lokasiPenting = [],
   onTutup,
   onSimpan,
 }: ModalPilihLokasiProps) {
@@ -48,6 +47,7 @@ export function ModalPilihLokasi({
           latAwal={latAwal}
           lngAwal={lngAwal}
           alamatAwal={alamatAwal}
+          lokasiPenting={lokasiPenting}
           kurangiGerak={Boolean(kurangiGerak)}
           onTutup={onTutup}
           onSimpan={onSimpan}
@@ -61,6 +61,7 @@ function KontenModalPilihLokasi({
   latAwal,
   lngAwal,
   alamatAwal,
+  lokasiPenting,
   kurangiGerak,
   onTutup,
   onSimpan,
@@ -68,26 +69,32 @@ function KontenModalPilihLokasi({
   latAwal: number;
   lngAwal: number;
   alamatAwal: string;
+  lokasiPenting: LokasiPeta[];
   kurangiGerak: boolean;
   onTutup: () => void;
   onSimpan: (hasil: { lat: number; lng: number; alamat: string }) => void;
 }) {
+  const sumberLokasiPenting = React.useMemo(
+    () => gabungLokasiPentingWarga(lokasiPenting),
+    [lokasiPenting],
+  );
+
   const [draftLat, setDraftLat] = React.useState(latAwal);
   const [draftLng, setDraftLng] = React.useState(lngAwal);
   const [draftAlamat, setDraftAlamat] = React.useState(alamatAwal);
-  const [kueriCari, setKueriCari] = React.useState(alamatAwal);
+  const [kueriCari, setKueriCari] = React.useState("");
   const [saranTerbuka, setSaranTerbuka] = React.useState(false);
   const [sedangCariJaringan, setSedangCariJaringan] = React.useState(false);
-  const [hasilNominatim, setHasilNominatim] = React.useState<
-    TitikLokasiSemarang[]
-  >([]);
+  const [hasilOnline, setHasilOnline] = React.useState<TitikLokasiSemarang[]>([]);
   const [sedangGps, setSedangGps] = React.useState(false);
   const [sedangReverseGeocode, setSedangReverseGeocode] = React.useState(false);
   const abortReverseRef = React.useRef<AbortController | null>(null);
+  const abortSearchRef = React.useRef<AbortController | null>(null);
 
   React.useEffect(() => {
     return () => {
       abortReverseRef.current?.abort();
+      abortSearchRef.current?.abort();
     };
   }, []);
 
@@ -107,22 +114,56 @@ function KontenModalPilihLokasi({
   }, [onTutup]);
 
   const saranLokal = React.useMemo(
-    () => cariLokasiSemarang(kueriCari),
-    [kueriCari],
+    () => cariLokasiSemarang(kueriCari, sumberLokasiPenting),
+    [kueriCari, sumberLokasiPenting],
   );
 
-  const daftarSaran = React.useMemo(() => {
-    if (hasilNominatim.length > 0 && kueriCari.trim().length > 0) {
-      return [...hasilNominatim, ...saranLokal].slice(0, 6);
+  // Autocomplete jaringan cepat (debounce 220 ms) saat warga mengetik alamat/gedung
+  React.useEffect(() => {
+    const q = kueriCari.trim();
+    if (q.length < 2) {
+      abortSearchRef.current?.abort();
+      return;
     }
-    return saranLokal;
-  }, [hasilNominatim, saranLokal, kueriCari]);
+
+    const timer = setTimeout(async () => {
+      abortSearchRef.current?.abort();
+      const controller = new AbortController();
+      abortSearchRef.current = controller;
+      setSedangCariJaringan(true);
+
+      const hasil = await cariAlamatOnlineCepat(q, controller.signal);
+      if (controller.signal.aborted) return;
+      setHasilOnline(hasil);
+      setSedangCariJaringan(false);
+    }, 220);
+
+    return () => clearTimeout(timer);
+  }, [kueriCari]);
+
+  const daftarSaran = React.useMemo(() => {
+    const q = kueriCari.trim();
+    if (q.length < 2 || hasilOnline.length === 0) return saranLokal;
+
+    const tergabung = [...saranLokal];
+    for (const item of hasilOnline) {
+      const duplikat = tergabung.some(
+        (x) =>
+          Math.abs(x.lat - item.lat) < 0.0008 &&
+          Math.abs(x.lng - item.lng) < 0.0008,
+      );
+      if (!duplikat) tergabung.push(item);
+    }
+    return tergabung.slice(0, 8);
+  }, [hasilOnline, saranLokal, kueriCari]);
 
   function pilihTitikSaran(item: TitikLokasiSemarang) {
+    abortReverseRef.current?.abort();
+    setSedangReverseGeocode(false);
     setDraftLat(item.lat);
     setDraftLng(item.lng);
     setDraftAlamat(item.alamat);
-    setKueriCari(item.alamat);
+    setKueriCari(item.nama);
     setSaranTerbuka(false);
   }
 
@@ -131,7 +172,15 @@ function KontenModalPilihLokasi({
     const controller = new AbortController();
     abortReverseRef.current = controller;
 
+    // Tampilkan perkiraan lokasi terdekat secara instan (0 ms) agar alamat langsung responsif
+    const estimasi = perkirakanAlamatDariKoordinat(
+      nextLat,
+      nextLng,
+      sumberLokasiPenting,
+    );
+    setDraftAlamat(estimasi.alamat);
     setSedangReverseGeocode(true);
+
     const hasil = await reverseGeocodeKoordinat(
       nextLat,
       nextLng,
@@ -139,10 +188,9 @@ function KontenModalPilihLokasi({
     );
     if (controller.signal.aborted) return;
 
-    const finalAlamat =
-      hasil?.alamat ?? perkirakanAlamatDariKoordinat(nextLat, nextLng).alamat;
-    setDraftAlamat(finalAlamat);
-    setKueriCari(finalAlamat);
+    if (hasil?.alamat) {
+      setDraftAlamat(hasil.alamat);
+    }
     setSedangReverseGeocode(false);
   }
 
@@ -156,39 +204,29 @@ function KontenModalPilihLokasi({
   async function handleCariLokasiSubmit(e: React.FormEvent) {
     e.preventDefault();
     const q = kueriCari.trim();
-    if (!q) return;
-
-    setSedangCariJaringan(true);
-    try {
-      const url = `https://nominatim.openstreetmap.org/search?format=json&limit=5&countrycodes=id&accept-language=id&q=${encodeURIComponent(
-        `${q} Semarang`,
-      )}`;
-      const res = await fetch(url);
-      if (res.ok) {
-        const data = (await res.json()) as HasilNominatim[];
-        const dipetakan: TitikLokasiSemarang[] = data.map((d, idx) => ({
-          id: `nom-${idx}-${d.lat}`,
-          nama: d.display_name.split(",")[0] ?? q,
-          alamat: d.display_name.split(",").slice(0, 3).join(",").trim(),
-          kecamatan: "Semarang",
-          lat: Number(Number(d.lat).toFixed(4)),
-          lng: Number(Number(d.lon).toFixed(4)),
-        }));
-        setHasilNominatim(dipetakan);
-        if (dipetakan.length > 0) {
-          pilihTitikSaran(dipetakan[0]);
-          return;
-        }
-      }
-    } catch {
-      // Lanjut fallback ke daftar lokasi Semarang lokal bila offline
-    } finally {
-      setSedangCariJaringan(false);
+    if (!q) {
+      setSaranTerbuka(true);
+      return;
     }
 
-    const lokal = cariLokasiSemarang(q);
-    if (lokal.length > 0) {
-      pilihTitikSaran(lokal[0]);
+    // Jika saran lokal atau hasil autocomplete sudah tersedia, langsung lompat tanpa menunggu
+    if (daftarSaran.length > 0) {
+      pilihTitikSaran(daftarSaran[0]);
+      return;
+    }
+
+    abortSearchRef.current?.abort();
+    const controller = new AbortController();
+    abortSearchRef.current = controller;
+    setSedangCariJaringan(true);
+
+    const hasil = await cariAlamatOnlineCepat(q, controller.signal);
+    if (controller.signal.aborted) return;
+
+    setSedangCariJaringan(false);
+    setHasilOnline(hasil);
+    if (hasil.length > 0) {
+      pilihTitikSaran(hasil[0]);
     } else {
       setSaranTerbuka(true);
     }
@@ -213,7 +251,6 @@ function KontenModalPilihLokasi({
         setDraftLat(-7.0014);
         setDraftLng(110.4281);
         setDraftAlamat("Jl. Pandanaran No.45, Pekunden, Kec. Semarang Tengah");
-        setKueriCari("Jl. Pandanaran No.45, Pekunden, Kec. Semarang Tengah");
         setSedangGps(false);
       },
       { enableHighAccuracy: true, timeout: 4500 },
@@ -263,37 +300,56 @@ function KontenModalPilihLokasi({
         </div>
 
         {/* Area Peta + Kontrol Mengambang Search & Lokasi Saat Ini */}
-        <div className="relative">
+        <div className="relative" onPointerDown={() => setSaranTerbuka(false)}>
           <PetaPilihLokasi
             lat={draftLat}
             lng={draftLng}
             onChangeKoordinat={handlePinBerubah}
-            tinggiClass="h-[370px] sm:h-[450px] rounded-none border-0"
+            tinggiClass="h-[380px] sm:h-[460px] rounded-none border-0"
             interaktif
             posisiKontrol="bottom-right"
             zoom={16}
+            lokasiPenting={sumberLokasiPenting}
+            tampilkanKontrolLokasi
+            kelasKontrolLokasi="left-3 top-[116px] sm:left-4 sm:top-[68px]"
           />
 
           {/* Overlay Bar Pencarian & Lokasi Saat Ini di Bagian Atas Peta */}
-          <div className="pointer-events-none absolute inset-x-3 top-3 z-20 flex flex-col gap-2 sm:inset-x-4 sm:top-4 sm:flex-row sm:items-start">
+          <div
+            onPointerDown={(e) => e.stopPropagation()}
+            className="pointer-events-none absolute inset-x-3 top-3 z-20 flex flex-col gap-2 sm:inset-x-4 sm:top-4 sm:flex-row sm:items-start"
+          >
             <div className="pointer-events-auto relative flex-1">
               <form
                 onSubmit={handleCariLokasiSubmit}
                 className="flex h-11 items-center gap-2 rounded-control border border-border bg-card px-3.5 shadow-md focus-within:border-brand focus-within:ring-2 focus-within:ring-brand/20"
               >
-                <Search
-                  className="h-4 w-4 shrink-0 text-fg-muted"
-                  aria-hidden="true"
-                />
+                {sedangCariJaringan ? (
+                  <Loader2
+                    className="h-4 w-4 shrink-0 animate-spin text-brand"
+                    aria-hidden="true"
+                  />
+                ) : (
+                  <Search
+                    className="h-4 w-4 shrink-0 text-fg-muted"
+                    aria-hidden="true"
+                  />
+                )}
                 <input
                   type="text"
                   value={kueriCari}
                   onFocus={() => setSaranTerbuka(true)}
                   onChange={(e) => {
-                    setKueriCari(e.target.value);
+                    const nilai = e.target.value;
+                    setKueriCari(nilai);
                     setSaranTerbuka(true);
+                    if (nilai.trim().length < 2) {
+                      abortSearchRef.current?.abort();
+                      setHasilOnline([]);
+                      setSedangCariJaringan(false);
+                    }
                   }}
-                  placeholder="Cari nama jalan, kelurahan, atau landmark Semarang..."
+                  placeholder="Cari jalan, SD/SMP/SMK, kampus, puskesmas, kantor, atau taman..."
                   className="w-full bg-transparent text-sm text-fg placeholder:text-fg-muted focus:outline-none"
                 />
                 {kueriCari && (
@@ -301,8 +357,10 @@ function KontenModalPilihLokasi({
                     type="button"
                     aria-label="Hapus pencarian"
                     onClick={() => {
+                      abortSearchRef.current?.abort();
                       setKueriCari("");
-                      setHasilNominatim([]);
+                      setHasilOnline([]);
+                      setSedangCariJaringan(false);
                       setSaranTerbuka(true);
                     }}
                     className="cursor-pointer rounded p-1 text-fg-muted hover:bg-subtle hover:text-fg"
@@ -312,16 +370,15 @@ function KontenModalPilihLokasi({
                 )}
                 <button
                   type="submit"
-                  disabled={sedangCariJaringan}
-                  className="shrink-0 cursor-pointer rounded-control bg-brand px-3 py-1.5 text-xs font-semibold text-fg-inverse transition-colors hover:bg-brand-hover disabled:opacity-60"
+                  className="shrink-0 cursor-pointer rounded-control bg-brand px-3 py-1.5 text-xs font-semibold text-fg-inverse transition-colors hover:bg-brand-hover"
                 >
-                  {sedangCariJaringan ? "Mencari..." : "Cari"}
+                  Cari
                 </button>
               </form>
 
               {/* Dropdown Rekomendasi Lokasi */}
               {saranTerbuka && daftarSaran.length > 0 && (
-                <div className="mt-1.5 max-h-56 overflow-y-auto rounded-control border border-border bg-card p-1 shadow-lg">
+                <div className="mt-1.5 max-h-60 overflow-y-auto rounded-control border border-border bg-card p-1 shadow-lg">
                   {daftarSaran.map((item) => (
                     <button
                       key={item.id}
@@ -334,8 +391,15 @@ function KontenModalPilihLokasi({
                         aria-hidden="true"
                       />
                       <div className="min-w-0 flex-1">
-                        <div className="truncate text-xs sm:text-sm font-semibold text-fg">
-                          {item.nama}
+                        <div className="flex items-center gap-2">
+                          <span className="truncate text-xs sm:text-sm font-semibold text-fg">
+                            {item.nama}
+                          </span>
+                          {item.kategoriLabel && (
+                            <span className="shrink-0 rounded-full bg-subtle px-2 py-0.5 text-[10px] font-medium text-fg-muted-strong">
+                              {item.kategoriLabel}
+                            </span>
+                          )}
                         </div>
                         <div className="truncate text-[11px] text-fg-muted-strong">
                           {item.alamat}
@@ -362,8 +426,8 @@ function KontenModalPilihLokasi({
           </div>
 
           {/* Petunjuk Kecil Klik / Geser Pin di Kiri Bawah */}
-          <div className="pointer-events-none absolute bottom-3 left-3 z-10 rounded-full bg-card/92 px-3 py-1 text-[11px] font-medium text-fg shadow-sm backdrop-blur-xs">
-            Klik peta atau seret pin merah untuk menempelkan titik tepat
+          <div className="pointer-events-none absolute bottom-3 left-3 z-10 max-w-[calc(100%-64px)] rounded-full bg-card/95 px-3 py-1 text-[11px] font-medium text-fg shadow-sm ring-1 ring-border backdrop-blur-xs">
+            Klik peta atau seret pin merah · Klik ikon gedung untuk patokan
           </div>
         </div>
 
@@ -373,13 +437,14 @@ function KontenModalPilihLokasi({
             <div className="flex items-center gap-2 text-xs font-medium text-fg-muted-strong">
               <span>Lokasi Terpilih</span>
               {sedangReverseGeocode && (
-                <span className="text-[11px] font-semibold text-brand">
-                  (Memperbarui nama jalan...)
+                <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-brand">
+                  <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
+                  <span>Menyesuaikan nama jalan...</span>
                 </span>
               )}
             </div>
             <div className="truncate text-sm sm:text-[15px] font-bold text-fg">
-              {sedangReverseGeocode ? "Mengambil alamat titik pin..." : draftAlamat}
+              {draftAlamat}
             </div>
             <div className="text-xs text-fg-muted-strong tabular-nums">
               Koordinat: {draftLat.toFixed(4)}, {draftLng.toFixed(4)}

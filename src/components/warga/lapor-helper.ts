@@ -1,4 +1,5 @@
 import type { KodeKategori } from "@/domain/kategori";
+import type { LokasiPeta } from "@/server/dal/admin-kelola";
 import type { DetailVerifikasiPerbaikan } from "@/server/dal/tanggapan";
 import { CONTOH_SEMUA_ADUAN } from "./data-contoh-aduan";
 import {
@@ -462,6 +463,106 @@ export interface TitikLokasiSemarang {
   kecamatan: string;
   lat: number;
   lng: number;
+  kategoriLabel?: string;
+}
+
+export const LOKASI_PENTING_SEMARANG_FALLBACK: LokasiPeta[] = [
+  // Rumah sakit & puskesmas (koordinat OpenStreetMap Semarang)
+  { nama: "RSUP Dr. Kariadi", jenis: "rumah_sakit", lat: -6.99331, lng: 110.40664, radiusM: 200 },
+  { nama: "RS Telogorejo", jenis: "rumah_sakit", lat: -6.98759, lng: 110.4265, radiusM: 200 },
+  { nama: "RS Roemani Muhammadiyah", jenis: "rumah_sakit", lat: -7.001, lng: 110.4283, radiusM: 200 },
+  { nama: "RS Nasional Diponegoro", jenis: "rumah_sakit", lat: -7.04759, lng: 110.44362, radiusM: 220 },
+  { nama: "RS St. Elisabeth Semarang", jenis: "rumah_sakit", lat: -7.00761, lng: 110.4196, radiusM: 200 },
+  { nama: "Puskesmas Pandanaran", jenis: "rumah_sakit", lat: -6.98699, lng: 110.41467, radiusM: 150 },
+  { nama: "Puskesmas Halmahera", jenis: "rumah_sakit", lat: -6.99488, lng: 110.43776, radiusM: 150 },
+  { nama: "Puskesmas Ngesrep", jenis: "rumah_sakit", lat: -7.03361, lng: 110.41856, radiusM: 150 },
+  { nama: "Puskesmas Tlogosari Kulon", jenis: "rumah_sakit", lat: -6.98092, lng: 110.45743, radiusM: 150 },
+  { nama: "Puskesmas Ngaliyan", jenis: "rumah_sakit", lat: -6.9979, lng: 110.34737, radiusM: 150 },
+  { nama: "Puskesmas Srondol", jenis: "rumah_sakit", lat: -7.05884, lng: 110.4141, radiusM: 150 },
+
+  // SMK, SMA, SMP, SD & Kampus / Universitas
+  { nama: "SMK Negeri 7 Semarang", jenis: "sekolah", lat: -6.99139, lng: 110.42089, radiusM: 150 },
+  { nama: "SMK Negeri 1 Semarang", jenis: "sekolah", lat: -6.9806, lng: 110.43447, radiusM: 150 },
+  { nama: "SMK Negeri 2 Semarang", jenis: "sekolah", lat: -6.98634, lng: 110.43392, radiusM: 150 },
+  { nama: "SMK Negeri 4 Semarang", jenis: "sekolah", lat: -6.99054, lng: 110.41947, radiusM: 150 },
+  { nama: "SMK Negeri 5 Semarang", jenis: "sekolah", lat: -6.98693, lng: 110.43394, radiusM: 150 },
+  { nama: "SMK Negeri 8 Semarang", jenis: "sekolah", lat: -6.9903, lng: 110.4203, radiusM: 150 },
+  { nama: "SMA Negeri 1 Semarang", jenis: "sekolah", lat: -6.99216, lng: 110.41873, radiusM: 150 },
+  { nama: "SMA Negeri 2 Semarang", jenis: "sekolah", lat: -7.00884, lng: 110.46067, radiusM: 150 },
+  { nama: "SMA Negeri 3 Semarang", jenis: "sekolah", lat: -6.98049, lng: 110.41165, radiusM: 150 },
+  { nama: "SMA Negeri 5 Semarang", jenis: "sekolah", lat: -6.98018, lng: 110.41264, radiusM: 150 },
+  { nama: "SMP Negeri 2 Semarang", jenis: "sekolah", lat: -6.99466, lng: 110.43435, radiusM: 150 },
+  { nama: "SMP Negeri 3 Semarang", jenis: "sekolah", lat: -6.9852, lng: 110.42657, radiusM: 150 },
+  { nama: "SMP Negeri 5 Semarang", jenis: "sekolah", lat: -7.01093, lng: 110.41713, radiusM: 150 },
+  { nama: "SMP Negeri 21 Semarang", jenis: "sekolah", lat: -7.07352, lng: 110.41424, radiusM: 150 },
+  { nama: "SD Negeri Pekunden", jenis: "sekolah", lat: -6.98665, lng: 110.41874, radiusM: 120 },
+  { nama: "SD Negeri Pleburan 04", jenis: "sekolah", lat: -6.9969, lng: 110.42318, radiusM: 120 },
+  { nama: "SD Negeri Kalicari 01", jenis: "sekolah", lat: -6.99153, lng: 110.45812, radiusM: 120 },
+  { nama: "SD Negeri Tembalang", jenis: "sekolah", lat: -7.05792, lng: 110.4349, radiusM: 120 },
+  { nama: "Universitas Diponegoro (Tembalang)", jenis: "sekolah", lat: -7.04837, lng: 110.44011, radiusM: 300 },
+  { nama: "Sekolah Vokasi Undip (Pleburan)", jenis: "sekolah", lat: -6.99712, lng: 110.4273, radiusM: 220 },
+  { nama: "Universitas Negeri Semarang", jenis: "sekolah", lat: -7.0502, lng: 110.39899, radiusM: 300 },
+  { nama: "Universitas Dian Nuswantoro", jenis: "sekolah", lat: -6.9827, lng: 110.40903, radiusM: 200 },
+  { nama: "Universitas Semarang (USM)", jenis: "sekolah", lat: -6.98169, lng: 110.45217, radiusM: 250 },
+  { nama: "Unika Soegijapranata", jenis: "sekolah", lat: -7.02481, lng: 110.40436, radiusM: 250 },
+  { nama: "Universitas PGRI Semarang (UPGRIS)", jenis: "sekolah", lat: -6.98825, lng: 110.43558, radiusM: 220 },
+
+  // Kantor pemerintah, taman kota, landmark & terminal
+  { nama: "Balai Kota Semarang", jenis: "lainnya", lat: -6.97975, lng: 110.41426, radiusM: 200 },
+  { nama: "Kantor Gubernur Jawa Tengah", jenis: "lainnya", lat: -6.99412, lng: 110.41995, radiusM: 200 },
+  { nama: "Gedung DPRD Jawa Tengah", jenis: "lainnya", lat: -6.99336, lng: 110.42051, radiusM: 180 },
+  { nama: "Kantor Kecamatan Tembalang", jenis: "lainnya", lat: -7.05965, lng: 110.44754, radiusM: 150 },
+  { nama: "Taman Indonesia Kaya (Taman KB)", jenis: "lainnya", lat: -6.99209, lng: 110.42002, radiusM: 180 },
+  { nama: "Taman Srigunting Kota Lama", jenis: "lainnya", lat: -6.96794, lng: 110.4277, radiusM: 150 },
+  { nama: "Taman Tabanas Gombel", jenis: "lainnya", lat: -7.03874, lng: 110.42116, radiusM: 150 },
+  { nama: "Simpang Lima", jenis: "lainnya", lat: -6.98932, lng: 110.42358, radiusM: 200 },
+  { nama: "Lawang Sewu", jenis: "lainnya", lat: -6.98398, lng: 110.41079, radiusM: 180 },
+  { nama: "Masjid Agung Jawa Tengah (MAJT)", jenis: "lainnya", lat: -6.98365, lng: 110.44559, radiusM: 250 },
+  { nama: "Klenteng Sam Poo Kong", jenis: "lainnya", lat: -6.99587, lng: 110.39838, radiusM: 200 },
+  { nama: "Stasiun Semarang Tawang", jenis: "lainnya", lat: -6.96545, lng: 110.42705, radiusM: 200 },
+  { nama: "Stasiun Semarang Poncol", jenis: "lainnya", lat: -6.97301, lng: 110.41476, radiusM: 200 },
+  { nama: "Terminal Banyumanik", jenis: "lainnya", lat: -7.0736, lng: 110.41072, radiusM: 180 },
+  { nama: "Terminal Terboyo", jenis: "lainnya", lat: -6.95175, lng: 110.46255, radiusM: 200 },
+  { nama: "Pasar Johar", jenis: "lainnya", lat: -6.97211, lng: 110.42476, radiusM: 200 },
+];
+
+export function gabungLokasiPentingWarga(dariDb: LokasiPeta[]): LokasiPeta[] {
+  const hasil: LokasiPeta[] = [...dariDb];
+  for (const item of LOKASI_PENTING_SEMARANG_FALLBACK) {
+    const kunci = item.nama.toLowerCase();
+    const sudahAda = hasil.some(
+      (x) =>
+        x.nama.toLowerCase() === kunci ||
+        jarakMeterSederhana(x.lat, x.lng, item.lat, item.lng) < 40,
+    );
+    if (!sudahAda) {
+      hasil.push(item);
+    }
+  }
+  return hasil;
+}
+
+const LABEL_JENIS_LOKASI_PETA: Record<LokasiPeta["jenis"], string> = {
+  rumah_sakit: "Rumah Sakit",
+  sekolah: "Sekolah / Kampus",
+  jalan_utama: "Jalan Utama",
+  lainnya: "Landmark / Fasilitas",
+};
+
+function jarakMeterSederhana(
+  aLat: number,
+  aLng: number,
+  bLat: number,
+  bLng: number,
+): number {
+  const R = 6_371_000;
+  const toRad = (d: number) => (d * Math.PI) / 180;
+  const dLat = toRad(bLat - aLat);
+  const dLng = toRad(bLng - aLng);
+  const h =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(aLat)) * Math.cos(toRad(bLat)) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
 }
 
 export const LOKASI_SEMARANG_POPULER: TitikLokasiSemarang[] = [
@@ -563,39 +664,115 @@ export const LOKASI_SEMARANG_POPULER: TitikLokasiSemarang[] = [
   },
 ];
 
-export function cariLokasiSemarang(kueri: string): TitikLokasiSemarang[] {
+export function gabungDaftarLokasiSemarang(
+  lokasiPenting?: LokasiPeta[],
+): TitikLokasiSemarang[] {
+  const sumberPenting =
+    lokasiPenting && lokasiPenting.length > 0
+      ? lokasiPenting
+      : LOKASI_PENTING_SEMARANG_FALLBACK;
+
+  const hasil: TitikLokasiSemarang[] = sumberPenting.map((l, idx) => ({
+    id: `lp-${idx}-${l.nama.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`,
+    nama: l.nama,
+    alamat: `${l.nama}, Kota Semarang`,
+    kecamatan: "Semarang",
+    lat: Number(l.lat.toFixed(4)),
+    lng: Number(l.lng.toFixed(4)),
+    kategoriLabel: LABEL_JENIS_LOKASI_PETA[l.jenis],
+  }));
+
+  for (const item of LOKASI_SEMARANG_POPULER) {
+    const kunciItem = item.nama.toLowerCase().replace(/^jl\.\s*/i, "");
+    const sudahAda = hasil.some(
+      (x) =>
+        x.nama.toLowerCase().includes(kunciItem) ||
+        jarakMeterSederhana(x.lat, x.lng, item.lat, item.lng) < 90,
+    );
+    if (!sudahAda) {
+      hasil.push({ ...item, kategoriLabel: "Jalan / Kawasan" });
+    }
+  }
+  return hasil;
+}
+
+export function cariLokasiSemarang(
+  kueri: string,
+  lokasiPenting?: LokasiPeta[],
+): TitikLokasiSemarang[] {
+  const daftar = gabungDaftarLokasiSemarang(lokasiPenting);
   const q = kueri.trim().toLowerCase();
-  if (!q) return LOKASI_SEMARANG_POPULER.slice(0, 6);
-  return LOKASI_SEMARANG_POPULER.filter(
-    (item) =>
-      item.nama.toLowerCase().includes(q) ||
-      item.alamat.toLowerCase().includes(q) ||
-      item.kecamatan.toLowerCase().includes(q),
-  );
+  if (!q) {
+    // Tampilkan kombinasi landmark penting dan ruas jalan populer Semarang.
+    return [...LOKASI_SEMARANG_POPULER.slice(0, 4), ...daftar.slice(0, 6)].slice(0, 8);
+  }
+
+  const kata = q.split(/\s+/).filter(Boolean);
+  const cocok = daftar
+    .map((item) => {
+      const gabung =
+        `${item.nama} ${item.alamat} ${item.kecamatan} ${item.kategoriLabel ?? ""}`.toLowerCase();
+      if (!kata.every((k) => gabung.includes(k))) return null;
+      const namaLower = item.nama.toLowerCase();
+      const skor = namaLower.startsWith(q)
+        ? 3
+        : namaLower.includes(q)
+          ? 2
+          : 1;
+      return { item, skor };
+    })
+    .filter((x): x is { item: TitikLokasiSemarang; skor: number } => x !== null)
+    .sort((a, b) => b.skor - a.skor || a.item.nama.localeCompare(b.item.nama));
+
+  return cocok.slice(0, 8).map((c) => c.item);
 }
 
 /**
- * Perkirakan alamat Semarang berdasarkan koordinat pin peta terdekat
- * ketika pengguna menggeser pin atau baru mengambil foto.
+ * Perkirakan alamat Semarang berdasarkan koordinat pin peta terdekat secara instan (0 ms)
+ * dengan memprioritaskan lokasi penting terdekat lalu ruas jalan populer.
  */
-export function perkirakanAlamatDariKoordinat(lat: number, lng: number): {
+export function perkirakanAlamatDariKoordinat(
+  lat: number,
+  lng: number,
+  lokasiPenting?: LokasiPeta[],
+): {
   alamat: string;
   kecamatan: string;
 } {
-  let terdekat = LOKASI_SEMARANG_POPULER[0];
-  let jarakMin = Number.POSITIVE_INFINITY;
+  let terdekatPopuler = LOKASI_SEMARANG_POPULER[0];
+  let jarakPopuler = Number.POSITIVE_INFINITY;
 
   for (const titik of LOKASI_SEMARANG_POPULER) {
-    const d = Math.hypot(lat - titik.lat, lng - titik.lng);
-    if (d < jarakMin) {
-      jarakMin = d;
-      terdekat = titik;
+    const d = jarakMeterSederhana(lat, lng, titik.lat, titik.lng);
+    if (d < jarakPopuler) {
+      jarakPopuler = d;
+      terdekatPopuler = titik;
     }
   }
 
+  const daftarPenting =
+    lokasiPenting && lokasiPenting.length > 0
+      ? lokasiPenting
+      : LOKASI_PENTING_SEMARANG_FALLBACK;
+
+  let dekatPenting: { nama: string; jarak: number } | null = null;
+  for (const l of daftarPenting) {
+    const d = jarakMeterSederhana(lat, lng, l.lat, l.lng);
+    if (d <= Math.max(l.radiusM * 1.5, 450) && (!dekatPenting || d < dekatPenting.jarak)) {
+      dekatPenting = { nama: l.nama, jarak: d };
+    }
+  }
+
+  if (dekatPenting) {
+    return {
+      alamat: `Dekat ${dekatPenting.nama}, Kec. ${terdekatPopuler.kecamatan}`,
+      kecamatan: terdekatPopuler.kecamatan,
+    };
+  }
+
   return {
-    alamat: terdekat.alamat,
-    kecamatan: terdekat.kecamatan,
+    alamat: `Sekitar ${terdekatPopuler.nama}, Kec. ${terdekatPopuler.kecamatan}`,
+    kecamatan: terdekatPopuler.kecamatan,
   };
 }
 
@@ -619,29 +796,113 @@ interface NominatimReversePayload {
   };
 }
 
+interface NominatimSearchItem {
+  display_name: string;
+  lat: string;
+  lon: string;
+}
+
+const cacheCariAlamat = new Map<string, TitikLokasiSemarang[]>();
+const cacheReverseGeocode = new Map<
+  string,
+  { alamat: string; kecamatan: string }
+>();
+
+async function fetchDenganBatasWaktu(
+  url: string,
+  batasMs: number,
+  parentSignal?: AbortSignal,
+): Promise<Response | null> {
+  if (parentSignal?.aborted) return null;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), batasMs);
+  const onParentAbort = () => controller.abort();
+  parentSignal?.addEventListener("abort", onParentAbort, { once: true });
+
+  try {
+    return await fetch(url, { signal: controller.signal });
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+    parentSignal?.removeEventListener("abort", onParentAbort);
+  }
+}
+
 /**
- * Mengubah koordinat (lat, lng) menjadi nama jalan dan kecamatan nyata menggunakan
- * OpenStreetMap Nominatim (reverse geocoding langsung di browser).
+ * Pencarian alamat cepat via OpenStreetMap Nominatim (viewbox Kota Semarang + cache memori).
+ */
+export async function cariAlamatOnlineCepat(
+  kueri: string,
+  signal?: AbortSignal,
+): Promise<TitikLokasiSemarang[]> {
+  const q = kueri.trim();
+  if (q.length < 2) return [];
+  const cacheKey = q.toLowerCase();
+  const cached = cacheCariAlamat.get(cacheKey);
+  if (cached) return cached;
+
+  const qDenganKota = /semarang/i.test(q) ? q : `${q} Semarang`;
+  const nomUrl = `https://nominatim.openstreetmap.org/search?format=json&limit=6&countrycodes=id&accept-language=id&viewbox=110.22,-7.15,110.55,-6.92&q=${encodeURIComponent(
+    qDenganKota,
+  )}`;
+  const resNom = await fetchDenganBatasWaktu(nomUrl, 2500, signal);
+  if (signal?.aborted || !resNom?.ok) return [];
+
+  try {
+    const data = (await resNom.json()) as NominatimSearchItem[];
+    const dipetakan: TitikLokasiSemarang[] = data
+      .filter((d) => {
+        const lat = Number(d.lat);
+        const lon = Number(d.lon);
+        return lat >= -7.35 && lat <= -6.8 && lon >= 110.05 && lon <= 110.75;
+      })
+      .map((d, idx) => ({
+        id: `nom-${idx}-${d.lat}`,
+        nama: d.display_name.split(",")[0] ?? q,
+        alamat: d.display_name.split(",").slice(0, 3).join(",").trim(),
+        kecamatan: "Semarang",
+        lat: Number(Number(d.lat).toFixed(4)),
+        lng: Number(Number(d.lon).toFixed(4)),
+        kategoriLabel: "Hasil Peta",
+      }));
+    if (dipetakan.length > 0) {
+      cacheCariAlamat.set(cacheKey, dipetakan);
+    }
+    return dipetakan;
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Mengubah koordinat (lat, lng) menjadi nama jalan dan kecamatan nyata secara cepat
+ * menggunakan cache memori + OpenStreetMap Nominatim reverse (batas 2.5s).
  */
 export async function reverseGeocodeKoordinat(
   lat: number,
   lng: number,
   signal?: AbortSignal,
 ): Promise<{ alamat: string; kecamatan: string } | null> {
+  const cacheKey = `${lat.toFixed(4)},${lng.toFixed(4)}`;
+  const cached = cacheReverseGeocode.get(cacheKey);
+  if (cached) return cached;
+
   try {
     const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1&accept-language=id`;
-    const res = await fetch(url, { signal });
-    if (!res.ok) return null;
+    const res = await fetchDenganBatasWaktu(url, 2500, signal);
+    if (!res?.ok || signal?.aborted) return null;
 
     const data = (await res.json()) as NominatimReversePayload;
     const addr = data.address;
     if (!addr) {
-      return data.display_name
-        ? {
-            alamat: data.display_name.split(",").slice(0, 3).join(",").trim(),
-            kecamatan: "Semarang",
-          }
-        : null;
+      if (!data.display_name) return null;
+      const hasil = {
+        alamat: data.display_name.split(",").slice(0, 3).join(",").trim(),
+        kecamatan: "Semarang",
+      };
+      cacheReverseGeocode.set(cacheKey, hasil);
+      return hasil;
     }
 
     const jalanUtama =
@@ -664,17 +925,21 @@ export async function reverseGeocodeKoordinat(
       .filter((x, idx, arr) => arr.indexOf(x) === idx);
 
     if (bagian.length > 0) {
-      return {
+      const hasil = {
         alamat: bagian.join(", "),
         kecamatan,
       };
+      cacheReverseGeocode.set(cacheKey, hasil);
+      return hasil;
     }
 
     if (data.display_name) {
-      return {
+      const hasil = {
         alamat: data.display_name.split(",").slice(0, 3).join(",").trim(),
         kecamatan,
       };
+      cacheReverseGeocode.set(cacheKey, hasil);
+      return hasil;
     }
     return null;
   } catch {

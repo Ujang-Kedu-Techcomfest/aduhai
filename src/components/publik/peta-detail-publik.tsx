@@ -5,6 +5,7 @@ import Link from "next/link";
 import { MapPin, Maximize2 } from "lucide-react";
 import { Button, ResponsiveDialog } from "@/components/ui";
 import { PetaPilihLokasi } from "@/components/warga/peta-pilih-lokasi";
+import type { LokasiPeta } from "@/server/dal/admin-kelola";
 
 /**
  * Kartu lokasi kejadian pada detail aduan: menampilkan pratinjau peta langsung
@@ -15,12 +16,14 @@ export function PetaDetailLokasi({
   alamat,
   lat,
   lng,
+  lokasiPenting = [],
   tautanPetaSebaran,
 }: {
   kode: string;
   alamat: string;
   lat: number;
   lng: number;
+  lokasiPenting?: LokasiPeta[];
   tautanPetaSebaran?: string;
 }) {
   const [terbuka, setTerbuka] = React.useState(false);
@@ -50,6 +53,7 @@ export function PetaDetailLokasi({
               lng={lng}
               interaktif={false}
               tinggiClass="h-52"
+              lokasiPenting={lokasiPenting}
             />
             <button
               type="button"
@@ -107,6 +111,8 @@ export function PetaDetailLokasi({
           zoom={17}
           posisiKontrol="top-right"
           tinggiClass="h-[340px] sm:h-[420px]"
+          lokasiPenting={lokasiPenting}
+          tampilkanKontrolLokasi={lokasiPenting.length > 0}
         />
       </ResponsiveDialog>
     </>
