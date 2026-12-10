@@ -57,6 +57,37 @@ export function HeaderHalaman({
   );
 }
 
+/**
+ * Latar pita kepala yang sama dengan `HeaderHalaman`, untuk halaman yang menyusun isi kepalanya sendiri
+ * (judul, deskripsi, tombol aksi interaktif). Isi diletakkan di dalam `.wadah`.
+ */
+export function PitaKepala({ children }: { children: React.ReactNode }) {
+  return (
+    <header className="relative isolate overflow-hidden bg-[#0F2C59] text-white">
+      <div
+        aria-hidden="true"
+        className="absolute inset-0 -z-10"
+        style={{
+          background:
+            "radial-gradient(80% 120% at 90% 0%, #3D6BD6 0%, transparent 55%), linear-gradient(180deg, #143B78 0%, #0F2C59 100%)",
+        }}
+      />
+      <div
+        aria-hidden="true"
+        className="absolute inset-0 -z-10 opacity-60"
+        style={{
+          backgroundImage:
+            "linear-gradient(rgb(255 255 255 / 0.05) 1px, transparent 1px), linear-gradient(90deg, rgb(255 255 255 / 0.05) 1px, transparent 1px)",
+          backgroundSize: "40px 40px",
+          maskImage: "linear-gradient(to left, black, transparent 75%)",
+          WebkitMaskImage: "linear-gradient(to left, black, transparent 75%)",
+        }}
+      />
+      <div className="wadah flex flex-col gap-6 py-10 sm:py-12 lg:flex-row lg:items-end lg:justify-between">{children}</div>
+    </header>
+  );
+}
+
 /** Tombol untuk pita HeaderHalaman: `utama` oranye, `garis` outline putih. */
 export function TombolHeader({
   href,

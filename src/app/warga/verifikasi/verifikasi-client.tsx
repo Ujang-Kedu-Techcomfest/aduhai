@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { PitaKepala } from "@/components/publik/header-halaman";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -294,14 +295,15 @@ export function VerifikasiClient({
       itemAktif.tanggapanSaya !== null);
 
   return (
-    <div className="wadah space-y-6 py-7 sm:py-9 text-fg">
+    <div className="text-fg">
       {/* Header Halaman Verifikasi */}
-      <header className="flex flex-col justify-between gap-4 rounded-large border border-border bg-card px-6 py-5 shadow-card sm:flex-row sm:items-center sm:px-7 sm:py-6">
-        <div className="max-w-2xl space-y-1.5">
-          <h1 className="text-[26px] sm:text-[32px] font-bold tracking-tight text-fg leading-tight">
+      <PitaKepala>
+        <div className="max-w-2xl space-y-2">
+          <p className="text-[12px] font-semibold uppercase tracking-[0.1em] text-[#BFDBFE]">Penilaian warga</p>
+          <h1 className="text-balance text-[28px] font-bold leading-tight tracking-tight text-white sm:text-[36px]">
             Verifikasi Perbaikan
           </h1>
-          <p className="text-sm sm:text-[15px] leading-relaxed text-fg-muted-strong">
+          <p className="text-[15px] leading-relaxed sm:text-[16px] text-white/75">
             Bandingkan foto sebelum dan sesudah pengerjaan dinas, lalu konfirmasi
             apakah perbaikan di lapangan benar-benar sudah beres.
           </p>
@@ -310,19 +312,20 @@ export function VerifikasiClient({
         <div className="flex shrink-0 flex-wrap items-center gap-2.5">
           <Link
             href="/warga/laporanku"
-            className="inline-flex h-10 items-center gap-1.5 rounded-control border border-border bg-card px-4 text-sm font-semibold text-fg shadow-2xs transition-colors hover:border-selection-border hover:bg-subtle"
+            className="inline-flex h-10 items-center gap-1.5 rounded-control border border-white/35 bg-white/[0.06] px-4 text-sm font-semibold text-white transition-colors hover:border-white/60 hover:bg-white/15"
           >
             <span>Laporanku</span>
           </Link>
           <Link
             href="/warga/lapor"
-            className="inline-flex h-10 items-center gap-2 rounded-control bg-brand px-4 text-sm font-semibold text-fg-inverse shadow-xs transition-colors hover:bg-brand-hover"
+            className="inline-flex h-10 items-center gap-2 rounded-control bg-oranye px-4 text-sm font-semibold text-white shadow-[0_10px_24px_-12px_rgb(234_88_12/0.7)] transition-colors hover:bg-oranye-strong"
           >
             <Camera className="h-4 w-4" aria-hidden="true" />
             <span>Buat Laporan Baru</span>
           </Link>
         </div>
-      </header>
+      </PitaKepala>
+      <div className="wadah space-y-6 py-7 sm:py-9">
 
       {/* 4 Kartu Ringkasan KPI Biru Navy (tanpa titik di pojok kanan atas) */}
       <section
@@ -1026,6 +1029,7 @@ export function VerifikasiClient({
           </div>
         </div>
       )}
+    </div>
     </div>
   );
 }

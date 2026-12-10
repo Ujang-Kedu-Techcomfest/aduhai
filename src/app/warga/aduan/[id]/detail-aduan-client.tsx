@@ -494,8 +494,8 @@ export function DetailAduanClient({
                 </dd>
               </div>
               <div className="flex items-center justify-between gap-4 py-2.5">
-                <dt className="text-fg-muted-strong">Prioritas &amp; Urgensi</dt>
-                <dd className="flex items-center gap-2 text-right font-semibold text-fg">
+                <dt className="shrink-0 whitespace-nowrap text-fg-muted-strong">Prioritas &amp; Urgensi</dt>
+                <dd className="flex flex-wrap items-center justify-end gap-x-2 gap-y-1 text-right font-semibold text-fg">
                   <PrioritasBadge skor={detail.skorPrioritas} awalan />
                   <span className="text-xs font-medium text-fg-muted">
                     ({labelUrgensi})

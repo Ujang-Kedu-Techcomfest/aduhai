@@ -157,6 +157,8 @@ export function PetaPilihLokasi({
         }
 
         peta.on("load", () => {
+          // Atribusi ringkas (ikon ⓘ) sejak awal agar tidak menutupi peta kecil.
+          peta.getContainer().querySelector(".maplibregl-ctrl-attrib")?.classList.remove("maplibregl-compact-show");
           termuat = true;
           peta.resize();
           rapikanLapisPetaModern(peta);

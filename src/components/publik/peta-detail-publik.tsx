@@ -61,7 +61,7 @@ export function PetaDetailLokasi({
               aria-label={`Perbesar peta lokasi aduan ${kode}`}
               className="absolute inset-0 cursor-pointer bg-black/0 transition-colors group-hover:bg-black/10"
             />
-            <span className="pointer-events-none absolute bottom-2.5 right-2.5 inline-flex items-center gap-1.5 rounded-control border border-border bg-card/95 px-2.5 py-1 text-xs font-semibold text-brand shadow-xs">
+            <span className="pointer-events-none absolute bottom-2.5 left-2.5 inline-flex items-center gap-1.5 rounded-control border border-border bg-card/95 px-2.5 py-1 text-xs font-semibold text-brand shadow-xs">
               <Maximize2 className="h-3 w-3" aria-hidden="true" />
               <span>Klik peta untuk perbesar</span>
             </span>

@@ -1,10 +1,10 @@
 "use client";
 
 import * as React from "react";
+import { PitaKepala } from "@/components/publik/header-halaman";
 import Link from "next/link";
 import {
   ArrowRight,
-  Lock,
   MapPin,
   Search,
   X,
@@ -424,59 +424,35 @@ export function PetaPublikClient({
 
   return (
     <KonteksModePeta.Provider value={mode}>
-    <div className="wadah space-y-5 py-7 sm:py-9 text-fg">
-      {/* Banner Akses Tamu Ringkas */}
-      {mode === "publik" && (
-      <section
-        aria-label="Informasi akses tamu"
-        className="flex flex-col gap-3 rounded-card border border-oranye/35 bg-attention-bg/90 px-4 py-3 shadow-2xs sm:flex-row sm:items-center sm:justify-between sm:px-5"
-      >
-        <div className="flex items-center gap-3">
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-control bg-white/85 text-fg ring-1 ring-black/10">
-            <Lock className="h-4 w-4" strokeWidth={2.2} aria-hidden="true" />
-          </span>
-          <p className="text-xs sm:text-sm text-fg">
-            <strong className="font-semibold">Akses Tamu (hanya baca)</strong> —{" "}
-            Telusuri peta interaktif, patokan gedung, dan status aduan warga.
-            Masuk untuk membuat atau mendukung laporan.
-          </p>
-        </div>
-
-        <Link
-          href="/masuk"
-          className="inline-flex h-9 shrink-0 items-center justify-center rounded-control bg-oranye px-4 text-xs sm:text-sm font-semibold text-white transition-colors hover:bg-oranye-strong"
-        >
-          Masuk untuk Melapor
-        </Link>
-      </section>
-      )}
-
+    <div className="text-fg">
       {/* Header Halaman Publik */}
-      <header className="flex flex-col justify-between gap-4 rounded-large border border-border bg-card px-6 py-5 shadow-card sm:flex-row sm:items-center sm:px-7 sm:py-6">
+      <PitaKepala>
         <div className="space-y-1.5">
-          <h1 className="text-[26px] sm:text-[32px] font-bold tracking-tight text-fg leading-tight">
+          <p className="text-[12px] font-semibold uppercase tracking-[0.1em] text-[#BFDBFE]">Peta &amp; aduan</p>
+          <h1 className="text-balance text-[28px] font-bold leading-tight tracking-tight text-white sm:text-[36px]">
             {mode === "warga" ? "Peta Aduan Kota" : "Peta dan Aduan Publik"}
           </h1>
-          <p className="max-w-2xl text-sm sm:text-[15px] leading-relaxed text-fg-muted-strong">
+          <p className="max-w-2xl text-[15px] leading-relaxed sm:text-[16px] text-white/75">
             Klik titik aduan pada peta untuk melihat foto &amp; status, atau
             saring berdasarkan kecamatan dan fasilitas sekitar di Kota Semarang.
           </p>
         </div>
 
         <div className="flex shrink-0 flex-col items-start gap-2 sm:items-end">
-          <p className="text-xs font-medium text-fg-muted tabular-nums">
+          <p className="text-xs font-medium text-white/60 tabular-nums">
             {items.length.toLocaleString("id-ID")} aduan terdata ·{" "}
             {lokasiPenting.length.toLocaleString("id-ID")} lokasi patokan
           </p>
           <Link
             href={mode === "warga" ? "/warga/semua-laporan" : "/aduan"}
-            className="inline-flex h-10 items-center gap-2 rounded-control bg-brand px-4 text-sm font-semibold text-white transition-colors hover:bg-brand-hover"
+            className="inline-flex h-10 items-center gap-2 rounded-control bg-oranye px-4 text-sm font-semibold text-white transition-colors hover:bg-oranye-strong"
           >
             <span>Daftar &amp; Pencarian Aduan</span>
             <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </Link>
         </div>
-      </header>
+      </PitaKepala>
+      <div className="wadah space-y-5 py-7 sm:py-9">
 
       {/* 4 Kartu Ringkasan Peta Seragam Biru Navy */}
       <section
@@ -837,7 +813,8 @@ export function PetaPublikClient({
                     </p>
 
                     <dl className="grid grid-cols-2 gap-x-4 gap-y-2.5 border-y border-border py-3 text-xs sm:text-[13px]">
-                      <div>
+                      {/* Lencana prioritas cukup panjang: satu baris penuh di layar sempit agar tidak menimpa kolom sebelah. */}
+                      <div className="col-span-2 sm:col-span-1">
                         <dt className="text-fg-muted">Prioritas</dt>
                         <dd className="mt-0.5">
                           <BadgeTingkatPrioritas
@@ -974,6 +951,7 @@ export function PetaPublikClient({
           </>
         )}
       </section>
+      </div>
     </div>
     </KonteksModePeta.Provider>
   );
