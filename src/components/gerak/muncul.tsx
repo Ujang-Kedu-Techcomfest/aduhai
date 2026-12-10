@@ -4,7 +4,7 @@ import * as React from "react";
 import { motion } from "motion/react";
 
 /**
- * Muncul halus (fade + naik 20px + blur memudar) satu kali saat pertama terlihat di layar.
+ * Muncul halus (fade + naik 18px; hanya transform & opacity agar ringan) satu kali saat pertama terlihat di layar.
  * `segera` = animasi langsung saat dimuat (untuk hero), bukan menunggu di-scroll.
  * Dihormati otomatis oleh <MotionConfig reducedMotion="user"> di RootLayout.
  */
@@ -22,13 +22,13 @@ export function Muncul({
   as?: "div" | "li";
 }) {
   const Komponen = motion[as];
-  const tampil = { opacity: 1, y: 0, filter: "blur(0px)" };
+  const tampil = { opacity: 1, y: 0 };
 
   return (
     <Komponen
       data-muncul=""
       className={className}
-      initial={{ opacity: 0, y: 20, filter: "blur(6px)" }}
+      initial={{ opacity: 0, y: 18 }}
       {...(segera
         ? { animate: tampil }
         : {

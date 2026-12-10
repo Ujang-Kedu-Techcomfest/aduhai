@@ -86,17 +86,28 @@ export function Semarang3d({ titik }: { titik: TitikHero[] }) {
     let pengamatUkuran: ResizeObserver | null = null;
 
     (async () => {
+      // Tunda sampai browser senggang: perpindahan halaman & animasi masuk selesai digambar dulu,
+      // baru peta 3D (berat) dibuat. Mencegah navigasi terasa patah-patah.
+      await new Promise<void>((r) =>
+        setTimeout(
+          () => ("requestIdleCallback" in window ? requestIdleCallback(() => r(), { timeout: 1500 }) : r()),
+          900, // tunggu animasi masuk hero (≈0,8 dtk) selesai
+        ),
+      );
+      if (batal) return;
       const maplibregl = await import("maplibre-gl");
       if (batal || !wadah.current) return;
       maplibregl.setWorkerUrl("/maplibre/maplibre-gl-worker.mjs");
       const p = new maplibregl.Map({
         container: wadah.current,
         center: PUSAT,
-        zoom: 11.2,
+        // Zoom ikut lebar wadah agar kota tampak seukuran di layar mana pun (acuan 1440 px = 11,2).
+        zoom: 11.2 + Math.log2(Math.max(wadah.current.clientWidth, 360) / 1440),
         pitch: 66,
         bearing: -20,
         maxPitch: 80,
         interactive: false,
+        pixelRatio: Math.min(window.devicePixelRatio, 1.5),
         attributionControl: false,
       });
       peta = p;
