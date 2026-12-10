@@ -146,7 +146,7 @@
   }
   /* Layar lebar (≥1536 px, mis. laptop/monitor 1920 px di 100%): konten melebar agar sisi kiri-kanan tidak kosong. */
   @media (min-width: 96rem) {
-    .wadah { max-width: 1600px; padding-inline: 5rem; }
+    .wadah { max-width: 1760px; padding-inline: clamp(5rem, 6vw, 7.5rem); }
   }
 }
 

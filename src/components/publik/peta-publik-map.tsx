@@ -224,6 +224,8 @@ export function PetaPublikMap<T extends TitikPetaMarker>({
 
         p.on("load", () => {
           termuat = true;
+          // Atribusi ringkas (ikon ⓘ) sejak awal agar tidak menutupi tombol di layar sempit.
+          p.getContainer().querySelector(".maplibregl-ctrl-attrib")?.classList.remove("maplibregl-compact-show");
           rapikanLapisPetaModern(p);
 
           // 1. Batas daerah per Kecamatan di Kota Semarang

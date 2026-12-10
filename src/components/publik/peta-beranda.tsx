@@ -62,9 +62,9 @@ export function PetaBeranda<
             <div className="flex w-[320px] sm:w-[540px]">
               <FotoPopup src={a.fotoUrl ?? `/api/foto-publik/${encodeURIComponent(a.kode)}/sebelum`} alt={`Foto laporan ${a.kategoriNama}`} />
               <div className="min-w-0 flex-1 p-3 sm:p-4">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[11.5px] font-semibold tabular-nums tracking-wide text-fg-muted">{a.kode}</span>
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-subtle px-2 py-0.5 text-[11.5px] font-semibold text-fg-muted-strong">
+                <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+                  <span className="whitespace-nowrap text-[11.5px] font-semibold tabular-nums tracking-wide text-fg-muted">{a.kode}</span>
+                  <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-subtle px-2 py-0.5 text-[11px] sm:text-[11.5px] font-semibold text-fg-muted-strong">
                     <span className="h-2 w-2 rounded-full" style={{ backgroundColor: WARNA_VARIAN[st.varian] }} />
                     {st.label}
                   </span>
