@@ -10,7 +10,7 @@ import { InputOtp, useHitungMundur } from "@/components/auth/input-otp";
 import { PesanGalat } from "@/components/auth/bagian-auth";
 import { INPUT_AUTH, KETERANGAN, LABEL, TAUTAN, TOMBOL_UTAMA } from "@/components/auth/gaya";
 import { cn } from "@/lib/cn";
-import { aturUlangSandiAksi, kirimKodeAturUlangAksi } from "./actions";
+import { batalPemulihanAksi, kirimKodeAturUlangAksi, simpanSandiBaruAksi, verifikasiKodeAturUlangAksi } from "./actions";
 
 function Judul({ judul, sub }: { judul: string; sub: React.ReactNode }) {
   return (
@@ -21,9 +21,9 @@ function Judul({ judul, sub }: { judul: string; sub: React.ReactNode }) {
   );
 }
 
-/** Atur ulang kata sandi: email → kode 6 digit dari email + kata sandi baru. Berlaku untuk semua peran. */
+/** Atur ulang kata sandi: email → verifikasi kode 6 digit → kata sandi baru (hanya setelah kode benar). Semua peran. */
 export function FormLupaSandi() {
-  const [layar, setLayar] = React.useState<"email" | "kode">("email");
+  const [layar, setLayar] = React.useState<"email" | "kode" | "sandi">("email");
   const [arah, setArah] = React.useState<1 | -1>(1);
   const [email, setEmail] = React.useState("");
   const [kode, setKode] = React.useState("");
@@ -47,13 +47,41 @@ export function FormLupaSandi() {
     });
   }
 
+  function verifikasi(e?: React.FormEvent) {
+    e?.preventDefault();
+    setGalat(null);
+    mulai(async () => {
+      const h = await verifikasiKodeAturUlangAksi(email, kode);
+      if (!h.ok) return setGalat(h.pesan);
+      setSandi("");
+      setUlang("");
+      setArah(1);
+      setLayar("sandi");
+    });
+  }
+
   function simpan(e: React.FormEvent) {
     e.preventDefault();
     setGalat(null);
     mulai(async () => {
-      const h = await aturUlangSandiAksi(email, kode, sandi, ulang);
-      if (h && !h.ok) setGalat(h.pesan);
+      const h = await simpanSandiBaruAksi(sandi, ulang);
+      if (h && !h.ok) {
+        setGalat(h.pesan);
+        // Sesi pemulihan habis: kembali minta kode.
+        if (h.pesan.startsWith("Sesi pemulihan")) {
+          setArah(-1);
+          setLayar("kode");
+          setKode("");
+        }
+      }
     });
+  }
+
+  function gantiEmail() {
+    setGalat(null);
+    setArah(-1);
+    setLayar("email");
+    void batalPemulihanAksi();
   }
 
   return (
@@ -88,10 +116,10 @@ export function FormLupaSandi() {
               </Link>
             </p>
           </form>
-        ) : (
-          <form onSubmit={simpan} noValidate className="space-y-4">
+        ) : layar === "kode" ? (
+          <form onSubmit={verifikasi} noValidate className="space-y-4">
             <Judul
-              judul="Buat kata sandi baru"
+              judul="Masukkan kode verifikasi"
               sub={
                 <>
                   Jika <span className="font-semibold text-fg">{email.trim().toLowerCase()}</span> terdaftar, kode 6 digit sudah dikirim ke
@@ -115,6 +143,27 @@ export function FormLupaSandi() {
                 )}
               </p>
             </div>
+            {galat && <PesanGalat pesan={galat} />}
+            <Button type="submit" className={TOMBOL_UTAMA} loading={proses} disabled={kode.replace(/\D/g, "").length !== 6}>
+              Verifikasi kode
+            </Button>
+            <div className="flex justify-end">
+              <button type="button" onClick={gantiEmail} className={cn(TAUTAN, "min-h-11 text-[14px] text-fg")}>
+                Ganti email
+              </button>
+            </div>
+          </form>
+        ) : (
+          <form onSubmit={simpan} noValidate className="space-y-4">
+            <Judul
+              judul="Buat kata sandi baru"
+              sub={
+                <>
+                  Kode terverifikasi untuk <span className="font-semibold text-fg">{email.trim().toLowerCase()}</span>. Buat kata sandi baru untuk
+                  akun Anda.
+                </>
+              }
+            />
             <div>
               <label htmlFor="lupa-sandi" className={LABEL}>
                 Kata sandi baru
@@ -160,16 +209,8 @@ export function FormLupaSandi() {
               Simpan &amp; masuk
             </Button>
             <div className="flex justify-end">
-              <button
-                type="button"
-                onClick={() => {
-                  setGalat(null);
-                  setArah(-1);
-                  setLayar("email");
-                }}
-                className={cn(TAUTAN, "min-h-11 text-[14px] text-fg")}
-              >
-                Ganti email
+              <button type="button" onClick={gantiEmail} className={cn(TAUTAN, "min-h-11 text-[14px] text-fg")}>
+                Batal
               </button>
             </div>
           </form>

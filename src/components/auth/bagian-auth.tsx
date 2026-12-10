@@ -95,7 +95,7 @@ export function StepperDaftar({ langkah }: { langkah: 1 | 2 }) {
                 className={cn(
                   "block h-full origin-left rounded-full transition-transform duration-[var(--duration-lambat)] ease-[var(--ease-out)]",
                   selesai
-                    ? "scale-x-100 bg-gradient-to-r from-[#15803D] to-[#22C55E]"
+                    ? "scale-x-100 bg-gradient-to-r from-brand to-[#2F57C2]"
                     : aktif
                       ? "scale-x-100 bg-gradient-to-r from-brand to-[#2F57C2]"
                       : "scale-x-0 bg-brand",
@@ -107,7 +107,7 @@ export function StepperDaftar({ langkah }: { langkah: 1 | 2 }) {
                 className={cn(
                   "flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[12px] font-semibold leading-none tabular-nums transition-colors duration-[var(--duration-sedang)]",
                   selesai
-                    ? "bg-status-sukses-bg text-status-sukses-fg"
+                    ? "bg-brand text-fg-inverse"
                     : aktif
                       ? "bg-brand text-fg-inverse"
                       : "bg-subtle text-fg-muted-strong",
@@ -144,7 +144,7 @@ export function CatatanKeamanan() {
       <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-border bg-card text-brand">
         <Lock className="h-3.5 w-3.5" strokeWidth={2.2} aria-hidden="true" />
       </span>
-      <p>Jangan bagikan kode ini ke siapa pun. Kode berlaku 5 menit.</p>
+      <p>Jangan bagikan kode ini ke siapa pun. Kode hanya berlaku sementara; minta kode baru bila sudah kedaluwarsa.</p>
     </div>
   );
 }

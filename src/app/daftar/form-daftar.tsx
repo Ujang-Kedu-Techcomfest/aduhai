@@ -149,7 +149,7 @@ export function FormDaftar({
   const [ulangSandi, setUlangSandi] = React.useState("");
   const [tampilSandi, setTampilSandi] = React.useState(false);
   const [galatSandi, setGalatSandi] = React.useState<string | null>(null);
-  const mundur = useHitungMundur(45);
+  const mundur = useHitungMundur(60);
 
   // Aksi yang berakhir redirect (ke Google) dijalankan dalam transisi.
   function alihkan(aksi: () => Promise<never>) {

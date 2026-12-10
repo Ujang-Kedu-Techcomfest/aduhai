@@ -1,5 +1,6 @@
 "use server";
 
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { validasiKataSandi } from "@/domain/kata-sandi";
@@ -24,27 +25,62 @@ export async function kirimKodeAturUlangAksi(email: string): Promise<HasilLupa> 
   return { ok: true };
 }
 
-/** Langkah 2: cocokkan kode, simpan kata sandi baru, lalu masuk ke beranda sesuai peran. */
-export async function aturUlangSandiAksi(email: string, kode: string, sandi: string, ulangSandi: string): Promise<HasilLupa> {
+/** Cookie penanda kode sudah diverifikasi (isi = id pengguna); syarat langkah 3. */
+const COOKIE_PULIH = "aduhai_pulih_sandi";
+
+/** Langkah 2: cocokkan kode dari email. Benar = sesi pemulihan dibuat dan langkah kata sandi baru dibuka. */
+export async function verifikasiKodeAturUlangAksi(email: string, kode: string): Promise<HasilLupa> {
   const e = EMAIL.safeParse(email);
   if (!e.success) return { ok: false, pesan: "Format email tidak valid." };
   const token = kode.replace(/\D/g, "");
   if (token.length !== 6) return { ok: false, pesan: "Masukkan 6 digit kode dari email." };
-  const vs = validasiKataSandi(sandi, ulangSandi);
-  if (!vs.ok) return { ok: false, pesan: vs.pesan };
 
   const supabase = await createClient();
   const { data, error } = await supabase.auth.verifyOtp({ email: e.data, token, type: "recovery" });
   if (error || !data.user) return { ok: false, pesan: "Kode salah atau sudah kedaluwarsa. Minta kode baru." };
+  (await cookies()).set(COOKIE_PULIH, data.user.id, {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    path: "/lupa-sandi",
+    maxAge: 15 * 60,
+  });
+  return { ok: true };
+}
+
+/** Langkah 3: simpan kata sandi baru (hanya setelah kode terverifikasi), lalu masuk ke beranda sesuai peran. */
+export async function simpanSandiBaruAksi(sandi: string, ulangSandi: string): Promise<HasilLupa> {
+  const vs = validasiKataSandi(sandi, ulangSandi);
+  if (!vs.ok) return { ok: false, pesan: vs.pesan };
+
+  const toko = await cookies();
+  const idPulih = toko.get(COOKIE_PULIH)?.value;
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!idPulih || !user || user.id !== idPulih) {
+    return { ok: false, pesan: "Sesi pemulihan berakhir. Minta kode baru lalu ulangi." };
+  }
   const { error: galatUbah } = await supabase.auth.updateUser({ password: sandi });
   if (galatUbah) {
     console.error("[lupa-sandi] ubah sandi gagal", galatUbah.code);
     return { ok: false, pesan: galatUbah.code === "same_password" ? "Gunakan kata sandi yang berbeda dari sebelumnya." : "Kata sandi belum bisa disimpan. Coba lagi." };
   }
-  const sesi = await getSesiDariUserId(data.user.id);
+  toko.delete({ name: COOKIE_PULIH, path: "/lupa-sandi" });
+  const sesi = await getSesiDariUserId(user.id);
   if (!sesi) {
     await supabase.auth.signOut();
     return { ok: false, pesan: "Kata sandi tersimpan, tetapi akun belum aktif. Hubungi admin." };
   }
   redirect(BERANDA_ROLE[sesi.role]);
+}
+
+/** Batal di tengah pemulihan (ganti email): akhiri sesi pemulihan agar tidak tertinggal dalam keadaan masuk. */
+export async function batalPemulihanAksi(): Promise<void> {
+  const toko = await cookies();
+  if (!toko.get(COOKIE_PULIH)) return;
+  toko.delete({ name: COOKIE_PULIH, path: "/lupa-sandi" });
+  const supabase = await createClient();
+  await supabase.auth.signOut();
 }

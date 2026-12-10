@@ -247,3 +247,24 @@
   box-shadow: 0 10px 30px -10px rgb(15 44 89 / 0.35), 0 2px 6px rgb(0 0 0 / 0.08);
   font-family: inherit;
 }
+
+/* Isian otomatis browser (data tersimpan): Chrome memaksa warna teks/latar sendiri sehingga teks bisa putih
+   di atas biru muda. Paksa kembali ke warna ADUHAI; latar ditimpa lewat inset shadow karena background
+   tidak bisa diubah langsung pada :-webkit-autofill. */
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus,
+textarea:-webkit-autofill,
+select:-webkit-autofill {
+  -webkit-text-fill-color: var(--color-fg);
+  caret-color: var(--color-fg);
+  -webkit-box-shadow: 0 0 0 1000px var(--color-card) inset;
+  box-shadow: 0 0 0 1000px var(--color-card) inset;
+  transition: background-color 9999s ease-out 0s;
+}
+/* Saat fokus tetap tampilkan garis navy tipis seperti input biasa. */
+input:-webkit-autofill:focus {
+  -webkit-box-shadow: 0 0 0 1000px var(--color-card) inset, inset 0 0 0 0.5px var(--color-brand);
+  box-shadow: 0 0 0 1000px var(--color-card) inset, inset 0 0 0 0.5px var(--color-brand);
+}
+
