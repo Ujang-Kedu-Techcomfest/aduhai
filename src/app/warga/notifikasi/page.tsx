@@ -2,12 +2,10 @@ import { Suspense } from "react";
 import { connection } from "next/server";
 import { requireRole } from "@/server/auth";
 import {
-  hitungNotifikasiBelumDibacaWarga,
   muatNotifikasiWarga,
   type NotifWargaItem,
 } from "@/server/dal/notifikasi-warga";
 import { Skeleton } from "@/components/ui";
-import { FooterWarga, NavbarWarga } from "@/components/warga";
 import { NotifikasiWargaClient } from "./notifikasi-client";
 
 export const metadata = {
@@ -22,28 +20,18 @@ async function KontenNotifikasiWarga() {
   const sekarang = new Date().getTime();
 
   let daftarNotif: NotifWargaItem[] = [];
-  let jumlahBelumDibaca = 0;
   try {
-    [daftarNotif, jumlahBelumDibaca] = await Promise.all([
-      muatNotifikasiWarga(sesi),
-      hitungNotifikasiBelumDibacaWarga(sesi),
-    ]);
+    daftarNotif = await muatNotifikasiWarga(sesi);
   } catch (e) {
     console.error("Gagal memuat notifikasi warga", e);
   }
 
   return (
-    <div className="flex min-h-screen flex-col bg-page">
-      <NavbarWarga
-        namaWarga={sesi.nama}
-        jumlahNotifikasi={jumlahBelumDibaca}
-      />
+    <div className="flex flex-1 flex-col">
 
       <main className="flex-1 pb-12">
         <NotifikasiWargaClient daftarAwal={daftarNotif} sekarang={sekarang} />
       </main>
-
-      <FooterWarga />
     </div>
   );
 }
@@ -52,14 +40,7 @@ export default function HalamanNotifikasiWarga() {
   return (
     <Suspense
       fallback={
-        <div className="flex min-h-screen flex-col bg-page">
-          <div className="h-16 w-full border-b border-border bg-card px-6 py-4">
-            <div className="wadah flex items-center justify-between">
-              <Skeleton className="h-8 w-36" />
-              <Skeleton className="h-8 w-72 hidden md:block" />
-              <Skeleton className="h-9 w-28" />
-            </div>
-          </div>
+        <div className="flex flex-1 flex-col">
           <main className="wadah flex-1 space-y-6 py-8">
             <Skeleton className="h-12 w-72" />
             <Skeleton className="h-9 w-[460px] max-w-full rounded-full" />

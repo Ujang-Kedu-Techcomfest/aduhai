@@ -9,6 +9,7 @@ import { Bell, Menu, ShieldCheck, X } from "lucide-react";
 import { MenuProfil } from "@/components/layout/menu-profil";
 import { MENU_WARGA } from "@/components/layout/navigasi-role";
 import { MenuUtamaDesktop, MenuUtamaHp } from "@/components/layout/menu-utama";
+import { useSorotLaporanku } from "./sorot-laporanku";
 
 export interface NavbarWargaProps {
   namaWarga: string;
@@ -31,14 +32,16 @@ export function NavbarWarga({
   sorotLaporanku = true,
 }: NavbarWargaProps) {
   const [menuHpTerbuka, setMenuHpTerbuka] = React.useState(false);
+  const sorotDariHalaman = useSorotLaporanku();
+  const sorot = sorotDariHalaman ?? sorotLaporanku;
   const itemsNavigasi = React.useMemo(
     () =>
-      sorotLaporanku
+      sorot
         ? MENU_WARGA
         : MENU_WARGA.map((item) =>
             item.id === "laporanku" ? { ...item, aktifAwalan: undefined } : item,
           ),
-    [sorotLaporanku],
+    [sorot],
   );
 
   return (

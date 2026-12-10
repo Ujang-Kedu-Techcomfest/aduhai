@@ -6,12 +6,10 @@ import {
   listVerifikasiPerbaikan,
 } from "@/server/dal/tanggapan";
 import { Skeleton } from "@/components/ui";
-import { FooterWarga, NavbarWarga } from "@/components/warga";
 import {
   petakanVerifikasiKeUi,
   type ItemVerifikasiUi,
 } from "@/components/warga/verifikasi-helper";
-import { ambilBadgeWarga } from "../badge-warga";
 import { VerifikasiClient } from "./verifikasi-client";
 
 export const metadata = {
@@ -28,7 +26,6 @@ async function KontenVerifikasiPerbaikan({
   await connection();
   const [sesi, sp] = await Promise.all([requireRole("warga"), searchParams]);
   const kodeAwal = typeof sp.kode === "string" ? sp.kode.trim() : "";
-  const { jumlahNotifikasi } = await ambilBadgeWarga(sesi);
 
   let daftarVerifikasi: ItemVerifikasiUi[];
 
@@ -69,8 +66,7 @@ async function KontenVerifikasiPerbaikan({
   }
 
   return (
-    <div className="flex min-h-screen flex-col bg-page">
-      <NavbarWarga namaWarga={sesi.nama} jumlahNotifikasi={jumlahNotifikasi} />
+    <div className="flex flex-1 flex-col">
 
       <main className="flex-1 pb-12">
         <VerifikasiClient
@@ -78,8 +74,6 @@ async function KontenVerifikasiPerbaikan({
           kodeAwal={kodeAwal}
         />
       </main>
-
-      <FooterWarga />
     </div>
   );
 }
@@ -92,14 +86,7 @@ export default function HalamanVerifikasiPerbaikan({
   return (
     <Suspense
       fallback={
-        <div className="flex min-h-screen flex-col bg-page">
-          <div className="h-16 w-full border-b border-border bg-card px-6 py-4">
-            <div className="wadah flex items-center justify-between">
-              <Skeleton className="h-8 w-36" />
-              <Skeleton className="h-8 w-72 hidden md:block" />
-              <Skeleton className="h-9 w-28" />
-            </div>
-          </div>
+        <div className="flex flex-1 flex-col">
           <main className="wadah flex-1 space-y-6 py-8">
             <Skeleton className="h-14 w-full rounded-large" />
             <Skeleton className="h-10 w-64" />

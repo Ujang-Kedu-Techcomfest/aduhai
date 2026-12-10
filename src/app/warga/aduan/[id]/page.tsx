@@ -1,3 +1,4 @@
+import { AturSorotLaporanku } from "@/components/warga/sorot-laporanku";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
@@ -11,14 +12,12 @@ import { getTimelineAduan } from "@/server/dal/laporan";
 import { getAduanPublikTanpaCache } from "@/server/dal/publik";
 import { bacaPengaturan } from "@/server/dal/pengaturan";
 import { Skeleton } from "@/components/ui";
-import { FooterWarga, NavbarWarga } from "@/components/warga";
 import { gabungLokasiPentingWarga } from "@/components/warga/lapor-helper";
 import {
   isUuid,
   petakanDetailDariDb,
   type DetailAduanData,
 } from "@/components/warga/detail-aduan-helper";
-import { ambilBadgeWarga } from "../../badge-warga";
 import { DetailAduanClient } from "./detail-aduan-client";
 
 export const metadata = {
@@ -42,8 +41,7 @@ async function KontenDetailAduan({
   ]);
   const bersih = decodeURIComponent(id).trim();
   const dariSemua = sp.dari === "semua";
-  const [{ jumlahNotifikasi }, { ambang }, barisLokasi] = await Promise.all([
-    ambilBadgeWarga(sesi),
+  const [{ ambang }, barisLokasi] = await Promise.all([
     bacaPengaturan(),
     db
       .select({
@@ -113,12 +111,8 @@ async function KontenDetailAduan({
   const dariLaporanku = milikSaya && !dariSemua;
 
   return (
-    <div className="flex min-h-screen flex-col bg-page">
-      <NavbarWarga
-        namaWarga={sesi.nama}
-        jumlahNotifikasi={jumlahNotifikasi}
-        sorotLaporanku={dariLaporanku}
-      />
+    <div className="flex flex-1 flex-col">
+      <AturSorotLaporanku nilai={dariLaporanku} />
       <main className="flex-1 pb-12">
         <DetailAduanClient
           detail={detail}
@@ -132,7 +126,6 @@ async function KontenDetailAduan({
           }
         />
       </main>
-      <FooterWarga />
     </div>
   );
 }
@@ -147,10 +140,7 @@ export default function HalamanDetailAduanWarga({
   return (
     <Suspense
       fallback={
-        <div className="flex min-h-screen flex-col bg-page">
-          <div className="h-16 w-full border-b border-border bg-card px-6 py-4">
-            <Skeleton className="h-8 w-48" />
-          </div>
+        <div className="flex flex-1 flex-col">
           <main className="wadah space-y-6 py-8">
             <Skeleton className="h-10 w-72" />
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">

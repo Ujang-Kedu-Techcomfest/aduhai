@@ -5,12 +5,10 @@ import { getAduan } from "@/server/dal/aduan";
 import { getTimelineAduan, listLaporanSaya } from "@/server/dal/laporan";
 import { getAduanPublikTanpaCache } from "@/server/dal/publik";
 import { Skeleton } from "@/components/ui";
-import { FooterWarga, NavbarWarga } from "@/components/warga";
 import {
   petakanLaporanSayaKeItem,
   type ItemLaporanku,
 } from "@/components/warga/laporanku-helper";
-import { ambilBadgeWarga } from "../badge-warga";
 import { LaporankuClient } from "./laporanku-client";
 
 export const metadata = {
@@ -27,7 +25,6 @@ async function KontenLaporanku({
   await connection();
   const [sesi, sp] = await Promise.all([requireRole("warga"), searchParams]);
   const kueriAwal = typeof sp.q === "string" ? sp.q : "";
-  const { jumlahNotifikasi } = await ambilBadgeWarga(sesi);
 
   let daftarLaporan: ItemLaporanku[] = [];
   let gagalMuat = false;
@@ -67,8 +64,7 @@ async function KontenLaporanku({
   }
 
   return (
-    <div className="flex min-h-screen flex-col bg-page">
-      <NavbarWarga namaWarga={sesi.nama} jumlahNotifikasi={jumlahNotifikasi} />
+    <div className="flex flex-1 flex-col">
 
       <main className="flex-1 pb-12">
         <LaporankuClient
@@ -77,8 +73,6 @@ async function KontenLaporanku({
           gagalMuat={gagalMuat}
         />
       </main>
-
-      <FooterWarga />
     </div>
   );
 }
@@ -91,10 +85,7 @@ export default function HalamanLaporanku({
   return (
     <Suspense
       fallback={
-        <div className="flex min-h-screen flex-col bg-page">
-          <div className="h-16 w-full border-b border-border bg-card px-6 py-4">
-            <Skeleton className="h-8 w-48" />
-          </div>
+        <div className="flex flex-1 flex-col">
           <main className="wadah space-y-6 py-8">
             <Skeleton className="h-14 w-full rounded-large" />
             <Skeleton className="h-9 w-48" />

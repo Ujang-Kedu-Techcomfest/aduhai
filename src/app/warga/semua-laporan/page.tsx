@@ -3,12 +3,10 @@ import { connection } from "next/server";
 import { requireRole } from "@/server/auth";
 import { listAduanPublikTanpaCache } from "@/server/dal/publik";
 import { Skeleton } from "@/components/ui";
-import { NavbarWarga, FooterWarga } from "@/components/warga";
 import {
   HalamanSemuaAduanClient,
   type ItemSemuaAduan,
 } from "./halaman-semua-aduan-client";
-import { ambilBadgeWarga } from "../badge-warga";
 
 export const metadata = {
   title: "Semua Aduan Warga — ADUHAI",
@@ -18,8 +16,7 @@ export const metadata = {
 
 async function KontenSemuaLaporan({ searchParams }: { searchParams: Promise<{ q?: string | string[] }> }) {
   await connection();
-  const sesi = await requireRole("warga");
-  const { jumlahNotifikasi } = await ambilBadgeWarga(sesi);
+  await requireRole("warga");
   const { q } = await searchParams;
   const kataAwal = (Array.isArray(q) ? q[0] : q)?.trim().slice(0, 100) ?? "";
 
@@ -41,12 +38,7 @@ async function KontenSemuaLaporan({ searchParams }: { searchParams: Promise<{ q?
   }
 
   return (
-    <div className="flex min-h-screen flex-col bg-page">
-      <NavbarWarga
-        namaWarga={sesi.nama}
-        jumlahNotifikasi={jumlahNotifikasi}
-        sorotLaporanku={false}
-      />
+    <div className="flex flex-1 flex-col">
 
       <main className="flex-1 pb-16">
         {gagalMuat ? (
@@ -62,8 +54,6 @@ async function KontenSemuaLaporan({ searchParams }: { searchParams: Promise<{ q?
           <HalamanSemuaAduanClient daftarAduan={daftarAduan} kataAwal={kataAwal} />
         )}
       </main>
-
-      <FooterWarga />
     </div>
   );
 }
@@ -72,10 +62,7 @@ export default function HalamanSemuaLaporan({ searchParams }: { searchParams: Pr
   return (
     <Suspense
       fallback={
-        <div className="flex min-h-screen flex-col bg-page">
-          <div className="h-16 w-full border-b border-border bg-card px-6 py-4">
-            <Skeleton className="h-8 w-48" />
-          </div>
+        <div className="flex flex-1 flex-col">
           <main className="wadah py-8">
             <Skeleton className="mb-4 h-8 w-64" />
             <Skeleton className="mb-8 h-5 w-96" />

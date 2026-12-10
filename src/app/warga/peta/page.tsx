@@ -2,10 +2,8 @@ import { Suspense } from "react";
 import { connection } from "next/server";
 import { requireRole } from "@/server/auth";
 import { Skeleton } from "@/components/ui";
-import { FooterWarga, NavbarWarga } from "@/components/warga";
 import { PetaPublikClient } from "@/components/publik";
 import { muatPetaPublik } from "@/components/publik/muat-peta-publik";
-import { ambilBadgeWarga } from "../badge-warga";
 
 export const metadata = {
   title: "Peta Aduan Kota — ADUHAI",
@@ -15,13 +13,12 @@ export const metadata = {
 /** Peta aduan untuk warga: data & tampilan sama dengan peta publik, tautan detail menuju halaman warga. */
 async function KontenPetaWarga({ searchParams }: { searchParams: Promise<{ kode?: string; status?: string }> }) {
   await connection();
-  const sesi = await requireRole("warga");
+  await requireRole("warga");
   const sp = await searchParams;
-  const [{ jumlahNotifikasi }, data] = await Promise.all([ambilBadgeWarga(sesi), muatPetaPublik()]);
+  const data = await muatPetaPublik();
 
   return (
-    <div className="flex min-h-screen flex-col bg-page">
-      <NavbarWarga namaWarga={sesi.nama} jumlahNotifikasi={jumlahNotifikasi} sorotLaporanku={false} />
+    <div className="flex flex-1 flex-col">
       <main className="flex-1">
         <PetaPublikClient
           mode="warga"
@@ -33,7 +30,6 @@ async function KontenPetaWarga({ searchParams }: { searchParams: Promise<{ kode?
           statusAwal={typeof sp.status === "string" ? sp.status.trim() : undefined}
         />
       </main>
-      <FooterWarga />
     </div>
   );
 }
@@ -42,8 +38,7 @@ export default function HalamanPetaWarga(props: { searchParams: Promise<{ kode?:
   return (
     <Suspense
       fallback={
-        <div className="flex min-h-screen flex-col bg-page">
-          <div className="h-16 w-full border-b border-border bg-card" />
+        <div className="flex flex-1 flex-col">
           <main className="wadah flex-1 space-y-6 py-8">
             <Skeleton className="h-28 w-full rounded-large" />
             <Skeleton className="h-[520px] w-full rounded-large" />
