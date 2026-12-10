@@ -2,7 +2,7 @@ import { JudulSeksi, TautanAksiSeksi } from "./judul-seksi";
 import { asc, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { kecamatan, lokasiPenting } from "@/db/schema";
-import { listPetaPublik } from "@/server/dal/publik";
+import { listAduanPublik, listPetaPublik } from "@/server/dal/publik";
 import { gabungLokasiPentingWarga } from "@/components/warga/lapor-helper";
 import { WARNA_VARIAN } from "@/components/admin/warna-peta";
 import { PetaBeranda } from "./peta-beranda";
@@ -15,8 +15,9 @@ export async function BagianPetaBeranda({
   awalanDetail?: string;
   hrefPetaLengkap?: string;
 }) {
-  const [titik, barisWilayah, barisLokasi] = await Promise.all([
+  const [titik, rincianAduan, barisWilayah, barisLokasi] = await Promise.all([
     listPetaPublik().catch(() => []),
+    listAduanPublik(300).catch(() => []),
     db
       .select({
         id: kecamatan.id,
@@ -38,6 +39,17 @@ export async function BagianPetaBeranda({
       .catch(() => []),
   ]);
   const lokasi = gabungLokasiPentingWarga(barisLokasi.map((b) => ({ ...b, lat: Number(b.lat), lng: Number(b.lng) })));
+  // Lengkapi titik dengan deskripsi, tanggal masuk, dan foto untuk popup peta.
+  const rincian = new Map(rincianAduan.map((a) => [a.kode, a]));
+  const titikLengkap = titik.map((t) => {
+    const r = rincian.get(t.kode);
+    return {
+      ...t,
+      deskripsi: r?.deskripsi ?? null,
+      dibuatPadaIso: r ? new Date(r.dibuatPada).toISOString() : null,
+      fotoUrl: r?.fotoUrl ?? null,
+    };
+  });
   const aktif = titik.filter((t) => t.status !== "selesai").length;
   const LEGENDA = [
     { warna: WARNA_VARIAN.menunggu, label: "Menunggu verifikasi" },
@@ -57,7 +69,7 @@ export async function BagianPetaBeranda({
           deskripsi={`${titik.length.toLocaleString("id-ID")} titik aduan, ${aktif.toLocaleString("id-ID")} masih ditangani. Klik titik untuk melihat statusnya.`}
           aksi={<TautanAksiSeksi href={hrefPetaLengkap}>Buka peta lengkap</TautanAksiSeksi>}
         />
-        <PetaBeranda items={titik} wilayah={barisWilayah} lokasiPenting={lokasi} awalanDetail={awalanDetail} />
+        <PetaBeranda items={titikLengkap} wilayah={barisWilayah} lokasiPenting={lokasi} awalanDetail={awalanDetail} />
         <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5 text-[12.5px] text-fg-muted-strong">
           {LEGENDA.map((l) => (
             <li key={l.label} className="inline-flex items-center gap-1.5">

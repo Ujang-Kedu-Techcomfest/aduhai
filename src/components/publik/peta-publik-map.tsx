@@ -24,6 +24,22 @@ import {
 } from "@/components/admin/lokasi-penting-peta";
 import { WARNA_VARIAN } from "@/components/admin/warna-peta";
 
+
+/** Faktor jari-jari titik: 1,3× saat disorot (feature-state `hover`). */
+const PEMBESAR_HOVER = ["case", ["boolean", ["feature-state", "hover"], false], 1.3, 1];
+
+
+/**
+ * Popup di samping kanan titik bila ruang vertikal peta tidak cukup untuk kartu (±280 px + jarak) tetapi
+ * ruang horizontal cukup; selain itu di atas titik. Kamera lalu menggeser titik agar kartu tidak terpotong.
+ */
+function popupDiSamping(posisi: "atas" | "kanan" | "otomatis", wadah: HTMLElement): boolean {
+  if (posisi === "atas") return false;
+  if (wadah.clientWidth < 640) return false;
+  if (posisi === "kanan") return true;
+  return wadah.clientHeight < 400;
+}
+
 export type TitikPetaMarker = {
   kode: string;
   titik: { lat: number; lng: number };
@@ -135,6 +151,7 @@ export function PetaPublikMap<T extends TitikPetaMarker>({
   onPilih,
   onTutupPopup,
   renderPopup,
+  posisiPopup = "atas",
   wilayah = [],
   wilayahIdDipilih = "semua",
   lokasiPenting = [],
@@ -145,6 +162,8 @@ export function PetaPublikMap<T extends TitikPetaMarker>({
   onPilih: (kode: string) => void;
   onTutupPopup?: () => void;
   renderPopup?: (item: T) => React.ReactNode;
+  /** `otomatis` = pilih atas/kanan sesuai ruang peta; `kanan` = selalu di samping (≥ 640 px); bawaan `atas`. */
+  posisiPopup?: "atas" | "kanan" | "otomatis";
   wilayah?: WilayahKecamatanPublik[];
   wilayahIdDipilih?: string;
   lokasiPenting?: LokasiPeta[];
@@ -258,6 +277,7 @@ export function PetaPublikMap<T extends TitikPetaMarker>({
             type: "geojson",
             data: keGeoJsonAduan(dataRef.current),
             cluster: true,
+            generateId: true,
             clusterRadius: 42,
             clusterMaxZoom: 15,
             clusterProperties: { laporan: ["+", ["get", "laporan"]] },
@@ -356,14 +376,11 @@ export function PetaPublikMap<T extends TitikPetaMarker>({
             paint: {
               "circle-color": ["get", "warna"],
               "circle-radius": [
-                "interpolate",
-                ["linear"],
-                ["get", "laporan"],
-                1,
-                7,
-                4,
-                10,
-              ],
+                "*",
+                ["interpolate", ["linear"], ["get", "laporan"], 1, 7, 4, 10],
+                PEMBESAR_HOVER,
+              ] as never,
+              "circle-radius-transition": { duration: 180 },
               "circle-stroke-width": 2,
               "circle-stroke-color": "#FFFFFF",
             },
@@ -419,6 +436,21 @@ export function PetaPublikMap<T extends TitikPetaMarker>({
               panggilanRef.current.onTutupPopup?.();
             }
           });
+
+          // Microinteraction: titik membesar halus saat disorot (feature-state, tanpa render ulang data).
+          let disorot: string | number | undefined;
+          const lepasSorot = () => {
+            if (disorot !== undefined) p.setFeatureState({ source: "aduan-publik", id: disorot }, { hover: false });
+            disorot = undefined;
+          };
+          p.on("mousemove", "titik", (e) => {
+            const id = e.features?.[0]?.id;
+            if (id === undefined || id === disorot) return;
+            lepasSorot();
+            disorot = id;
+            p.setFeatureState({ source: "aduan-publik", id }, { hover: true });
+          });
+          p.on("mouseleave", "titik", lepasSorot);
 
           for (const lapis of ["klaster", "titik"]) {
             p.on("mouseenter", lapis, () => {
@@ -546,8 +578,8 @@ export function PetaPublikMap<T extends TitikPetaMarker>({
       "titik",
       "circle-radius",
       dipilihKode
-        ? (["case", ["==", ["get", "kode"], dipilihKode], ["+", jari, 3], jari] as never)
-        : (jari as never),
+        ? (["*", ["case", ["==", ["get", "kode"], dipilihKode], ["+", jari, 3], jari], PEMBESAR_HOVER] as never)
+        : (["*", jari, PEMBESAR_HOVER] as never),
     );
     p.setPaintProperty(
       "titik",
@@ -561,16 +593,20 @@ export function PetaPublikMap<T extends TitikPetaMarker>({
     const item = items.find((x) => x.kode === dipilihKode);
     if (!item) return;
 
-    const geser: [number, number] = renderPopup
-      ? [0, Math.max(0, p.getContainer().clientHeight / 2 - 42)]
-      : [0, 36];
+    const lebar = p.getContainer().clientWidth;
+    const kanan = popupDiSamping(posisiPopup, p.getContainer());
+    const geser: [number, number] = !renderPopup
+      ? [0, 36]
+      : kanan
+        ? [-Math.round(lebar * 0.22), 0] // titik ke kiri, popup punya ruang di kanan
+        : [0, Math.max(0, p.getContainer().clientHeight / 2 - 42)];
     p.easeTo({
       center: [item.titik.lng, item.titik.lat],
       zoom: Math.max(p.getZoom(), 15),
       offset: geser,
       duration: 550,
     });
-  }, [dipilihKode, items, popupTerbuka, renderPopup, siap]);
+  }, [dipilihKode, items, popupTerbuka, renderPopup, posisiPopup, siap]);
 
   // Popup kartu laporan ala Google Maps / Dashboard Admin
   React.useEffect(() => {
@@ -590,9 +626,9 @@ export function PetaPublikMap<T extends TitikPetaMarker>({
       offset: 14,
       closeButton: false,
       closeOnClick: false,
-      maxWidth: "305px",
+      maxWidth: "560px",
       className: "aduhai-popup",
-      anchor: "bottom",
+      anchor: popupDiSamping(posisiPopup, p.getContainer()) ? "left" : "bottom",
     })
       .setLngLat([item.titik.lng, item.titik.lat])
       .setDOMContent(el);
@@ -603,10 +639,14 @@ export function PetaPublikMap<T extends TitikPetaMarker>({
 
     return () => {
       if (popup.current === pp) popup.current = null;
-      pp.remove();
-      setWadahPopup(null);
+      // Animasi hilang dulu (160 ms), baru popup & isinya dilepas. Isi baru (popup lain) tidak ikut terhapus.
+      pp.getElement()?.classList.add("aduhai-popup-keluar");
+      window.setTimeout(() => {
+        pp.remove();
+        setWadahPopup((w) => (w === el ? null : w));
+      }, 160);
     };
-  }, [dipilihKode, items, popupTerbuka, renderPopup, siap]);
+  }, [dipilihKode, items, popupTerbuka, renderPopup, posisiPopup, siap]);
 
   const terpilih =
     dipilihKode && popupTerbuka

@@ -144,6 +144,10 @@
   @media (min-width: 80rem) {
     .wadah { padding-inline: 4rem; }
   }
+  /* Layar lebar (≥1536 px, mis. laptop/monitor 1920 px di 100%): konten melebar agar sisi kiri-kanan tidak kosong. */
+  @media (min-width: 96rem) {
+    .wadah { max-width: 1600px; padding-inline: 5rem; }
+  }
 }
 
 /* Masuk halus satu kali (panel auth, hero). Mati otomatis saat prefers-reduced-motion. */
@@ -246,6 +250,33 @@
   border-radius: 10px;
   box-shadow: 0 10px 30px -10px rgb(15 44 89 / 0.35), 0 2px 6px rgb(0 0 0 / 0.08);
   font-family: inherit;
+}
+
+/* Popup peta: muncul (fade + skala 96% + geser 6px dari arah titik) dan hilang (kebalikannya, lebih cepat).
+   Dianimasikan pada isi & ekor, bukan elemen induk yang posisinya diatur MapLibre lewat transform. */
+@keyframes aduhai-popup-masuk {
+  from { opacity: 0; transform: translate(var(--popup-gx, 0), var(--popup-gy, 6px)) scale(0.96); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes aduhai-popup-keluar {
+  from { opacity: 1; transform: none; }
+  to { opacity: 0; transform: translate(var(--popup-gx, 0), var(--popup-gy, 6px)) scale(0.97); }
+}
+.aduhai-popup.maplibregl-popup-anchor-bottom { --popup-gy: 6px; --popup-gx: 0; }
+.aduhai-popup.maplibregl-popup-anchor-bottom .maplibregl-popup-content { transform-origin: 50% 100%; }
+.aduhai-popup.maplibregl-popup-anchor-left { --popup-gy: 0; --popup-gx: -6px; }
+.aduhai-popup.maplibregl-popup-anchor-left .maplibregl-popup-content { transform-origin: 0 50%; }
+.aduhai-popup .maplibregl-popup-content,
+.aduhai-popup .maplibregl-popup-tip {
+  animation: aduhai-popup-masuk 260ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.aduhai-popup.aduhai-popup-keluar .maplibregl-popup-content,
+.aduhai-popup.aduhai-popup-keluar .maplibregl-popup-tip {
+  animation: aduhai-popup-keluar 160ms cubic-bezier(0.4, 0, 1, 1) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .aduhai-popup .maplibregl-popup-content,
+  .aduhai-popup .maplibregl-popup-tip { animation: none; }
 }
 
 /* Isian otomatis browser (data tersimpan): Chrome memaksa warna teks/latar sendiri sehingga teks bisa putih
