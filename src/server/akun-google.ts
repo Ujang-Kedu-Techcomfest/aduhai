@@ -1,5 +1,6 @@
 import "server-only";
 import { redirect } from "next/navigation";
+import { connection } from "next/server";
 import { punyaIdentitasGoogle } from "@/domain/oauth";
 import { createClient } from "@/lib/supabase/server";
 import { BERANDA_ROLE } from "@/lib/role";
@@ -17,6 +18,9 @@ function teks(v: unknown): string {
  * (nonaktif → /masuk?galat=nonaktif).
  */
 export async function bacaAkunGoogleTertunda(): Promise<AkunGoogleTertunda | null> {
+  // Selalu dirender per request: auth-js memakai Date.now() saat membaca sesi, yang ditolak Next
+  // bila terjadi saat prerender (error "unstable value `Date.now()`" di /daftar?mode=google).
+  await connection();
   const supabase = await createClient();
   const {
     data: { user },
