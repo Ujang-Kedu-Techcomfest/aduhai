@@ -62,10 +62,22 @@ function input(titik: { lat: number; lng: number }, o: Partial<InputLaporan> = {
   };
 }
 
+/** Laporan legacy `menunggu_ai`: buatLaporanBaru tidak lagi membuatnya, jadi kembalikan ke antrean cron. */
+async function buatMenunggu(sesiBuat: SesiPengguna, i: InputLaporan) {
+  const r = await buatLaporanBaru(sesiBuat, i);
+  kodeLaporan.push(r.laporanKode);
+  await testDb
+    .update(laporan)
+    .set({ statusLaporan: "menunggu_ai", aduanId: null, hasilAi: null })
+    .where(eq(laporan.kode, r.laporanKode));
+  await hapusAduanUji([r.aduan.kode]);
+  return r;
+}
+
 async function buat(i: InputLaporan) {
   const r = await buatLaporanBaru(sesi, i);
   kodeLaporan.push(r.laporanKode);
-  if (r.aduan) kodeAduan.push(r.aduan.kode);
+  kodeAduan.push(r.aduan.kode);
   return r;
 }
 
@@ -130,14 +142,14 @@ describe("DAL laporan", () => {
     );
   });
 
-  it("tanpa hasil AI hanya membuat laporan menunggu_ai", async () => {
-    const sebelum = await testDb.select().from(aduan);
+  it("tanpa hasil AI langsung membuat aduan", async () => {
     const r = await buat(input(JAUH, { hasilAi: null }));
-    expect(r.aduan).toBeNull();
     const [l] = await testDb.select().from(laporan).where(eq(laporan.kode, r.laporanKode));
-    expect(l).toMatchObject({ statusLaporan: "menunggu_ai", aduanId: null, peran: "utama" });
+    expect(l).toMatchObject({ statusLaporan: "jadi_aduan", aduanId: r.aduan.id, peran: "utama" });
     expect(l.hasilAi).toBeNull();
-    expect(await testDb.select().from(aduan)).toHaveLength(sebelum.length);
+    const [a] = await testDb.select().from(aduan).where(eq(aduan.id, r.aduan.id));
+    expect(a.status).toBe("menunggu_verifikasi");
+    expect(a.keparahan).toBe(l.keparahan);
   });
 
   it("dua laporan serentak menghasilkan kode aduan dan laporan berbeda", async () => {
@@ -254,9 +266,8 @@ describe("DAL laporan", () => {
 
     it("listLaporanSaya hanya laporan milik sesi, terbaru dulu, dengan ringkasan aduan", async () => {
       const mine = await buat(input(JAUH));
-      const tunggu = await buat(input(JAUH, { hasilAi: null }));
-      const rB = await buatLaporanBaru(sesiB, input(JAUH, { hasilAi: null }));
-      kodeLaporan.push(rB.laporanKode);
+      const tunggu = await buatMenunggu(sesi, input(JAUH, { hasilAi: null }));
+      const rB = await buatMenunggu(sesiB, input(JAUH, { hasilAi: null }));
 
       const daftar = await listLaporanSaya(sesi);
       const kode = daftar.map((x) => x.kode);
@@ -336,7 +347,7 @@ describe("DAL laporan", () => {
     const sampai = (id: string) => testDb.select().from(laporan).where(eq(laporan.id, id));
 
     async function antrean(o: Partial<InputLaporan> = {}) {
-      const r = await buat(input(JAUH, { hasilAi: null, ...o }));
+      const r = await buatMenunggu(sesi, input(JAUH, { hasilAi: null, ...o }));
       const [l] = await testDb.select().from(laporan).where(eq(laporan.kode, r.laporanKode));
       return l;
     }

@@ -67,7 +67,7 @@ function input(titik: { lat: number; lng: number }, o: Partial<InputLaporan> = {
 async function lapor(i: InputLaporan) {
   const r = await buatLaporanBaru(warga, i);
   kodeLaporan.push(r.laporanKode);
-  if (r.aduan) kodeBaru.push(r.aduan.kode);
+  kodeBaru.push(r.aduan.kode);
   return r;
 }
 async function baca(aduanId: string) {
@@ -175,7 +175,13 @@ describe("laporan ulang otomatis: jalur cron", () => {
   it("laporan menunggu_ai yang diproses cron tertaut otomatis", async () => {
     await fixture(KODE[0], { hariLalu: 5 });
     const r = await lapor(input(geser(8), { hasilAi: null }));
-    expect(r.aduan).toBeNull();
+    // buatLaporanBaru tidak lagi membuat `menunggu_ai`: kembalikan ke antrean cron (laporan legacy).
+    await testDb
+      .update(laporan)
+      .set({ statusLaporan: "menunggu_ai", aduanId: null, hasilAi: null })
+      .where(eq(laporan.kode, r.laporanKode));
+    kodeBaru.splice(kodeBaru.indexOf(r.aduan.kode), 1);
+    await hapusAduanUji([r.aduan.kode]);
     const [l] = await testDb.select().from(laporan).where(eq(laporan.kode, r.laporanKode));
     const j = await jadikanAduanDariLaporan(l.id, hasilAi);
     expect("aduanKode" in j).toBe(true);
