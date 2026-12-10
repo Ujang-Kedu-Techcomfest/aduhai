@@ -297,9 +297,9 @@ export function PetaPublikMap<T extends TitikPetaMarker>({
             filter: ["has", "point_count"],
             paint: {
               "circle-color": warnaPanas as never,
-              "circle-opacity": 0.36,
-              "circle-radius": ["+", jariKlaster, 18] as never,
-              "circle-blur": 0.45,
+              // Tanpa halo buram (konsisten dengan peta admin); layer tetap ada sebagai jangkar urutan.
+              "circle-opacity": 0,
+              "circle-radius": jariKlaster as never,
             },
           });
 
@@ -342,19 +342,9 @@ export function PetaPublikMap<T extends TitikPetaMarker>({
             filter: ["!", ["has", "point_count"]],
             paint: {
               "circle-color": ["get", "warna"],
-              "circle-opacity": 0.32,
-              "circle-blur": 0.42,
-              "circle-radius": [
-                "interpolate",
-                ["linear"],
-                ["get", "laporan"],
-                1,
-                30,
-                5,
-                42,
-                15,
-                56,
-              ],
+              // Cincin sorotan hanya untuk titik terpilih (tanpa blur).
+              "circle-opacity": 0,
+              "circle-radius": 17,
             },
           });
 
@@ -548,8 +538,8 @@ export function PetaPublikMap<T extends TitikPetaMarker>({
         "titik-area",
         "circle-opacity",
         dipilihKode
-          ? (["case", ["==", ["get", "kode"], dipilihKode], 0.48, 0.32] as never)
-          : 0.32,
+          ? (["case", ["==", ["get", "kode"], dipilihKode], 0.22, 0] as never)
+          : 0,
       );
     }
     p.setPaintProperty(

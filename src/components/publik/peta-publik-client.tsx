@@ -79,6 +79,7 @@ function PopupAduanPublik({
   waktuReferensiMs: number;
   onTutup: () => void;
 }) {
+  const mode = React.useContext(KonteksModePeta);
   const tingkat = KONFIG_TINGKAT_PRIORITAS[item.tingkat];
   const st = getTampilanStatus(item.status);
   const labelStatus = item.belumTerverifikasi
@@ -187,7 +188,7 @@ function PopupAduanPublik({
       </dl>
 
       <Link
-        href={`/aduan/${encodeURIComponent(item.kode)}`}
+        href={hrefDetailAduan(mode, item.kode)}
         className="mt-3 flex h-9 items-center justify-center gap-1.5 rounded-control bg-brand text-[12.5px] font-semibold text-fg-inverse transition-colors hover:bg-brand-hover"
       >
         <span>Lihat detail aduan</span>
@@ -197,6 +198,16 @@ function PopupAduanPublik({
   );
 }
 
+/** Sudut pandang halaman peta: tamu (publik) atau warga yang sudah masuk. */
+type ModePeta = "publik" | "warga";
+const KonteksModePeta = React.createContext<ModePeta>("publik");
+
+function hrefDetailAduan(mode: ModePeta, kode: string) {
+  return mode === "warga"
+    ? `/warga/aduan/${encodeURIComponent(kode)}?dari=semua`
+    : `/aduan/${encodeURIComponent(kode)}`;
+}
+
 export function PetaPublikClient({
   items,
   wilayah = [],
@@ -204,7 +215,9 @@ export function PetaPublikClient({
   gagalMuat = false,
   kodeAwal,
   statusAwal,
+  mode = "publik",
 }: {
+  mode?: ModePeta;
   items: ItemPetaPublik[];
   wilayah?: WilayahKecamatanPublik[];
   lokasiPenting?: LokasiPeta[];
@@ -410,8 +423,10 @@ export function PetaPublikClient({
   }
 
   return (
+    <KonteksModePeta.Provider value={mode}>
     <div className="wadah space-y-5 py-7 sm:py-9 text-fg">
       {/* Banner Akses Tamu Ringkas */}
+      {mode === "publik" && (
       <section
         aria-label="Informasi akses tamu"
         className="flex flex-col gap-3 rounded-card border border-oranye/35 bg-attention-bg/90 px-4 py-3 shadow-2xs sm:flex-row sm:items-center sm:justify-between sm:px-5"
@@ -434,12 +449,13 @@ export function PetaPublikClient({
           Masuk untuk Melapor
         </Link>
       </section>
+      )}
 
       {/* Header Halaman Publik */}
       <header className="flex flex-col justify-between gap-4 rounded-large border border-border bg-card px-6 py-5 shadow-card sm:flex-row sm:items-center sm:px-7 sm:py-6">
         <div className="space-y-1.5">
           <h1 className="text-[26px] sm:text-[32px] font-bold tracking-tight text-fg leading-tight">
-            Peta dan Aduan Publik
+            {mode === "warga" ? "Peta Aduan Kota" : "Peta dan Aduan Publik"}
           </h1>
           <p className="max-w-2xl text-sm sm:text-[15px] leading-relaxed text-fg-muted-strong">
             Klik titik aduan pada peta untuk melihat foto &amp; status, atau
@@ -453,7 +469,7 @@ export function PetaPublikClient({
             {lokasiPenting.length.toLocaleString("id-ID")} lokasi patokan
           </p>
           <Link
-            href="/aduan"
+            href={mode === "warga" ? "/warga/semua-laporan" : "/aduan"}
             className="inline-flex h-10 items-center gap-2 rounded-control bg-brand px-4 text-sm font-semibold text-white transition-colors hover:bg-brand-hover"
           >
             <span>Daftar &amp; Pencarian Aduan</span>
@@ -860,7 +876,7 @@ export function PetaPublikClient({
                   {/* Aksi Detail Lengkap & Ajakan Masuk */}
                   <div className="space-y-3">
                     <Link
-                      href={`/aduan/${encodeURIComponent(terpilih.kode)}`}
+                      href={hrefDetailAduan(mode, terpilih.kode)}
                       className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-control bg-brand px-4 text-sm font-semibold text-white transition-colors hover:bg-brand-hover"
                     >
                       <span>Lihat Detail, Timeline &amp; Bukti</span>
@@ -870,10 +886,10 @@ export function PetaPublikClient({
                     <p className="text-center text-xs text-fg-muted-strong">
                       Menemukan kerusakan serupa?{" "}
                       <Link
-                        href="/masuk"
+                        href={mode === "warga" ? "/warga/lapor" : "/masuk"}
                         className="font-semibold text-brand hover:underline"
                       >
-                        Masuk untuk mendukung atau melapor →
+                        {mode === "warga" ? "Buat laporan baru →" : "Masuk untuk mendukung atau melapor →"}
                       </Link>
                     </p>
                   </div>
@@ -959,5 +975,6 @@ export function PetaPublikClient({
         )}
       </section>
     </div>
+    </KonteksModePeta.Provider>
   );
 }

@@ -227,6 +227,7 @@ export const MENU_PUBLIK: ItemNavigasi[] = [
 
 export const MENU_WARGA: ItemNavigasi[] = [
   { id: "beranda", label: "Beranda", href: "/warga", ikon: Home },
+  { id: "peta", label: "Peta", href: "/warga/peta", ikon: Map },
   {
     id: "laporanku",
     label: "Laporanku",
