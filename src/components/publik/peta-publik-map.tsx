@@ -155,6 +155,7 @@ export function PetaPublikMap<T extends TitikPetaMarker>({
   wilayah = [],
   wilayahIdDipilih = "semua",
   lokasiPenting = [],
+  kelasTinggi = "h-[420px] sm:h-[490px]",
 }: {
   items: T[];
   dipilihKode: string | null;
@@ -167,6 +168,8 @@ export function PetaPublikMap<T extends TitikPetaMarker>({
   wilayah?: WilayahKecamatanPublik[];
   wilayahIdDipilih?: string;
   lokasiPenting?: LokasiPeta[];
+  /** Kelas tinggi wadah peta (bawaan 420/490 px). */
+  kelasTinggi?: string;
 }) {
   const modul = React.useRef<typeof import("maplibre-gl") | null>(null);
   const popup = React.useRef<PopupMapLibre | null>(null);
@@ -656,7 +659,7 @@ export function PetaPublikMap<T extends TitikPetaMarker>({
       : undefined;
 
   return (
-    <div className="relative h-[420px] w-full overflow-hidden bg-[#EAF0F7] sm:h-[490px]">
+    <div className={`relative w-full overflow-hidden bg-[#EAF0F7] ${kelasTinggi}`}>
       <div
         ref={wadah}
         className="h-full w-full"

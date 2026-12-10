@@ -17,9 +17,7 @@ import type { TitikPeta } from "@/server/dal/publik";
 import { EmptyState, Select } from "@/components/ui";
 import { lokasiTerdekat } from "@/components/admin/lokasi-penting-peta";
 import { WARNA_VARIAN } from "@/components/admin/warna-peta";
-import { FotoPublikKartu } from "./foto-publik-kartu";
 import {
-  BadgeTingkatPrioritas,
   IkonKategoriPublik,
   KONFIG_TINGKAT_PRIORITAS,
   StatusBadgePublik,
@@ -250,6 +248,7 @@ export function PetaPublikClient({
   );
   const [batasDaftar, setBatasDaftar] = React.useState<number>(HALAMAN_UKURAN);
   const [waktuReferensiMs] = React.useState<number>(() => Date.now());
+  const refItemDaftar = React.useRef(new Map<string, HTMLButtonElement>());
 
   const hitungPerDaerah = React.useMemo(() => {
     const peta = new Map<string, number>();
@@ -383,25 +382,29 @@ export function PetaPublikClient({
     return { selesai, prioritasTinggi, dalamProses, totalPelapor };
   }, [tersaring]);
 
-  const persenSelesai =
-    tersaring.length > 0
-      ? Math.round((ringkasanDaerah.selesai / tersaring.length) * 100)
-      : 0;
-  const persenTinggi =
-    tersaring.length > 0
-      ? Math.round((ringkasanDaerah.prioritasTinggi / tersaring.length) * 100)
-      : 0;
 
   const daftarTerlihat = tersaring.slice(0, batasDaftar);
   const masihAdaBerikutnya = tersaring.length > batasDaftar;
 
+  // Klik titik di peta: sorot & gulirkan item yang sama di daftar (hanya di dalam panel, halaman tidak ikut bergeser).
+  React.useEffect(() => {
+    if (!terpilih || !popupTerbuka) return;
+    const el = refItemDaftar.current.get(terpilih.kode);
+    const wadah = el?.closest("ul");
+    if (!el || !wadah) return;
+    const atas = el.offsetTop - wadah.offsetTop;
+    if (atas < wadah.scrollTop || atas + el.offsetHeight > wadah.scrollTop + wadah.clientHeight) {
+      wadah.scrollTo({ top: atas - 8, behavior: "smooth" });
+    }
+  }, [terpilih, popupTerbuka]);
+
   function pilihTitikDanBukaPopup(kode: string, scrollKePeta = false) {
     setDipilihKodeManual(kode);
     setPopupTerbuka(true);
-    if (scrollKePeta) {
+    if (scrollKePeta && window.matchMedia("(max-width: 1023px)").matches) {
       petaContainerRef.current?.scrollIntoView({
         behavior: "smooth",
-        block: "nearest",
+        block: "start",
       });
     }
   }
@@ -436,13 +439,24 @@ export function PetaPublikClient({
             Klik titik aduan pada peta untuk melihat foto &amp; status, atau
             saring berdasarkan kecamatan dan fasilitas sekitar di Kota Semarang.
           </p>
+          <ul className="flex flex-wrap gap-2 pt-2" aria-label="Ringkasan aduan pada filter aktif">
+            {[
+              [tersaring.length, "aduan tampil"],
+              [ringkasanDaerah.prioritasTinggi, "prioritas tinggi"],
+              [ringkasanDaerah.selesai, "selesai"],
+              [ringkasanDaerah.totalPelapor, "pelapor"],
+            ].map(([n, l]) => (
+              <li
+                key={l}
+                className="rounded-full border border-white/20 bg-white/[0.08] px-3 py-1 text-[12.5px] text-white/80 tabular-nums"
+              >
+                <span className="font-semibold text-white">{Number(n).toLocaleString("id-ID")}</span> {l}
+              </li>
+            ))}
+          </ul>
         </div>
 
         <div className="flex shrink-0 flex-col items-start gap-2 sm:items-end">
-          <p className="text-xs font-medium text-white/60 tabular-nums">
-            {items.length.toLocaleString("id-ID")} aduan terdata ·{" "}
-            {lokasiPenting.length.toLocaleString("id-ID")} lokasi patokan
-          </p>
           <Link
             href={mode === "warga" ? "/warga/semua-laporan" : "/aduan"}
             className="inline-flex h-10 items-center gap-2 rounded-control bg-oranye px-4 text-sm font-semibold text-white transition-colors hover:bg-oranye-strong"
@@ -454,82 +468,10 @@ export function PetaPublikClient({
       </PitaKepala>
       <div className="wadah space-y-5 py-7 sm:py-9">
 
-      {/* 4 Kartu Ringkasan Peta Seragam Biru Navy */}
-      <section
-        aria-label="Ringkasan aduan pada filter aktif"
-        className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4"
-      >
-        <article className="flex flex-col justify-between gap-2.5 rounded-large border border-brand bg-brand p-5 text-white shadow-card">
-          <span className="text-[13px] font-medium text-white/80">
-            Aduan Tampil di Peta
-          </span>
-          <p className="text-[30px] font-bold leading-none tracking-tight text-white tabular-nums">
-            {tersaring.length.toLocaleString("id-ID")}
-          </p>
-          <p className="truncate text-xs text-white/75">
-            {wilayahAktifObj
-              ? `Wilayah Kec. ${wilayahAktifObj.nama}`
-              : "Seluruh Kota Semarang"}
-          </p>
-        </article>
-
-        <article className="flex flex-col justify-between gap-2.5 rounded-large border border-brand bg-brand p-5 text-white shadow-card">
-          <span className="text-[13px] font-medium text-white/80">
-            Prioritas Tinggi / Kritis
-          </span>
-          <p className="text-[30px] font-bold leading-none tracking-tight text-white tabular-nums">
-            {ringkasanDaerah.prioritasTinggi.toLocaleString("id-ID")}
-          </p>
-          <div className="space-y-1.5">
-            <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/15" aria-hidden="true">
-              <div
-                className="h-full rounded-full bg-[#F87171]"
-                style={{ width: `${Math.min(100, Math.max(persenTinggi, ringkasanDaerah.prioritasTinggi > 0 ? 8 : 0))}%` }}
-              />
-            </div>
-            <p className="truncate text-xs text-white/75 tabular-nums">
-              {ringkasanDaerah.dalamProses.toLocaleString("id-ID")} aduan masih aktif
-            </p>
-          </div>
-        </article>
-
-        <article className="flex flex-col justify-between gap-2.5 rounded-large border border-brand bg-brand p-5 text-white shadow-card">
-          <span className="text-[13px] font-medium text-white/80">
-            Sudah Selesai
-          </span>
-          <p className="text-[30px] font-bold leading-none tracking-tight text-white tabular-nums">
-            {ringkasanDaerah.selesai.toLocaleString("id-ID")}
-          </p>
-          <div className="space-y-1.5">
-            <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/15" aria-hidden="true">
-              <div
-                className="h-full rounded-full bg-[#4ADE80]"
-                style={{ width: `${Math.min(100, Math.max(persenSelesai, ringkasanDaerah.selesai > 0 ? 8 : 0))}%` }}
-              />
-            </div>
-            <p className="truncate text-xs text-white/75 tabular-nums">
-              {persenSelesai}% selesai &amp; terverifikasi
-            </p>
-          </div>
-        </article>
-
-        <article className="flex flex-col justify-between gap-2.5 rounded-large border border-brand bg-brand p-5 text-white shadow-card">
-          <span className="text-[13px] font-medium text-white/80">
-            Total Pelapor Terlibat
-          </span>
-          <p className="text-[30px] font-bold leading-none tracking-tight text-white tabular-nums">
-            {ringkasanDaerah.totalPelapor.toLocaleString("id-ID")}
-          </p>
-          <p className="truncate text-xs text-white/75">
-            Akumulasi dukungan warga terdampak
-          </p>
-        </article>
-      </section>
-
       {/* Panel Filter Terpadu & Rentang Daerah */}
       <div className="rounded-large border border-border bg-card p-4 sm:p-5 shadow-card space-y-3.5">
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-12">
-          <div className="sm:col-span-2 lg:col-span-4">
+        <div className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-12">
+          <div className="col-span-2 lg:col-span-4">
             <label htmlFor="peta-cari-teks" className="sr-only">
               Cari kode atau alamat di peta
             </label>
@@ -612,15 +554,15 @@ export function PetaPublikClient({
 
         {/* Strip Rentang per Daerah (Kecamatan) */}
         {daerahPopuler.length > 0 && (
-          <div className="flex flex-wrap items-center gap-2 border-t border-border pt-3">
-            <span className="mr-1 text-xs font-semibold text-fg-muted-strong">
+          <div className="-mx-4 flex items-center gap-2 overflow-x-auto border-t border-border px-4 pt-3 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0">
+            <span className="mr-1 shrink-0 text-xs font-semibold text-fg-muted-strong">
               Rentang Daerah:
             </span>
             <button
               type="button"
               onClick={() => pilihDaerah("semua")}
               className={cn(
-                "cursor-pointer rounded-full px-3 py-1 text-xs font-semibold transition-colors tabular-nums",
+                "shrink-0 cursor-pointer rounded-full px-3 py-1 text-xs font-semibold transition-colors tabular-nums",
                 filterWilayah === "semua"
                   ? "bg-brand text-white"
                   : "bg-subtle text-fg hover:bg-selection-bg",
@@ -636,7 +578,7 @@ export function PetaPublikClient({
                   type="button"
                   onClick={() => pilihDaerah(aktif ? "semua" : d.id)}
                   className={cn(
-                    "cursor-pointer rounded-full px-3 py-1 text-xs font-medium transition-colors tabular-nums",
+                    "shrink-0 cursor-pointer whitespace-nowrap rounded-full px-3 py-1 text-xs font-medium transition-colors tabular-nums",
                     aktif
                       ? "bg-brand text-white font-semibold"
                       : "bg-subtle text-fg-muted-strong hover:bg-selection-bg hover:text-fg",
@@ -650,309 +592,170 @@ export function PetaPublikClient({
         )}
       </div>
 
-      {/* Konten Utama Peta & Detail Aduan Terpilih */}
-      <section
-        ref={petaContainerRef}
-        aria-label="Sebaran peta dan rincian aduan"
-        className="rounded-large border border-border bg-card p-4 sm:p-6 shadow-card space-y-6"
-      >
+      {/* Konten utama: daftar aduan (kiri) dan peta besar (kanan); di HP peta di atas */}
+      <section ref={petaContainerRef} aria-label="Sebaran peta dan daftar aduan" className="scroll-mt-24">
         {gagalMuat ? (
           <div
             role="alert"
             className="rounded-card border border-status-bahaya-fg/30 bg-status-bahaya-bg px-5 py-4 text-sm text-status-bahaya-fg"
           >
-            Data peta aduan publik tidak dapat dimuat saat ini. Muat ulang
-            halaman beberapa saat lagi.
+            Data peta aduan publik tidak dapat dimuat saat ini. Muat ulang halaman beberapa saat lagi.
           </div>
         ) : tersaring.length === 0 ? (
-          <EmptyState
-            ikon={<MapPin className="h-6 w-6" aria-hidden="true" />}
-            judul="Belum ada aduan pada filter ini"
-            deskripsi="Ubah kata kunci, daerah kecamatan, kategori, status, atau rentang waktu di atas untuk menampilkan titik aduan publik lainnya."
-            aksi={
-              <button
-                type="button"
-                onClick={resetSemuaFilter}
-                className="inline-flex h-10 cursor-pointer items-center rounded-control bg-brand px-4 text-sm font-semibold text-white transition-colors hover:bg-brand-hover"
-              >
-                Reset Semua Filter
-              </button>
-            }
-          />
-        ) : (
-          <>
-            {wilayahAktifObj && (
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-brand/25 bg-brand-soft/60 px-4 py-2.5 text-xs sm:text-sm">
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-fg">
-                  <span className="font-bold text-brand">
-                    Kec. {wilayahAktifObj.nama}
-                  </span>
-                  <span className="tabular-nums">
-                    {tersaring.length} aduan tampil
-                  </span>
-                  <span className="tabular-nums text-fg-muted-strong">
-                    {ringkasanDaerah.prioritasTinggi} prioritas tinggi/kritis
-                  </span>
-                  <span className="tabular-nums text-status-sukses-fg font-medium">
-                    {ringkasanDaerah.selesai} selesai
-                  </span>
-                </div>
+          <div className="rounded-large border border-border bg-card p-6 shadow-card">
+            <EmptyState
+              ikon={<MapPin className="h-6 w-6" aria-hidden="true" />}
+              judul="Belum ada aduan pada filter ini"
+              deskripsi="Ubah kata kunci, daerah kecamatan, kategori, status, atau rentang waktu untuk menampilkan titik aduan lainnya."
+              aksi={
                 <button
                   type="button"
-                  onClick={() => pilihDaerah("semua")}
-                  className="cursor-pointer text-xs font-semibold text-brand hover:underline"
+                  onClick={resetSemuaFilter}
+                  className="inline-flex h-10 cursor-pointer items-center rounded-control bg-brand px-4 text-sm font-semibold text-white transition-colors hover:bg-brand-hover"
                 >
-                  Tampilkan seluruh Semarang
+                  Reset Semua Filter
                 </button>
-              </div>
-            )}
-
-            <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1.2fr_0.85fr] lg:items-start">
-              {/* Kolom Kiri: Peta Interaktif ala Dashboard Admin */}
-              <div className="overflow-hidden rounded-card border border-border bg-card shadow-2xs">
-                <div className="flex items-center justify-between gap-3 bg-brand px-4 py-3 text-white">
-                  <h2 className="text-sm sm:text-base font-semibold">
-                    Peta Sebaran Klaster Kerusakan
-                  </h2>
-                  <span className="rounded-full bg-white/15 px-2.5 py-0.5 text-xs font-medium tabular-nums">
-                    {tersaring.length} lokasi
+              }
+            />
+          </div>
+        ) : (
+          <div className="grid gap-4 lg:grid-cols-[minmax(320px,380px)_1fr] lg:gap-5">
+            {/* Peta */}
+            <div className="overflow-hidden rounded-large border border-border bg-card shadow-card lg:order-2">
+              <PetaPublikMap
+                items={tersaring}
+                dipilihKode={terpilih?.kode ?? null}
+                popupTerbuka={popupTerbuka}
+                onPilih={(kode) => pilihTitikDanBukaPopup(kode)}
+                onTutupPopup={() => setPopupTerbuka(false)}
+                wilayah={wilayah}
+                wilayahIdDipilih={filterWilayah}
+                lokasiPenting={lokasiPenting}
+                kelasTinggi="h-[460px] sm:h-[560px] lg:h-[680px]"
+                renderPopup={(item) => (
+                  <PopupAduanPublik
+                    item={item}
+                    lokasiPenting={lokasiPenting}
+                    waktuReferensiMs={waktuReferensiMs}
+                    onTutup={() => setPopupTerbuka(false)}
+                  />
+                )}
+              />
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-border px-4 py-2.5 text-xs text-fg-muted-strong">
+                {[
+                  ["#A16207", "Belum terverifikasi"],
+                  ["#0F2C59", "Didisposisikan"],
+                  ["#1D4ED8", "Dalam pengerjaan"],
+                  ["#15803D", "Selesai"],
+                  ["#B91C1C", "Laporan ulang"],
+                ].map(([w, l]) => (
+                  <span key={l} className="inline-flex items-center gap-1.5">
+                    <span className="h-2.5 w-2.5 rounded-full" style={{ background: w }} />
+                    {l}
                   </span>
-                </div>
-
-                <PetaPublikMap
-                  items={tersaring}
-                  dipilihKode={terpilih?.kode ?? null}
-                  popupTerbuka={popupTerbuka}
-                  onPilih={(kode) => pilihTitikDanBukaPopup(kode)}
-                  onTutupPopup={() => setPopupTerbuka(false)}
-                  wilayah={wilayah}
-                  wilayahIdDipilih={filterWilayah}
-                  lokasiPenting={lokasiPenting}
-                  renderPopup={(item) => (
-                    <PopupAduanPublik
-                      item={item}
-                      lokasiPenting={lokasiPenting}
-                      waktuReferensiMs={waktuReferensiMs}
-                      onTutup={() => setPopupTerbuka(false)}
-                    />
-                  )}
-                />
-
-                {/* Legenda Status & Bubble Klaster ala Dashboard Admin */}
-                <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-border bg-card px-4 py-3 text-xs text-fg-muted-strong">
-                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
-                    <span className="inline-flex items-center gap-1.5">
-                      <span className="h-2.5 w-2.5 rounded-full bg-[#A16207]" />
-                      Belum terverifikasi
-                    </span>
-                    <span className="inline-flex items-center gap-1.5">
-                      <span className="h-2.5 w-2.5 rounded-full bg-[#0F2C59]" />
-                      Didisposisikan
-                    </span>
-                    <span className="inline-flex items-center gap-1.5">
-                      <span className="h-2.5 w-2.5 rounded-full bg-[#1D4ED8]" />
-                      Dalam pengerjaan
-                    </span>
-                    <span className="inline-flex items-center gap-1.5">
-                      <span className="h-2.5 w-2.5 rounded-full bg-[#15803D]" />
-                      Selesai
-                    </span>
-                    <span className="inline-flex items-center gap-1.5">
-                      <span className="h-2.5 w-2.5 rounded-full bg-[#B91C1C]" />
-                      Laporan ulang
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-1.5 text-[11.5px] text-fg-muted">
-                    <span>Klaster pelapor:</span>
-                    {["#F2B53A", "#F08A24", "#E5484D", "#B4232A"].map((w) => (
-                      <span
-                        key={w}
-                        className="h-2.5 w-2.5 rounded-full"
-                        style={{ background: w }}
-                        aria-hidden="true"
-                      />
-                    ))}
-                  </div>
-                </div>
+                ))}
               </div>
-
-              {/* Kolom Kanan: Kartu Detail Aduan Terpilih */}
-              {terpilih && (
-                <article className="flex h-full flex-col justify-between gap-5 rounded-card border border-border bg-card p-5 shadow-2xs">
-                  <div className="space-y-4">
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="min-w-0">
-                        <p className="text-xs font-semibold tabular-nums text-fg-muted-strong">
-                          #{terpilih.kode}
-                        </p>
-                        <h3 className="mt-0.5 text-lg sm:text-xl font-bold tracking-tight text-fg">
-                          {terpilih.kategoriNama}
-                        </h3>
-                        <p className="mt-0.5 text-sm text-fg-muted-strong">
-                          {terpilih.alamat ?? "Kota Semarang"}
-                          {terpilih.kecamatanNama
-                            ? `, Kec. ${terpilih.kecamatanNama}`
-                            : ""}
-                        </p>
-                      </div>
-                      <StatusBadgePublik
-                        status={terpilih.status}
-                        belumTerverifikasi={terpilih.belumTerverifikasi}
-                      />
-                    </div>
-
-                    <FotoPublikKartu
-                      src={terpilih.fotoUrl}
-                      alt={`Foto laporan ${terpilih.kategoriNama} di ${terpilih.alamat ?? "Kota Semarang"}`}
-                      pesanKosong="Foto laporan publik belum tersedia"
-                    />
-
-                    <p className="text-sm leading-relaxed text-fg">
-                      {terpilih.deskripsi ??
-                        `Laporan ${terpilih.kategoriNama.toLowerCase()} dari ${terpilih.jumlahPelapor} warga di ${terpilih.alamat ?? "Kota Semarang"} sedang dipantau proses penanganannya.`}
-                    </p>
-
-                    <dl className="grid grid-cols-2 gap-x-4 gap-y-2.5 border-y border-border py-3 text-xs sm:text-[13px]">
-                      {/* Lencana prioritas cukup panjang: satu baris penuh di layar sempit agar tidak menimpa kolom sebelah. */}
-                      <div className="col-span-2 sm:col-span-1">
-                        <dt className="text-fg-muted">Prioritas</dt>
-                        <dd className="mt-0.5">
-                          <BadgeTingkatPrioritas
-                            tingkat={terpilih.tingkat}
-                            skor={terpilih.skorPrioritas ?? undefined}
-                          />
-                        </dd>
-                      </div>
-                      <div>
-                        <dt className="text-fg-muted">Dukungan Warga</dt>
-                        <dd className="mt-0.5 font-semibold text-fg tabular-nums">
-                          {terpilih.jumlahPelapor} pelapor
-                          {terpilih.laporanUlang > 0
-                            ? ` · ${terpilih.laporanUlang} ulang`
-                            : ""}
-                        </dd>
-                      </div>
-                      <div>
-                        <dt className="text-fg-muted">Dilaporkan</dt>
-                        <dd className="mt-0.5 font-medium text-fg">
-                          {umurLaporanPublik(
-                            terpilih.dibuatPada ?? null,
-                            waktuReferensiMs,
-                          )}
-                        </dd>
-                      </div>
-                      <div>
-                        <dt className="text-fg-muted">Kecamatan</dt>
-                        <dd className="mt-0.5 truncate font-medium text-fg">
-                          {terpilih.kecamatanNama ?? "Kota Semarang"}
-                        </dd>
-                      </div>
-                    </dl>
-                  </div>
-
-                  {/* Aksi Detail Lengkap & Ajakan Masuk */}
-                  <div className="space-y-3">
-                    <Link
-                      href={hrefDetailAduan(mode, terpilih.kode)}
-                      className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-control bg-brand px-4 text-sm font-semibold text-white transition-colors hover:bg-brand-hover"
-                    >
-                      <span>Lihat Detail, Timeline &amp; Bukti</span>
-                      <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                    </Link>
-
-                    <p className="text-center text-xs text-fg-muted-strong">
-                      Menemukan kerusakan serupa?{" "}
-                      <Link
-                        href={mode === "warga" ? "/warga/lapor" : "/masuk"}
-                        className="font-semibold text-brand hover:underline"
-                      >
-                        {mode === "warga" ? "Buat laporan baru →" : "Masuk untuk mendukung atau melapor →"}
-                      </Link>
-                    </p>
-                  </div>
-                </article>
-              )}
             </div>
 
-            {/* Daftar Ringkas Titik Aduan agar Mudah Dipilih */}
-            <div className="space-y-3 border-t border-border pt-5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="text-sm sm:text-base font-semibold text-fg tabular-nums">
-                  Daftar Titik Aduan ({daftarTerlihat.length} dari{" "}
-                  {tersaring.length})
-                </h2>
-                <span className="text-xs text-fg-muted">
-                  Pilih salah satu laporan untuk membuka popup foto dan lokasinya
-                  di peta
-                </span>
+            {/* Daftar aduan */}
+            <div className="flex flex-col overflow-hidden rounded-large border border-border bg-card shadow-card lg:order-1 lg:h-[722px]">
+              <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
+                <div>
+                  <h2 className="text-[15px] font-semibold text-fg">Daftar aduan</h2>
+                  <p className="text-xs text-fg-muted tabular-nums">
+                    {tersaring.length.toLocaleString("id-ID")} titik
+                    {wilayahAktifObj ? ` di Kec. ${wilayahAktifObj.nama}` : " di Kota Semarang"}
+                  </p>
+                </div>
+                {wilayahAktifObj && (
+                  <button
+                    type="button"
+                    onClick={() => pilihDaerah("semua")}
+                    className="cursor-pointer rounded-full bg-subtle px-2.5 py-1 text-xs font-semibold text-brand transition-colors hover:bg-selection-bg"
+                  >
+                    Semua daerah
+                  </button>
+                )}
               </div>
-
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              <ul className="max-h-[520px] flex-1 divide-y divide-border overflow-y-auto overscroll-contain lg:max-h-none">
                 {daftarTerlihat.map((item) => {
                   const aktif = terpilih?.kode === item.kode;
                   return (
-                    <button
-                      key={item.kode}
-                      type="button"
-                      onClick={() => pilihTitikDanBukaPopup(item.kode, true)}
-                      aria-pressed={aktif}
-                      className={cn(
-                        "flex cursor-pointer flex-col justify-between gap-2.5 rounded-card border p-4 text-left transition-[transform,box-shadow,border-color,background-color] duration-200 hover:-translate-y-0.5",
-                        aktif
-                          ? "border-brand bg-selection-bg shadow-2xs ring-1 ring-brand/20"
-                          : "border-border bg-page/70 hover:border-selection-border hover:bg-card hover:shadow-card",
-                      )}
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-semibold tabular-nums text-fg-muted-strong">
-                          #{item.kode}
+                    <li key={item.kode}>
+                      <button
+                        ref={(el) => {
+                          if (el) refItemDaftar.current.set(item.kode, el);
+                          else refItemDaftar.current.delete(item.kode);
+                        }}
+                        type="button"
+                        onClick={() => pilihTitikDanBukaPopup(item.kode, true)}
+                        aria-pressed={aktif}
+                        className={cn(
+                          "group relative flex w-full cursor-pointer gap-3 px-4 py-3 text-left transition-colors duration-200",
+                          aktif ? "bg-selection-bg" : "hover:bg-subtle/70",
+                        )}
+                      >
+                        {aktif && <span className="absolute inset-y-0 left-0 w-[3px] bg-brand" aria-hidden="true" />}
+                        <FotoMini src={item.fotoUrl ?? `/api/foto-publik/${encodeURIComponent(item.kode)}/sebelum`} />
+                        <span className="min-w-0 flex-1">
+                          <span className="flex items-center justify-between gap-2">
+                            <span className="text-[11.5px] font-semibold tabular-nums text-fg-muted">{item.kode}</span>
+                            <StatusBadgePublik status={item.status} belumTerverifikasi={item.belumTerverifikasi} />
+                          </span>
+                          <span className="mt-0.5 block truncate text-[14px] font-semibold text-fg">{item.kategoriNama}</span>
+                          <span className="block truncate text-[12.5px] text-fg-muted-strong">
+                            {item.alamat ?? "Kota Semarang"}
+                          </span>
+                          <span className="mt-1 block text-[11.5px] text-fg-muted tabular-nums">
+                            {item.jumlahPelapor} pelapor · {umurLaporanPublik(item.dibuatPada ?? null, waktuReferensiMs)}
+                          </span>
                         </span>
-                        <StatusBadgePublik
-                          status={item.status}
-                          belumTerverifikasi={item.belumTerverifikasi}
-                        />
-                      </div>
-                      <div>
-                        <p className="truncate text-sm font-semibold text-fg">
-                          {item.kategoriNama}
-                        </p>
-                        <p className="mt-0.5 line-clamp-1 text-xs text-fg-muted-strong">
-                          {item.alamat ?? "Kota Semarang"}
-                          {item.kecamatanNama
-                            ? ` · ${item.kecamatanNama}`
-                            : ""}
-                        </p>
-                      </div>
-                      <div className="flex items-center justify-between text-[11.5px] text-fg-muted">
-                        <span>{item.jumlahPelapor} pelapor</span>
-                        <span className="font-medium text-brand">
-                          Lihat di peta →
-                        </span>
-                      </div>
-                    </button>
+                      </button>
+                    </li>
                   );
                 })}
+                {masihAdaBerikutnya && (
+                  <li className="p-3">
+                    <button
+                      type="button"
+                      onClick={() => setBatasDaftar((b) => b + HALAMAN_UKURAN)}
+                      className="inline-flex h-9 w-full cursor-pointer items-center justify-center rounded-control border border-border bg-card text-sm font-semibold text-brand transition-colors hover:bg-subtle"
+                    >
+                      Tampilkan {Math.min(HALAMAN_UKURAN, tersaring.length - batasDaftar)} lagi
+                    </button>
+                  </li>
+                )}
+              </ul>
+              <div className="border-t border-border px-4 py-3">
+                <Link
+                  href={mode === "warga" ? "/warga/semua-laporan" : "/aduan"}
+                  className="group inline-flex items-center gap-1.5 text-[13px] font-semibold text-brand"
+                >
+                  Buka daftar lengkap &amp; pencarian
+                  <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+                </Link>
               </div>
-
-              {masihAdaBerikutnya && (
-                <div className="flex justify-center pt-2">
-                  <button
-                    type="button"
-                    onClick={() => setBatasDaftar((b) => b + HALAMAN_UKURAN)}
-                    className="inline-flex h-10 cursor-pointer items-center rounded-control border border-border bg-card px-5 text-sm font-semibold text-brand transition-colors hover:border-selection-border hover:bg-subtle"
-                  >
-                    Tampilkan{" "}
-                    {Math.min(HALAMAN_UKURAN, tersaring.length - batasDaftar)}{" "}
-                    Titik Berikutnya
-                  </button>
-                </div>
-              )}
             </div>
-          </>
+          </div>
         )}
       </section>
       </div>
     </div>
     </KonteksModePeta.Provider>
+  );
+}
+
+/** Foto kecil di daftar aduan; bila gagal dimuat tampil ikon kamera. */
+function FotoMini({ src }: { src: string }) {
+  const [gagal, setGagal] = React.useState(false);
+  return (
+    <span className="relative grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-[8px] bg-subtle text-fg-muted">
+      {gagal ? (
+        <MapPin className="h-5 w-5 opacity-60" aria-hidden="true" />
+      ) : (
+        // eslint-disable-next-line @next/next/no-img-element -- route foto publik, ukuran kecil
+        <img src={src} alt="" loading="lazy" className="h-full w-full object-cover" onError={() => setGagal(true)} />
+      )}
+    </span>
   );
 }
