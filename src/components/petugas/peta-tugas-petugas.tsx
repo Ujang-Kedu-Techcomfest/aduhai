@@ -2,6 +2,8 @@
 
 import { pasangGayaPetaLembut } from "@/lib/peta-style";
 import * as React from "react";
+import { AnimatePresence, motion } from "motion/react";
+import { GERAK_POPUP_PETA } from "@/components/gerak/gerak-popup-peta";
 import { buatElemenKantor } from "@/components/peta/marker-kantor";
 import { pasangKantorOpd, useKantorOpd } from "@/components/peta/kantor-opd";
 import Link from "next/link";
@@ -491,8 +493,8 @@ export function PetaTugasPetugasClient({
               onPilih={(t) => setDipilihId(t.id)}
             />
 
-            {dipilihDesktop && (
-              <div className="absolute bottom-4 left-4 z-20 w-[320px] overflow-hidden rounded-card border border-border bg-card shadow-card animate-[aduhai-muncul_180ms_var(--ease-out)_both]">
+            <AnimatePresence>{dipilihDesktop && (
+              <motion.div key={dipilihDesktop.id} {...GERAK_POPUP_PETA} className="absolute bottom-4 left-4 z-20 w-[320px] overflow-hidden rounded-card border border-border bg-card shadow-card">
                 <div className="relative h-[120px] w-full bg-subtle">
                   {infoAduan[dipilihDesktop.id]?.fotoUrl ? (
                     // eslint-disable-next-line @next/next/no-img-element
@@ -552,8 +554,8 @@ export function PetaTugasPetugasClient({
                     </Link>
                   </div>
                 </div>
-              </div>
-            )}
+              </motion.div>
+            )}</AnimatePresence>
           </div>
         </div>
       </div>

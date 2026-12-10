@@ -1,6 +1,8 @@
 "use client";
 
 import * as React from "react";
+import { AnimatePresence, motion } from "motion/react";
+import { GERAK_POPUP_PETA } from "@/components/gerak/gerak-popup-peta";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { ChevronRight, Download, MapPin, Search, SearchX } from "lucide-react";
@@ -439,8 +441,8 @@ export function DaftarAduan({
           </div>
           <div className="relative h-[600px]">
             <PetaAduan aduan={aduanTersaring} dipilih={dipilih} onPilih={setDipilih} onAreaBerubah={setIdTerlihat} />
-            {aduanDipilih && (
-              <div key={aduanDipilih.id} className="absolute bottom-4 right-4 z-10 w-[280px] rounded-card border border-border bg-card p-3 shadow-[0_16px_32px_-12px_rgb(15_44_89/0.35)] animate-[aduhai-muncul_220ms_var(--ease-out)_both]">
+            <AnimatePresence>{aduanDipilih && (
+              <motion.div key={aduanDipilih.id} {...GERAK_POPUP_PETA} className="absolute bottom-4 right-4 z-10 w-[280px] rounded-card border border-border bg-card p-3 shadow-[0_16px_32px_-12px_rgb(15_44_89/0.35)]">
                 <div className="aspect-[16/9] overflow-hidden rounded-control bg-subtle">
                   {aduanDipilih.fotoUrl ? (
                     // eslint-disable-next-line @next/next/no-img-element
@@ -468,8 +470,8 @@ export function DaftarAduan({
                 >
                   {aduanDipilih.status === "menunggu_verifikasi" ? "Verifikasi sekarang" : "Buka detail"}
                 </Link>
-              </div>
-            )}
+              </motion.div>
+            )}</AnimatePresence>
           </div>
           <div className="flex flex-wrap gap-x-4 gap-y-1.5 text-[12.5px] text-fg-muted-strong lg:col-start-2">
             {(["menunggu", "info", "dikerjakan", "sukses", "bahaya"] as VarianStatus[]).map((v) => (

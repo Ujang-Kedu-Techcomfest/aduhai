@@ -2,6 +2,8 @@
 
 import { pasangGayaPetaLembut } from "@/lib/peta-style";
 import * as React from "react";
+import { AnimatePresence, motion } from "motion/react";
+import { GERAK_POPUP_PETA } from "@/components/gerak/gerak-popup-peta";
 import { buatElemenKantor } from "@/components/peta/marker-kantor";
 import { pasangKantorOpd, useKantorOpd } from "@/components/peta/kantor-opd";
 import Link from "next/link";
@@ -522,13 +524,13 @@ function KanvasPetaRute({
         <LocateFixed size={16} aria-hidden="true" />
       </button>
 
-      {dipilih && posisiPopup && (
-        <div
+      <AnimatePresence>{dipilih && posisiPopup && (
+        <motion.div key={dipilih.id} {...GERAK_POPUP_PETA}
           style={{
             left: `clamp(12px, ${Math.round(posisiPopup.x + 18)}px, calc(100% - 312px))`,
             top: `clamp(12px, ${Math.round(posisiPopup.y - 90)}px, calc(100% - 340px))`,
           }}
-          className="absolute z-20 w-[300px] overflow-hidden rounded-card border border-border bg-card shadow-[0_12px_28px_-8px_rgb(15_23_42/0.25)] animate-[aduhai-muncul_180ms_var(--ease-out)_both]"
+          className="absolute z-20 w-[300px] overflow-hidden rounded-card border border-border bg-card shadow-[0_12px_28px_-8px_rgb(15_23_42/0.25)]"
         >
           <div className="relative h-[120px] w-full bg-subtle">
             {info?.fotoUrl ? (
@@ -602,8 +604,8 @@ function KanvasPetaRute({
               </Link>
             </div>
           </div>
-        </div>
-      )}
+        </motion.div>
+      )}</AnimatePresence>
     </div>
   );
 }

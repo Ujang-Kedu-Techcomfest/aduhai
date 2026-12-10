@@ -262,8 +262,12 @@ export function PetaAduan({
     popup.current = pp;
     return () => {
       if (popup.current === pp) popup.current = null;
-      pp.remove();
-      setWadahPopup(null);
+      // Animasi hilang (.aduhai-popup-keluar, 160 ms) lalu lepas; wadah popup baru tidak ikut terhapus.
+      pp.getElement()?.classList.add("aduhai-popup-keluar");
+      window.setTimeout(() => {
+        pp.remove();
+        setWadahPopup((w) => (w === el ? null : w));
+      }, 160);
     };
   }, [adaPopup, dipilih, siap, aduan]);
 
