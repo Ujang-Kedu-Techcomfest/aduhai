@@ -659,9 +659,9 @@ Setiap kegagalan dicatat satu kali dengan `console.warn` tanpa isi foto. Model d
 | `status` | Arti |
 |---|---|
 | `"ok"` | `hasil: Array<{ aduanId, sama: boolean, keyakinan: number (0-1), alasan: string (maks 200) }>`, tepat satu per kandidat |
-| `"tidak_tersedia"` | `alasan` sama seperti `analisisFotoLaporan` (`tanpa_kunci`, `kuota`, `error`, `format`). `format` juga bila jumlah hasil tidak sama dengan jumlah kandidat, `aduanId` tidak dikenal atau ganda, `keyakinan` di luar 0-1, atau `alasan` lebih dari 200 karakter |
+| `"tidak_tersedia"` | `alasan` sama seperti `analisisFotoLaporan` (`tanpa_kunci`, `kuota`, `error`, `waktu_habis`, `format`). `format` juga bila jumlah hasil tidak sama dengan jumlah kandidat, `aduanId` tidak dikenal atau ganda, `keyakinan` di luar 0-1, atau `alasan` lebih dari 200 karakter |
 
-Timeout 20 detik (dihitung `error`). Kegagalan dicatat satu kali dengan `console.warn` tanpa isi foto.
+Timeout 20 detik (dihitung `waktu_habis`). Kegagalan dicatat satu kali dengan `console.warn` tanpa isi foto.
 
 ### `bandingkanBukti(sebelum, sesudah, deps?)`: internal (AI pembanding bukti)
 
@@ -674,7 +674,7 @@ Timeout 20 detik (dihitung `error`). Kegagalan dicatat satu kali dengan `console
 | `status` | Arti |
 |---|---|
 | `"ok"` | `hasil: HasilBukti` (di bawah) |
-| `"tidak_tersedia"` | `alasan` sama seperti `analisisFotoLaporan` (`tanpa_kunci`, `kuota`, `error`, `format`). `format` juga bila `jenisIndikasi` tidak konsisten dengan `indikasiEditan` |
+| `"tidak_tersedia"` | `alasan` sama seperti `analisisFotoLaporan` (`tanpa_kunci`, `kuota`, `error`, `waktu_habis`, `format`). `format` juga bila `jenisIndikasi` tidak konsisten dengan `indikasiEditan` |
 
 `HasilBukti` (`hasilBuktiSchema`):
 
@@ -690,7 +690,7 @@ Timeout 20 detik (dihitung `error`). Kegagalan dicatat satu kali dengan `console
 { "status": "ok", "hasil": { "perbaikanTerlihat": true, "keyakinan": 0.9, "indikasiEditan": false, "jenisIndikasi": "tidak_ada", "catatan": "Lubang sudah ditambal rata." } }
 ```
 
-Timeout 20 detik (dihitung `error`). Kegagalan dicatat satu kali dengan `console.warn` tanpa isi foto. Model dari `GEMINI_MODEL`.
+Timeout 20 detik (dihitung `waktu_habis`). Kegagalan dicatat satu kali dengan `console.warn` tanpa isi foto. Model dari `GEMINI_MODEL`.
 
 ## Laporan (DAL)
 
@@ -714,8 +714,9 @@ Hasil: `{ laporanKode: string; aduan: { id: string; kode: string } }`. `aduan` t
 
 - **Penelepon wajib menolak `hasilAi.relevan === false` sebelum memanggil fungsi ini.** `buatLaporanBaru` membuat aduan untuk setiap panggilan, tanpa memeriksa `relevan`.
 - Selalu (dengan atau tanpa `hasilAi`): membuat aduan `menunggu_verifikasi` (kode `ADH-000123`), riwayat `null → menunggu_verifikasi` oleh sistem, laporan `utama`/`jadi_aduan`, lalu menghitung skor prioritas.
-- `alamat` disimpan di kolom `laporan.alamat` pada kedua cabang (juga di `dukungAduan`).
+- `alamat` disimpan di kolom `laporan.alamat` (juga di `dukungAduan`).
 - `hasilAi` `null` tidak lagi membuat laporan `menunggu_ai`: laporan manual langsung jadi aduan dengan kategori dan keparahan pilihan warga.
+- `hasil_ai` `null` pada laporan `utama` berarti AI tidak pernah menganalisis foto itu (isi manual, atau AI tidak tersedia saat kirim). Laporan Masuk admin menampilkan "Tanpa analisis AI — periksa foto" (juga bila `relevan` tidak ada, mis. setelah koreksi jenis kerusakan oleh admin); admin yang menyaring fotonya.
 - Kode laporan `ADU-2026-0391` (tahun Asia/Jakarta) dari sequence, aman untuk permintaan serentak. Tidak ada `pesan`; error tak terduga dilempar sebagai exception.
 
 ### `dukungAduan(sesi, aduanId, input)`: "Saya juga mengalami"
@@ -1719,7 +1720,7 @@ Hasil:
 | `{ ok: true, keputusan: "lolos", cek, ai }` | AI: `perbaikanTerlihat && keyakinan >= ambang_keyakinan_ai (0,75) && !indikasiEditan`. Bukti `lolos`, aduan `→ selesai` oleh sistem |
 | `{ ok: true, keputusan: "perlu_tinjau", cek, ai }` | AI ragu (tidak terlihat atau keyakinan di bawah ambang) atau ada indikasi editan. Bukti `perlu_tinjau`, aduan `→ perlu_tinjau_bukti`, sengketa `bukti_ragu` dibuat |
 | `{ ok: true, keputusan: "perlu_tinjau", cek, ai: null }` | Foto sebelum tidak tersedia (AI tidak dipanggil) |
-| `{ ok: true, keputusan: "menunggu_ai", cek, ai: null }` | AI tidak tersedia (kuota, tanpa kunci, format, error). Bukti `keputusan` null, aduan tetap `menunggu_cek_bukti`; cron (`prosesBuktiMenungguAi`) mengulang |
+| `{ ok: true, keputusan: "menunggu_ai", cek, ai: null }` | AI tidak tersedia (kuota, tanpa kunci, format, error, waktu_habis). Bukti `keputusan` null, aduan tetap `menunggu_cek_bukti`; cron (`prosesBuktiMenungguAi`) mengulang |
 | `{ ok: false, pesan: "Batas 10 kiriman bukti per jam tercapai. Coba lagi nanti." }` | Anti-spam |
 | `{ ok: false, pesan: "Aduan tidak valid." }` / `"Lokasi GPS tidak valid."` / `"Akurasi GPS tidak valid."` / `"Catatan maksimal 500 karakter."` | Validasi field |
 | `{ ok: false, pesan: "Aduan tidak ditemukan atau bukan wewenang Anda." }` | Aduan tidak ada atau bukan milik petugas ini (termasuk petugas OPD lain) |
