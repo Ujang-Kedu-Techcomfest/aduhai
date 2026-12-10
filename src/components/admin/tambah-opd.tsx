@@ -14,6 +14,24 @@ type KategoriOpsi = { kode: string; nama: string };
 
 const KOSONG = { nama: "", singkatan: "", opNama: "", opEmail: "", opPassword: "" };
 
+const KATA_SAMBUNG = new Set(["dan", "&", "serta", "atau", "kota", "kabupaten", "kab.", "semarang"]);
+
+/** Usulan singkatan dari nama OPD: huruf depan tiap kata (tanpa kata sambung), mis. "Dinas Lingkungan Hidup" → "DLH". */
+export function usulanSingkatan(nama: string): string {
+  const kata = nama
+    .split(/[\s\-/]+/)
+    .map((k) => k.trim())
+    .filter((k) => k && !KATA_SAMBUNG.has(k.toLowerCase()));
+  if (kata.length === 0) return "";
+  // Satu kata saja (mis. "Bappeda"): pakai kata itu, maks 20 huruf.
+  if (kata.length === 1) return kata[0].replace(/[^\p{L}\p{N}]/gu, "").slice(0, 20).toUpperCase();
+  return kata
+    .map((k) => k.replace(/[^\p{L}\p{N}]/gu, "").charAt(0))
+    .join("")
+    .slice(0, 20)
+    .toUpperCase();
+}
+
 /** 08a Tambah OPD: OPD baru + satu akun operator pertamanya. */
 export function TambahOpd({ kategori }: { kategori: KategoriOpsi[] }) {
   const router = useRouter();
@@ -25,6 +43,18 @@ export function TambahOpd({ kategori }: { kategori: KategoriOpsi[] }) {
   const [galat, setGalat] = React.useState<string | null>(null);
 
   const set = (k: keyof typeof KOSONG) => (e: React.ChangeEvent<HTMLInputElement>) => setIsian((s) => ({ ...s, [k]: e.target.value }));
+  /** Singkatan mengikuti nama sampai admin mengeditnya sendiri. */
+  const [singkatanManual, setSingkatanManual] = React.useState(false);
+  const ubahNama = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const nama = e.target.value;
+    setIsian((s) => ({ ...s, nama, singkatan: singkatanManual ? s.singkatan : usulanSingkatan(nama) }));
+  };
+  const ubahSingkatan = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const v = e.target.value;
+    // Dikosongkan lagi = kembali otomatis.
+    setSingkatanManual(v.trim() !== "");
+    setIsian((s) => ({ ...s, singkatan: v.trim() === "" ? usulanSingkatan(s.nama) : v }));
+  };
 
   function simpan(e: React.FormEvent) {
     e.preventDefault();
@@ -58,10 +88,10 @@ export function TambahOpd({ kategori }: { kategori: KategoriOpsi[] }) {
         <h2 className="text-[14px] font-semibold text-brand">OPD</h2>
         <div className="-mt-2 grid gap-4 sm:grid-cols-[1fr_140px]">
           <FormField label="Nama OPD" htmlFor="opd-nama" required>
-            <Input id="opd-nama" value={isian.nama} onChange={set("nama")} placeholder="Contoh: Dinas Lingkungan Hidup" required minLength={3} maxLength={120} />
+            <Input id="opd-nama" value={isian.nama} onChange={ubahNama} placeholder="Contoh: Dinas Lingkungan Hidup" required minLength={3} maxLength={120} />
           </FormField>
-          <FormField label="Singkatan" htmlFor="opd-singkatan" required>
-            <Input id="opd-singkatan" value={isian.singkatan} onChange={set("singkatan")} placeholder="DLH" className="uppercase" required minLength={2} maxLength={20} />
+          <FormField label="Singkatan" htmlFor="opd-singkatan" required hint={singkatanManual ? undefined : "Otomatis dari nama, bisa diubah"}>
+            <Input id="opd-singkatan" value={isian.singkatan} onChange={ubahSingkatan} placeholder="DLH" className="uppercase" required minLength={2} maxLength={20} />
           </FormField>
         </div>
         <div className="flex flex-col gap-2">

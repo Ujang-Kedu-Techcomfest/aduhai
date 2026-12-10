@@ -196,7 +196,10 @@ export function PilihKategori({
             )}
           >
             <Check
-              className={cn("h-3.5 w-3.5 transition-[width,opacity] duration-[var(--duration-cepat)]", aktif ? "w-3.5 opacity-100" : "w-0 opacity-0")}
+              className={cn(
+                "h-3.5 shrink-0 transition-[width,opacity,margin] duration-[var(--duration-cepat)]",
+                aktif ? "w-3.5 opacity-100" : "-mr-1.5 w-0 opacity-0",
+              )}
               strokeWidth={2.5}
               aria-hidden="true"
             />

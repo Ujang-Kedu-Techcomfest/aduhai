@@ -6,7 +6,7 @@ import { FormField, Input, Skeleton } from "@/components/ui";
 
 const PetaPemilihTitik = dynamic(() => import("./peta-pemilih-titik").then((m) => m.PetaPemilihTitik), {
   ssr: false,
-  loading: () => <Skeleton className="h-[260px] rounded-control" />,
+  loading: () => <Skeleton className="h-[360px] rounded-control lg:h-[420px]" />,
 });
 
 export type IsianKantor = { lat: number | null; lng: number | null; alamat: string };
@@ -40,7 +40,13 @@ export function IsianKantorOpd({ nilai, onUbah }: { nilai: IsianKantor; onUbah: 
         />
       </FormField>
       <div>
-        <PetaPemilihTitik lat={nilai.lat} lng={nilai.lng} radiusM={0} onPilih={(lat, lng) => onUbah({ ...nilai, lat, lng })} />
+        <PetaPemilihTitik
+          lat={nilai.lat}
+          lng={nilai.lng}
+          radiusM={0}
+          kelasTinggi="h-[360px] lg:h-[420px]"
+          onPilih={(lat, lng) => onUbah({ ...nilai, lat, lng })}
+        />
         <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[12.5px]">
           {adaTitik ? (
             <span className="inline-flex items-center gap-1.5 tabular-nums text-fg-muted-strong">

@@ -30,7 +30,10 @@ export function PetaPemilihTitik({
   radiusM,
   warna = "#0F2C59",
   onPilih,
+  kelasTinggi = "h-[240px]",
 }: {
+  /** Tinggi peta (kelas Tailwind); bawaan 240px untuk dialog. */
+  kelasTinggi?: string;
   lat: number | null;
   lng: number | null;
   radiusM: number;
@@ -129,7 +132,7 @@ export function PetaPemilihTitik({
   }, [lat, lng, radiusM, siap, warna]);
 
   return (
-    <div className="relative h-[240px] w-full overflow-hidden rounded-control border border-border bg-[#EAF0F7]">
+    <div className={`relative ${kelasTinggi} w-full overflow-hidden rounded-control border border-border bg-[#EAF0F7]`}>
       <div ref={wadah} className="absolute inset-0 h-full w-full" role="region" aria-label="Peta pemilih titik lokasi" />
       {galat && (
         <p className="absolute inset-0 flex items-center justify-center p-4 text-center text-[13.5px] text-fg-muted">

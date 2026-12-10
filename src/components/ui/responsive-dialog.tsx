@@ -55,6 +55,10 @@ export function ResponsiveDialog({
     if (!terbuka) return;
     const fokusSebelumnya = document.activeElement as HTMLElement | null;
     const prevOverflow = document.body.style.overflow;
+    const prevPadding = document.body.style.paddingRight;
+    // Ganti lebar scrollbar yang hilang agar isi halaman (mis. pil filter) tidak bergeser saat dialog dibuka.
+    const lebarScrollbar = window.innerWidth - document.documentElement.clientWidth;
+    if (lebarScrollbar > 0) document.body.style.paddingRight = `${lebarScrollbar}px`;
     document.body.style.overflow = "hidden";
 
     const timer = window.setTimeout(() => {
@@ -70,6 +74,7 @@ export function ResponsiveDialog({
     return () => {
       window.clearTimeout(timer);
       document.body.style.overflow = prevOverflow;
+      document.body.style.paddingRight = prevPadding;
       document.removeEventListener("keydown", handleKeyDown);
       fokusSebelumnya?.focus?.();
     };

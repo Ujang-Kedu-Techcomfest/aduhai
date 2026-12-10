@@ -979,6 +979,7 @@ function PanelKategori({ kategori, opd, terakhir }: { kategori: KategoriAdmin[];
       <ResponsiveDialog
         terbuka={!!dialog}
         onTutup={() => setDialog(null)}
+        ukuran="lg"
         judul={dialog?.id ? "Edit Kategori" : "Tambah Kategori"}
         deskripsi="Perubahan berlaku untuk aduan baru dan tercatat di Log Aktivitas."
         footer={
@@ -1004,7 +1005,7 @@ function PanelKategori({ kategori, opd, terakhir }: { kategori: KategoriAdmin[];
             <FormField label="Jenis kerusakan" htmlFor="kat-desk" hint="Ketik lalu tekan Enter atau Tambah. Dipakai AI dan jadi pilihan saat admin mengoreksi laporan.">
               <InputJenis id="kat-desk" nilai={dialog.isian.deskripsi} onUbah={(v) => isi({ deskripsi: v })} />
             </FormField>
-            <div className="grid gap-4 sm:grid-cols-[1fr_140px]">
+            <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_160px]">
               <FormField label="OPD default" htmlFor="kat-opd">
                 <Select id="kat-opd" cari value={dialog.isian.opdId} onValueChange={(v) => isi({ opdId: v })} options={opsiOpd} />
               </FormField>
@@ -1237,6 +1238,15 @@ function PanelWilayah({ kecamatan, terakhir }: { kecamatan: KecamatanAdmin[]; te
 
 type FilterLokasi = "semua" | "sekolah" | "rumah_sakit" | "jalan_utama";
 type IsianLokasi = { nama: string; jenis: JenisLokasi; lat: string; lng: string; radiusM: number; tambahanSkor: number };
+
+/** Isian koordinat: hanya angka, satu "-" di depan, satu titik desimal (koma diubah jadi titik). */
+function saringKoordinat(v: string): string {
+  const minus = v.trimStart().startsWith("-") ? "-" : "";
+  const angka = v.replace(/,/g, ".").replace(/[^0-9.]/g, "");
+  const titik = angka.indexOf(".");
+  const bersih = titik === -1 ? angka : angka.slice(0, titik + 1) + angka.slice(titik + 1).replace(/\./g, "");
+  return minus + bersih.slice(0, 12);
+}
 
 function keInput(v: IsianLokasi): InputLokasi {
   return { nama: v.nama.trim(), jenis: v.jenis, lat: Number(v.lat), lng: Number(v.lng), radiusM: v.radiusM, tambahanSkor: v.tambahanSkor };
@@ -1482,6 +1492,7 @@ function PanelLokasi({ lokasi, terakhir }: { lokasi: LokasiPentingAdmin[]; terak
       <ResponsiveDialog
         terbuka={!!dialog}
         onTutup={() => setDialog(null)}
+        ukuran="lg"
         judul={dialog?.id ? "Edit Lokasi" : "Tambah Lokasi"}
         deskripsi="Aduan dalam radius pengaruh mendapat tambahan skor prioritas."
         footer={
@@ -1514,6 +1525,7 @@ function PanelLokasi({ lokasi, terakhir }: { lokasi: LokasiPentingAdmin[]; terak
       >
         {isian && (
           <div className="flex flex-col gap-4">
+            <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_200px]">
             <FormField label="Nama lokasi" htmlFor="lok-nama" required>
               <Input id="lok-nama" value={isian.nama} maxLength={120} onChange={(e) => setIsi({ nama: e.target.value })} placeholder="SDN Pleburan 01" />
             </FormField>
@@ -1525,6 +1537,7 @@ function PanelLokasi({ lokasi, terakhir }: { lokasi: LokasiPentingAdmin[]; terak
                 options={(Object.keys(JENIS_LOKASI) as JenisLokasi[]).map((j) => ({ value: j, label: JENIS_LOKASI[j].label }))}
               />
             </FormField>
+            </div>
             <div>
               <p className="mb-1.5 text-[13.5px] font-semibold text-fg">Titik lokasi</p>
               <PetaPemilihTitik
@@ -1533,15 +1546,16 @@ function PanelLokasi({ lokasi, terakhir }: { lokasi: LokasiPentingAdmin[]; terak
                 radiusM={isian.radiusM}
                 warna={JENIS_LOKASI[isian.jenis].warna}
                 onPilih={(lat, lng) => setIsi({ lat: String(lat), lng: String(lng) })}
+                kelasTinggi="h-[300px]"
               />
               <p className="mt-1.5 text-[12.5px] text-fg-muted">Klik peta atau geser pin untuk menentukan titik. Lingkaran menunjukkan radius pengaruh.</p>
             </div>
             <div className="grid grid-cols-2 gap-4">
               <FormField label="Lintang (lat)" htmlFor="lok-lat" required>
-                <Input id="lok-lat" inputMode="decimal" value={isian.lat} onChange={(e) => setIsi({ lat: e.target.value })} placeholder="-6.99" />
+                <Input id="lok-lat" inputMode="decimal" value={isian.lat} onChange={(e) => setIsi({ lat: saringKoordinat(e.target.value) })} placeholder="-6.99" />
               </FormField>
               <FormField label="Bujur (lng)" htmlFor="lok-lng" required>
-                <Input id="lok-lng" inputMode="decimal" value={isian.lng} onChange={(e) => setIsi({ lng: e.target.value })} placeholder="110.42" />
+                <Input id="lok-lng" inputMode="decimal" value={isian.lng} onChange={(e) => setIsi({ lng: saringKoordinat(e.target.value) })} placeholder="110.42" />
               </FormField>
               <FormField label="Radius pengaruh" htmlFor="lok-radius" required>
                 <InputSatuan id="lok-radius" nilai={isian.radiusM} onUbah={(n) => setIsi({ radiusM: n })} satuan="meter" min={10} max={2000} lebar="w-full" />
