@@ -636,9 +636,17 @@ Nilai `alasan` pada `tidak_tersedia`:
 | `tanpa_kunci` | `GEMINI_API_KEY` tidak diisi (kosong dianggap tidak ada). Gemini tidak dipanggil |
 | `kuota` | Gemini membalas HTTP 429 atau `RESOURCE_EXHAUSTED` (kuota habis) |
 | `error` | Kegagalan lain saat memanggil Gemini (jaringan, 5xx, dll.) |
+| `waktu_habis` | Panggilan Gemini kena timeout atau abort (`TimeoutError`/`AbortError`, termasuk yang dibungkus `cause`). Pemanggil interaktif memperlakukannya sama seperti `error`; cron menunda tanpa menambah `percobaan_ai` |
 | `format` | Balasan bukan JSON atau tidak lolos validasi skema (mis. kategori di luar 8 kode, keparahan di luar 1-5) |
 
-Setiap kegagalan dicatat satu kali dengan `console.warn` tanpa isi foto. Model dibaca dari `GEMINI_MODEL` (bawaan `gemini-3.5-flash`).
+Setiap kegagalan dicatat satu kali dengan `console.warn` tanpa isi foto. Model dibaca dari `GEMINI_MODEL` (bawaan `gemini-3.5-flash`). Untuk model `gemini-3*`, `thinkingLevel` diatur ke `LOW` agar respons cepat (lihat `opsiThinking`). Alasan `waktu_habis` juga berlaku untuk `bandingkanFotoLaporan` dan `bandingkanBukti`.
+
+### `opsiThinking(model)` dan `adalahWaktuHabis(e)`: internal (helper Gemini)
+
+**Lokasi:** `src/server/ai/opsi-gemini.ts`. Server-only, dipakai `analisis-laporan`, `bandingkan-foto`, dan `bandingkan-bukti`; frontend tidak memanggilnya.
+
+- `opsiThinking(model)`: `{ thinkingConfig: { thinkingLevel: LOW } }` bila nama model berawalan `gemini-3`, selain itu `{}`.
+- `adalahWaktuHabis(e)`: `true` bila `name` error atau `cause.name`-nya `TimeoutError` atau `AbortError`.
 
 ### `bandingkanFotoLaporan(fotoBaru, kandidat, deps?)`: internal (bandingkan foto dengan aduan serupa)
 
@@ -688,7 +696,7 @@ Timeout 20 detik (dihitung `error`). Kegagalan dicatat satu kali dengan `console
 
 Status: **Tersedia** (`@/server/dal/laporan`, `@/server/dal/pengaturan`). **Server-only.** Untuk Server Component (dipanggil frontend lewat `requireRole` + `<Suspense>`): `listLaporanSaya`, `getTimelineAduan`, `listAduanDekat`. Fungsi lain (`buatLaporanBaru`, `dukungAduan`, `hitungLaporanSejak`, `listLaporanMenungguAi`, `jadikanAduanDariLaporan`, `tolakLaporanMenungguAi`, `catatPercobaanAiGagal`, `denganKunciCronAi`) internal: dipanggil oleh action `kirimLaporan` (lewat `prosesKirimLaporan`) dan cron, yang juga memanggil `revalidateTag("aduan-publik", "max")` setelah aduan dibuat atau skornya berubah.
 
-### `buatLaporanBaru(sesi, input)`: buat laporan, dan aduan bila AI sudah menilai
+### `buatLaporanBaru(sesi, input)`: buat laporan dan aduan (AI opsional)
 
 Input `InputLaporan`:
 
@@ -700,14 +708,14 @@ Input `InputLaporan`:
 | `deskripsi` | `string` | Pilihan warga |
 | `kategoriKode` | `KodeKategori` | Pilihan warga (bisa hasil edit dari saran AI) |
 | `keparahan` | `1 \| 2 \| 3 \| 4 \| 5` | Pilihan warga |
-| `hasilAi` | `HasilAi \| null` | `null` jika AI tidak tersedia |
+| `hasilAi` | `HasilAi \| null` | `null` bila isi manual atau AI tidak tersedia. Hanya disimpan sebagai catatan, tidak menentukan apakah aduan dibuat |
 
-Hasil: `{ laporanKode: string; aduan: { id: string; kode: string } | null }`. Satu transaksi.
+Hasil: `{ laporanKode: string; aduan: { id: string; kode: string } }`. `aduan` tidak pernah `null`. Satu transaksi.
 
-- **Penelepon wajib menolak `hasilAi.relevan === false` sebelum memanggil fungsi ini.** `buatLaporanBaru` membuat aduan untuk setiap `hasilAi` yang tidak `null`, tanpa memeriksa `relevan`.
-- `hasilAi` ada: membuat aduan `menunggu_verifikasi` (kode `ADH-000123`), riwayat `null → menunggu_verifikasi` oleh sistem, laporan `utama`/`jadi_aduan`, lalu menghitung skor prioritas.
+- **Penelepon wajib menolak `hasilAi.relevan === false` sebelum memanggil fungsi ini.** `buatLaporanBaru` membuat aduan untuk setiap panggilan, tanpa memeriksa `relevan`.
+- Selalu (dengan atau tanpa `hasilAi`): membuat aduan `menunggu_verifikasi` (kode `ADH-000123`), riwayat `null → menunggu_verifikasi` oleh sistem, laporan `utama`/`jadi_aduan`, lalu menghitung skor prioritas.
 - `alamat` disimpan di kolom `laporan.alamat` pada kedua cabang (juga di `dukungAduan`).
-- `hasilAi` null: hanya laporan `utama`/`menunggu_ai` tanpa aduan (`aduan: null`); diproses ulang oleh cron.
+- `hasilAi` `null` tidak lagi membuat laporan `menunggu_ai`: laporan manual langsung jadi aduan dengan kategori dan keparahan pilihan warga.
 - Kode laporan `ADU-2026-0391` (tahun Asia/Jakarta) dari sequence, aman untuk permintaan serentak. Tidak ada `pesan`; error tak terduga dilempar sebagai exception.
 
 ### `dukungAduan(sesi, aduanId, input)`: "Saya juga mengalami"
@@ -744,7 +752,7 @@ const dekat = await listAduanDekat({ lat, lng }, radiusDuplikatM);
 
 Hanya laporan milik `sesi.id`, terbaru dulu, maksimal 100. Panggil dari Server Component setelah `const sesi = await requireRole("warga")`.
 
-- Hasil: `LaporanSaya[]`. `aduan` bernilai `null` selama laporan masih `menunggu_ai` atau `ditolak`. `alasanTolak` terisi hanya untuk `ditolak`. `statusLaporan`: `menunggu_ai`, `menunggu_verifikasi`, `digabung`, `jadi_aduan`, `ditolak`. `peran`: `utama` atau `pendukung`.
+- Hasil: `LaporanSaya[]`. `aduan` bernilai `null` untuk laporan `menunggu_ai` atau `ditolak`. **Catatan frontend:** `menunggu_ai` (dan `menungguAi: true` dari `kirimLaporan`) kini hanya muncul pada data lama; laporan baru selalu langsung punya aduan, jadi tidak perlu membuat alur UI baru untuk status itu. `alasanTolak` terisi hanya untuk `ditolak`. `statusLaporan`: `menunggu_ai`, `menunggu_verifikasi`, `digabung`, `jadi_aduan`, `ditolak`. `peran`: `utama` atau `pendukung`.
 
 ```json
 [
@@ -867,7 +875,7 @@ Status: **Tersedia**. Server action di `@/app/warga/lapor/actions` (`"use server
 | Hasil | Kapan |
 |---|---|
 | `{ ok: true, ai: { kategoriKode, jenisKerusakan, keparahan, deskripsi }, pesanAi: null }` | AI menilai foto relevan. Isi form dengan `ai` |
-| `{ ok: true, ai: null, pesanAi: "Analisis otomatis sedang tidak tersedia. Silakan isi data laporan secara manual." }` | AI tidak tersedia (kuota, error, tanpa kunci). Tampilkan `pesanAi`, form diisi manual, kirim dengan `dariAi=false` |
+| `{ ok: true, ai: null, pesanAi: "Analisis otomatis sedang tidak tersedia. Silakan isi data laporan secara manual." }` | AI tidak tersedia (kuota, error, waktu habis, tanpa kunci). Tampilkan `pesanAi`, form diisi manual, kirim dengan `dariAi=false`. Laporan manual tetap langsung jadi aduan |
 | `{ ok: false, pesan }` | `pesan` dari `validasiFoto` (lihat bagian Foto), atau alasan AI menolak foto, atau "Foto tidak menunjukkan kerusakan fasilitas umum." bila AI tidak menulis alasan |
 
 ### `cekDuplikat(formData)`: aduan serupa di sekitar lokasi + penilaian AI
@@ -913,15 +921,15 @@ Dipakai dengan `useActionState`. Pemanggilan tanpa `useActionState` cukup mengir
 | `kategoriKode` | string | Salah satu dari 8 kode kategori. **Wajib kecuali `dukungAduanId` diisi** (jalur dukung mengabaikannya) |
 | `keparahan` | angka (string) | Bilangan bulat 1 sampai 5. **Wajib kecuali `dukungAduanId` diisi** |
 | `dukungAduanId` | uuid | Opsional. Isi bila warga memilih "Saya juga mengalami" |
-| `dariAi` | `"true"` | Kirim `"true"` bila `analisisFoto` mengembalikan `ai` (server analisis ulang). Selain itu laporan masuk antrean AI |
+| `dariAi` | `"true"` | Kirim `"true"` bila `analisisFoto` mengembalikan `ai` (server analisis ulang untuk memeriksa relevansi). Selain itu server tidak memanggil AI, dan laporan tetap langsung jadi aduan |
 
 - **Urutan pemeriksaan:** batas 10 laporan per jam, validasi field, validasi foto, simpan foto, lalu dukung aduan atau buat laporan. Bila `dukungAduanId` diisi dan `dariAi` `"true"`, server menjalankan pemeriksaan relevansi AI yang sama sebelum mendukung; foto tidak relevan ditolak (foto dihapus), AI tidak tersedia tidak menghalangi dukungan.
 - **Hasil:**
 
 | Hasil | Kapan |
 |---|---|
-| `{ ok: true, laporanKode, aduanKode: "ADH-000123", menungguAi: false }` | Aduan baru dibuat (AI menilai relevan), atau dukungan pada aduan berhasil (`aduanKode` aduan itu) |
-| `{ ok: true, laporanKode, aduanKode: null, menungguAi: true }` | AI tidak tersedia atau `dariAi` bukan `"true"`. Laporan tersimpan, diproses cron nanti. Tampilkan "Laporan diterima, sedang menunggu verifikasi otomatis" |
+| `{ ok: true, laporanKode, aduanKode: "ADH-000123", menungguAi: false }` | Aduan baru dibuat (dengan AI yang menilai relevan, AI tidak tersedia, atau isi manual), atau dukungan pada aduan berhasil (`aduanKode` aduan itu) |
+| `{ ok: true, laporanKode, aduanKode: null, menungguAi: true }` | **Tidak lagi terjadi untuk laporan baru**: `menungguAi` selalu `false`. Bentuk ini hanya tersisa di tipe untuk data lama; tidak perlu cabang UI khusus |
 | `{ ok: false, pesan: "Batas 10 laporan per jam tercapai. Coba lagi nanti." }` | 10 laporan atau lebih dalam 60 menit terakhir |
 | `{ ok: false, pesan: "Lokasi tidak valid." }` | `lat` atau `lng` salah atau bukan angka |
 | `{ ok: false, pesan: "Alamat maksimal 300 karakter." }` | Alamat terlalu panjang |
@@ -974,8 +982,8 @@ Catatan: input file tidak bisa diisi ulang setelah action selesai; simpan `File`
 - **Lokasi:** `@/server/lapor/proses-ai` dan `GET /api/cron/proses-ai`. Bukan untuk frontend.
 - **Bentuk respons:** route menjalankan tiga tahap berurutan dan menjawab `{ tanggapan: { diproses, ditutup, gagal }, laporan: { diproses, jadiAduan, ditolak, tertunda, gagal }, bukti: { diproses, selesai, perluTinjau, tertunda, gagal } }`. Tahap `tanggapan` (sub-rencana 05) berjalan **pertama** (hanya DB, limit 100) agar tidak tersingkir tahap AI. Sub-rencana 04 menambah `bukti`; sebelumnya respons hanya ringkasan laporan di tingkat atas.
 - **`tutupMasaTanggapan(limit, deps?)`** (`@/server/tanggapan/tutup`): menutup aduan `selesai` yang masa tanggapannya habis (`now() > batasTanggapan`, kebalikan tepat aturan penilaian `now() <= batas`) dan tidak punya penilaian `belum_beres` menjadi `selesai_terverifikasi`, aktor sistem (riwayat `oleh = null`, catatan "Masa penilaian berakhir tanpa keberatan."). Terlama dulu. Aduan tanpa riwayat `selesai` tidak pernah ditutup. Tiap aduan satu transaksi: baris aduan dikunci `for update` (kunci yang sama dengan `catatTanggapan`), lalu status, masa, dan ketiadaan `belum_beres` dicek ulang; bila syarat berubah (mis. penilaian yang mulai di dalam masa dan menang kunci) aduan dilewati tanpa perubahan, sehingga tidak ada penilaian hilang maupun dua keputusan. Hasil `{ diproses, ditutup, gagal }`: `diproses` = aduan yang dicoba, `ditutup` = benar-benar ditutup, `gagal` = melempar error (dilog nama errornya saja). Item rusak tidak menghalangi sisanya: ia dikecualikan dari pengambilan berikutnya di run yang sama, dan jatah `limit` hanya dihitung untuk yang berhasil ditutup, jadi item rusak terlama tidak membuat batch kelaparan (ia tetap kandidat di run berikutnya; run berhenti bila `ditutup` atau `gagal` mencapai `limit`). `deps.aduanIds` (hanya test) membatasi kandidat ke id tertentu.
-- `prosesLaporanMenungguAi` memproses laporan `menunggu_ai` (terlama dulu): unduh foto (`unduhFotoLaporan`), analisis, lalu `jadikanAduanDariLaporan`. Berhenti di laporan pertama yang tertunda karena `kuota` atau `tanpa_kunci` (dihitung `tertunda`). Kegagalan `format`/`error` dan error tak terduga dihitung `gagal`, loop lanjut ke laporan berikutnya, dan `percobaan_ai` bertambah; pada percobaan ke-3 laporan ditolak dengan alasan "Foto tidak dapat dianalisis otomatis. Silakan kirim ulang laporan dengan foto lain." (dihitung `diproses` dan `ditolak`). Mengembalikan `{ diproses, jadiAduan, ditolak, tertunda, gagal }`. Bila run lain sedang berjalan (kunci advisory), mengembalikan semua `0` tanpa memanggil AI.
-- Route: header `Authorization: Bearer ${CRON_SECRET}` wajib.
+- `prosesLaporanMenungguAi` hanya membersihkan laporan `menunggu_ai` **lama** (sisa data sebelum AI jadi opsional; laporan baru tidak pernah `menunggu_ai`). Urutan: unduh foto (`unduhFotoLaporan`), analisis, lalu `jadikanAduanDariLaporan` (terlama dulu). Berhenti di laporan pertama yang tertunda karena `kuota` atau `tanpa_kunci` (dihitung `tertunda`). `waktu_habis` (Gemini kena timeout atau abort) juga dihitung `tertunda`, tetapi loop **lanjut** ke laporan berikutnya dan `percobaan_ai` tidak naik, supaya foto yang selalu lambat tidak menahan antrean dan tidak ditolak karena lambat. `deps.masihSempat?: () => boolean` dicek di awal tiap iterasi (sebelum unduh) dan sekali lagi tepat sebelum analisis; bila `false` loop berhenti tanpa menghitung laporan itu. Kegagalan `format`/`error` dan error tak terduga dihitung `gagal`, loop lanjut ke laporan berikutnya, dan `percobaan_ai` bertambah; pada percobaan ke-3 laporan ditolak dengan alasan "Foto tidak dapat dianalisis otomatis. Silakan kirim ulang laporan dengan foto lain." (dihitung `diproses` dan `ditolak`). Mengembalikan `{ diproses, jadiAduan, ditolak, tertunda, gagal }`. Bila run lain sedang berjalan (kunci advisory), mengembalikan semua `0` tanpa memanggil AI.
+- Route: header `Authorization: Bearer ${CRON_SECRET}` wajib. Route mencatat waktu mulai dan memberi `masihSempat` ke tahap laporan dan bukti dengan tenggat `TENGGAT_AI_MS = 35000` (35 dtk, `maxDuration` tetap 60). Item yang belum sempat diproses diambil di run berikutnya.
 
 | Status | Kapan |
 |---|---|
@@ -1770,6 +1778,8 @@ await putuskanBukti(buktiId, { tidakTersedia: true }); // { diputuskan: false, k
 |---|---|
 | Hasil AI | `putuskanBukti({ hasil })`: dihitung `selesai` (lolos) atau `perluTinjau`; keduanya masuk `diproses` |
 | `kuota` / `tanpa_kunci` | `tertunda` +1 dan loop **berhenti**; `percobaan_ai` tidak naik |
+| `waktu_habis` | `tertunda` +1, loop **lanjut** ke item berikut; `percobaan_ai` tidak naik |
+| `masihSempat()` false (sebelum unduh atau sebelum bandingkan) | Loop berhenti, item tidak dihitung; diambil run berikutnya |
 | `format` / `error`, foto bukti hilang atau tak terbaca, error tak terduga (Storage/DB) | `percobaan_ai` +1, `gagal` +1, lanjut ke item berikut; percobaan ke-3 → `putuskanBukti({ gagalAi: true })` (dihitung `diproses` + `perluTinjau`) |
 | Foto sebelum tidak ada (tanpa laporan utama atau tak terbaca) | `putuskanBukti({ tanpaFotoSebelum: true })` tanpa memanggil AI |
 | `percobaan_ai` sudah ≥ 3 saat dibaca | Diputuskan dulu, sebelum loop AI: langsung `putuskanBukti({ gagalAi: true })` tanpa unduh foto atau panggil AI; terisolasi per item (gagal → `gagal` +1) dan tidak terhalang berhenti `kuota`/`tanpa_kunci` maupun batas `limit` |
