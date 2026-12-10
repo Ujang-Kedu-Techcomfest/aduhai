@@ -6,6 +6,7 @@ import {
   normalisasiCari,
   normalisasiFilterPublik,
   normalisasiHalaman,
+  normalisasiUrut,
 } from "./publik";
 
 const UUID = "3F2504E0-4F89-41D3-9A0C-0305E82C3301";
@@ -46,6 +47,16 @@ describe("normalisasiFilterPublik", () => {
     expect(normalisasiFilterPublik({ status: "x" })).toBeNull();
     expect(normalisasiFilterPublik({ kategoriId: "bukan-uuid" })).toBeNull();
     expect(normalisasiFilterPublik({ kecamatanId: `${UUID}'--` })).toBeNull();
+  });
+});
+
+describe("normalisasiUrut", () => {
+  it("menerima urutan yang dikenal dan selain itu terbaru", () => {
+    expect(normalisasiUrut("prioritas")).toBe("prioritas");
+    expect(normalisasiUrut("pelapor")).toBe("pelapor");
+    expect(normalisasiUrut("terbaru")).toBe("terbaru");
+    expect(normalisasiUrut("a.id; drop table aduan")).toBe("terbaru");
+    expect(normalisasiUrut(undefined)).toBe("terbaru");
   });
 });
 

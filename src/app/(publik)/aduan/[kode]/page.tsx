@@ -4,7 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { asc, sql } from "drizzle-orm";
-import { ArrowLeft, ArrowRight, Lock, ShieldCheck, Star } from "lucide-react";
+import { ArrowLeft, ArrowRight, ShieldCheck, Star } from "lucide-react";
 import { db } from "@/db";
 import { lokasiPenting } from "@/db/schema";
 import type { StatusAduan } from "@/domain/status";
@@ -150,34 +150,6 @@ async function KontenDetailAduanPublik({
 
   return (
     <div className="wadah space-y-6 py-7 sm:py-9 text-fg">
-      {/* Banner Akses Tamu */}
-      <section
-        aria-label="Informasi akses tamu"
-        className="flex flex-col gap-3 rounded-card border border-oranye/40 bg-attention-bg px-4 py-3.5 shadow-card sm:flex-row sm:items-center sm:justify-between sm:px-6"
-      >
-        <div className="flex items-start gap-3 sm:items-center">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-control bg-white/85 text-fg ring-1 ring-black/10">
-            <Lock className="h-4 w-4" strokeWidth={2.2} aria-hidden="true" />
-          </div>
-          <div>
-            <h2 className="text-sm sm:text-base font-semibold text-fg">
-              Akses Tamu (hanya baca)
-            </h2>
-            <p className="text-xs sm:text-sm text-fg/85">
-              Identitas pelapor disamarkan otomatis. Masuk untuk mendukung
-              laporan ini atau mengirim laporan baru.
-            </p>
-          </div>
-        </div>
-
-        <Link
-          href="/masuk"
-          className="inline-flex h-10 shrink-0 items-center justify-center rounded-control bg-oranye px-4 text-sm font-semibold text-white transition-colors hover:bg-oranye-strong"
-        >
-          Masuk untuk Melapor
-        </Link>
-      </section>
-
       {/* Header Aduan (bersih: judul & lokasi, detail teknis di Rincian Aduan) */}
       <header className="flex flex-wrap items-end justify-between gap-4 border-b border-border pb-5">
         <div className="space-y-1.5">

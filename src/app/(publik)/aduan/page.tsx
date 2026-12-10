@@ -2,9 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { connection } from "next/server";
-import { ArrowLeft, ArrowRight, Lock, MapPin, Search } from "lucide-react";
+import { ArrowLeft, ArrowRight, ChevronDown, MapPin, Search } from "lucide-react";
 import { STATUS_ADUAN, type StatusAduan } from "@/domain/status";
 import { STATUS_TAMPILAN } from "@/lib/status-tampilan";
+import { normalisasiUrut } from "@/domain/publik";
 import {
   cariAduanPublik,
   listFilterPublik,
@@ -31,12 +32,49 @@ const OPSI_STATUS = STATUS_ADUAN.filter((s) => s !== "ditolak").map((s) => ({
       : STATUS_TAMPILAN[s as StatusAduan].label,
 }));
 
+const OPSI_URUT = [
+  { value: "terbaru", label: "Terbaru" },
+  { value: "prioritas", label: "Prioritas tertinggi" },
+  { value: "pelapor", label: "Pelapor terbanyak" },
+] as const;
+
+const KELAS_KONTROL =
+  "h-10 w-full rounded-control border border-border-control bg-card text-sm text-fg shadow-2xs transition-[border-color,box-shadow] focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20";
+
+/** Dropdown bawaan (form GET tetap jalan tanpa JavaScript) dengan tampilan seragam halaman Peta. */
+function PilihanFilter({
+  id,
+  name,
+  label,
+  nilai,
+  children,
+}: {
+  id: string;
+  name: string;
+  label: string;
+  nilai: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="relative">
+      <label htmlFor={id} className="sr-only">
+        {label}
+      </label>
+      <select id={id} name={name} defaultValue={nilai} className={`${KELAS_KONTROL} cursor-pointer appearance-none pl-3 pr-9`}>
+        {children}
+      </select>
+      <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-fg-muted" aria-hidden="true" />
+    </div>
+  );
+}
+
 function buatHrefHalaman(
   params: {
     q: string;
     status: string;
     kategori: string;
     kecamatan: string;
+    urut: string;
   },
   halaman: number,
 ): string {
@@ -45,6 +83,7 @@ function buatHrefHalaman(
   if (params.status) sp.set("status", params.status);
   if (params.kategori) sp.set("kategori", params.kategori);
   if (params.kecamatan) sp.set("kecamatan", params.kecamatan);
+  if (params.urut && params.urut !== "terbaru") sp.set("urut", params.urut);
   if (halaman > 1) sp.set("halaman", String(halaman));
   const qs = sp.toString();
   return qs ? `/aduan?${qs}` : "/aduan";
@@ -58,6 +97,7 @@ async function KontenDaftarAduanPublik({
     status?: string;
     kategori?: string;
     kecamatan?: string;
+    urut?: string;
     halaman?: string;
   }>;
 }) {
@@ -67,6 +107,7 @@ async function KontenDaftarAduanPublik({
   const status = typeof sp.status === "string" ? sp.status.trim() : "";
   const kategori = typeof sp.kategori === "string" ? sp.kategori.trim() : "";
   const kecamatan = typeof sp.kecamatan === "string" ? sp.kecamatan.trim() : "";
+  const urut = normalisasiUrut(sp.urut);
   const halamanMentah = Number(sp.halaman ?? "1");
   const halaman =
     Number.isFinite(halamanMentah) && halamanMentah >= 1
@@ -85,6 +126,7 @@ async function KontenDaftarAduanPublik({
         status: status || null,
         kategoriId: kategori || null,
         kecamatanId: kecamatan || null,
+        urut,
         halaman,
         ukuran: UKURAN_HALAMAN,
       }),
@@ -98,7 +140,7 @@ async function KontenDaftarAduanPublik({
 
   const totalHalaman = Math.max(1, Math.ceil(hasil.total / UKURAN_HALAMAN));
   const halamanAktif = Math.min(halaman, totalHalaman);
-  const adaFilter = Boolean(q || status || kategori || kecamatan);
+  const adaFilter = Boolean(q || status || kategori || kecamatan || urut !== "terbaru");
 
   return (
     <>
@@ -106,12 +148,7 @@ async function KontenDaftarAduanPublik({
       eyebrow="Peta & aduan"
       judul="Cari & daftar aduan publik"
       deskripsi="Lacak progres aduan dari laporan awal hingga bukti perbaikan di Kota Semarang."
-      meta={
-        <span className="inline-flex items-center gap-1.5">
-          <Lock className="h-3.5 w-3.5" aria-hidden="true" />
-          Akses tamu hanya baca. Masuk untuk mengirim atau mendukung laporan.
-        </span>
-      }
+      meta={`${hasil.total.toLocaleString("id-ID")} aduan publik tercatat`}
       aksi={
         <>
           <TombolHeader href="/peta" varian="garis">
@@ -128,84 +165,61 @@ async function KontenDaftarAduanPublik({
       <form
         action="/aduan"
         method="get"
-        className="rounded-large border border-border bg-card p-4 sm:p-5 shadow-card space-y-4"
+        className="space-y-3.5 rounded-large border border-border bg-card p-4 shadow-card sm:p-5"
       >
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-12">
-          <div className="md:col-span-5">
-            <label htmlFor="cari-q" className="mb-1.5 block text-xs font-semibold text-fg-muted-strong">
+        <div className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-12">
+          <div className="relative col-span-2 lg:col-span-4">
+            <label htmlFor="cari-q" className="sr-only">
               Kode aduan atau alamat
             </label>
-            <div className="relative">
-              <Search
-                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-fg-muted"
-                aria-hidden="true"
-              />
-              <input
-                id="cari-q"
-                name="q"
-                type="search"
-                defaultValue={q}
-                placeholder="Contoh: ADH-000001 atau Jl. Pandanaran"
-                className="h-10 w-full rounded-control border border-border-control bg-page pl-9 pr-3 text-sm text-fg placeholder:text-fg-muted focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20"
-              />
-            </div>
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-fg-muted" aria-hidden="true" />
+            <input
+              id="cari-q"
+              name="q"
+              type="search"
+              defaultValue={q}
+              placeholder="Cari kode (ADH-...) atau alamat..."
+              className={`${KELAS_KONTROL} pl-9 pr-3 placeholder:text-fg-muted`}
+            />
           </div>
-
-          <div className="md:col-span-2">
-            <label htmlFor="cari-status" className="mb-1.5 block text-xs font-semibold text-fg-muted-strong">
-              Status
-            </label>
-            <select
-              id="cari-status"
-              name="status"
-              defaultValue={status}
-              className="h-10 w-full rounded-control border border-border-control bg-page px-3 text-sm text-fg focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20"
-            >
+          <div className="lg:col-span-2">
+            <PilihanFilter id="cari-status" name="status" label="Status" nilai={status}>
               <option value="">Semua Status</option>
               {OPSI_STATUS.map((o) => (
                 <option key={o.value} value={o.value}>
                   {o.label}
                 </option>
               ))}
-            </select>
+            </PilihanFilter>
           </div>
-
-          <div className="md:col-span-2">
-            <label htmlFor="cari-kategori" className="mb-1.5 block text-xs font-semibold text-fg-muted-strong">
-              Kategori
-            </label>
-            <select
-              id="cari-kategori"
-              name="kategori"
-              defaultValue={kategori}
-              className="h-10 w-full rounded-control border border-border-control bg-page px-3 text-sm text-fg focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20"
-            >
+          <div className="lg:col-span-2">
+            <PilihanFilter id="cari-kategori" name="kategori" label="Kategori" nilai={kategori}>
               <option value="">Semua Kategori</option>
               {filterOpsi.kategori.map((k) => (
                 <option key={k.id} value={k.id}>
                   {k.nama}
                 </option>
               ))}
-            </select>
+            </PilihanFilter>
           </div>
-
-          <div className="md:col-span-3">
-            <label htmlFor="cari-kecamatan" className="mb-1.5 block text-xs font-semibold text-fg-muted-strong">
-              Kecamatan
-            </label>
-            <select
-              id="cari-kecamatan"
-              name="kecamatan"
-              defaultValue={kecamatan}
-              className="h-10 w-full rounded-control border border-border-control bg-page px-3 text-sm text-fg focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20"
-            >
+          <div className="lg:col-span-2">
+            <PilihanFilter id="cari-kecamatan" name="kecamatan" label="Kecamatan" nilai={kecamatan}>
               <option value="">Semua Kecamatan</option>
               {filterOpsi.kecamatan.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.nama}
                 </option>
               ))}
-            </select>
+            </PilihanFilter>
+          </div>
+          <div className="lg:col-span-2">
+            <PilihanFilter id="cari-urut" name="urut" label="Urutkan" nilai={urut}>
+              {OPSI_URUT.map((o) => (
+                <option key={o.value} value={o.value}>
+                  Urut: {o.label}
+                </option>
+              ))}
+            </PilihanFilter>
           </div>
         </div>
 
@@ -226,9 +240,10 @@ async function KontenDaftarAduanPublik({
             )}
             <button
               type="submit"
-              className="inline-flex h-10 cursor-pointer items-center justify-center rounded-control bg-brand px-5 text-sm font-semibold text-fg-inverse transition-colors hover:bg-brand-hover"
+              className="inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-control bg-brand px-5 text-sm font-semibold text-fg-inverse transition-[background-color,transform] hover:bg-brand-hover active:scale-[0.97]"
             >
-              Terapkan Filter
+              <Search className="h-4 w-4" aria-hidden="true" />
+              Cari
             </button>
           </div>
         </div>
@@ -288,7 +303,7 @@ async function KontenDaftarAduanPublik({
               <div className="flex items-center gap-2">
                 {halamanAktif > 1 ? (
                   <Link
-                    href={buatHrefHalaman({ q, status, kategori, kecamatan }, halamanAktif - 1)}
+                    href={buatHrefHalaman({ q, status, kategori, kecamatan, urut }, halamanAktif - 1)}
                     className="inline-flex h-9 items-center gap-1.5 rounded-control border border-border bg-page px-3 font-medium text-fg hover:bg-subtle"
                   >
                     <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
@@ -303,7 +318,7 @@ async function KontenDaftarAduanPublik({
 
                 {halamanAktif < totalHalaman ? (
                   <Link
-                    href={buatHrefHalaman({ q, status, kategori, kecamatan }, halamanAktif + 1)}
+                    href={buatHrefHalaman({ q, status, kategori, kecamatan, urut }, halamanAktif + 1)}
                     className="inline-flex h-9 items-center gap-1.5 rounded-control border border-border bg-page px-3 font-medium text-fg hover:bg-subtle"
                   >
                     <span>Berikutnya</span>
@@ -347,6 +362,7 @@ export default function HalamanDaftarAduanPublik({
     status?: string;
     kategori?: string;
     kecamatan?: string;
+    urut?: string;
     halaman?: string;
   }>;
 }) {

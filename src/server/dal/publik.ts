@@ -11,6 +11,8 @@ import {
   normalisasiCari,
   normalisasiFilterPublik,
   normalisasiHalaman,
+  normalisasiUrut,
+  type UrutPublik,
 } from "@/domain/publik";
 import type { StatusAduan } from "@/domain/status";
 import { STATUS_TAMPILAN } from "@/lib/status-tampilan";
@@ -248,7 +250,15 @@ export async function listPetaPublik(filter: FilterPeta = {}): Promise<TitikPeta
 // Pencarian dan daftar berhalaman
 // ---------------------------------------------------------------------------------------------------------
 
-export type InputCari = FilterPeta & { cari?: string | null; halaman?: number; ukuran?: number };
+export type InputCari = FilterPeta & { cari?: string | null; halaman?: number; ukuran?: number; urut?: string | null };
+
+/** Klausa ORDER BY dari nilai urutan yang sudah dinormalisasi (bukan teks bebas). */
+function urutanSql(urut: UrutPublik): SQL {
+  if (urut === "prioritas") return sql`a.skor_prioritas desc nulls last, a.dibuat_pada desc, a.id desc`;
+  if (urut === "pelapor")
+    return sql`(select count(distinct l.pelapor_id) from laporan l where l.aduan_id = a.id) desc, a.dibuat_pada desc, a.id desc`;
+  return sql`a.dibuat_pada desc, a.id desc`;
+}
 export type HasilCari = { item: AduanPublik[]; total: number };
 
 /** Daftar berhalaman + pencarian kode/alamat. Input apa pun aman (dinormalisasi); tidak valid = kosong. */
@@ -278,14 +288,16 @@ export async function cariAduanPublikTanpaCache(input: InputCari): Promise<Hasil
       select ${kolomItem()}
       from aduan a join kategori k on k.id = a.kategori_id
       where ${where}
-      order by a.dibuat_pada desc, a.id desc
+      order by ${urutanSql(normalisasiUrut(input.urut))}
       limit ${ukuran} offset ${(halaman - 1) * ukuran}`),
     db.execute<{ n: number }>(sql`select count(*)::int as n from aduan a where ${where}`),
   ]);
   return { item: Array.from(baris, petakanItem), total: Number(hitung[0]?.n ?? 0) };
 }
 
-async function cariAduanPublikCache(i: Required<Pick<InputCari, "halaman" | "ukuran">> & FilterPublik): Promise<HasilCari> {
+async function cariAduanPublikCache(
+  i: Required<Pick<InputCari, "halaman" | "ukuran">> & FilterPublik & { urut: UrutPublik },
+): Promise<HasilCari> {
   "use cache";
   cacheTag("aduan-publik");
   cacheLife("minutes");
@@ -294,14 +306,16 @@ async function cariAduanPublikCache(i: Required<Pick<InputCari, "halaman" | "uku
 
 /**
  * Daftar/pencarian publik. Hanya tanpa kata kunci dan halaman <= 20 yang di-cache (kunci: enum + uuid yang ada + halaman 1..1000 +
- * ukuran 10/25/50/100). Dengan kata kunci langsung ke DB (dibatasi paginasi; teks bebas tidak dijadikan kunci cache); halaman > 20 juga langsung ke DB.
+ * ukuran 10/12/25/50/100 + urutan). Dengan kata kunci langsung ke DB (dibatasi paginasi; teks bebas tidak dijadikan kunci cache); halaman > 20 juga langsung ke DB.
  */
 export async function cariAduanPublik(input: InputCari): Promise<HasilCari> {
   const f = await filterDikenal(input);
   if (!f) return { item: [], total: 0 };
   const { halaman, ukuran } = normalisasiHalaman(input.halaman, input.ukuran);
-  if (!normalisasiCari(input.cari).kosong || halaman > HALAMAN_CACHE_MAKS) return cariAduanPublikTanpaCache({ ...f, cari: input.cari, halaman, ukuran });
-  return cariAduanPublikCache({ ...f, halaman, ukuran });
+  const urut = normalisasiUrut(input.urut);
+  if (!normalisasiCari(input.cari).kosong || halaman > HALAMAN_CACHE_MAKS)
+    return cariAduanPublikTanpaCache({ ...f, cari: input.cari, halaman, ukuran, urut });
+  return cariAduanPublikCache({ ...f, halaman, ukuran, urut });
 }
 
 // ---------------------------------------------------------------------------------------------------------

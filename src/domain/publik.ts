@@ -11,7 +11,7 @@ const KODE_PUBLIK = /^(?:ADH-\d{6,9}|ADU-\d{4}-\d{4,9})$/;
 const KODE_ADUAN = /^ADH-\d{6,9}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export const UKURAN_HALAMAN = [10, 25, 50, 100] as const;
+export const UKURAN_HALAMAN = [10, 12, 25, 50, 100] as const;
 export const HALAMAN_MAKS = 1000;
 export const BATAS_PETA = 2000;
 export const CARI_MAKS_PANJANG = 100;
@@ -60,7 +60,16 @@ export function normalisasiFilterPublik(mentah: {
   return hasil;
 }
 
-/** Halaman bilangan bulat 1..`HALAMAN_MAKS`; ukuran harus 10/25/50/100 (selain itu 10). */
+/** Urutan daftar aduan publik: terbaru (bawaan), skor prioritas tertinggi, atau jumlah pelapor terbanyak. */
+export const URUT_PUBLIK = ["terbaru", "prioritas", "pelapor"] as const;
+export type UrutPublik = (typeof URUT_PUBLIK)[number];
+
+/** Nilai urutan yang tidak dikenal menjadi `terbaru` (aman untuk query string bebas). */
+export function normalisasiUrut(urut: unknown): UrutPublik {
+  return (URUT_PUBLIK as readonly unknown[]).includes(urut) ? (urut as UrutPublik) : "terbaru";
+}
+
+/** Halaman bilangan bulat 1..`HALAMAN_MAKS`; ukuran harus 10/12/25/50/100 (selain itu 10). */
 export function normalisasiHalaman(halaman: unknown, ukuran: unknown): { halaman: number; ukuran: number } {
   const h = typeof halaman === "number" && Number.isFinite(halaman) ? Math.trunc(halaman) : 1;
   const u = (UKURAN_HALAMAN as readonly unknown[]).includes(ukuran) ? (ukuran as number) : 10;
