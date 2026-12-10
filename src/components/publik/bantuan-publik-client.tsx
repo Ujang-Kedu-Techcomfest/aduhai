@@ -2,18 +2,24 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { HeaderHalaman, TombolHeader } from "./header-halaman";
-import { ArrowRight, PhoneCall, Search, X } from "lucide-react";
+import {
+  ArrowRight,
+  BadgeCheck,
+  Camera,
+  ChevronDown,
+  Phone,
+  ScanSearch,
+  Search,
+  ShieldCheck,
+  Wrench,
+  X,
+  type LucideIcon,
+} from "lucide-react";
 import type { StatusAduan } from "@/domain/status";
 import { cn } from "@/lib/cn";
+import { AjakanMasuk } from "@/components/warga/ajakan-masuk";
+import { PitaKepala } from "./header-halaman";
 import { StatusBadgePublik } from "./label-publik";
-
-interface LangkahAlur {
-  nomor: string;
-  judul: string;
-  oleh: string;
-  isi: string;
-}
 
 interface TopikBantuan {
   id: string;
@@ -24,65 +30,6 @@ interface TopikBantuan {
     tautan?: { label: string; href: string };
   }>;
 }
-
-const ALUR_PUBLIK: LangkahAlur[] = [
-  {
-    nomor: "01",
-    judul: "Potret & Kirim",
-    oleh: "Warga",
-    isi: "Ambil foto langsung dari kamera di lokasi agar koordinat GPS dan waktu terekam.",
-  },
-  {
-    nomor: "02",
-    judul: "Cek AI & Ganda",
-    oleh: "Sistem & AI",
-    isi: "AI mengenali kategori & keparahan lalu mengecek aduan serupa dalam radius 20 m.",
-  },
-  {
-    nomor: "03",
-    judul: "Verifikasi & Tugas",
-    oleh: "Admin Kota",
-    isi: "Admin memvalidasi laporan dan mendisposisikan ke dinas/OPD berwenang.",
-  },
-  {
-    nomor: "04",
-    judul: "Perbaikan & Bukti",
-    oleh: "OPD & Petugas",
-    isi: "Petugas menangani di lapangan dan mengunggah foto bukti sesudah perbaikan.",
-  },
-  {
-    nomor: "05",
-    judul: "Konfirmasi Warga",
-    oleh: "14 Hari",
-    isi: "Pelapor menilai hasil perbaikan. Jika belum beres, tiket ulang otomatis terbuka.",
-  },
-];
-
-const ATURAN_PENTING: Array<{
-  nomor: string;
-  warna: string;
-  judul: string;
-  isi: string;
-}> = [
-  {
-    nomor: "01",
-    warna: "bg-brand-soft text-brand",
-    judul: "Syarat Foto Laporan Valid",
-    isi: "Gunakan kamera langsung di lokasi (JPEG/WebP, maks. 2 MB). Swafoto, foto layar, atau gambar gelap/tidak jelas otomatis ditolak atau ditandai sistem.",
-  },
-  {
-    nomor: "02",
-    warna: "bg-[#FEF3C7] text-[#B45309]",
-    judul: "Penggabungan Radius 20 m",
-    isi: "Bila kerusakan sejenis sudah dilaporkan di sekitar titik Anda, pilih 'Saya juga mengalami' agar jumlah pelapor ikut menaikkan skor prioritas.",
-  },
-  {
-    nomor: "03",
-    warna: "bg-status-sukses-bg text-status-sukses-fg",
-    judul: "Penilaian 14 Hari & Tiket Ulang",
-    isi: "Dinas tidak bisa menutup aduan sepihak. Setelah Selesai, warga punya 14 hari menilai hasil atau membuka tiket ulang yang tertaut ke aduan lama.",
-  },
-];
 
 const KAMUS_STATUS_PUBLIK: Array<{
   status: StatusAduan;
@@ -128,37 +75,10 @@ const KAMUS_STATUS_PUBLIK: Array<{
   },
 ];
 
-const PINTASAN_PUBLIK: Array<{
-  label: string;
-  sub: string;
-  href: string;
-}> = [
-  {
-    label: "Peta & Aduan Publik",
-    sub: "Lihat titik kerusakan & rentang kecamatan",
-    href: "/peta",
-  },
-  {
-    label: "Pencarian Kode Aduan",
-    sub: "Cari riwayat aduan dengan kode ADH-...",
-    href: "/aduan",
-  },
-  {
-    label: "Tentang & Statistik",
-    sub: "Transparansi data & bobot prioritas",
-    href: "/statistik",
-  },
-  {
-    label: "Masuk / Daftar Warga",
-    sub: "Kirim laporan baru atau dukung aduan",
-    href: "/masuk",
-  },
-];
-
 const TOPIK_BANTUAN: TopikBantuan[] = [
   {
     id: "melapor",
-    judul: "Cara Melapor & Syarat Foto",
+    judul: "Cara melapor & foto",
     tanya: [
       {
         t: "Apakah tamu tanpa login bisa membuat laporan baru?",
@@ -170,6 +90,10 @@ const TOPIK_BANTUAN: TopikBantuan[] = [
         j: "Pemotretan langsung di lokasi otomatis merekam koordinat GPS dan waktu pengambilan foto sehingga titik kerusakan lebih akurat dan mudah diverifikasi.",
       },
       {
+        t: "Foto seperti apa yang diterima sistem?",
+        j: "Gunakan kamera langsung di lokasi (JPEG/WebP, maks. 2 MB). Swafoto, foto layar, atau gambar gelap/tidak jelas otomatis ditolak atau ditandai sistem.",
+      },
+      {
         t: "Apakah bisa mencari alamat atau memindahkan pin secara manual?",
         j: "Bisa. Pada jendela peta buat laporan, Anda dapat mengetik nama jalan, sekolah, puskesmas, kampus, atau taman di Semarang lalu menggeser pin merah ke titik persisnya.",
       },
@@ -177,7 +101,7 @@ const TOPIK_BANTUAN: TopikBantuan[] = [
   },
   {
     id: "ai-duplikat",
-    judul: "Pemeriksaan AI & Laporan Ganda",
+    judul: "AI & laporan ganda",
     tanya: [
       {
         t: "Apa fungsi tombol Isi Otomatis (AI) saat melapor?",
@@ -188,6 +112,10 @@ const TOPIK_BANTUAN: TopikBantuan[] = [
         j: "Jika pada radius 20 meter terdapat aduan aktif dengan kategori sama, sistem menawarkan opsi Dukung Laporan agar aduan tidak menumpuk dan prioritasnya meningkat.",
       },
       {
+        t: "Kerusakan yang sama sudah dilaporkan orang lain. Apa yang harus saya lakukan?",
+        j: "Pilih 'Saya juga mengalami' pada aduan yang sudah ada. Jumlah pelapor ikut menaikkan skor prioritas, sehingga penanganannya bisa lebih cepat daripada membuat laporan baru.",
+      },
+      {
         t: "Apa beda nomor laporan ADU-... dan kode aduan ADH-...?",
         j: "Kode ADU-... adalah tanda terima kiriman laporan warga, sedangkan kode ADH-... terbit setelah laporan lolos pemeriksaan sistem/AI dan tampil resmi di papan publik.",
       },
@@ -195,7 +123,7 @@ const TOPIK_BANTUAN: TopikBantuan[] = [
   },
   {
     id: "verifikasi",
-    judul: "Perbaikan & Verifikasi Warga",
+    judul: "Perbaikan & verifikasi",
     tanya: [
       {
         t: "Mengapa dinas tidak bisa menutup tiket laporan sendiri?",
@@ -214,7 +142,7 @@ const TOPIK_BANTUAN: TopikBantuan[] = [
   },
   {
     id: "privasi",
-    judul: "Privasi Identitas & Layanan Darurat",
+    judul: "Privasi & darurat",
     tanya: [
       {
         t: "Apakah nama atau nomor kontak pelapor terlihat oleh publik?",
@@ -228,6 +156,15 @@ const TOPIK_BANTUAN: TopikBantuan[] = [
   },
 ];
 
+/** Ikon per topik (daftar topik & chip HP). Topik `status` berisi kamus status, bukan tanya-jawab. */
+const IKON_TOPIK: Record<string, LucideIcon> = {
+  melapor: Camera,
+  "ai-duplikat": ScanSearch,
+  status: BadgeCheck,
+  verifikasi: Wrench,
+  privasi: ShieldCheck,
+};
+
 function normalTeks(s: string): string {
   return s
     .toLowerCase()
@@ -235,331 +172,229 @@ function normalTeks(s: string): string {
     .replace(/\p{Diacritic}/gu, "");
 }
 
-const KELAS_KARTU =
-  "overflow-hidden rounded-large border border-border bg-card shadow-card";
-
 export function BantuanPublikClient() {
   const [cari, setCari] = React.useState("");
+  const [topikAktif, setTopikAktif] = React.useState<string>("semua");
   const q = normalTeks(cari.trim());
 
   const topikTersaring = React.useMemo(
     () =>
       TOPIK_BANTUAN.map((t) => ({
         ...t,
-        tanya: q
-          ? t.tanya.filter((x) =>
-              normalTeks(`${t.judul} ${x.t} ${x.j}`).includes(q),
-            )
-          : t.tanya,
-      })).filter((t) => t.tanya.length > 0),
+        tanya: q ? t.tanya.filter((x) => normalTeks(`${t.judul} ${x.t} ${x.j}`).includes(q)) : t.tanya,
+      })).filter((t) => t.tanya.length > 0 && (q || topikAktif === "semua" || topikAktif === t.id)),
+    [q, topikAktif],
+  );
+  const statusTersaring = React.useMemo(
+    () =>
+      KAMUS_STATUS_PUBLIK.filter((k) => !q || normalTeks(`status ${k.status.replace(/_/g, " ")} ${k.arti}`).includes(q)),
     [q],
   );
+  const tampilStatus = statusTersaring.length > 0 && (q || topikAktif === "semua" || topikAktif === "status");
+  const totalJawaban = topikTersaring.reduce((n, t) => n + t.tanya.length, 0) + (tampilStatus && q ? statusTersaring.length : 0);
 
-  const totalJawaban = topikTersaring.reduce(
-    (sum, t) => sum + t.tanya.length,
-    0,
-  );
+  const daftarTopik = [
+    { id: "semua", judul: "Semua topik", jumlah: TOPIK_BANTUAN.reduce((n, t) => n + t.tanya.length, 0) + 1 },
+    ...TOPIK_BANTUAN.slice(0, 2).map((t) => ({ id: t.id, judul: t.judul, jumlah: t.tanya.length })),
+    { id: "status", judul: "Arti status aduan", jumlah: 1 },
+    ...TOPIK_BANTUAN.slice(2).map((t) => ({ id: t.id, judul: t.judul, jumlah: t.tanya.length })),
+  ];
+
+  function pilihTopik(id: string) {
+    setTopikAktif(id);
+    setCari("");
+  }
 
   return (
     <>
-    <HeaderHalaman
-      eyebrow="Pusat bantuan"
-      judul="Ada yang bisa kami bantu?"
-      deskripsi="Panduan memotret kerusakan, arti setiap status, penggabungan laporan ganda radius 20 m, hingga verifikasi hasil perbaikan."
-      aksi={
-        <>
-          <TombolHeader href="/peta" varian="garis">Peta &amp; aduan</TombolHeader>
-          <TombolHeader href="/masuk">Masuk / daftar</TombolHeader>
-        </>
-      }
-    />
-    <div className="wadah space-y-8 py-8 sm:py-10 text-fg">
-
-      {/* Kolom Pencarian Topik Bantuan (lebar penuh sejajar card) */}
-      <div className="relative w-full">
-        <Search
-          size={18}
-          className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-fg-muted"
-          aria-hidden="true"
-        />
-        <input
-          type="search"
-          value={cari}
-          onChange={(e) => setCari(e.target.value)}
-          placeholder="Cari topik bantuan, misal: foto, AI, radius 20 m, status, 14 hari..."
-          aria-label="Cari panduan bantuan"
-          className="h-12 w-full rounded-large border border-border bg-card pl-11 pr-11 text-[14px] text-fg shadow-card placeholder:text-fg-muted focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/15"
-        />
-        {cari && (
-          <button
-            type="button"
-            onClick={() => setCari("")}
-            aria-label="Hapus pencarian"
-            className="absolute right-3 top-1/2 grid h-7 w-7 -translate-y-1/2 cursor-pointer place-items-center rounded-full text-fg-muted hover:bg-subtle"
-          >
-            <X size={15} />
-          </button>
-        )}
-      </div>
-
-      {!q && (
-        <>
-          {/* 3 Ketentuan Penting Pelaporan */}
-          <section
-            aria-label="Aturan penting pelaporan"
-            className="grid grid-cols-1 gap-4 md:grid-cols-3"
-          >
-            {ATURAN_PENTING.map((item) => (
-              <article
-                key={item.judul}
-                className="flex flex-col gap-2.5 rounded-large border border-border bg-card p-5 shadow-card"
+      <PitaKepala>
+        <div className="w-full max-w-3xl">
+          <p className="text-[12px] font-semibold uppercase tracking-[0.1em] text-[#BFDBFE]">Pusat bantuan</p>
+          <h1 className="mt-2 text-balance text-[28px] font-bold leading-tight tracking-tight text-white sm:text-[36px]">
+            Ada yang bisa kami bantu?
+          </h1>
+          <div className="relative mt-5">
+            <Search className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-fg-muted" aria-hidden="true" />
+            <input
+              type="search"
+              value={cari}
+              onChange={(e) => setCari(e.target.value)}
+              placeholder="Cari jawaban, misal: foto, AI, 20 m, 14 hari, privasi..."
+              aria-label="Cari jawaban bantuan"
+              className="h-14 w-full rounded-large border-0 bg-white pl-12 pr-12 text-[15px] text-fg shadow-[0_16px_40px_-16px_rgb(0_0_0/0.45)] placeholder:text-fg-muted focus:outline-none focus:ring-4 focus:ring-white/25"
+            />
+            {cari && (
+              <button
+                type="button"
+                onClick={() => setCari("")}
+                aria-label="Hapus pencarian"
+                className="absolute right-3 top-1/2 grid h-8 w-8 -translate-y-1/2 cursor-pointer place-items-center rounded-full text-fg-muted transition-colors hover:bg-subtle hover:text-fg"
               >
-                <div className="flex items-center gap-2.5">
-                  <span
-                    className={cn(
-                      "inline-flex h-6 items-center rounded px-2 text-xs font-bold tracking-wider tabular-nums",
-                      item.warna,
-                    )}
-                  >
-                    {item.nomor}
-                  </span>
-                  <h2 className="text-[16px] font-bold text-fg">
-                    {item.judul}
-                  </h2>
-                </div>
-                <p className="text-sm leading-relaxed text-fg-muted-strong">
-                  {item.isi}
-                </p>
-              </article>
-            ))}
-          </section>
-
-          {/* Alur Penanganan Aduan (5 Langkah) */}
-          <section
-            aria-label="Alur penanganan aduan"
-            className={cn(KELAS_KARTU, "p-6 sm:p-7 space-y-5")}
-          >
-            <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <div>
-                <h2 className="text-lg sm:text-xl font-bold text-fg">
-                  Alur Penanganan Aduan dari Awal hingga Tuntas
-                </h2>
-                <p className="mt-0.5 text-sm text-fg-muted-strong">
-                  Lima tahapan terstruktur agar setiap laporan warga terpantau
-                  sampai perbaikan dinyatakan selesai.
-                </p>
-              </div>
-              <Link
-                href="/statistik"
-                className="text-xs font-semibold text-brand hover:underline"
-              >
-                Lihat data statistik →
-              </Link>
-            </div>
-
-            <ol className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-5">
-              {ALUR_PUBLIK.map((langkah) => (
-                <li
-                  key={langkah.nomor}
-                  className="flex flex-col gap-1.5 rounded-card border border-border bg-page/55 p-4"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-bold tracking-wider text-oranye tabular-nums">
-                      {langkah.nomor}
-                    </span>
-                    <span className="text-[11px] font-medium text-fg-muted">
-                      {langkah.oleh}
-                    </span>
-                  </div>
-                  <p className="text-[14px] font-bold text-fg">
-                    {langkah.judul}
-                  </p>
-                  <p className="text-xs leading-relaxed text-fg-muted-strong">
-                    {langkah.isi}
-                  </p>
-                </li>
-              ))}
-            </ol>
-          </section>
-
-          {/* Kamus Status Publik & Pintasan + Darurat 112 */}
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-            <section
-              id="kamus-status"
-              aria-label="Arti status aduan"
-              className={cn(KELAS_KARTU, "p-6 lg:col-span-7")}
-            >
-              <div className="space-y-1 pb-3">
-                <h2 className="text-lg font-bold text-fg">
-                  Arti Status Aduan di Papan Publik
-                </h2>
-                <p className="text-xs sm:text-sm text-fg-muted-strong">
-                  Setiap perubahan status tercatat pada timeline beserta waktu
-                  kejadiannya.
-                </p>
-              </div>
-
-              <div className="divide-y divide-border">
-                {KAMUS_STATUS_PUBLIK.map((item) => (
-                  <div
-                    key={item.status}
-                    className="flex flex-col gap-1.5 py-3 sm:flex-row sm:items-center sm:gap-4"
-                  >
-                    <div className="shrink-0 sm:w-44">
-                      <StatusBadgePublik
-                        status={item.status}
-                        belumTerverifikasi={Boolean(item.belumTerverifikasi)}
-                      />
-                    </div>
-                    <p className="text-xs sm:text-[13.5px] leading-relaxed text-fg-muted-strong">
-                      {item.arti}
-                    </p>
-                  </div>
-                ))}
-              </div>
-            </section>
-
-            <div className="space-y-5 lg:col-span-5">
-              <section className={cn(KELAS_KARTU, "p-6 space-y-3")}>
-                <h2 className="text-lg font-bold text-fg">Navigasi Cepat</h2>
-                <ul className="divide-y divide-border">
-                  {PINTASAN_PUBLIK.map((item) => (
-                    <li key={item.href}>
-                      <Link
-                        href={item.href}
-                        className="group flex items-center justify-between gap-3 py-3 text-sm transition-colors hover:text-brand"
-                      >
-                        <div className="min-w-0">
-                          <p className="font-semibold text-fg group-hover:text-brand">
-                            {item.label}
-                          </p>
-                          <p className="truncate text-xs text-fg-muted-strong">
-                            {item.sub}
-                          </p>
-                        </div>
-                        <ArrowRight
-                          className="h-4 w-4 shrink-0 text-fg-muted transition-transform group-hover:translate-x-0.5 group-hover:text-brand"
-                          aria-hidden="true"
-                        />
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              </section>
-
-              <section className="rounded-large border border-status-bahaya-fg/25 bg-status-bahaya-bg/35 p-5 shadow-card space-y-2.5">
-                <div className="flex items-center gap-2 text-status-bahaya-fg">
-                  <PhoneCall className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  <h2 className="text-sm font-bold">
-                    Keadaan Darurat Kota Semarang
-                  </h2>
-                </div>
-                <p className="text-xs sm:text-[13.5px] leading-relaxed text-fg">
-                  Untuk kejadian mendesak seperti pohon tumbang menutup jalan
-                  utama, tiang listrik roboh, atau banjir yang mengancam
-                  keselamatan, segera hubungi layanan darurat{" "}
-                  <strong>112</strong>.
-                </p>
-                <p className="text-xs text-fg-muted-strong">
-                  Jam layanan admin: Senin–Jumat, 08.00–16.00 WIB.
-                </p>
-              </section>
-            </div>
-          </div>
-        </>
-      )}
-
-      {/* Daftar Pertanyaan (FAQ) */}
-      <div className="space-y-4">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="text-xl font-bold text-fg">
-            {q
-              ? `Hasil pencarian (${totalJawaban} jawaban)`
-              : "Pertanyaan yang Sering Diajukan"}
-          </h2>
-          {q && (
-            <button
-              type="button"
-              onClick={() => setCari("")}
-              className="cursor-pointer text-xs font-semibold text-brand hover:underline"
-            >
-              Tampilkan semua panduan
-            </button>
-          )}
-        </div>
-
-        {topikTersaring.length === 0 ? (
-          <p
-            className={cn(
-              KELAS_KARTU,
-              "px-5 py-8 text-center text-[14px] text-fg-muted",
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
             )}
-          >
-            Tidak ada topik bantuan yang cocok. Coba kata kunci lain seperti
-            &ldquo;foto&rdquo;, &ldquo;AI&rdquo;, atau &ldquo;status&rdquo;.
-          </p>
-        ) : (
-          <div className="grid items-start gap-5 lg:grid-cols-2">
-            {topikTersaring.map((t) => (
-              <section key={t.id} className={cn(KELAS_KARTU, "px-6 py-5")}>
-                <h3 className="mb-2 border-b border-border pb-2.5 text-[15.5px] font-bold text-fg">
-                  {t.judul}
-                </h3>
-                <div className="divide-y divide-border">
-                  {t.tanya.map((x) => (
-                    <details key={x.t} className="group py-3" open={!!q}>
-                      <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-[14px] font-medium text-fg [&::-webkit-details-marker]:hidden">
-                        <span>{x.t}</span>
-                        <span
-                          aria-hidden="true"
-                          className="text-[18px] leading-none text-fg-muted transition-transform duration-200 group-open:rotate-45"
-                        >
-                          +
-                        </span>
-                      </summary>
-                      <p className="mt-2 text-[13.5px] leading-relaxed text-fg-muted-strong">
-                        {x.j}
-                      </p>
-                      {x.tautan && (
-                        <Link
-                          href={x.tautan.href}
-                          className="mt-2 inline-flex items-center gap-1 text-[13px] font-semibold text-brand underline-offset-4 hover:underline"
-                        >
-                          <span>{x.tautan.label}</span>
-                          <ArrowRight size={14} aria-hidden="true" />
-                        </Link>
-                      )}
-                    </details>
-                  ))}
-                </div>
-              </section>
-            ))}
           </div>
-        )}
+        </div>
+      </PitaKepala>
+
+      {/* Darurat: terlihat sejak awal */}
+      <div className="border-b border-status-bahaya-fg/15 bg-status-bahaya-bg">
+        <div className="wadah flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3 text-[13.5px] text-status-bahaya-fg">
+          <p className="flex items-center gap-2">
+            <Phone className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>
+              <strong className="font-semibold">Darurat?</strong> Pohon tumbang, tiang listrik roboh, atau banjir yang membahayakan
+              keselamatan, jangan lapor di sini.
+            </span>
+          </p>
+          <a
+            href="tel:112"
+            className="inline-flex h-8 items-center gap-1.5 rounded-full bg-status-bahaya-fg px-3.5 text-[13px] font-semibold text-white transition-opacity hover:opacity-90"
+          >
+            Hubungi 112
+          </a>
+        </div>
       </div>
 
-      {/* Banner Ajakan Melapor */}
-      <section
-        aria-label="Ajakan mulai melapor"
-        className="flex flex-col gap-5 rounded-large bg-brand px-6 py-7 text-white shadow-card sm:flex-row sm:items-center sm:justify-between sm:px-8"
-      >
-        <div className="space-y-1">
-          <h2 className="text-xl sm:text-2xl font-bold tracking-tight">
-            Siap Melaporkan Kerusakan Fasilitas Umum?
-          </h2>
-          <p className="text-sm sm:text-base text-white/85">
-            Masuk atau daftar akun warga untuk mengirim laporan dengan bukti
-            kamera lokasi dan memantau progresnya.
-          </p>
+      <div className="wadah py-8 text-fg sm:py-10">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[240px_minmax(0,1fr)] lg:gap-10">
+          {/* Daftar topik: kolom menempel di desktop, chip geser di HP */}
+          <nav aria-label="Topik bantuan" className="min-w-0 lg:sticky lg:top-24 lg:self-start">
+            <p className="mb-2 hidden text-[12px] font-semibold uppercase tracking-[0.08em] text-fg-muted lg:block">Topik</p>
+            <ul className="-mx-5 flex gap-2 overflow-x-auto px-5 pb-1 [scrollbar-width:none] sm:-mx-8 sm:px-8 lg:mx-0 lg:flex-col lg:gap-1 lg:overflow-visible lg:px-0">
+              {daftarTopik.map((t) => {
+                const Ikon = IKON_TOPIK[t.id];
+                const aktif = !q && topikAktif === t.id;
+                return (
+                  <li key={t.id} className="shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => pilihTopik(t.id)}
+                      aria-pressed={aktif}
+                      className={cn(
+                        "flex w-full cursor-pointer items-center gap-2.5 whitespace-nowrap rounded-full border px-3.5 py-2 text-left text-[13.5px] font-medium transition-colors lg:rounded-control lg:border-transparent",
+                        aktif
+                          ? "border-brand bg-brand text-white lg:bg-brand"
+                          : "border-border bg-card text-fg-muted-strong hover:bg-subtle hover:text-fg lg:bg-transparent",
+                      )}
+                    >
+                      {Ikon && <Ikon className="h-4 w-4 shrink-0" aria-hidden="true" />}
+                      <span className="flex-1">{t.judul}</span>
+                      <span className={cn("hidden text-[12px] tabular-nums lg:inline", aktif ? "text-white/70" : "text-fg-muted")}>
+                        {t.jumlah}
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </nav>
+
+          {/* Jawaban */}
+          <div className="min-w-0 space-y-8">
+            {q && (
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <h2 className="text-[18px] font-bold text-fg">
+                  {totalJawaban > 0 ? `${totalJawaban} jawaban untuk “${cari.trim()}”` : `Tidak ada jawaban untuk “${cari.trim()}”`}
+                </h2>
+                <button type="button" onClick={() => setCari("")} className="cursor-pointer text-[13px] font-semibold text-brand hover:underline">
+                  Tampilkan semua
+                </button>
+              </div>
+            )}
+
+            {totalJawaban === 0 && q ? (
+              <p className="rounded-large border border-border bg-card px-5 py-10 text-center text-[14px] text-fg-muted shadow-card">
+                Coba kata kunci lain seperti &ldquo;foto&rdquo;, &ldquo;AI&rdquo;, atau &ldquo;status&rdquo;.
+              </p>
+            ) : (
+              <>
+                {topikTersaring
+                  .filter((t) => TOPIK_BANTUAN.indexOf(TOPIK_BANTUAN.find((x) => x.id === t.id)!) < 2)
+                  .map((t) => (
+                    <BagianTopik key={t.id} topik={t} terbuka={!!q} />
+                  ))}
+                {tampilStatus && (
+                  <section aria-labelledby="judul-status" className="scroll-mt-24">
+                    <JudulTopik id="judul-status" ikon={BadgeCheck} judul="Arti status aduan" />
+                    <ul className="divide-y divide-border overflow-hidden rounded-large border border-border bg-card shadow-card">
+                      {statusTersaring.map((k) => (
+                        <li key={k.status} className="grid gap-2 px-5 py-3.5 sm:grid-cols-[190px_1fr] sm:items-center sm:gap-4">
+                          <span>
+                            <StatusBadgePublik status={k.status} belumTerverifikasi={k.belumTerverifikasi ?? false} />
+                          </span>
+                          <span className="text-[14px] leading-relaxed text-fg-muted-strong">{k.arti}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                )}
+                {topikTersaring
+                  .filter((t) => TOPIK_BANTUAN.indexOf(TOPIK_BANTUAN.find((x) => x.id === t.id)!) >= 2)
+                  .map((t) => (
+                    <BagianTopik key={t.id} topik={t} terbuka={!!q} />
+                  ))}
+              </>
+            )}
+
+            <p className="text-[13.5px] text-fg-muted-strong">
+              Ingin tahu alur lengkap dan bobot prioritas?{" "}
+              <Link href="/statistik" className="group inline-flex items-center gap-1 font-semibold text-brand">
+                Lihat Tentang &amp; Statistik
+                <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+              </Link>
+            </p>
+          </div>
         </div>
-        <Link
-          href="/masuk"
-          className="inline-flex h-11 shrink-0 items-center justify-center rounded-control bg-oranye px-5 text-sm sm:text-[15px] font-semibold text-white transition-colors hover:bg-oranye-strong"
-        >
-          Masuk / Daftar
-        </Link>
-      </section>
-    </div>
+      </div>
+
+      <AjakanMasuk />
     </>
+  );
+}
+
+function JudulTopik({ id, ikon: Ikon, judul }: { id: string; ikon?: LucideIcon; judul: string }) {
+  return (
+    <h2 id={id} className="mb-3 flex items-center gap-2.5 text-[17px] font-bold text-fg">
+      {Ikon && (
+        <span className="grid h-8 w-8 place-items-center rounded-control bg-brand/[0.07] text-brand">
+          <Ikon className="h-4 w-4" aria-hidden="true" />
+        </span>
+      )}
+      {judul}
+    </h2>
+  );
+}
+
+function BagianTopik({ topik, terbuka }: { topik: TopikBantuan; terbuka: boolean }) {
+  return (
+    <section aria-labelledby={`judul-${topik.id}`} className="scroll-mt-24">
+      <JudulTopik id={`judul-${topik.id}`} ikon={IKON_TOPIK[topik.id]} judul={topik.judul} />
+      <div className="divide-y divide-border overflow-hidden rounded-large border border-border bg-card shadow-card">
+        {topik.tanya.map((x) => (
+          <details key={x.t} className="group" open={terbuka}>
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-4 px-5 py-4 text-[14.5px] font-semibold text-fg transition-colors hover:bg-subtle/60 [&::-webkit-details-marker]:hidden">
+              <span>{x.t}</span>
+              <ChevronDown
+                className="h-4 w-4 shrink-0 text-fg-muted transition-transform duration-200 group-open:rotate-180"
+                aria-hidden="true"
+              />
+            </summary>
+            <div className="px-5 pb-4">
+              <p className="max-w-[68ch] text-[14px] leading-relaxed text-fg-muted-strong">{x.j}</p>
+              {x.tautan && (
+                <Link
+                  href={x.tautan.href}
+                  className="mt-2 inline-flex items-center gap-1 text-[13.5px] font-semibold text-brand underline-offset-4 hover:underline"
+                >
+                  {x.tautan.label}
+                  <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                </Link>
+              )}
+            </div>
+          </details>
+        ))}
+      </div>
+    </section>
   );
 }
