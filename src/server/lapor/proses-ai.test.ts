@@ -27,12 +27,28 @@ beforeEach(() => {
 });
 
 describe("prosesLaporanMenungguAi", () => {
-  it("waktu_habis -> tertunda, tanpa percobaan_ai, item berikutnya tidak dianalisis", async () => {
+  it("waktu_habis -> tertunda, tanpa percobaan_ai, item berikutnya tetap dianalisis", async () => {
     const analisis = vi.fn(async (): Promise<HasilAnalisis> => ({ status: "tidak_tersedia", alasan: "waktu_habis" }));
+    const r = await prosesLaporanMenungguAi(10, { analisis, unduhFoto: async () => foto });
+    expect(r).toEqual({ ...nol, tertunda: 2 });
+    expect(analisis).toHaveBeenCalledTimes(2);
+    expect(dal.catatPercobaanAiGagal).not.toHaveBeenCalled();
+  });
+  it("kuota tetap berhenti di item pertama", async () => {
+    const analisis = vi.fn(async (): Promise<HasilAnalisis> => ({ status: "tidak_tersedia", alasan: "kuota" }));
     const r = await prosesLaporanMenungguAi(10, { analisis, unduhFoto: async () => foto });
     expect(r).toEqual({ ...nol, tertunda: 1 });
     expect(analisis).toHaveBeenCalledTimes(1);
+  });
+  it("tenggat habis setelah unduh -> analisis tidak dipanggil, item tidak dihitung", async () => {
+    const cek = [true, false];
+    const analisis = vi.fn(async (): Promise<HasilAnalisis> => ({ status: "tidak_tersedia", alasan: "error" }));
+    const unduhFoto = vi.fn(async () => foto);
+    const r = await prosesLaporanMenungguAi(10, { analisis, unduhFoto, masihSempat: () => cek.shift() ?? false });
+    expect(unduhFoto).toHaveBeenCalledTimes(1);
+    expect(analisis).not.toHaveBeenCalled();
     expect(dal.catatPercobaanAiGagal).not.toHaveBeenCalled();
+    expect(r).toEqual(nol);
   });
   it("masihSempat false sejak awal -> analisis tidak dipanggil, hasil nol", async () => {
     const analisis = vi.fn(async (): Promise<HasilAnalisis> => ({ status: "tidak_tersedia", alasan: "error" }));
@@ -44,7 +60,7 @@ describe("prosesLaporanMenungguAi", () => {
     expect(dal.catatPercobaanAiGagal).not.toHaveBeenCalled();
   });
   it("masihSempat habis di tengah -> sisa item tidak disentuh", async () => {
-    let sisa = 1;
+    let sisa = 2;
     const analisis = vi.fn(async (): Promise<HasilAnalisis> => ({ status: "tidak_tersedia", alasan: "error" }));
     dal.catatPercobaanAiGagal.mockResolvedValue(1);
     const r = await prosesLaporanMenungguAi(10, { analisis, unduhFoto: async () => foto, masihSempat: () => sisa-- > 0 });

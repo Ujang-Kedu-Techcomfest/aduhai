@@ -35,8 +35,9 @@ const nama = (e: unknown) => (e instanceof Error ? e.name : typeof e);
 
 /**
  * Proses ulang bukti yang `keputusan`-nya null (AI tidak tersedia saat kirim). Pola `prosesLaporanMenungguAi`:
- * kunci advisory terpisah, isolasi per item, berhenti hanya pada `kuota`/`tanpa_kunci`/`waktu_habis` (tidak
- * menaikkan `percobaan_ai`) atau saat `masihSempat()` false sebelum bukti berikutnya. `format`/`error`, foto bukti hilang, dan error tak terduga menaikkan `percobaan_ai`; ke-3
+ * kunci advisory terpisah, isolasi per item, berhenti hanya pada `kuota`/`tanpa_kunci`; `waktu_habis`
+ * dihitung tertunda lalu lanjut (tidak menahan antrean). Keduanya tidak menaikkan `percobaan_ai`. Loop AI juga
+ * berhenti, tanpa menghitung bukti itu, bila `masihSempat()` false sebelum unduh atau tepat sebelum bandingkan. `format`/`error`, foto bukti hilang, dan error tak terduga menaikkan `percobaan_ai`; ke-3
  * memutuskan bukti `perlu_tinjau` (alasan "Analisis AI gagal 3 kali; perlu ditinjau admin."). Foto sebelum
  * hilang/tidak ada → `tanpaFotoSebelum`. Bukti ber-`percobaan_ai` ≥ 3 langsung `putuskanBukti({ gagalAi: true })` lebih dulu
  * (tanpa unduh/AI, tidak terhalang berhenti kuota). Bukti lebih muda dari 2 menit dilewati (lihat `listBuktiMenungguAi`).
@@ -74,9 +75,15 @@ export async function prosesBuktiMenungguAi(limit: number, deps: DepsProsesBukti
           hitung(r, await putuskanBukti(b.id, { tanpaFotoSebelum: true }));
           continue;
         }
+        // Unduhan lambat bisa menghabiskan tenggat: cek lagi tepat sebelum memanggil Gemini.
+        if (deps.masihSempat && !deps.masihSempat()) break;
         const a = await deps.bandingkan(sebelum, sesudah);
         if (a.status === "tidak_tersedia") {
-          if (a.alasan === "kuota" || a.alasan === "tanpa_kunci" || a.alasan === "waktu_habis") {
+          if (a.alasan === "waktu_habis") {
+            r.tertunda += 1;
+            continue;
+          }
+          if (a.alasan === "kuota" || a.alasan === "tanpa_kunci") {
             r.tertunda += 1;
             break;
           }
