@@ -1,6 +1,9 @@
 import Link from "next/link";
+import { ArrowRight, Camera, CheckCircle2, ClipboardCheck, MapPin, Star, Wrench } from "lucide-react";
 import { TAHAP_WARGA } from "@/lib/tahap-warga";
 import { Muncul } from "@/components/gerak";
+import { Suspense } from "react";
+import { HeroSemarang3d } from "./hero-semarang-3d";
 
 export interface HeroBerandaProps {
   mode?: "warga" | "publik";
@@ -8,19 +11,49 @@ export interface HeroBerandaProps {
 
 /** Penjelasan singkat tiap tahap jalur penanganan (sumber: alur di GAMBARAN.md §3). */
 const KETERANGAN_TAHAP: Record<(typeof TAHAP_WARGA)[number], string> = {
-  Dilaporkan: "Warga memotret kerusakan. Lokasi GPS dan waktu tercatat otomatis.",
-  Diverifikasi: "Admin kota memeriksa laporan lalu meneruskannya ke dinas terkait.",
-  "Ditangani dinas": "Dinas menugaskan petugas lapangan dan target waktu mulai berjalan.",
-  Selesai: "Petugas memotret bukti di lokasi. Sistem dan AI memeriksanya dulu.",
-  "Dinilai warga": "Pelapor menilai hasilnya. Belum beres? Laporkan lagi.",
+  Dilaporkan: "Foto kerusakan, GPS & waktu tercatat otomatis.",
+  Diverifikasi: "Admin kota memeriksa lalu meneruskan ke dinas.",
+  "Ditangani dinas": "Petugas ditugaskan, target waktu berjalan.",
+  Selesai: "Bukti foto dari lokasi diperiksa sistem & AI.",
+  "Dinilai warga": "Pelapor menilai. Belum beres? Laporkan lagi.",
 };
+
+const IKON_TAHAP = [Camera, ClipboardCheck, Wrench, CheckCircle2, Star];
 
 export function HeroBeranda({ mode = "warga" }: HeroBerandaProps) {
   const publik = mode === "publik";
 
   return (
-    <section className="relative isolate -mb-px overflow-hidden bg-brand text-fg-inverse">
-      {/* Lengkung bawah: motif dari desain Figma tim, menyambung ke seksi berikutnya */}
+    <section className="relative isolate -mb-px overflow-hidden bg-[#0F2C59] text-fg-inverse">
+      {/* Latar: gradasi navy ke biru, kisi peta samar, dan cahaya beranimasi */}
+      <div
+        aria-hidden="true"
+        className="absolute inset-0 -z-20"
+        style={{
+          backgroundImage:
+            "radial-gradient(120% 80% at 85% 10%, #3D6BD6 0%, transparent 55%), radial-gradient(90% 70% at 0% 100%, #1A4A9E 0%, transparent 60%), linear-gradient(180deg, #143B78 0%, #0F2C59 100%)",
+        }}
+      />
+      <div
+        aria-hidden="true"
+        className="absolute inset-0 -z-10 opacity-60"
+        style={{
+          backgroundImage:
+            "linear-gradient(rgb(255 255 255 / 0.05) 1px, transparent 1px), linear-gradient(90deg, rgb(255 255 255 / 0.05) 1px, transparent 1px)",
+          backgroundSize: "44px 44px",
+          maskImage: "radial-gradient(ellipse 80% 70% at 60% 40%, black, transparent)",
+          WebkitMaskImage: "radial-gradient(ellipse 80% 70% at 60% 40%, black, transparent)",
+        }}
+      />
+
+      {/* Semarang 3D selebar hero: medan & gedung timbul, aduan nyata sebagai pin lokasi berwarna status */}
+      <div className="absolute inset-0 -z-10">
+        <Suspense fallback={null}>
+          <HeroSemarang3d />
+        </Suspense>
+      </div>
+
+      {/* Lengkung bawah menyambung ke seksi berikutnya */}
       <svg
         aria-hidden="true"
         className="absolute inset-x-0 -bottom-px -z-10 h-14 w-full text-page sm:h-20"
@@ -31,69 +64,78 @@ export function HeroBeranda({ mode = "warga" }: HeroBerandaProps) {
         <path d="M0 64C240 96 480 24 760 40C1040 56 1240 88 1440 56V96H0Z" />
       </svg>
 
-      <div className="wadah grid items-center gap-10 pb-24 pt-12 sm:pb-28 lg:grid-cols-12 lg:gap-16 lg:pt-16">
-        <div className="lg:col-span-7">
+      <div className="wadah grid items-center gap-8 pb-10 pt-12 lg:grid-cols-12 lg:gap-10 lg:pt-16">
+        <div className="lg:col-span-6">
           <Muncul segera>
-          <h1 className="max-w-2xl text-balance text-[32px] font-bold leading-[1.12] tracking-tight sm:text-[42px] xl:text-[50px]">
-            {publik
-              ? "Pantau perbaikan infrastruktur Kota Semarang"
-              : "Lapor kerusakan, pastikan perbaikannya tuntas"}
-          </h1>
+            <p className="text-[13px] font-semibold uppercase tracking-[0.12em] text-[#93C5FD]">Kota Semarang</p>
           </Muncul>
-          <Muncul segera tunda={0.08}>
-          <p className="mt-5 max-w-xl text-pretty text-[16px] leading-relaxed text-white/80 sm:text-[17px]">
-            Setiap aduan jalan, drainase, lampu jalan, dan fasilitas umum lain dicatat dari laporan warga
-            sampai ada bukti perbaikan dari lokasi. Dinas tidak bisa menutup aduan tanpa bukti itu.
-          </p>
+          <Muncul segera tunda={0.06}>
+            <h1 className="mt-5 max-w-2xl text-balance text-[34px] font-bold leading-[1.08] tracking-tight sm:text-[44px] xl:text-[54px]">
+              {publik ? "Pantau perbaikan " : "Lapor kerusakan, "}
+              <span className="text-[#BFDBFE]">
+                {publik ? "infrastruktur kota" : "pastikan perbaikannya tuntas"}
+              </span>
+              {publik ? ", dari laporan sampai tuntas." : "."}
+            </h1>
+          </Muncul>
+          <Muncul segera tunda={0.12}>
+            <p className="mt-5 max-w-xl text-pretty text-[16px] leading-relaxed text-white/75 sm:text-[17px]">
+              Setiap aduan jalan, drainase, lampu jalan, dan fasilitas umum lain dicatat dari laporan warga sampai ada bukti
+              perbaikan dari lokasi. Dinas tidak bisa menutup aduan tanpa bukti itu.
+            </p>
           </Muncul>
 
-          <Muncul segera tunda={0.16}>
-          <div className="mt-8 flex flex-wrap gap-3">
-            {publik && (
+          <Muncul segera tunda={0.18}>
+            <div className="mt-8 flex flex-wrap gap-3">
               <Link
-                href="/masuk"
-                className="inline-flex h-11 items-center rounded-control bg-oranye px-5 text-[15px] font-semibold text-white transition-[background-color,transform] duration-[var(--duration-cepat)] hover:bg-oranye-strong active:scale-[0.97]"
+                href={publik ? "/masuk" : "/warga/lapor"}
+                className="group inline-flex h-12 items-center gap-2 rounded-control bg-oranye px-6 text-[15px] font-semibold text-white transition-[background-color,transform] duration-[var(--duration-cepat)] hover:bg-oranye-strong active:scale-[0.97]"
               >
-                Masuk untuk melapor
+                {publik ? "Masuk untuk melapor" : "Buat laporan"}
+                <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
               </Link>
-            )}
-            <Link
-              href="#aduan-terbaru"
-              className="inline-flex h-11 items-center rounded-control border border-white/40 px-5 text-[15px] font-semibold text-white transition-colors duration-[var(--duration-cepat)] hover:bg-white/10"
-            >
-              Lihat aduan terbaru
-            </Link>
-          </div>
+              <Link
+                href={publik ? "/peta" : "/warga/semua-laporan"}
+                className="inline-flex h-12 items-center gap-2 rounded-control border border-white/25 bg-white/5 px-6 text-[15px] font-semibold text-white backdrop-blur transition-colors duration-[var(--duration-cepat)] hover:bg-white/15"
+              >
+                <MapPin className="h-4 w-4" aria-hidden="true" />
+                {publik ? "Jelajahi peta aduan" : "Lihat aduan di sekitar"}
+              </Link>
+            </div>
           </Muncul>
-          {!publik && (
-            <p className="mt-3 text-[13px] text-white/70">Formulir lapor sedang disiapkan.</p>
-          )}
         </div>
 
-        {/* Jalur penanganan: motif identitas, dipakai ulang sebagai penanda tahap di kartu aduan */}
-        <Muncul segera tunda={0.2} className="lg:col-span-5">
-          <div className="rounded-large bg-card p-6 text-fg sm:p-7">
-            <h2 className="text-[16px] font-semibold">Jalur penanganan aduan</h2>
-            <ol className="mt-5">
-              {TAHAP_WARGA.map((tahap, i) => (
-                <Muncul as="li" segera tunda={0.45 + i * 0.12} key={tahap} className="relative flex gap-4 pb-5 last:pb-0">
-                  {i < TAHAP_WARGA.length - 1 && (
-                    <span aria-hidden="true" className="absolute left-[13px] top-7 h-[calc(100%-24px)] w-0.5 bg-border" />
-                  )}
-                  <span className="relative flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-brand text-[13px] font-bold text-fg-inverse">
-                    {i + 1}
+        {/* Ruang kosong kanan: Semarang 3D tampil sebagai latar penuh di belakang */}
+        <div className="hidden h-[440px] lg:col-span-6 lg:block" />
+      </div>
+
+      {/* Jalur penanganan: strip 5 langkah berbahan kaca */}
+      <div className="wadah pb-24 sm:pb-28">
+        <ol className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
+          {TAHAP_WARGA.map((tahap, i) => {
+            const Ikon = IKON_TAHAP[i];
+            return (
+              <Muncul
+                as="li"
+                segera
+                tunda={0.3 + i * 0.08}
+                key={tahap}
+                className="relative rounded-card border border-white/10 bg-[#12366B]/75 p-4 backdrop-blur-md"
+              >
+                <div className="flex items-center gap-3">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-control bg-white/10 text-[#BFDBFE] ring-1 ring-inset ring-white/15">
+                    <Ikon className="h-[18px] w-[18px]" strokeWidth={2.2} aria-hidden="true" />
                   </span>
-                  <div className="pt-0.5">
-                    <p className="text-[15px] font-semibold">{tahap}</p>
-                    <p className="mt-0.5 text-[13.5px] leading-relaxed text-fg-muted-strong">
-                      {KETERANGAN_TAHAP[tahap]}
-                    </p>
+                  <div className="min-w-0">
+                    <p className="text-[11px] font-semibold uppercase tracking-wider text-white/55">Langkah {i + 1}</p>
+                    <p className="text-[15px] font-semibold leading-tight">{tahap}</p>
                   </div>
-                </Muncul>
-              ))}
-            </ol>
-          </div>
-        </Muncul>
+                </div>
+                <p className="mt-2.5 text-[13px] leading-relaxed text-white/70">{KETERANGAN_TAHAP[tahap]}</p>
+              </Muncul>
+            );
+          })}
+        </ol>
       </div>
     </section>
   );
