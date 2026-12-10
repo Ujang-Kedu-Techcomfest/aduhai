@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import localFont from "next/font/local";
 import { MotionConfig } from "motion/react";
+import { Analytics } from "@vercel/analytics/next";
 import { ToastProvider } from "@/components/ui";
 import { AmbangProvider } from "@/components/ambang-prioritas";
 import { AMBANG_BAWAAN } from "@/domain/prioritas";
@@ -41,6 +42,8 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
             <ToastProvider>{children}</ToastProvider>
           </AmbangProvider>
         </MotionConfig>
+        {/* Vercel Web Analytics: sumber data statistik pengunjung di beranda (getStatistikPengunjung). */}
+        <Analytics />
       </body>
     </html>
   );

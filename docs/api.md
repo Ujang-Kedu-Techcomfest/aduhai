@@ -2009,7 +2009,7 @@ Semua fungsi di bagian "Statistik publik", "Kinerja OPD", "Dashboard admin", riw
 - **Placeholder foto**: `fotoUrl`/`fotoSebelumUrl` bisa `null`; pakai `FOTO_PLACEHOLDER` (lihat "Laporan tanpa foto").
 - **Papan transparansi dan peringkat**: `getTransparansiPublik(periode)` (1/3/6/12 bulan, saring query string dengan `adalahPeriodeBulan`); OPD dengan `peringkat: null` tampil "Belum cukup data" (< 3 aduan selesai dalam periode).
 - **Unduh CSV**: tombol hanya tautan ke `/api/unduh/aduan` atau `/api/unduh/riwayat` dengan query filter aktif; ganti unduhan CSV di browser pada Daftar Aduan agar sel rumus dinetralkan di server.
-- **Vercel Web Analytics**: pasang `<Analytics />` dari `@vercel/analytics/next` di `src/app/layout.tsx` (paket `@vercel/analytics` perlu ditambahkan; belum ada di `package.json`), aktifkan Web Analytics di dashboard Vercel, dan isi `VERCEL_ANALYTICS_TOKEN`, `VERCEL_PROJECT_ID` (dan `VERCEL_TEAM_ID` bila project milik Team). Tanpa itu `getStatistikPengunjung()` tetap `null`.
+- **Vercel Web Analytics**: `<Analytics />` dari `@vercel/analytics/next` sudah terpasang di `src/app/layout.tsx`. Tinggal aktifkan Web Analytics di dashboard Vercel, dan isi `VERCEL_ANALYTICS_TOKEN`, `VERCEL_PROJECT_ID` (dan `VERCEL_TEAM_ID` bila project milik Team). Tanpa itu `getStatistikPengunjung()` tetap `null`.
 - **Sumber data dan cache**: tidak ada tabel ringkasan atau `pg_cron`; semuanya dihitung langsung dengan indeks, lalu di-cache Next (tag `aduan-publik`). Angka publik segar setelah `revalidateTag("aduan-publik", "max")` yang sudah dipanggil semua aksi yang mengubah data tampil.
 
 ## Notifikasi (semua role)

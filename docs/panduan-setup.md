@@ -218,7 +218,7 @@ Login Google hanya untuk warga (lihat [api.md](api.md#login-google-07c)). Konfig
 Beranda publik menampilkan pengunjung hari ini, bulan ini, tahun ini, dan total lewat Vercel Web Analytics API (`GET /v1/query/web-analytics/visits/count`, hanya data produksi). Semua opsional; bila belum diatur, `getStatistikPengunjung()` mengembalikan `null` dan bagian itu disembunyikan.
 
 1. Vercel Dashboard -> project -> Analytics -> **Enable Web Analytics**.
-2. Pasang `@vercel/analytics` dan `<Analytics />` di layout root (tugas frontend/deploy; tanpa ini tidak ada data yang terkumpul).
+2. `@vercel/analytics` dan `<Analytics />` sudah terpasang di `src/app/layout.tsx` (tanpa ini tidak ada data yang terkumpul).
 3. Buat token: Account Settings -> Tokens -> Create (scope: Team yang memuat project bila project milik Team). Simpan hanya sebagai env, jangan di repo atau log.
 4. Isi env di Vercel (dan `.env.local` bila ingin mencoba lokal): `VERCEL_ANALYTICS_TOKEN` (token), `VERCEL_PROJECT_ID` (Project Settings -> General, `prj_...`, atau nama project), `VERCEL_TEAM_ID` (`team_...`, hanya untuk project Team; kosongkan untuk akun pribadi).
 5. Batasan: Hobby menyertakan 50.000 event/bulan dengan reporting window 1 bulan (Pro 12 bulan); setelah kuota habis pengumpulan berhenti. Cache hingga 1 jam (dipotong sampai tengah malam Jakarta supaya angka harian tidak basi); pada Hobby `tahunIni` dan `total` bisa tidak lengkap karena reporting window 1 bulan. Gagal/timeout 5 detik mengembalikan `null` (dicoba lagi dalam sekitar 1 menit; peringatan env kosong hanya sekali per proses).
