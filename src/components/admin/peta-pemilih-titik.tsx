@@ -1,5 +1,6 @@
 "use client";
 
+import { pasangGayaPetaLembut } from "@/lib/peta-style";
 import * as React from "react";
 import "maplibre-gl/dist/maplibre-gl.css";
 import type { GeoJSONSource, Map as PetaMapLibre, Marker } from "maplibre-gl";
@@ -65,11 +66,11 @@ export function PetaPemilihTitik({
         const ada = a.lat !== null && a.lng !== null;
         const p = new ml.Map({
           container: wadah.current,
-          style: "https://tiles.openfreemap.org/styles/positron",
           center: ada ? [a.lng!, a.lat!] : PUSAT_SEMARANG,
           zoom: ada ? 15 : 11.3,
           attributionControl: { compact: true },
         });
+        pasangGayaPetaLembut(p);
         peta.current = p;
         p.addControl(new ml.NavigationControl({ showCompass: false }), "top-right");
         const amati = new ResizeObserver(() => p.resize());
@@ -133,7 +134,7 @@ export function PetaPemilihTitik({
 
   return (
     <div className={`relative ${kelasTinggi} w-full overflow-hidden rounded-control border border-border bg-[#EAF0F7]`}>
-      <div ref={wadah} className="absolute inset-0 h-full w-full" role="region" aria-label="Peta pemilih titik lokasi" />
+      <div ref={wadah} style={{ position: "absolute", inset: 0 }} className="h-full w-full" role="region" aria-label="Peta pemilih titik lokasi" />
       {galat && (
         <p className="absolute inset-0 flex items-center justify-center p-4 text-center text-[13.5px] text-fg-muted">
           Peta tidak dapat dimuat. Isi lintang dan bujur secara manual.

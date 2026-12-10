@@ -1,5 +1,6 @@
 "use client";
 
+import { pasangGayaPetaLembut } from "@/lib/peta-style";
 import { kunciIkonLokasi, namaGambar, siapkanIkonLokasi } from "./lokasi-penting-peta";
 import type { LokasiPeta } from "@/server/dal/admin-kelola";
 import * as React from "react";
@@ -86,12 +87,12 @@ export function PetaPengaturan({
         maplibregl.setWorkerUrl("/maplibre/maplibre-gl-worker.mjs");
         const p = new maplibregl.Map({
           container: wadah.current,
-          style: "https://tiles.openfreemap.org/styles/positron",
           center: PUSAT_SEMARANG,
           zoom: 10.6,
           attributionControl: { compact: true },
           cooperativeGestures: true,
         });
+        pasangGayaPetaLembut(p);
         peta.current = p;
         p.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
         p.on("error", () => {
@@ -198,7 +199,7 @@ export function PetaPengaturan({
 
   return (
     <div className={className} style={{ position: "relative" }}>
-      <div ref={wadah} className="absolute inset-0 h-full w-full overflow-hidden rounded-control" aria-label="Peta" role="region" />
+      <div ref={wadah} style={{ position: "absolute", inset: 0 }} className="h-full w-full overflow-hidden rounded-control" aria-label="Peta" role="region" />
       {!siap && !galat && <div className="absolute inset-0 animate-pulse rounded-control bg-subtle" aria-hidden="true" />}
       {galat && (
         <div className="absolute inset-0 grid place-items-center rounded-control bg-subtle text-[13px] text-fg-muted">

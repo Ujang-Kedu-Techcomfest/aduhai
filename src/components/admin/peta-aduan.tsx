@@ -1,5 +1,6 @@
 "use client";
 
+import { pasangGayaPetaLembut } from "@/lib/peta-style";
 import * as React from "react";
 import { createPortal } from "react-dom";
 import "maplibre-gl/dist/maplibre-gl.css";
@@ -91,11 +92,11 @@ export function PetaAduan({
         let termuat = false;
         const p = new maplibregl.Map({
           container: wadah.current,
-          style: "https://tiles.openfreemap.org/styles/positron",
           center: PUSAT_SEMARANG,
           zoom: 11.3,
           attributionControl: { compact: true },
         });
+        pasangGayaPetaLembut(p);
         peta.current = p;
         // Ukuran wadah berubah (layout bergeser, sidebar diciutkan): sesuaikan kanvas agar tidak ada area abu-abu.
         const amati = new ResizeObserver(() => p.resize());

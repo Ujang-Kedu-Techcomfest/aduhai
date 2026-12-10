@@ -1,5 +1,6 @@
 "use client";
 
+import { pasangGayaPetaLembut } from "@/lib/peta-style";
 import * as React from "react";
 import "maplibre-gl/dist/maplibre-gl.css";
 import type { Map as PetaMapLibre } from "maplibre-gl";
@@ -56,12 +57,12 @@ export function PetaMiniOpd({
           titik.length > 0 ? [titik[0].lng, titik[0].lat] : PUSAT_SEMARANG;
         const p = new maplibregl.Map({
           container: wadah.current,
-          style: "https://tiles.openfreemap.org/styles/positron",
           center: pusat,
           zoom: titik.length === 1 ? 14 : 11.4,
           attributionControl: false,
           dragRotate: false,
         });
+        pasangGayaPetaLembut(p);
         petaRef.current = p;
 
         p.on("load", () => {

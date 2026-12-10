@@ -1,5 +1,6 @@
 "use client";
 
+import { pasangGayaPetaLembut } from "@/lib/peta-style";
 import * as React from "react";
 import { buatElemenKantor } from "@/components/peta/marker-kantor";
 import { pasangKantorOpd, useKantorOpd } from "@/components/peta/kantor-opd";
@@ -357,11 +358,11 @@ function KanvasPetaRute({
         maplibregl.setWorkerUrl("/maplibre/maplibre-gl-worker.mjs");
         const p = new maplibregl.Map({
           container: wadah.current,
-          style: "https://tiles.openfreemap.org/styles/positron",
           center: [KANTOR_DINAS.lng, KANTOR_DINAS.lat],
           zoom: 12.2,
           attributionControl: { compact: true },
         });
+        pasangGayaPetaLembut(p);
         petaRef.current = p;
         p.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
 

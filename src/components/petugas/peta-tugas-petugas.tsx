@@ -1,5 +1,6 @@
 "use client";
 
+import { pasangGayaPetaLembut } from "@/lib/peta-style";
 import * as React from "react";
 import { buatElemenKantor } from "@/components/peta/marker-kantor";
 import { pasangKantorOpd, useKantorOpd } from "@/components/peta/kantor-opd";
@@ -611,11 +612,11 @@ function KanvasPetaPetugas({
           : [kantor.lng, kantor.lat];
         const p = new maplibregl.Map({
           container: wadah.current,
-          style: "https://tiles.openfreemap.org/styles/positron",
           center: pusat,
           zoom: 12.6,
           attributionControl: false,
         });
+        pasangGayaPetaLembut(p);
         petaRef.current = p;
         p.on("load", () => {
           if (batal) return;

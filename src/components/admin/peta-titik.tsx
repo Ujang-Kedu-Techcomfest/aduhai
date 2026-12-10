@@ -1,5 +1,6 @@
 "use client";
 
+import { pasangGayaPetaLembut } from "@/lib/peta-style";
 import * as React from "react";
 import "maplibre-gl/dist/maplibre-gl.css";
 import {
@@ -80,11 +81,11 @@ export function PetaTitik({
         let termuat = false;
         const p = new maplibregl.Map({
           container: wadah.current,
-          style: "https://tiles.openfreemap.org/styles/positron",
           center: [lng, lat],
           zoom: zoomAwal,
           attributionControl: { compact: true },
         });
+        pasangGayaPetaLembut(p);
         peta = p;
         p.addControl(
           new maplibregl.NavigationControl({ showCompass: false }),
