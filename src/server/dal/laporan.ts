@@ -282,7 +282,7 @@ export async function buatLaporanBaru(
   input: InputLaporan,
 ): Promise<{
   laporanKode: string;
-  aduan: { id: string; kode: string } | null;
+  aduan: { id: string; kode: string };
 }> {
   return db.transaction(async (tx) => {
     const kategoriId = await idKategori(tx, input.kategoriKode);
@@ -297,14 +297,6 @@ export async function buatLaporanBaru(
       keparahan: input.keparahan,
       hasilAi: input.hasilAi,
     };
-
-    if (input.hasilAi === null) {
-      const kode = await kodeLaporanBaru(tx);
-      await tx
-        .insert(laporan)
-        .values({ ...dasar, kode, peran: "utama", aduanId: null, statusLaporan: "menunggu_ai" });
-      return { laporanKode: kode, aduan: null };
-    }
 
     // Laporan biasa dekat aduan yang baru selesai: tautkan otomatis sebagai laporan ulang.
     const asalOtomatis = await cariAduanAsalOtomatis(tx, { kategoriId, titik: input.titik });

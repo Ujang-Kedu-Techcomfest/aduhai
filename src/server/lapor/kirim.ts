@@ -128,7 +128,7 @@ export async function prosesKirimLaporan(
         hasilAi = a.hasil;
       }
     }
-    // Tanpa dariAi: warga mengisi manual (AI tidak tersedia saat analisisFoto), antre ke cron.
+    // Tanpa hasil AI (isi manual atau AI tidak tersedia): laporan tetap langsung jadi aduan.
     const r = await buatLaporanBaru(sesi, {
       fotoPath,
       titik,
@@ -138,21 +138,14 @@ export async function prosesKirimLaporan(
       keparahan: data.keparahan,
       hasilAi,
     });
-    if (r.aduan) {
-      // Hanya aduan baru: bila AI (di server, saat cekDuplikat) menilai foto ini sama dengan aduan
-      // lain tetapi warga tetap membuat aduan baru, catat sebagai kandidat untuk cek silang admin.
-      try {
-        await catatKandidatDuplikat(sesi.id, sha256Foto(fv.foto), r.aduan.id);
-      } catch (e) {
-        console.error(`[kirim-laporan] gagal mencatat kandidat duplikat: ${e instanceof Error ? e.name : typeof e}`);
-      }
+    // Bila AI (di server, saat cekDuplikat) menilai foto ini sama dengan aduan lain tetapi warga
+    // tetap membuat aduan baru, catat sebagai kandidat untuk cek silang admin.
+    try {
+      await catatKandidatDuplikat(sesi.id, sha256Foto(fv.foto), r.aduan.id);
+    } catch (e) {
+      console.error(`[kirim-laporan] gagal mencatat kandidat duplikat: ${e instanceof Error ? e.name : typeof e}`);
     }
-    return {
-      ok: true,
-      laporanKode: r.laporanKode,
-      aduanKode: r.aduan?.kode ?? null,
-      menungguAi: r.aduan === null,
-    };
+    return { ok: true, laporanKode: r.laporanKode, aduanKode: r.aduan.kode, menungguAi: false };
   } catch (e) {
     await hapusFotoAman(deps, fotoPath);
     throw e;

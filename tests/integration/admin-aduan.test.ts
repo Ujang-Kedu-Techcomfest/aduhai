@@ -208,6 +208,7 @@ describe("admin: disposisi, tolak, koreksi", () => {
     koreksi: "ADH-UJB-004",
     koreksiLanjut: "ADH-UJB-005",
     operator: "ADH-UJB-006",
+    koreksiJenis: "ADH-UJB-007",
   };
   const LB = ["LAP-UJB-001", "LAP-UJB-002"];
   const ids: Record<string, string> = {};
@@ -263,6 +264,17 @@ describe("admin: disposisi, tolak, koreksi", () => {
         statusLaporan: "jadi_aduan" as const,
       })),
     );
+    // Laporan manual: AI tidak pernah berjalan, hasil_ai null.
+    await testDb.insert(laporan).values({
+      kode: "LAP-UJB-003",
+      aduanId: ids[KD.koreksiJenis],
+      pelaporId: warga.id,
+      peran: "utama",
+      fotoPath: "contoh/x.jpg",
+      lokasi: { x: 110.66, y: -7.6 },
+      statusLaporan: "jadi_aduan",
+      hasilAi: null,
+    });
   }, 60000);
 
   afterAll(async () => {
@@ -350,6 +362,14 @@ describe("admin: disposisi, tolak, koreksi", () => {
     expect(a.keparahan).toBe(5);
     expect(a.skorPrioritas).not.toBe(sebelum);
     expect(a.status).toBe("menunggu_verifikasi");
+  });
+
+  it("koreksi jenis kerusakan pada laporan utama tanpa hasil AI tersimpan dan terbaca di Laporan Masuk", async () => {
+    expect(await koreksiAduan(admin, ids[KD.koreksiJenis], { jenisKerusakan: "Jalan Amblas" })).toEqual({ ok: true });
+    const [l] = await testDb.select().from(laporan).where(eq(laporan.aduanId, ids[KD.koreksiJenis]));
+    expect(l.hasilAi).toEqual({ jenisKerusakan: "Jalan Amblas", jenisKerusakanAi: null });
+    const daftar = await listLaporanMasuk(admin, { limit: 100000 });
+    expect(daftar.find((a) => a.kode === KD.koreksiJenis)?.jenisKerusakan).toBe("Jalan Amblas");
   });
 
   it("koreksi setelah disposisi ditolak", async () => {

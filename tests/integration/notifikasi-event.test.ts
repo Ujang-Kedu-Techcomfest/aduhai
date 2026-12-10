@@ -289,6 +289,12 @@ describe("event: laporan digabung, ditolak, ulang", () => {
         hasilAi: null,
       });
       kodeLaporan.push(r.laporanKode);
+      // buatLaporanBaru tidak lagi membuat `menunggu_ai`: kembalikan ke antrean cron (laporan legacy).
+      await testDb
+        .update(laporan)
+        .set({ statusLaporan: "menunggu_ai", aduanId: null, hasilAi: null })
+        .where(eq(laporan.kode, r.laporanKode));
+      await hapusAduanUji([r.aduan.kode]);
       const [l] = await testDb.select().from(laporan).where(eq(laporan.kode, r.laporanKode));
       return l;
     };

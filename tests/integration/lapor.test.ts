@@ -80,6 +80,22 @@ async function kirim(s: SesiPengguna, o: Record<string, unknown>, a: () => Promi
   return r;
 }
 
+/** Laporan legacy `menunggu_ai`: kirim lalu kembalikan ke antrean cron (jalur kirim tidak lagi membuatnya). */
+async function kirimMenunggu(s: SesiPengguna, o: Record<string, unknown>) {
+  const r = await kirim(s, o, async () => tidakTersedia);
+  if (!r.ok) return r;
+  const [l] = await testDb.select().from(laporan).where(eq(laporan.kode, r.laporanKode));
+  await testDb
+    .update(laporan)
+    .set({ statusLaporan: "menunggu_ai", aduanId: null, hasilAi: null })
+    .where(eq(laporan.id, l.id));
+  if (r.aduanKode) {
+    kodeAduan.splice(kodeAduan.indexOf(r.aduanKode), 1);
+    await hapusAduanUji([r.aduanKode]);
+  }
+  return r;
+}
+
 async function fotoLaporan(kode: string) {
   const [l] = await testDb.select().from(laporan).where(eq(laporan.kode, kode));
   return l;
@@ -149,18 +165,21 @@ describe("prosesKirimLaporan", () => {
     expect(await adaDiStorage(l.fotoPath!)).toBe(true);
   });
 
-  it("dariAi false: tidak memanggil AI, laporan menunggu AI", async () => {
+  it("dariAi false: tidak memanggil AI, langsung jadi aduan", async () => {
     const analisis = vi.fn(async () => ok());
     const r = await kirim(sesi, { dariAi: false, lat: JAUH2.lat, lng: JAUH2.lng }, analisis);
-    expect(r).toMatchObject({ ok: true, menungguAi: true, aduanKode: null });
+    expect(r).toMatchObject({ ok: true, menungguAi: false });
+    if (!r.ok) throw new Error();
+    expect(r.aduanKode).toMatch(/^ADH-\d{6}$/);
     expect(analisis).not.toHaveBeenCalled();
   });
 
-  it("AI tidak tersedia: menungguAi true, tanpa aduan", async () => {
+  it("AI tidak tersedia: menungguAi false, langsung jadi aduan", async () => {
     const r = await kirim(sesi, {}, async () => tidakTersedia);
-    expect(r).toMatchObject({ ok: true, menungguAi: true, aduanKode: null });
+    expect(r).toMatchObject({ ok: true, menungguAi: false });
     if (!r.ok) throw new Error();
-    expect((await fotoLaporan(r.laporanKode)).statusLaporan).toBe("menunggu_ai");
+    expect(r.aduanKode).toMatch(/^ADH-\d{6}$/);
+    expect((await fotoLaporan(r.laporanKode)).statusLaporan).toBe("jadi_aduan");
   });
 
   it("AI relevan false: pesan alasan, foto dihapus, tidak ada laporan", async () => {
@@ -317,7 +336,7 @@ describe("prosesKirimLaporan", () => {
 describe("prosesLaporanMenungguAi dan cron", () => {
   let kodeMenunggu: string;
   beforeAll(async () => {
-    const r = await kirim(sesi, { lat: -7.8, lng: 111.8 }, async () => tidakTersedia);
+    const r = await kirimMenunggu(sesi, { lat: -7.8, lng: 111.8 });
     if (!r.ok) throw new Error(r.pesan);
     kodeMenunggu = r.laporanKode;
   });
@@ -369,7 +388,7 @@ describe("prosesLaporanMenungguAi dan cron", () => {
   });
 
   it("AI relevan false tanpa alasan: laporan ditolak dengan alasan bawaan", async () => {
-    const r0 = await kirim(sesi, { lat: -7.9, lng: 111.9 }, async () => tidakTersedia);
+    const r0 = await kirimMenunggu(sesi, { lat: -7.9, lng: 111.9 });
     if (!r0.ok) throw new Error();
     const r = await prosesLaporanMenungguAi(50, {
       analisis: async () => ok({ relevan: false, alasanTolak: null }),
@@ -386,9 +405,9 @@ describe("prosesLaporanMenungguAi dan cron", () => {
   it("foto hilang ditolak, laporan baik tetap jadi aduan, error lain dihitung gagal", async () => {
     // Bersihkan antrean sisa lebih dulu supaya urutan deterministik.
     await prosesLaporanMenungguAi(50, { analisis: async () => ok(), unduhFoto: unduhFotoLaporan });
-    const buruk = await kirim(sesi, { lat: -8.1, lng: 112.1 }, async () => tidakTersedia);
+    const buruk = await kirimMenunggu(sesi, { lat: -8.1, lng: 112.1 });
     if (!buruk.ok) throw new Error();
-    const baik = await kirim(sesi, { lat: -8.2, lng: 112.2 }, async () => tidakTersedia);
+    const baik = await kirimMenunggu(sesi, { lat: -8.2, lng: 112.2 });
     if (!baik.ok) throw new Error();
     const lb = await fotoLaporan(buruk.laporanKode);
     await createAdminClient().storage.from("laporan").remove([lb.fotoPath!]);
@@ -404,8 +423,8 @@ describe("prosesLaporanMenungguAi dan cron", () => {
     kodeAduan.push(a.kode);
 
     // Error tak terduga: dihitung gagal, loop lanjut ke item berikutnya.
-    const x1 = await kirim(sesi, { lat: -8.3, lng: 112.3 }, async () => tidakTersedia);
-    const x2 = await kirim(sesi, { lat: -8.4, lng: 112.4 }, async () => tidakTersedia);
+    const x1 = await kirimMenunggu(sesi, { lat: -8.3, lng: 112.3 });
+    const x2 = await kirimMenunggu(sesi, { lat: -8.4, lng: 112.4 });
     if (!x1.ok || !x2.ok) throw new Error();
     let n = 0;
     const r2 = await prosesLaporanMenungguAi(50, {
@@ -425,8 +444,8 @@ describe("prosesLaporanMenungguAi dan cron", () => {
 
   it("format tidak menghentikan loop; tiga kali gagal menolak laporan", async () => {
     await prosesLaporanMenungguAi(50, { analisis: async () => ok(), unduhFoto: unduhFotoLaporan });
-    const x = await kirim(sesi, { lat: -8.51, lng: 112.51 }, async () => tidakTersedia);
-    const y = await kirim(sesi, { lat: -8.52, lng: 112.52 }, async () => tidakTersedia);
+    const x = await kirimMenunggu(sesi, { lat: -8.51, lng: 112.51 });
+    const y = await kirimMenunggu(sesi, { lat: -8.52, lng: 112.52 });
     if (!x.ok || !y.ok) throw new Error();
     const analisis = vi.fn(async (): Promise<HasilAnalisis> => ({ status: "tidak_tersedia", alasan: "format" }));
     const r1 = await prosesLaporanMenungguAi(50, { analisis, unduhFoto: unduhFotoLaporan });
@@ -443,7 +462,7 @@ describe("prosesLaporanMenungguAi dan cron", () => {
   });
 
   it("jadikanAduanDariLaporan menyimpan alasan bawaan saat alasanTolak null", async () => {
-    const r0 = await kirim(sesi, { lat: -8.0, lng: 112.0 }, async () => tidakTersedia);
+    const r0 = await kirimMenunggu(sesi, { lat: -8.0, lng: 112.0 });
     if (!r0.ok) throw new Error();
     const l = await fotoLaporan(r0.laporanKode);
     await jadikanAduanDariLaporan(l.id, { ...hasilAi, relevan: false, alasanTolak: null });

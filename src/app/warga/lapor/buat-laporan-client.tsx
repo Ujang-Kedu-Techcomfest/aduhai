@@ -686,8 +686,8 @@ export function BuatLaporanClient({
       fd.set("deskripsi", isi);
       fd.set("kategoriKode", kategoriKode);
       fd.set("keparahan", String(keparahan));
-      // Tetap minta pemeriksaan AI di server (baik mode manual maupun Isi Otomatis) agar bila AI aktif langsung terbit kode ADH-.
-      fd.set("dariAi", "true");
+      // AI hanya dipakai bila formulir diisi lewat tombol Isi Otomatis; laporan manual tidak menyentuh AI dan disaring admin.
+      if (modeIsiAi) fd.set("dariAi", "true");
       if (sebagaiPendukung && kandidatDuplikat) {
         fd.set("dukungAduanId", kandidatDuplikat.aduanId);
       }

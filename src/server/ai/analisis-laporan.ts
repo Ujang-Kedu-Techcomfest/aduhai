@@ -3,6 +3,7 @@ import { z } from "zod";
 import { GoogleGenAI } from "@google/genai";
 import { KODE_KATEGORI } from "@/domain/kategori";
 import { serverEnv } from "@/lib/env";
+import { adalahWaktuHabis, opsiThinking } from "@/server/ai/opsi-gemini";
 import type { FotoValid } from "@/server/foto";
 
 export const hasilAiSchema = z.object({
@@ -26,7 +27,8 @@ export type GenerateFn = (args: {
   jsonSchema: unknown;
 }) => Promise<string>;
 
-export type AlasanTidakTersedia = "tanpa_kunci" | "kuota" | "error" | "format";
+/** `waktu_habis`: Gemini tidak menjawab dalam batas waktu (timeout/abort); bukan kesalahan foto. */
+export type AlasanTidakTersedia = "tanpa_kunci" | "kuota" | "waktu_habis" | "error" | "format";
 
 export type HasilAnalisis =
   | { status: "ok"; hasil: HasilAi }
@@ -70,7 +72,8 @@ function buatGenerateBawaan(apiKey: string): GenerateFn {
       config: {
         responseMimeType: "application/json",
         responseJsonSchema: jsonSchema,
-        // Timeout dianggap error (tidak_tersedia) oleh pemanggil.
+        ...opsiThinking(model),
+        // Timeout -> `waktu_habis` (tidak_tersedia), bukan `error`.
         abortSignal: AbortSignal.timeout(WAKTU_HABIS_MS),
       },
     });
@@ -116,9 +119,9 @@ export async function analisisFotoLaporan(
       jsonSchema: bangunJsonSchema(),
     });
   } catch (e) {
-    return adalahKuota(e)
-      ? tidakTersedia("kuota")
-      : tidakTersedia("error", e instanceof Error ? e.name : typeof e);
+    if (adalahKuota(e)) return tidakTersedia("kuota");
+    if (adalahWaktuHabis(e)) return tidakTersedia("waktu_habis");
+    return tidakTersedia("error", e instanceof Error ? e.name : typeof e);
   }
 
   let mentah: unknown;

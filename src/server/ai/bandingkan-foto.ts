@@ -2,6 +2,7 @@ import "server-only";
 import { z } from "zod";
 import { GoogleGenAI } from "@google/genai";
 import { serverEnv } from "@/lib/env";
+import { adalahWaktuHabis, opsiThinking } from "@/server/ai/opsi-gemini";
 import type { AlasanTidakTersedia } from "@/server/ai/analisis-laporan";
 import type { FotoValid } from "@/server/foto";
 
@@ -60,6 +61,8 @@ function buatGenerateBawaan(apiKey: string): GenerateBandingFn {
       config: {
         responseMimeType: "application/json",
         responseJsonSchema: jsonSchema,
+        ...opsiThinking(model),
+        // Timeout -> `waktu_habis` (tidak_tersedia), bukan `error`.
         abortSignal: AbortSignal.timeout(WAKTU_HABIS_MS),
       },
     });
@@ -109,9 +112,9 @@ export async function bandingkanFotoLaporan(
       jsonSchema: bangunJsonSchema(),
     });
   } catch (e) {
-    return adalahKuota(e)
-      ? tidakTersedia("kuota")
-      : tidakTersedia("error", e instanceof Error ? e.name : typeof e);
+    if (adalahKuota(e)) return tidakTersedia("kuota");
+    if (adalahWaktuHabis(e)) return tidakTersedia("waktu_habis");
+    return tidakTersedia("error", e instanceof Error ? e.name : typeof e);
   }
 
   let mentah: unknown;

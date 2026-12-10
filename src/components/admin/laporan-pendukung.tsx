@@ -228,7 +228,12 @@ export function DetailLaporanPendukung({
         judul="Hasil analisis AI"
         ikon={Sparkles}
         aksi={
-          ai.relevan === false ? (
+          // relevan null: AI tidak pernah berjalan (laporan manual) atau tidak tersedia; admin memeriksa foto sendiri.
+          ai.relevan === null ? (
+            <span className="inline-flex h-6 items-center gap-1 rounded-full border border-border bg-card px-2 text-[12px] font-semibold text-fg-muted-strong">
+              Tanpa analisis AI — periksa foto
+            </span>
+          ) : ai.relevan === false ? (
             <span className="inline-flex h-6 items-center gap-1 rounded-full border border-attention-fg/20 bg-attention-bg px-2 text-[12px] font-semibold text-attention-fg">
               <AlertTriangle
                 className="h-3.5 w-3.5"

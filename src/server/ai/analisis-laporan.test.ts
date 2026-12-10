@@ -44,6 +44,18 @@ describe("analisisFotoLaporan", () => {
   it("error lain -> error", async () => {
     expect(await jalankan(gagal(new Error("boom")))).toEqual({ status: "tidak_tersedia", alasan: "error" });
   });
+  it("TimeoutError dan AbortError -> waktu_habis", async () => {
+    for (const name of ["TimeoutError", "AbortError"]) {
+      const e = new Error("dibatalkan");
+      e.name = name;
+      expect(await jalankan(gagal(e))).toEqual({ status: "tidak_tersedia", alasan: "waktu_habis" });
+      expect(await jalankan(gagal(new DOMException("dibatalkan", name)))).toEqual({ status: "tidak_tersedia", alasan: "waktu_habis" });
+    }
+  });
+  it("timeout yang dibungkus SDK (cause) -> waktu_habis", async () => {
+    const e = new Error("fetch gagal", { cause: new DOMException("habis", "TimeoutError") });
+    expect(await jalankan(gagal(e))).toEqual({ status: "tidak_tersedia", alasan: "waktu_habis" });
+  });
   it("tanpa kunci (kosong/spasi) -> tanpa_kunci, generate tidak dipanggil", async () => {
     for (const apiKey of [undefined, "", "  "]) {
       const generate = balas(valid);
