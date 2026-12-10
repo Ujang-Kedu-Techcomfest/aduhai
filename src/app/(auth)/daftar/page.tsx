@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
-import { KerangkaAuth, KartuAuth } from "@/components/auth/kerangka-auth";
+import { IsiAuth, KartuAuth } from "@/components/auth/kerangka-auth";
 import { Skeleton } from "@/components/ui";
 import { bacaAkunGoogleTertunda } from "@/server/akun-google";
 import { FormDaftar } from "./form-daftar";
@@ -21,7 +21,7 @@ async function Isi({ searchParams }: { searchParams: Promise<Params> }) {
 
 export default function HalamanDaftar(props: { searchParams: Promise<Params> }) {
   return (
-    <KerangkaAuth catatan="Kesulitan mendaftar? Datang ke kantor kelurahan, admin bisa membantu mendaftarkan.">
+    <IsiAuth catatan="Kesulitan mendaftar? Datang ke kantor kelurahan, admin bisa membantu mendaftarkan.">
       <Suspense
         fallback={
           <KartuAuth>
@@ -37,6 +37,6 @@ export default function HalamanDaftar(props: { searchParams: Promise<Params> }) 
       >
         <Isi searchParams={props.searchParams} />
       </Suspense>
-    </KerangkaAuth>
+    </IsiAuth>
   );
 }

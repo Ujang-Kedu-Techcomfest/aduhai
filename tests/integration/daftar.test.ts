@@ -24,7 +24,7 @@ async function hapusSisa() {
   }
 }
 
-// Sama dengan DEPS di src/app/daftar/actions.ts, tapi memakai client admin uji.
+// Sama dengan DEPS di src/app/(auth)/daftar/actions.ts, tapi memakai client admin uji.
 const deps: DepsDaftar = {
   cekTerpakai: cekDataWargaTerpakai,
   cariKecamatanId,

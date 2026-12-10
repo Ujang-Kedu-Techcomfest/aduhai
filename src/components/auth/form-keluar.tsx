@@ -4,7 +4,7 @@ import * as React from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "motion/react";
 import { Loader2, LogOut } from "lucide-react";
-import { keluar } from "@/app/masuk/actions";
+import { keluar } from "@/app/(auth)/masuk/actions";
 
 /** Popup konfirmasi keluar akun (semua peran): ikon di tengah, dua tombol lebar. */
 export function KonfirmasiKeluar({ terbuka, onTutup }: { terbuka: boolean; onTutup: () => void }) {
