@@ -1,5 +1,6 @@
 "use client";
 
+import { SalinKode } from "@/components/ui/salin-kode";
 import * as React from "react";
 import Image from "next/image";
 import Link from "next/link";
@@ -477,9 +478,7 @@ export function DetailAduanClient({
           <section className="rounded-large border border-border bg-card p-5 sm:p-6 shadow-card space-y-3">
             <div className="flex items-center justify-between gap-2">
               <h2 className="text-base font-bold text-fg">Rincian Aduan</h2>
-              <span className="rounded bg-subtle px-2 py-0.5 text-xs font-semibold text-brand tabular-nums">
-                #{detail.kode}
-              </span>
+              <SalinKode kode={detail.kode} />
             </div>
             <dl className="divide-y divide-border text-sm">
               <div className="flex items-center justify-between gap-4 py-2.5">

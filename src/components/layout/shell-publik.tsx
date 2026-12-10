@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { IsiHeaderMuncul } from "@/components/gerak/isi-header-muncul";
+import { IkonTukar } from "@/components/gerak/ikon-tukar";
 import Link from "next/link";
 import { Bell, FilePlus2, Menu, ShieldCheck, X, LogIn } from "lucide-react";
 import { FooterSitus } from "./footer-situs";
@@ -48,11 +49,7 @@ function NavbarPublikWarga({
             aria-expanded={menuHpTerbuka}
             className="inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-control text-fg hover:bg-subtle md:hidden"
           >
-            {menuHpTerbuka ? (
-              <X className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
-            ) : (
-              <Menu className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
-            )}
+            <IkonTukar aktif={menuHpTerbuka} ikonDiam={Menu} ikonAktif={X} />
           </button>
         </div>
       </IsiHeaderMuncul>
@@ -75,9 +72,13 @@ export function ShellPublik({ children }: { children: React.ReactNode }) {
           <div className="flex items-center gap-1.5 sm:gap-2">
             <Link
               href="/daftar"
-              className="hidden h-10 items-center justify-center whitespace-nowrap rounded-control px-4 text-[14px] font-semibold text-brand transition-[background-color,transform] duration-[var(--duration-cepat)] hover:bg-brand/[0.06] active:scale-[0.97] sm:inline-flex"
+              className="group relative hidden h-10 items-center justify-center whitespace-nowrap px-3 text-[14px] font-semibold text-brand transition-[color,transform] duration-200 hover:text-brand-hover active:scale-[0.97] sm:inline-flex"
             >
               Daftar
+              <span
+                aria-hidden="true"
+                className="absolute inset-x-3 bottom-1.5 h-[2px] origin-left scale-x-0 rounded-full bg-brand transition-transform duration-300 ease-[var(--ease-out)] group-hover:scale-x-100"
+              />
             </Link>
             <Link
               href="/masuk"

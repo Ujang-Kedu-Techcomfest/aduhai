@@ -1,5 +1,6 @@
 "use client";
 
+import { IkonTukar } from "@/components/gerak/ikon-tukar";
 import * as React from "react";
 import Link from "next/link";
 import {
@@ -423,19 +424,7 @@ export function FormDaftar({
                         }
                         className="absolute right-1 top-1/2 inline-flex h-10 w-10 -translate-y-1/2 cursor-pointer items-center justify-center rounded-control text-fg-muted transition-colors hover:bg-subtle hover:text-fg"
                       >
-                        {tampilSandi ? (
-                          <EyeOff
-                            className="h-[18px] w-[18px]"
-                            strokeWidth={2}
-                            aria-hidden="true"
-                          />
-                        ) : (
-                          <Eye
-                            className="h-[18px] w-[18px]"
-                            strokeWidth={2}
-                            aria-hidden="true"
-                          />
-                        )}
+                        <IkonTukar aktif={tampilSandi} ikonDiam={Eye} ikonAktif={EyeOff} className="h-[18px] w-[18px]" />
                       </button>
                     </div>
                   </Field>

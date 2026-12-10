@@ -40,7 +40,7 @@ const FORMAT_TANGGAL = new Intl.DateTimeFormat("id-ID", {
 /** Ikon kategori: penanda jenis fasilitas agar daftar cepat dipindai. */
 function IkonKategori({ kategori }: { kategori: string }) {
   const k = kategori.toLowerCase();
-  const props = { className: "h-5 w-5 shrink-0 text-brand", strokeWidth: 2, "aria-hidden": true } as const;
+  const props = { className: "h-5 w-5 shrink-0 text-brand transition-transform duration-300 ease-[var(--ease-out)] group-hover/kartu:-rotate-6 group-hover/kartu:scale-110", strokeWidth: 2, "aria-hidden": true } as const;
   if (k.includes("pohon") || k.includes("taman")) return <TreePine {...props} />;
   if (k.includes("lampu") || k.includes("penerangan")) return <Lightbulb {...props} />;
   if (k.includes("rambu") || k.includes("marka")) return <Signpost {...props} />;
@@ -68,7 +68,7 @@ export function KartuAduan({
   const tahap = tahapWarga(status);
 
   return (
-    <article className={cn("flex h-full flex-col rounded-card border border-border bg-card p-5 transition-[transform,border-color,box-shadow] duration-[var(--duration-sedang)] ease-[var(--ease-out)] hover:-translate-y-0.5 hover:border-selection-border hover:shadow-card", className)}>
+    <article className={cn("group/kartu flex h-full flex-col rounded-card border border-border bg-card p-5 transition-[transform,border-color,box-shadow] duration-[var(--duration-sedang)] ease-[var(--ease-out)] hover:-translate-y-0.5 hover:border-selection-border hover:shadow-card", className)}>
       <div className="flex items-center justify-between gap-3">
         <span className="text-[13px] font-semibold tabular-nums text-fg-muted-strong">{kode}</span>
         <StatusBadge status={status} />

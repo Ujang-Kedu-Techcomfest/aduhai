@@ -2,6 +2,8 @@
 
 import * as React from "react";
 import { IsiHeaderMuncul } from "@/components/gerak/isi-header-muncul";
+import { IkonTukar } from "@/components/gerak/ikon-tukar";
+import { BadgeNotif } from "@/components/gerak/badge-notif";
 import Link from "next/link";
 import { Bell, Menu, ShieldCheck, X } from "lucide-react";
 import { MenuProfil } from "@/components/layout/menu-profil";
@@ -84,9 +86,10 @@ export function NavbarWarga({
               aria-hidden="true"
             />
             {jumlahNotifikasi > 0 && (
-              <span className="absolute -right-1.5 -top-1.5 inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-oranye px-1 text-[10.5px] font-bold leading-none text-white tabular-nums ring-2 ring-white">
-                {jumlahNotifikasi > 99 ? "99+" : jumlahNotifikasi}
-              </span>
+              <BadgeNotif
+                jumlah={jumlahNotifikasi}
+                className="absolute -right-1.5 -top-1.5 inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-oranye px-1 text-[10.5px] font-bold leading-none text-white tabular-nums ring-2 ring-white"
+              />
             )}
           </Link>
 
@@ -105,11 +108,7 @@ export function NavbarWarga({
             aria-expanded={menuHpTerbuka}
             className="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-control border border-border bg-card text-fg hover:bg-subtle md:hidden"
           >
-            {menuHpTerbuka ? (
-              <X className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
-            ) : (
-              <Menu className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
-            )}
+            <IkonTukar aktif={menuHpTerbuka} ikonDiam={Menu} ikonAktif={X} />
           </button>
         </div>
       </IsiHeaderMuncul>

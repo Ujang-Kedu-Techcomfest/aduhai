@@ -109,7 +109,8 @@ export function HeroBeranda({ mode = "warga" }: HeroBerandaProps) {
         <div className="hidden h-[440px] lg:col-span-6 lg:block" />
       </div>
 
-      {/* Jalur penanganan: strip 5 langkah berbahan kaca */}
+      {/* Jalur penanganan: 5 kartu kaca bening (putih tipis + blur kecil + kilau tepi atas) agar terpisah
+          dari latar navy tetapi peta tetap terlihat di baliknya. Blur dijaga kecil supaya ringan di atas peta 3D. */}
       <div className="wadah pb-24 sm:pb-28">
         <ol className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
           {TAHAP_WARGA.map((tahap, i) => {
@@ -120,18 +121,18 @@ export function HeroBeranda({ mode = "warga" }: HeroBerandaProps) {
                 segera
                 tunda={0.3 + i * 0.08}
                 key={tahap}
-                className="relative rounded-card border border-white/10 bg-[#12366B]/75 p-4 backdrop-blur-md"
+                className="group relative overflow-hidden rounded-card border border-white/15 bg-[#0F2C59]/40 p-4 shadow-[inset_0_1px_0_rgb(255_255_255/0.18),0_12px_32px_-16px_rgb(0_0_0/0.5)] backdrop-blur-sm transition-[transform,background-color,border-color] duration-300 ease-[var(--ease-out)] hover:-translate-y-1 hover:border-white/30 hover:bg-[#0F2C59]/55"
               >
                 <div className="flex items-center gap-3">
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-control bg-white/10 text-[#BFDBFE] ring-1 ring-inset ring-white/15">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-control bg-white/10 text-[#BFDBFE] ring-1 ring-inset ring-white/20 transition-colors duration-300 group-hover:bg-white/15 group-hover:text-white">
                     <Ikon className="h-[18px] w-[18px]" strokeWidth={2.2} aria-hidden="true" />
                   </span>
                   <div className="min-w-0">
-                    <p className="text-[11px] font-semibold uppercase tracking-wider text-white/55">Langkah {i + 1}</p>
+                    <p className="text-[11px] font-semibold uppercase tracking-wider text-white/60">Langkah {i + 1}</p>
                     <p className="text-[15px] font-semibold leading-tight">{tahap}</p>
                   </div>
                 </div>
-                <p className="mt-2.5 text-[13px] leading-relaxed text-white/70">{KETERANGAN_TAHAP[tahap]}</p>
+                <p className="mt-2.5 text-[13px] leading-relaxed text-white/75">{KETERANGAN_TAHAP[tahap]}</p>
               </Muncul>
             );
           })}

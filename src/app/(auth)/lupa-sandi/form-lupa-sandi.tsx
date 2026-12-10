@@ -1,5 +1,6 @@
 "use client";
 
+import { IkonTukar } from "@/components/gerak/ikon-tukar";
 import * as React from "react";
 import Link from "next/link";
 import { Eye, EyeOff } from "lucide-react";
@@ -184,7 +185,7 @@ export function FormLupaSandi() {
                   aria-label={tampil ? "Sembunyikan kata sandi" : "Tampilkan kata sandi"}
                   className="absolute right-1 top-1/2 inline-flex h-10 w-10 -translate-y-1/2 cursor-pointer items-center justify-center rounded-control text-fg-muted transition-colors hover:bg-subtle hover:text-fg"
                 >
-                  {tampil ? <EyeOff className="h-[18px] w-[18px]" aria-hidden="true" /> : <Eye className="h-[18px] w-[18px]" aria-hidden="true" />}
+                  <IkonTukar aktif={tampil} ikonDiam={Eye} ikonAktif={EyeOff} className="h-[18px] w-[18px]" />
                 </button>
               </div>
               <p id="lupa-sandi-ket" className={KETERANGAN}>
