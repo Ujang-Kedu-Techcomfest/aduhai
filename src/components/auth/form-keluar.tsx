@@ -30,7 +30,10 @@ export function KonfirmasiKeluar({ terbuka, onTutup }: { terbuka: boolean; onTut
     setProses(true);
     try {
       await keluar();
-    } finally {
+      onTutup();
+      // Muat ulang penuh: buang cache rute klien supaya login berikutnya mulai bersih.
+      window.location.replace("/");
+    } catch {
       setProses(false);
     }
   }

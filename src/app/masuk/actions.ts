@@ -79,5 +79,5 @@ export async function mulaiGoogleAksi(): Promise<never> {
 export async function keluar(): Promise<void> {
   const supabase = await createClient();
   await supabase.auth.signOut();
-  redirect("/");
+  // Tanpa redirect server: klien memuat ulang penuh agar cache rute & state UI (mis. popup) sesi lama ikut hilang.
 }
