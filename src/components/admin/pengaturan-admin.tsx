@@ -119,7 +119,7 @@ const JENIS_LOKASI: Record<JenisLokasi, { label: string; kelas: string; warna: s
   sekolah: { label: "Sekolah", kelas: "bg-status-info-bg text-status-info-fg", warna: "#2563EB" },
   rumah_sakit: { label: "Rumah sakit", kelas: "bg-status-bahaya-bg text-status-bahaya-fg", warna: "#DC2626" },
   jalan_utama: { label: "Jalan utama", kelas: "bg-prioritas-sedang-bg text-prioritas-sedang-fg", warna: "#D97706" },
-  lainnya: { label: "Lainnya", kelas: "bg-subtle text-fg-muted-strong", warna: "#64748B" },
+  lainnya: { label: "Fasilitas umum", kelas: "bg-subtle text-fg-muted-strong", warna: "#64748B" },
 };
 
 const FORMAT_TGL = new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Jakarta" });
@@ -1236,7 +1236,7 @@ function PanelWilayah({ kecamatan, terakhir }: { kecamatan: KecamatanAdmin[]; te
 
 // ── 07d Lokasi Penting ─────────────────────────────────────────────────
 
-type FilterLokasi = "semua" | "sekolah" | "rumah_sakit" | "jalan_utama";
+type FilterLokasi = "semua" | "sekolah" | "rumah_sakit" | "jalan_utama" | "lainnya";
 type IsianLokasi = { nama: string; jenis: JenisLokasi; lat: string; lng: string; radiusM: number; tambahanSkor: number };
 
 /** Isian koordinat: hanya angka, satu "-" di depan, satu titik desimal (koma diubah jadi titik). */
@@ -1386,7 +1386,9 @@ function PanelLokasi({ lokasi, terakhir }: { lokasi: LokasiPentingAdmin[]; terak
         />
       </Kartu>
 
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="space-y-3">
+        {/* Baris 1: cari + jumlah baris sejajar; baris 2: filter jenis */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <KotakCari
             nilai={cari}
             onUbah={(v) => {
@@ -1395,6 +1397,8 @@ function PanelLokasi({ lokasi, terakhir }: { lokasi: LokasiPentingAdmin[]; terak
             }}
             placeholder="Cari nama lokasi atau kecamatan…"
           />
+          <JumlahBaris nilai={paging.per} onUbah={paging.ubahPer} pilihan={[8, 10, 25, 50]} />
+        </div>
           <div className="flex flex-wrap gap-2" role="group" aria-label="Filter jenis">
             {(
               [
@@ -1402,6 +1406,7 @@ function PanelLokasi({ lokasi, terakhir }: { lokasi: LokasiPentingAdmin[]; terak
                 ["sekolah", "Sekolah"],
                 ["rumah_sakit", "Rumah sakit & puskesmas"],
                 ["jalan_utama", "Jalan utama"],
+                ["lainnya", "Fasilitas umum"],
               ] as const
             ).map(([j, l]) => (
               <Pil
@@ -1417,7 +1422,6 @@ function PanelLokasi({ lokasi, terakhir }: { lokasi: LokasiPentingAdmin[]; terak
               </Pil>
             ))}
           </div>
-        <JumlahBaris nilai={paging.per} onUbah={paging.ubahPer} pilihan={[8, 10, 25, 50]} />
       </div>
 
       <section className={cn(KELAS_KARTU, "overflow-hidden")}>

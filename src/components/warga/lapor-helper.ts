@@ -526,20 +526,14 @@ export const LOKASI_PENTING_SEMARANG_FALLBACK: LokasiPeta[] = [
   { nama: "Pasar Johar", jenis: "lainnya", lat: -6.97211, lng: 110.42476, radiusM: 200 },
 ];
 
+/**
+ * Lokasi penting untuk peta warga/tamu = data database saja (sama dengan admin & perhitungan skor).
+ * Dulu digabung dengan daftar cadangan di kode, sehingga publik menampilkan lokasi yang tidak ikut
+ * menambah skor; daftar itu sudah diimpor ke database (10 Des 2026). Nama fungsi dipertahankan agar
+ * pemanggil tidak perlu diubah.
+ */
 export function gabungLokasiPentingWarga(dariDb: LokasiPeta[]): LokasiPeta[] {
-  const hasil: LokasiPeta[] = [...dariDb];
-  for (const item of LOKASI_PENTING_SEMARANG_FALLBACK) {
-    const kunci = item.nama.toLowerCase();
-    const sudahAda = hasil.some(
-      (x) =>
-        x.nama.toLowerCase() === kunci ||
-        jarakMeterSederhana(x.lat, x.lng, item.lat, item.lng) < 40,
-    );
-    if (!sudahAda) {
-      hasil.push(item);
-    }
-  }
-  return hasil;
+  return [...dariDb];
 }
 
 const LABEL_JENIS_LOKASI_PETA: Record<LokasiPeta["jenis"], string> = {

@@ -50,6 +50,17 @@ const IKON = {
   pasar: '<path d="m2 7 4.41-4.41A2 2 0 0 1 7.83 2h8.34a2 2 0 0 1 1.42.59L22 7"/><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="M15 22v-4a2 2 0 0 0-2-2h-2a2 2 0 0 0-2 2v4"/><path d="M2 7h20"/><path d="M22 7v3a2 2 0 0 1-2 2 2.7 2.7 0 0 1-2-1 2.7 2.7 0 0 1-2 1 2.7 2.7 0 0 1-2-1 2.7 2.7 0 0 1-2 1 2.7 2.7 0 0 1-2-1 2.7 2.7 0 0 1-2 1 2.7 2.7 0 0 1-2-1 2 2 0 0 1-2-2V7"/>',
   monumen:
     '<path d="M10 18v-7"/><path d="M11.12 2.198a2 2 0 0 1 1.76.006l7.866 3.847c.476.233.31.949-.22.949H3.474c-.53 0-.695-.716-.22-.949z"/><path d="M14 18v-7"/><path d="M18 18v-7"/><path d="M3 22h18"/><path d="M6 18v-7"/>',
+  // Kantor pemerintahan (lucide building-2)
+  kantor:
+    '<path d="M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z"/><path d="M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2"/><path d="M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2"/><path d="M10 6h4"/><path d="M10 10h4"/><path d="M10 14h4"/><path d="M10 18h4"/>',
+  // Tempat ibadah: kubah + menara
+  ibadah: '<path d="M5 21v-8a7 7 0 0 1 14 0v8"/><path d="M2 21h20"/><path d="M12 6V3"/><path d="M10 21v-4a2 2 0 0 1 4 0v4"/>',
+  // Bangunan bersejarah (lucide castle)
+  sejarah:
+    '<path d="M22 20v-9H2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2Z"/><path d="M18 11V4H6v7"/><path d="M15 22v-4a3 3 0 0 0-3-3a3 3 0 0 0-3 3v4"/><path d="M22 11V9"/><path d="M2 11V9"/><path d="M6 4V2"/><path d="M18 4V2"/><path d="M10 4V2"/><path d="M14 4V2"/>',
+  // Taman (lucide tree-pine)
+  taman:
+    '<path d="m17 14 3 3.3a1 1 0 0 1-.7 1.7H4.7a1 1 0 0 1-.7-1.7L7 14h-.3a1 1 0 0 1-.7-1.7L9 9h-.2A1 1 0 0 1 8 7.3L12 3l4 4.3a1 1 0 0 1-.8 1.7H15l3 3.3a1 1 0 0 1-.7 1.7H17Z"/><path d="M12 22v-3"/>',
   pin: GAYA_LOKASI.lainnya.svg,
 };
 
@@ -63,6 +74,10 @@ export function kunciIkonLokasi(l: { jenis: Jenis; nama: string }): keyof typeof
   if (/terminal|halte/.test(n)) return "bus";
   if (/bandara|bandar udara/.test(n)) return "pesawat";
   if (/pasar/.test(n)) return "pasar";
+  if (/masjid|musholl?a|gereja|klenteng|vihara|pura\b/.test(n)) return "ibadah";
+  if (/taman|hutan kota/.test(n)) return "taman";
+  if (/lawang sewu|museum|kota lama|benteng|gedung marba/.test(n)) return "sejarah";
+  if (/kantor|gedung|dprd|gubernur|kecamatan|kelurahan|dinas/.test(n)) return "kantor";
   if (/simpang|tugu|monumen|balai|alun/.test(n)) return "monumen";
   return "pin";
 }
@@ -210,16 +225,36 @@ export function pasangLokasiPenting(
   // Tutup manual hanya bila klik di luar lokasi penting (closeOnClick bawaan menutup popup yang baru dibuka klik yang sama).
   p.on("click", (e) => {
     const lapis = ["lokasi-titik", "lokasi-ikon"].filter((l) => p.getLayer(l));
-    if (lapis.length === 0 || p.queryRenderedFeatures(e.point, { layers: lapis }).length === 0) popup.remove();
+    if (lapis.length === 0 || p.queryRenderedFeatures(e.point, { layers: lapis }).length === 0) tutup();
   });
+  // Hilang dengan animasi (kelas CSS .aduhai-popup-keluar, 160 ms) sebelum dilepas dari peta.
+  let jedaTutup: number | undefined;
+  const tutup = () => {
+    const el = popup.getElement();
+    if (!popup.isOpen() || !el) return;
+    el.classList.add("aduhai-popup-keluar");
+    jedaTutup = window.setTimeout(() => {
+      popup.remove();
+      el.classList.remove("aduhai-popup-keluar");
+    }, 160);
+  };
   const buka = (i: number) => {
     const l = lokasi[i];
     if (!l) return;
     const g = GAYA_LOKASI[l.jenis];
+    window.clearTimeout(jedaTutup);
+    popup.getElement()?.classList.remove("aduhai-popup-keluar");
+    popup.remove(); // pasang ulang agar animasi muncul berjalan lagi
+    const ikon = IKON[kunciIkonLokasi(l)];
     popup
       .setLngLat([l.lng, l.lat])
       .setHTML(
-        `<div style="padding:10px 12px;min-width:170px"><p style="font-size:13.5px;font-weight:600;color:#0F172A;line-height:1.3">${esc(l.nama)}</p><p style="margin-top:2px;font-size:12px;color:#64748B">${g.label} · radius ${l.radiusM} m</p><p style="margin-top:6px;font-size:11.5px;color:#64748B">Aduan di dalam radius mendapat tambahan skor prioritas.</p></div>`,
+        `<div style="display:flex;gap:10px;padding:12px 14px;min-width:220px">` +
+          `<span style="flex:none;display:grid;place-items:center;width:34px;height:34px;border-radius:9px;background:${g.warna}">` +
+          `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ikon}</svg></span>` +
+          `<div style="min-width:0"><p style="font-size:14px;font-weight:700;color:#0F172A;line-height:1.3">${esc(l.nama)}</p>` +
+          `<p style="margin-top:2px;font-size:12px;color:#64748B">${g.label} · radius ${l.radiusM} m</p>` +
+          `<p style="margin-top:8px;padding-top:8px;border-top:1px solid #E2E8F0;font-size:11.5px;line-height:1.45;color:#475569">Aduan di dalam radius mendapat tambahan skor prioritas.</p></div></div>`,
       )
       .addTo(p);
   };
