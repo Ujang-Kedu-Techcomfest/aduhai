@@ -1,4 +1,5 @@
-import { ArrowRight, Search } from "lucide-react";
+import Link from "next/link";
+import { ArrowRight, BadgeCheck, CircleCheckBig, MapPinned, Search, Timer, type LucideIcon } from "lucide-react";
 import {
   getBerandaPublik,
   listPeringkatWilayah,
@@ -32,13 +33,15 @@ export async function BagianDataBeranda({ mode = "publik" }: { mode?: "publik" |
   }
 
   const respons = beranda?.responsJam ?? null;
-  const ringkasan: { label: string; nilai: number | null; desimal?: number; akhiran?: string; ket: string }[] = [
-    { label: "Aduan tuntas", nilai: beranda ? beranda.tuntas : null, ket: "Selesai & terverifikasi" },
+  const ringkasan: { label: string; nilai: number | null; desimal?: number; akhiran?: string; ket: string; ikon: LucideIcon; nada: string }[] = [
+    { label: "Aduan tuntas", nilai: beranda ? beranda.tuntas : null, ket: "Selesai & terverifikasi", ikon: CircleCheckBig, nada: "bg-status-sukses-bg text-status-sukses-fg" },
     {
       label: "Selesai terverifikasi",
       nilai: beranda?.persenTerverifikasi ?? null,
       akhiran: "%",
       ket: "Dari aduan yang pernah selesai",
+      ikon: BadgeCheck,
+      nada: "bg-status-info-bg text-status-info-fg",
     },
     {
       label: "Rata-rata respons",
@@ -46,10 +49,13 @@ export async function BagianDataBeranda({ mode = "publik" }: { mode?: "publik" |
       desimal: 1,
       akhiran: respons === null ? "" : respons < 24 ? " jam" : " hari",
       ket: "Disposisi ke penerimaan dinas",
+      ikon: Timer,
+      nada: "bg-prioritas-sedang-bg text-prioritas-sedang-fg",
     },
-    { label: "Klaster titik rawan", nilai: beranda ? beranda.titikRawan : null, ket: "≥ 3 aduan sejenis dalam 50 m" },
+    { label: "Klaster titik rawan", nilai: beranda ? beranda.titikRawan : null, ket: "≥ 3 aduan sejenis dalam 50 m", ikon: MapPinned, nada: "bg-status-bahaya-bg text-status-bahaya-fg" },
   ];
 
+  const contohKode = (beranda?.terbaru ?? []).slice(0, 2).map((a) => a.kode);
   const maksWilayah = wilayah.length > 0 ? Math.max(...wilayah.map((w) => w.jumlah), 1) : 1;
 
   return (
@@ -59,11 +65,30 @@ export async function BagianDataBeranda({ mode = "publik" }: { mode?: "publik" |
         <div className="wadah">
           <Muncul className="rounded-large border border-border bg-card p-5 shadow-card sm:p-6">
             <div className="grid gap-5 lg:grid-cols-[1fr_1.4fr] lg:items-center">
-              <div>
+              <div className="flex items-start gap-3.5">
+                <span className="hidden h-11 w-11 shrink-0 place-items-center rounded-card bg-brand/[0.07] text-brand sm:grid">
+                  <Search className="h-5 w-5" aria-hidden="true" />
+                </span>
+                <div>
                 <h2 className="text-[19px] font-bold tracking-tight text-fg sm:text-[21px]">Lacak kode aduan atau alamat</h2>
                 <p className="mt-1 text-[14px] text-fg-muted-strong">
                   Masukkan kode aduan (<code className="font-mono text-[13px] text-fg">ADH-...</code>) atau nama jalan di Kota Semarang.
                 </p>
+                {contohKode.length > 0 && (
+                  <p className="mt-2.5 flex flex-wrap items-center gap-1.5 text-[12.5px] text-fg-muted">
+                    Coba:
+                    {contohKode.map((k) => (
+                      <Link
+                        key={k}
+                        href={`${warga ? "/warga/semua-laporan" : "/aduan"}?q=${encodeURIComponent(k)}`}
+                        className="rounded-full border border-border bg-page px-2.5 py-0.5 font-mono text-[12px] font-medium text-fg-muted-strong transition-colors duration-200 hover:border-brand/30 hover:bg-brand/[0.06] hover:text-brand"
+                      >
+                        {k}
+                      </Link>
+                    ))}
+                  </p>
+                )}
+                </div>
               </div>
               <form action={warga ? "/warga/semua-laporan" : "/aduan"} method="get" className="flex flex-col gap-2.5 sm:flex-row">
                 <label htmlFor="beranda-cari-aduan" className="sr-only">
@@ -122,7 +147,12 @@ export async function BagianDataBeranda({ mode = "publik" }: { mode?: "publik" |
                   tunda={i * 0.06}
                   className="group rounded-card border border-border bg-card p-4 shadow-2xs transition-[transform,box-shadow,border-color] duration-300 ease-[var(--ease-out)] hover:-translate-y-0.5 hover:border-brand/20 hover:shadow-card sm:p-5"
                 >
-                  <p className="text-[13px] font-medium text-fg-muted-strong">{r.label}</p>
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-[13px] font-medium text-fg-muted-strong">{r.label}</p>
+                    <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-control transition-transform duration-300 ease-[var(--ease-out)] group-hover:-rotate-6 group-hover:scale-110 ${r.nada}`}>
+                      <r.ikon className="h-4 w-4" aria-hidden="true" />
+                    </span>
+                  </div>
                   <p className="mt-2 text-[26px] font-bold tracking-tight text-fg tabular-nums sm:text-[32px]">
                     {r.nilai === null ? "—" : <AngkaNaik nilai={r.nilai} desimal={r.desimal} akhiran={r.akhiran} />}
                   </p>
@@ -169,7 +199,7 @@ export async function BagianDataBeranda({ mode = "publik" }: { mode?: "publik" |
                   >
                     <div className="flex items-start justify-between gap-3">
                       <div className="flex items-start gap-3">
-                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-control bg-subtle text-[13px] font-bold tabular-nums text-brand">
+                        <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-control text-[13px] font-bold tabular-nums ${i === 0 ? "bg-brand text-fg-inverse" : "bg-subtle text-brand"}`}>
                           {i + 1}
                         </span>
                         <div>
