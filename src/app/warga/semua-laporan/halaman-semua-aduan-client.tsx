@@ -12,7 +12,8 @@ import {
   ChevronsRight,
   RotateCcw,
 } from "lucide-react";
-import { KartuAduan } from "@/components/warga";
+// Impor langsung (bukan barrel): barrel ikut memuat HeroBeranda → komponen server yang membaca DB.
+import { KartuAduan } from "@/components/warga/kartu-aduan";
 import type { StatusAduan } from "@/domain/status";
 
 export interface ItemSemuaAduan {
@@ -26,10 +27,13 @@ export interface ItemSemuaAduan {
 
 export function HalamanSemuaAduanClient({
   daftarAduan,
+  kataAwal = "",
 }: {
   daftarAduan: ItemSemuaAduan[];
+  /** Kata kunci awal dari `?q=` (mis. dari kartu lacak di beranda). */
+  kataAwal?: string;
 }) {
-  const [kataKunci, setKataKunci] = React.useState("");
+  const [kataKunci, setKataKunci] = React.useState(kataAwal);
   const [statusFilter, setStatusFilter] = React.useState("semua");
   const [kategoriFilter, setKategoriFilter] = React.useState("semua");
 

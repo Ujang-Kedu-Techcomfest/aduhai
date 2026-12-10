@@ -16,10 +16,12 @@ export const metadata = {
     "Lihat dan pantau berbagai aduan kerusakan infrastruktur yang disampaikan masyarakat.",
 };
 
-async function KontenSemuaLaporan() {
+async function KontenSemuaLaporan({ searchParams }: { searchParams: Promise<{ q?: string | string[] }> }) {
   await connection();
   const sesi = await requireRole("warga");
   const { jumlahNotifikasi } = await ambilBadgeWarga(sesi);
+  const { q } = await searchParams;
+  const kataAwal = (Array.isArray(q) ? q[0] : q)?.trim().slice(0, 100) ?? "";
 
   let daftarAduan: ItemSemuaAduan[] = [];
   let gagalMuat = false;
@@ -57,7 +59,7 @@ async function KontenSemuaLaporan() {
             </div>
           </div>
         ) : (
-          <HalamanSemuaAduanClient daftarAduan={daftarAduan} />
+          <HalamanSemuaAduanClient daftarAduan={daftarAduan} kataAwal={kataAwal} />
         )}
       </main>
 
@@ -66,12 +68,12 @@ async function KontenSemuaLaporan() {
   );
 }
 
-export default function HalamanSemuaLaporan() {
+export default function HalamanSemuaLaporan({ searchParams }: { searchParams: Promise<{ q?: string | string[] }> }) {
   return (
     <Suspense
       fallback={
         <div className="flex min-h-screen flex-col bg-page">
-          <div className="h-[72px] w-full border-b border-border bg-card px-6 py-4">
+          <div className="h-16 w-full border-b border-border bg-card px-6 py-4">
             <Skeleton className="h-8 w-48" />
           </div>
           <main className="wadah py-8">
@@ -86,7 +88,7 @@ export default function HalamanSemuaLaporan() {
         </div>
       }
     >
-      <KontenSemuaLaporan />
+      <KontenSemuaLaporan searchParams={searchParams} />
     </Suspense>
   );
 }

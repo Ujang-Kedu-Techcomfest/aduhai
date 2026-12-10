@@ -1,16 +1,16 @@
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { requireRole } from "@/server/auth";
-import { listAduanPublikTanpaCache } from "@/server/dal/publik";
 import { Skeleton } from "@/components/ui";
 import {
   NavbarWarga,
   HeroBeranda,
-  DaftarAduanTerbaru,
   PemeriksaanBukti,
   FooterWarga,
 } from "@/components/warga";
 import { ambilBadgeWarga } from "./badge-warga";
+import { BagianPetaBeranda } from "@/components/publik/bagian-peta-beranda";
+import { BagianDataBeranda, KerangkaBerandaPublik } from "@/components/publik/bagian-data-beranda";
 
 async function IsiBerandaWarga() {
   // Sinyal bahwa komponen ini membaca data request-bound dinamis (sesi pengguna & waktu laporan)
@@ -20,13 +20,7 @@ async function IsiBerandaWarga() {
   const sesi = await requireRole("warga");
 
   // 2. Ambil data aduan publik terbaru & badge notifikasi warga secara paralel
-  const [aduanTerbaru, { jumlahNotifikasi }] = await Promise.all([
-    listAduanPublikTanpaCache(6).catch((e) => {
-      console.error("Gagal memuat aduan publik beranda warga", e);
-      return null;
-    }),
-    ambilBadgeWarga(sesi),
-  ]);
+  const { jumlahNotifikasi } = await ambilBadgeWarga(sesi);
 
   return (
     <div className="min-h-screen flex flex-col bg-[#F8FAFC]">
@@ -38,12 +32,14 @@ async function IsiBerandaWarga() {
         {/* Hero: Navy #0F2C59 + ombak lengkung */}
         <HeroBeranda />
 
-        {/* Pengaduan Terbaru */}
-        <DaftarAduanTerbaru
-          aduan={aduanTerbaru}
-          tautanSemua="/warga/semua-laporan"
-          denganTautanDetail
-        />
+        {/* Data kota (sama dengan tamu, tautan ke halaman warga) */}
+        <Suspense fallback={<KerangkaBerandaPublik />}>
+          <BagianDataBeranda mode="warga" />
+        </Suspense>
+
+        <Suspense fallback={<div className="wadah pb-14"><Skeleton className="h-[420px] rounded-[20px] sm:h-[490px]" /></div>}>
+          <BagianPetaBeranda awalanDetail="/warga/aduan" hrefPetaLengkap="/warga/peta" />
+        </Suspense>
 
         <PemeriksaanBukti />
 
