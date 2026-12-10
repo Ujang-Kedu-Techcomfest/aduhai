@@ -1,5 +1,7 @@
 import { Activity, Camera, Map as IkonPeta, ShieldCheck, Star } from "lucide-react";
+import { Suspense } from "react";
 import { Peta3dAuth } from "./peta-3d-auth";
+import { getStatistikPublik } from "@/server/dal/statistik";
 
 const POIN = [
   { ikon: Camera, teks: "Laporan dengan foto dan GPS asli" },
@@ -8,15 +10,35 @@ const POIN = [
   { ikon: Star, teks: "Nilai hasil, laporkan lagi bila belum beres" },
 ];
 
-/**
- * Angka contoh sesuai Figma (keputusan pemilik produk, 1 Des 2026: tampilkan sebagai contoh).
- * TODO: ganti dengan statistik publik asli (sub-rencana 06).
- */
-const ANGKA_CONTOH = [
-  { nilai: "318", label: "terbukti selesai" },
-  { nilai: "82%", label: "lolos cek pertama" },
-  { nilai: "2,5 hari", label: "rata-rata respons" },
-];
+function formatRespons(jam: number | null): string {
+  if (jam === null) return "—";
+  if (jam < 24) return `${jam.toLocaleString("id-ID", { maximumFractionDigits: 1 })} jam`;
+  return `${(jam / 24).toLocaleString("id-ID", { maximumFractionDigits: 1 })} hari`;
+}
+
+/** Statistik publik asli (sama dengan halaman /statistik); gagal muat = baris angka disembunyikan. */
+async function AngkaPublik() {
+  const stat = await getStatistikPublik().catch(() => null);
+  if (!stat) return null;
+  const angka = [
+    { nilai: stat.selesai.toLocaleString("id-ID"), label: "aduan selesai" },
+    {
+      nilai: stat.persenTerverifikasi === null ? "—" : `${stat.persenTerverifikasi.toLocaleString("id-ID")}%`,
+      label: "diverifikasi warga",
+    },
+    { nilai: formatRespons(stat.responsJam), label: "rata-rata respons dinas" },
+  ];
+  return (
+    <dl className="auth-muncul flex gap-10 border-t border-white/10 pt-5 [animation-delay:480ms]">
+      {angka.map((a) => (
+        <div key={a.label} className="flex flex-col-reverse">
+          <dt className="text-[12px] text-white/65">{a.label}</dt>
+          <dd className="text-[22px] font-bold tabular-nums">{a.nilai}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
 
 /** Panel kiri halaman Masuk & Daftar (desktop). */
 export function PanelAuth() {
@@ -63,14 +85,9 @@ export function PanelAuth() {
         ))}
       </ul>
 
-      <dl className="auth-muncul flex gap-10 border-t border-white/10 pt-5 [animation-delay:480ms]">
-        {ANGKA_CONTOH.map((a) => (
-          <div key={a.label} className="flex flex-col-reverse">
-            <dt className="text-[12px] text-white/65">{a.label}</dt>
-            <dd className="text-[22px] font-bold tabular-nums">{a.nilai}</dd>
-          </div>
-        ))}
-      </dl>
+      <Suspense fallback={<div className="h-[69px] border-t border-white/10" />}>
+        <AngkaPublik />
+      </Suspense>
     </aside>
   );
 }

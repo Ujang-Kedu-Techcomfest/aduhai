@@ -1,16 +1,16 @@
 import Link from "next/link";
 import { ChevronLeft, ShieldCheck } from "lucide-react";
-import { PanelAuth } from "./panel-auth";
 import { LatarGradasiAuth } from "./latar-gradasi-auth";
 
 /**
  * Kerangka dua kolom halaman auth (dipakai layout grup `(auth)`): panel navy kiri tetap terpasang saat
- * berpindah Masuk ↔ Daftar ↔ Lupa sandi; hanya isi kanan yang berganti.
+ * berpindah Masuk ↔ Daftar ↔ Lupa sandi; hanya isi kanan yang berganti. Panel dikirim lewat `panel` dari
+ * layout server: file ini juga diimpor formulir client, jadi tidak boleh mengimpor PanelAuth (membaca DB).
  */
-export function KerangkaAuth({ children }: { children: React.ReactNode }) {
+export function KerangkaAuth({ panel, children }: { panel: React.ReactNode; children: React.ReactNode }) {
   return (
     <div className="grid min-h-dvh bg-page lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
-      <PanelAuth />
+      {panel}
       <main className="relative isolate flex flex-col overflow-hidden px-5 py-6 sm:px-8 lg:px-12">
         <LatarGradasiAuth />
         <Link
