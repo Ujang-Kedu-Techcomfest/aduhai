@@ -124,7 +124,7 @@ export default function HalamanBuatLaporan({
     <Suspense
       fallback={
         <div className="flex min-h-screen flex-col bg-page">
-          <div className="h-[72px] w-full border-b border-border bg-card px-6 py-4">
+          <div className="h-16 w-full border-b border-border bg-card px-6 py-4">
             <div className="wadah flex items-center justify-between">
               <Skeleton className="h-8 w-36" />
               <Skeleton className="h-8 w-72 hidden md:block" />

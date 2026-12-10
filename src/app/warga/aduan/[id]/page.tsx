@@ -148,7 +148,7 @@ export default function HalamanDetailAduanWarga({
     <Suspense
       fallback={
         <div className="flex min-h-screen flex-col bg-page">
-          <div className="h-[72px] w-full border-b border-border bg-card px-6 py-4">
+          <div className="h-16 w-full border-b border-border bg-card px-6 py-4">
             <Skeleton className="h-8 w-48" />
           </div>
           <main className="wadah space-y-6 py-8">

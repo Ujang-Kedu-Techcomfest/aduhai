@@ -3,6 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { motion } from "motion/react";
 import { cn } from "@/lib/cn";
 import type { ItemNavigasi } from "./navigasi-role";
 
@@ -32,7 +33,7 @@ function MenuUtamaDesktopDaftar({
 }) {
   return (
     <nav aria-label="Navigasi utama" className="hidden h-full md:block">
-      <ul className="flex h-full items-stretch gap-1 lg:gap-2">
+      <ul className="flex h-full items-stretch gap-1 lg:gap-3">
         {items.map((item) => {
           if (item.segera) {
             return (
@@ -40,7 +41,7 @@ function MenuUtamaDesktopDaftar({
                 <span
                   aria-disabled="true"
                   title="Halaman ini sedang disiapkan"
-                  className="inline-flex cursor-not-allowed items-center gap-1.5 whitespace-nowrap px-2.5 text-[14px] font-medium text-fg-muted lg:px-3.5 lg:text-[15px]"
+                  className="inline-flex cursor-not-allowed items-center gap-1.5 whitespace-nowrap px-2.5 text-[14.5px] font-medium text-fg-muted lg:px-3"
                 >
                   {item.label}
                   <LabelSegera />
@@ -55,19 +56,20 @@ function MenuUtamaDesktopDaftar({
                 href={item.href}
                 aria-current={aktif ? "page" : undefined}
                 className={cn(
-                  "inline-flex h-11 items-center whitespace-nowrap rounded-control px-2.5 text-[14px] transition-colors duration-[var(--duration-cepat)] lg:px-3.5 lg:text-[15px]",
-                  aktif ? "font-semibold text-brand" : "font-medium text-fg-muted-strong hover:bg-subtle hover:text-fg",
+                  "relative inline-flex h-full items-center whitespace-nowrap px-2.5 text-[14.5px] transition-colors duration-[var(--duration-cepat)] lg:px-3",
+                  aktif ? "font-semibold text-brand" : "font-medium text-fg-muted-strong hover:text-brand",
                 )}
               >
                 {item.label}
               </Link>
-              <span
-                aria-hidden="true"
-                className={cn(
-                  "absolute inset-x-2.5 bottom-0 h-[3px] rounded-t-full bg-brand transition-transform duration-[var(--duration-sedang)] ease-[var(--ease-out)] lg:inset-x-3.5",
-                  aktif ? "scale-x-100" : "scale-x-0",
-                )}
-              />
+              {aktif && (
+                <motion.span
+                  layoutId="garis-menu-utama"
+                  aria-hidden="true"
+                  className="absolute inset-x-2.5 bottom-0 h-[2.5px] rounded-full bg-brand lg:inset-x-3"
+                  transition={{ type: "spring", stiffness: 420, damping: 36 }}
+                />
+              )}
             </li>
           );
         })}
@@ -81,7 +83,7 @@ function MenuUtamaDesktopAktif({ items, berandaHref }: { items: ItemNavigasi[]; 
   return <MenuUtamaDesktopDaftar items={items} berandaHref={berandaHref} pathname={pathname} />;
 }
 
-/** Menu utama desktop: di tengah navbar; menu aktif ditandai garis navy di bawah. */
+/** Menu utama desktop: tautan teks di tengah navbar; garis navy tipis meluncur ke menu aktif. */
 export function MenuUtamaDesktop({ items, berandaHref }: { items: ItemNavigasi[]; berandaHref: string }) {
   return (
     <React.Suspense fallback={<MenuUtamaDesktopDaftar items={items} berandaHref={berandaHref} pathname={null} />}>
@@ -102,7 +104,13 @@ export function MenuUtamaHp({
 }) {
   const pathname = usePathname();
   return (
-    <nav aria-label="Navigasi utama" className="border-t border-border bg-card md:hidden">
+    <motion.nav
+      aria-label="Navigasi utama"
+      className="overflow-hidden border-t border-slate-200/70 bg-white/95 backdrop-blur-xl md:hidden"
+      initial={{ height: 0, opacity: 0 }}
+      animate={{ height: "auto", opacity: 1 }}
+      transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
+    >
       <ul className="wadah space-y-1 py-3">
         {items.map((item) => {
           const Ikon = item.ikon;
@@ -141,6 +149,6 @@ export function MenuUtamaHp({
           );
         })}
       </ul>
-    </nav>
+    </motion.nav>
   );
 }

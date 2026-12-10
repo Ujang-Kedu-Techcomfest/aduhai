@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { IsiHeaderMuncul } from "@/components/gerak/isi-header-muncul";
 import Link from "next/link";
 import { Bell, Menu, ShieldCheck, X } from "lucide-react";
 import { MenuProfil } from "@/components/layout/menu-profil";
@@ -39,8 +40,8 @@ export function NavbarWarga({
   );
 
   return (
-    <header className="sticky top-0 z-40 border-b border-border bg-[#F8FAFC]/95 backdrop-blur-md">
-      <div className="wadah flex h-[72px] items-center justify-between gap-4 lg:grid lg:grid-cols-[1fr_auto_1fr]">
+    <header className="sticky top-0 z-40 border-b border-white/70 bg-white/75 shadow-[0_1px_0_rgb(15_44_89/0.05),0_10px_30px_-18px_rgb(15_44_89/0.25)] backdrop-blur-xl backdrop-saturate-150">
+      <IsiHeaderMuncul className="wadah flex h-16 items-center justify-between gap-4 lg:grid lg:grid-cols-[1fr_auto_1fr]">
         {/* Brand & Logo */}
         <div className="flex items-center gap-6 justify-self-start">
           <Link
@@ -48,14 +49,14 @@ export function NavbarWarga({
             className="flex items-center gap-2.5 group"
             aria-label="Beranda ADUHAI"
           >
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#0F2C59] text-white shadow-xs transition-transform group-hover:scale-105">
+            <div className="flex h-9 w-9 items-center justify-center rounded-[10px] bg-gradient-to-br from-[#2F57C2] via-[#1A3D78] to-[#0F2C59] text-white shadow-[0_6px_16px_-6px_rgb(47_87_194/0.7)] ring-1 ring-white/20 transition-transform group-hover:scale-105">
               <ShieldCheck className="h-5 w-5" strokeWidth={2.2} aria-hidden="true" />
             </div>
             <div className="leading-none">
-              <span className="block text-xl font-bold tracking-tight text-[#1E293B]">
+              <span className="block text-[17px] font-bold leading-tight tracking-tight text-brand">
                 ADUHAI
               </span>
-              <span className="hidden text-[11px] text-slate-500 font-normal sm:block mt-0.5">
+              <span className="hidden text-[11px] text-slate-500 font-normal sm:block">
                 Aduan &amp; Hasil Analisis Infrastruktur
               </span>
             </div>
@@ -75,15 +76,15 @@ export function NavbarWarga({
                 ? `Notifikasi (${jumlahNotifikasi} belum dibaca)`
                 : "Notifikasi"
             }
-            className="group relative flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-[#1E293B] transition-colors hover:border-slate-300 hover:bg-slate-50"
+            className="group relative flex h-9 w-9 items-center justify-center rounded-control border border-border bg-card text-fg-muted-strong transition-colors hover:border-brand/30 hover:text-brand"
           >
             <Bell
-              className="h-4 w-4 origin-top fill-[#1E293B] group-hover:animate-[aduhai-lonceng_520ms_var(--ease-out)]"
-              strokeWidth={1.5}
+              className="h-[18px] w-[18px] origin-top group-hover:animate-[aduhai-lonceng_520ms_var(--ease-out)]"
+              strokeWidth={2}
               aria-hidden="true"
             />
             {jumlahNotifikasi > 0 && (
-              <span className="absolute -top-1 -right-1 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-bold leading-none text-white tabular-nums shadow-xs ring-2 ring-white">
+              <span className="absolute -right-1.5 -top-1.5 inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-oranye px-1 text-[10.5px] font-bold leading-none text-white tabular-nums ring-2 ring-white">
                 {jumlahNotifikasi > 99 ? "99+" : jumlahNotifikasi}
               </span>
             )}
@@ -102,7 +103,7 @@ export function NavbarWarga({
             onClick={() => setMenuHpTerbuka((v) => !v)}
             aria-label={menuHpTerbuka ? "Tutup menu" : "Buka menu"}
             aria-expanded={menuHpTerbuka}
-            className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg border border-slate-200 text-[#1E293B] hover:bg-slate-100 md:hidden"
+            className="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-control border border-border bg-card text-fg hover:bg-subtle md:hidden"
           >
             {menuHpTerbuka ? (
               <X className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
@@ -111,7 +112,7 @@ export function NavbarWarga({
             )}
           </button>
         </div>
-      </div>
+      </IsiHeaderMuncul>
 
       {menuHpTerbuka && (
         <MenuUtamaHp items={itemsNavigasi} berandaHref="/warga" onPilih={() => setMenuHpTerbuka(false)} />

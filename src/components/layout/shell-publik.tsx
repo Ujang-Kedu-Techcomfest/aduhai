@@ -1,66 +1,16 @@
 "use client";
 
 import * as React from "react";
+import { IsiHeaderMuncul } from "@/components/gerak/isi-header-muncul";
 import Link from "next/link";
 import { Bell, FilePlus2, Menu, ShieldCheck, X, LogIn } from "lucide-react";
+import { FooterSitus } from "./footer-situs";
 import { MenuProfil } from "./menu-profil";
 import { MenuUtamaDesktop, MenuUtamaHp } from "./menu-utama";
 import { MENU_PUBLIK, MENU_WARGA, type ItemNavigasi } from "./navigasi-role";
 
 function FooterAduhai() {
-  return (
-    <footer className="bg-brand text-fg-inverse">
-      <div className="wadah grid gap-8 py-12 text-[13px] sm:grid-cols-2 lg:grid-cols-12">
-        <div className="space-y-2 lg:col-span-5">
-          <p className="text-[18px] font-bold tracking-tight">ADUHAI</p>
-          <p className="text-[12px] font-medium text-white/75">
-            Aduan &amp; Hasil Analisis Infrastruktur
-          </p>
-          <p className="max-w-sm leading-relaxed text-white/80">
-            ADUHAI membantu warga melaporkan kerusakan fasilitas umum, memantau
-            proses perbaikan, dan memastikan setiap laporan mendapat tindak
-            lanjut yang terbukti tuntas.
-          </p>
-          <p className="pt-2 text-[12px] text-white/75">
-            Jl. Prof. H. Soedarto, S.H., Tembalang, Semarang, Jawa Tengah 50275
-          </p>
-        </div>
-
-        <div className="space-y-2.5 lg:col-span-3">
-          <p className="text-[14px] font-semibold">Menu</p>
-          <ul className="space-y-2 text-white/80">
-            {MENU_PUBLIK.map((item) =>
-              item.segera ? (
-                <li key={item.id} className="text-white/55">
-                  {item.label} <span className="text-[11px]">(segera)</span>
-                </li>
-              ) : (
-                <li key={item.id}>
-                  <Link href={item.href} className="inline-flex min-h-11 items-center hover:text-white hover:underline md:min-h-0">
-                    {item.label}
-                  </Link>
-                </li>
-              ),
-            )}
-          </ul>
-        </div>
-
-        <div className="space-y-2.5 lg:col-span-4">
-          <p className="text-[14px] font-semibold">Hubungi Kami</p>
-          <p className="leading-relaxed text-white/80">
-            Aduan darurat (pohon tumbang, banjir): hubungi{" "}
-            <strong className="font-semibold text-white">112</strong>.
-          </p>
-          <p className="text-white/75">
-            Jam layanan admin: Senin–Jumat, 08.00–16.00 WIB.
-          </p>
-          <p className="pt-1 text-[12px] text-white/80">
-            Telp: +62-8809-2232-2321
-          </p>
-        </div>
-      </div>
-    </footer>
-  );
+  return <FooterSitus mode="publik" />;
 }
 
 function NavbarPublikWarga({
@@ -75,15 +25,15 @@ function NavbarPublikWarga({
   const [menuHpTerbuka, setMenuHpTerbuka] = React.useState(false);
 
   return (
-    <header className="sticky top-0 z-30 border-b border-border bg-card">
-      <div className="wadah flex h-[72px] items-center justify-between gap-4 lg:grid lg:grid-cols-[1fr_auto_1fr]">
+    <header className="sticky top-0 z-30 border-b border-white/70 bg-white/75 shadow-[0_1px_0_rgb(15_44_89/0.05),0_10px_30px_-18px_rgb(15_44_89/0.25)] backdrop-blur-xl backdrop-saturate-150">
+      <IsiHeaderMuncul className="wadah flex h-16 items-center justify-between gap-4 lg:grid lg:grid-cols-[1fr_auto_1fr]">
         <Link href={berandaHref} className="flex min-h-11 items-center gap-2.5 justify-self-start" aria-label="Beranda ADUHAI">
-          <span className="flex h-10 w-10 items-center justify-center rounded-control bg-brand text-fg-inverse">
-            <ShieldCheck className="h-[22px] w-[22px]" strokeWidth={2} aria-hidden="true" />
+          <span className="flex h-9 w-9 items-center justify-center rounded-[10px] bg-gradient-to-br from-[#2F57C2] via-[#1A3D78] to-[#0F2C59] text-white shadow-[0_6px_16px_-6px_rgb(47_87_194/0.7)] ring-1 ring-white/20">
+            <ShieldCheck className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
           </span>
           <span className="leading-tight">
-            <span className="block text-[19px] font-bold tracking-tight text-brand">ADUHAI</span>
-            <span className="hidden text-[12px] text-fg-muted lg:block">Aduan &amp; Hasil Analisis Infrastruktur</span>
+            <span className="block text-[17px] font-bold leading-tight tracking-tight text-brand">ADUHAI</span>
+            <span className="hidden text-[11px] text-fg-muted lg:block">Aduan &amp; Hasil Analisis Infrastruktur</span>
           </span>
         </Link>
 
@@ -105,7 +55,7 @@ function NavbarPublikWarga({
             )}
           </button>
         </div>
-      </div>
+      </IsiHeaderMuncul>
 
       {menuHpTerbuka && (
         <MenuUtamaHp items={items} berandaHref={berandaHref} onPilih={() => setMenuHpTerbuka(false)} />
@@ -122,21 +72,23 @@ export function ShellPublik({ children }: { children: React.ReactNode }) {
         items={MENU_PUBLIK}
         berandaHref="/"
         kanan={
-          <div className="flex items-center gap-3">
-            <span className="hidden text-[13px] font-medium text-oranye-strong sm:inline">
-              Tamu
-            </span>
+          <div className="flex items-center gap-1.5 sm:gap-2">
+            <Link
+              href="/daftar"
+              className="hidden h-10 items-center justify-center whitespace-nowrap rounded-control px-4 text-[14px] font-semibold text-brand transition-[background-color,transform] duration-[var(--duration-cepat)] hover:bg-brand/[0.06] active:scale-[0.97] sm:inline-flex"
+            >
+              Daftar
+            </Link>
             <Link
               href="/masuk"
-              className="group inline-flex h-11 items-center justify-center gap-2 whitespace-nowrap rounded-control bg-brand px-4 text-[15px] font-semibold text-fg-inverse transition-[background-color,transform] duration-[var(--duration-cepat)] hover:bg-brand-hover active:scale-[0.97] sm:px-5"
+              className="group inline-flex h-10 items-center justify-center gap-2 whitespace-nowrap rounded-control bg-brand px-4 text-[14px] font-semibold text-fg-inverse shadow-[0_1px_2px_rgb(15_44_89/0.2),0_6px_16px_-6px_rgb(15_44_89/0.45)] transition-[background-color,box-shadow,transform] duration-[var(--duration-cepat)] hover:bg-brand-hover hover:shadow-[0_1px_2px_rgb(15_44_89/0.2),0_10px_22px_-8px_rgb(15_44_89/0.55)] active:scale-[0.97] sm:px-5"
             >
               <LogIn
                 className="h-[18px] w-[18px] transition-transform duration-[var(--duration-sedang)] group-hover:translate-x-0.5"
                 strokeWidth={2}
                 aria-hidden="true"
               />
-              <span className="sm:hidden">Masuk</span>
-              <span className="hidden sm:inline">Masuk / Daftar</span>
+              Masuk
             </Link>
           </div>
         }
