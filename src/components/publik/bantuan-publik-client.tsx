@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
+import { HeaderHalaman, TombolHeader } from "./header-halaman";
 import { ArrowRight, PhoneCall, Search, X } from "lucide-react";
 import type { StatusAduan } from "@/domain/status";
 import { cn } from "@/lib/cn";
@@ -260,36 +261,19 @@ export function BantuanPublikClient() {
   );
 
   return (
-    <div className="wadah space-y-8 py-7 sm:py-10 text-fg">
-      {/* Header Halaman Bantuan */}
-      <header className="flex flex-col justify-between gap-4 rounded-large border border-border bg-card px-6 py-5 shadow-card sm:flex-row sm:items-center sm:px-7 sm:py-6">
-        <div className="max-w-2xl space-y-1.5">
-          <h1 className="text-[26px] sm:text-[32px] font-bold tracking-tight text-fg leading-tight">
-            Pusat Bantuan ADUHAI
-          </h1>
-          <p className="text-sm sm:text-[15px] leading-relaxed text-fg-muted-strong">
-            Panduan memotret kerusakan, arti setiap status di papan publik,
-            penggabungan laporan ganda radius 20 m, hingga verifikasi hasil
-            perbaikan.
-          </p>
-        </div>
-
-        <div className="flex shrink-0 flex-wrap items-center gap-2.5">
-          <Link
-            href="/peta"
-            className="inline-flex h-10 items-center gap-1.5 rounded-control border border-border bg-card px-4 text-sm font-semibold text-fg shadow-2xs transition-colors hover:border-selection-border hover:bg-subtle"
-          >
-            <span>Peta &amp; Aduan</span>
-          </Link>
-          <Link
-            href="/masuk"
-            className="inline-flex h-10 items-center gap-2 rounded-control bg-brand px-4 text-sm font-semibold text-white transition-colors hover:bg-brand-hover"
-          >
-            <span>Masuk / Daftar</span>
-            <ArrowRight className="h-4 w-4" aria-hidden="true" />
-          </Link>
-        </div>
-      </header>
+    <>
+    <HeaderHalaman
+      eyebrow="Pusat bantuan"
+      judul="Ada yang bisa kami bantu?"
+      deskripsi="Panduan memotret kerusakan, arti setiap status, penggabungan laporan ganda radius 20 m, hingga verifikasi hasil perbaikan."
+      aksi={
+        <>
+          <TombolHeader href="/peta" varian="garis">Peta &amp; aduan</TombolHeader>
+          <TombolHeader href="/masuk">Masuk / daftar</TombolHeader>
+        </>
+      }
+    />
+    <div className="wadah space-y-8 py-8 sm:py-10 text-fg">
 
       {/* Kolom Pencarian Topik Bantuan (lebar penuh sejajar card) */}
       <div className="relative w-full">
@@ -576,5 +560,6 @@ export function BantuanPublikClient() {
         </Link>
       </section>
     </div>
+    </>
   );
 }

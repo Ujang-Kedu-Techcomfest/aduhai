@@ -13,6 +13,7 @@ import {
 } from "@/server/dal/publik";
 import { EmptyState, Skeleton } from "@/components/ui";
 import { KartuAduan } from "@/components/warga";
+import { HeaderHalaman, TombolHeader } from "@/components/publik/header-halaman";
 
 export const metadata: Metadata = {
   title: "Cari & Daftar Aduan Publik — ADUHAI",
@@ -100,53 +101,28 @@ async function KontenDaftarAduanPublik({
   const adaFilter = Boolean(q || status || kategori || kecamatan);
 
   return (
-    <div className="wadah space-y-6 py-7 sm:py-9 text-fg">
-      {/* Banner Akses Tamu */}
-      <section
-        aria-label="Informasi akses tamu"
-        className="flex flex-col gap-4 rounded-card border border-oranye/45 bg-attention-bg px-4 py-4 shadow-card sm:flex-row sm:items-center sm:justify-between sm:px-6"
-      >
-        <div className="flex items-start gap-3.5 sm:items-center">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-control bg-white/80 text-fg ring-1 ring-black/10">
-            <Lock className="h-5 w-5" strokeWidth={2.2} aria-hidden="true" />
-          </div>
-          <div className="space-y-0.5">
-            <h2 className="text-base sm:text-lg font-semibold text-fg">
-              Akses Tamu (hanya baca)
-            </h2>
-            <p className="text-sm sm:text-[15px] text-fg/90">
-              Cari status penanganan aduan publik dengan kode atau wilayah. Masuk untuk mengirim atau mendukung laporan.
-            </p>
-          </div>
-        </div>
-
-        <Link
-          href="/masuk"
-          className="inline-flex h-11 shrink-0 items-center justify-center rounded-control bg-oranye px-5 text-sm sm:text-[15px] font-semibold text-white transition-colors hover:bg-oranye-strong"
-        >
-          Masuk untuk Melapor
-        </Link>
-      </section>
-
-      {/* Judul + Navigasi Peta */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div className="space-y-1.5">
-          <h1 className="text-[28px] sm:text-[36px] font-bold tracking-tight text-fg leading-tight">
-            Cari &amp; Daftar Aduan Publik
-          </h1>
-          <p className="text-sm sm:text-[17px] text-fg-muted-strong">
-            Lacak progres aduan dari laporan awal hingga bukti perbaikan di Kota Semarang.
-          </p>
-        </div>
-
-        <Link
-          href="/peta"
-          className="inline-flex h-10 shrink-0 items-center gap-2 self-start rounded-control border border-border bg-card px-4 text-sm font-semibold text-brand transition-colors hover:border-selection-border hover:bg-subtle sm:self-auto"
-        >
-          <MapPin className="h-4 w-4" aria-hidden="true" />
-          <span>Lihat di Peta</span>
-        </Link>
-      </div>
+    <>
+    <HeaderHalaman
+      eyebrow="Peta & aduan"
+      judul="Cari & daftar aduan publik"
+      deskripsi="Lacak progres aduan dari laporan awal hingga bukti perbaikan di Kota Semarang."
+      meta={
+        <span className="inline-flex items-center gap-1.5">
+          <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+          Akses tamu hanya baca. Masuk untuk mengirim atau mendukung laporan.
+        </span>
+      }
+      aksi={
+        <>
+          <TombolHeader href="/peta" varian="garis">
+            <MapPin className="h-4 w-4" aria-hidden="true" />
+            Lihat di peta
+          </TombolHeader>
+          <TombolHeader href="/masuk">Masuk untuk melapor</TombolHeader>
+        </>
+      }
+    />
+    <div className="wadah space-y-6 py-8 sm:py-10 text-fg">
 
       {/* Form Filter & Pencarian Server */}
       <form
@@ -345,6 +321,7 @@ async function KontenDaftarAduanPublik({
         </>
       )}
     </div>
+    </>
   );
 }
 

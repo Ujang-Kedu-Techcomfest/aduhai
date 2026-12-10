@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { HeaderHalaman, TombolHeader } from "@/components/publik/header-halaman";
 import { Suspense } from "react";
-import { ArrowRight } from "lucide-react";
 import { AMBANG_BAWAAN, BOBOT_BAWAAN } from "@/domain/prioritas";
 import { BATAS_PETA } from "@/domain/publik";
 import { cn } from "@/lib/cn";
@@ -387,85 +387,67 @@ async function KontenStatistikPublik() {
     wilayah.length > 0 ? Math.max(...wilayah.map((w) => w.jumlah), 1) : 1;
 
   return (
-    <div className="wadah space-y-7 py-7 sm:py-9 text-fg">
-      {/* Header Halaman Publik */}
-      <header className="flex flex-col justify-between gap-4 rounded-large border border-border bg-card px-6 py-5 shadow-card sm:flex-row sm:items-center sm:px-7 sm:py-6">
-        <div className="max-w-2xl space-y-1.5">
-          <h1 className="text-[26px] sm:text-[32px] font-bold tracking-tight text-fg leading-tight">
-            Tentang &amp; Statistik Penanganan Aduan
-          </h1>
-          <p className="text-sm sm:text-[15px] leading-relaxed text-fg-muted-strong">
-            ADUHAI mengawal laporan kerusakan jalan, trotoar, halte, drainase,
-            dan penerangan jalan di Kota Semarang secara terbuka dari laporan
-            masuk hingga terverifikasi warga.
-          </p>
-        </div>
+    <>
+    <HeaderHalaman
+      eyebrow="Tentang & statistik"
+      judul="Statistik penanganan aduan"
+      deskripsi="ADUHAI mengawal laporan kerusakan jalan, trotoar, halte, drainase, dan penerangan jalan di Kota Semarang secara terbuka, dari laporan masuk hingga terverifikasi warga."
+      meta={
+        stat
+          ? `${stat.totalAduan.toLocaleString("id-ID")} aduan aktif · ${stat.selesai.toLocaleString("id-ID")} selesai · ${stat.titikRawan.toLocaleString("id-ID")} titik rawan`
+          : undefined
+      }
+      aksi={<TombolHeader href="/peta">Buka peta sebaran</TombolHeader>}
+    />
+    <div className="wadah space-y-7 py-8 sm:py-10 text-fg">
 
-        <div className="flex shrink-0 flex-col items-start gap-2.5 sm:items-end">
-          {stat && (
-            <p className="text-xs font-medium text-fg-muted tabular-nums">
-              {stat.totalAduan.toLocaleString("id-ID")} aduan aktif ·{" "}
-              {stat.selesai.toLocaleString("id-ID")} selesai ·{" "}
-              {stat.titikRawan.toLocaleString("id-ID")} titik rawan
-            </p>
-          )}
-          <Link
-            href="/peta"
-            className="inline-flex h-10 items-center gap-2 rounded-control bg-brand px-4 text-sm font-semibold text-white transition-colors hover:bg-brand-hover"
-          >
-            <span>Buka Peta Sebaran</span>
-            <ArrowRight className="h-4 w-4" aria-hidden="true" />
-          </Link>
-        </div>
-      </header>
-
-      {/* 4 Kartu KPI Utama Seragam Biru Navy */}
+      {/* 4 kartu KPI utama */}
       <section
         aria-label="Ringkasan statistik penanganan aduan"
         className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4"
       >
-        <article className="flex flex-col justify-between gap-2.5 rounded-large border border-brand bg-brand p-5 text-white shadow-card">
-          <h2 className="text-[13.5px] font-medium text-white/80">
+        <article className="flex flex-col justify-between gap-2.5 rounded-card border border-border bg-card p-5 shadow-2xs transition-[transform,box-shadow,border-color] duration-300 ease-[var(--ease-out)] hover:-translate-y-0.5 hover:border-brand/20 hover:shadow-card">
+          <h2 className="text-[13px] font-medium text-fg-muted-strong">
             Total Laporan Masuk
           </h2>
-          <p className="text-[32px] sm:text-[34px] font-bold leading-none tracking-tight text-white tabular-nums">
+          <p className="text-[32px] sm:text-[34px] font-bold leading-none tracking-tight text-brand tabular-nums">
             {totalMasuk}
           </p>
-          <p className="text-xs leading-snug text-white/75">{subTotalMasuk}</p>
+          <p className="text-[12.5px] leading-snug text-fg-muted">{subTotalMasuk}</p>
         </article>
 
-        <article className="flex flex-col justify-between gap-2.5 rounded-large border border-brand bg-brand p-5 text-white shadow-card">
-          <h2 className="text-[13.5px] font-medium text-white/80">
+        <article className="flex flex-col justify-between gap-2.5 rounded-card border border-border bg-card p-5 shadow-2xs transition-[transform,box-shadow,border-color] duration-300 ease-[var(--ease-out)] hover:-translate-y-0.5 hover:border-brand/20 hover:shadow-card">
+          <h2 className="text-[13px] font-medium text-fg-muted-strong">
             Terindikasi Duplikat
           </h2>
-          <p className="text-[32px] sm:text-[34px] font-bold leading-none tracking-tight text-white tabular-nums">
+          <p className="text-[32px] sm:text-[34px] font-bold leading-none tracking-tight text-brand tabular-nums">
             {stat ? stat.laporanDigabung.toLocaleString("id-ID") : "—"}
           </p>
-          <p className="text-xs leading-snug text-white/75">
+          <p className="text-[12.5px] leading-snug text-fg-muted">
             Digabung otomatis (radius {pengaturan.radiusDuplikatM} m)
           </p>
         </article>
 
-        <article className="flex flex-col justify-between gap-2.5 rounded-large border border-brand bg-brand p-5 text-white shadow-card">
-          <h2 className="text-[13.5px] font-medium text-white/80">
+        <article className="flex flex-col justify-between gap-2.5 rounded-card border border-border bg-card p-5 shadow-2xs transition-[transform,box-shadow,border-color] duration-300 ease-[var(--ease-out)] hover:-translate-y-0.5 hover:border-brand/20 hover:shadow-card">
+          <h2 className="text-[13px] font-medium text-fg-muted-strong">
             Rata-rata Waktu Respons
           </h2>
-          <p className="text-[32px] sm:text-[34px] font-bold leading-none tracking-tight text-white tabular-nums">
+          <p className="text-[32px] sm:text-[34px] font-bold leading-none tracking-tight text-brand tabular-nums">
             {stat ? formatWaktuRespons(stat.responsJam) : "—"}
           </p>
-          <p className="text-xs leading-snug text-white/75">
+          <p className="text-[12.5px] leading-snug text-fg-muted">
             Kecepatan tindak lanjut Dinas / OPD
           </p>
         </article>
 
-        <article className="flex flex-col justify-between gap-2.5 rounded-large border border-brand bg-brand p-5 text-white shadow-card">
-          <h2 className="text-[13.5px] font-medium text-white/80">
+        <article className="flex flex-col justify-between gap-2.5 rounded-card border border-border bg-card p-5 shadow-2xs transition-[transform,box-shadow,border-color] duration-300 ease-[var(--ease-out)] hover:-translate-y-0.5 hover:border-brand/20 hover:shadow-card">
+          <h2 className="text-[13px] font-medium text-fg-muted-strong">
             Laporan Ulang Warga
           </h2>
-          <p className="text-[32px] sm:text-[34px] font-bold leading-none tracking-tight text-white tabular-nums">
+          <p className="text-[32px] sm:text-[34px] font-bold leading-none tracking-tight text-brand tabular-nums">
             {stat ? laporanUlang.toLocaleString("id-ID") : "—"}
           </p>
-          <p className="text-xs leading-snug text-white/75">
+          <p className="text-[12.5px] leading-snug text-fg-muted">
             Dibuka ulang karena dinilai belum beres
           </p>
         </article>
@@ -1058,6 +1040,7 @@ async function KontenStatistikPublik() {
         </Link>
       </section>
     </div>
+    </>
   );
 }
 
