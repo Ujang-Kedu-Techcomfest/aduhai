@@ -1,4 +1,5 @@
 import "server-only";
+import { rapikanJenisPetugas } from "@/components/petugas/jenis-label";
 import { and, asc, desc, eq, isNotNull, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { aduan, kategori, kecamatan, laporan } from "@/db/schema";
@@ -16,6 +17,8 @@ export type AduanAdmin = AduanRingkas & {
   kecamatanNama: string | null;
   /** Jumlah laporan warga di aduan ini (utama + pendukung). */
   jumlahLaporan: number;
+  /** Jenis kerusakan hasil AI (laporan utama), mis. "Jalan berlubang"; null bila belum ada. */
+  jenisKerusakan?: string | null;
   /** Foto laporan utama (signed URL 600 detik) atau null. */
   fotoUrl: string | null;
 };
@@ -89,6 +92,11 @@ export async function listAduanAdmin(
       lokasi: aduan.lokasi,
       kecamatanNama: kecamatan.nama,
       jumlahLaporan: sql<number>`(select count(*)::int from laporan l where l.aduan_id = "aduan"."id")`,
+      jenisKerusakan: sql<string | null>`(
+        select l.hasil_ai ->> 'jenisKerusakan' from laporan l
+        where l.aduan_id = "aduan"."id" and l.hasil_ai ? 'jenisKerusakan'
+        order by (l.peran = 'utama') desc, l.dibuat_pada asc limit 1
+      )`,
       fotoPath: sql<string | null>`(
         select l.foto_path from laporan l
         where l.aduan_id = "aduan"."id" and l.foto_path is not null
@@ -104,6 +112,7 @@ export async function listAduanAdmin(
   const foto = await petaFoto(baris.map((b) => b.fotoPath), deps);
   return baris.map(({ lokasi, fotoPath, ...b }) => ({
     ...b,
+    jenisKerusakan: rapikanJenisPetugas(b.jenisKerusakan),
     titik: { lat: lokasi.y, lng: lokasi.x },
     fotoUrl: fotoPath ? (foto[fotoPath] ?? null) : null,
   }));

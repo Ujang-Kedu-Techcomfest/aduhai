@@ -185,7 +185,7 @@ export function DaftarAduan({
         .filter((a) => !kecamatan || a.kecamatanNama === kecamatan)
         .filter((a) => !prioritas || tingkatDari(a.skorPrioritas) === prioritas)
         .filter((a) => dalamPeriode(a.dibuatPada, periode, sekarang))
-        .filter((a) => !q || a.kode.toLowerCase().includes(q) || a.kategoriNama.toLowerCase().includes(q) || a.alamat?.toLowerCase().includes(q)),
+        .filter((a) => !q || a.kode.toLowerCase().includes(q) || a.kategoriNama.toLowerCase().includes(q) || !!a.jenisKerusakan?.toLowerCase().includes(q) || a.alamat?.toLowerCase().includes(q)),
     [aduan, status, opdId, kategori, kecamatan, prioritas, periode, q, sekarang, tingkatDari, setTerlambat],
   );
   const nomorAduan = React.useMemo(() => new Map(aduan.map((a, i) => [a.id, i + 1])), [aduan]);
@@ -422,7 +422,7 @@ export function DaftarAduan({
                   >
                     <Thumbnail url={a.fotoUrl} ukuran="kecil" />
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[13.5px] font-semibold text-fg">{a.kategoriNama}</span>
+                      <span className="block truncate text-[13.5px] font-semibold text-fg">{a.jenisKerusakan ?? a.kategoriNama}</span>
                       <span className="block truncate text-[12px] text-fg-muted">
                         {a.alamat ?? "-"}
                         {a.kecamatanNama ? ` · Kec. ${a.kecamatanNama}` : ""}
@@ -524,7 +524,7 @@ export function DaftarAduan({
                             <Thumbnail url={a.fotoUrl} ukuran="kecil" />
                           </td>
                           <td className={kelasSel}>
-                            <p className="font-medium text-fg">{a.kategoriNama}</p>
+                            <p className="font-medium text-fg">{a.jenisKerusakan ?? a.kategoriNama}</p>
                             <p className="line-clamp-2 text-[12px] text-fg-muted">
                               {a.alamat ?? "-"}
                               {a.kecamatanNama ? `, Kec. ${a.kecamatanNama}` : ""}

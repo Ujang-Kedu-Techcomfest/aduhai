@@ -244,19 +244,21 @@ export function TugasAktifOpd({
         />
 
         <div className="ml-auto flex items-center gap-2 text-[13px] text-fg-muted">
+          Tampilkan
           <Select
-            className="!w-[104px] [&>button]:h-10"
+            className="!w-[76px] [&>button]:h-10"
             value={String(perHalaman)}
             onValueChange={(v) => {
               setPerHalaman(Number(v));
               setHalaman(1);
             }}
             options={[
-              { value: "10", label: "10 / hal" },
-              { value: "25", label: "25 / hal" },
-              { value: "50", label: "50 / hal" },
+              { value: "10", label: "10" },
+              { value: "25", label: "25" },
+              { value: "50", label: "50" },
             ]}
           />
+          baris
         </div>
       </div>
 

@@ -2,19 +2,13 @@
 
 import * as React from "react";
 import Link from "next/link";
+import { gayaIkonNotif } from "@/components/ui/ikon-notif";
 import { useRouter } from "next/navigation";
 import {
   Bell,
-  Camera,
   CheckCheck,
-  CheckCircle2,
-  Clock,
-  Inbox,
   Info,
-  RotateCcw,
-  Scale,
   SlidersHorizontal,
-  Star,
 } from "lucide-react";
 import { simpanPrefNotifOpdAksi, tandaiSemuaDibacaOpdAksi } from "@/app/opd/actions";
 import { cn } from "@/lib/cn";
@@ -35,17 +29,6 @@ function keteranganNotif(jenis: string): string {
   return "Tugas baru dari Admin Kota menunggu diterima dan ditugaskan.";
 }
 
-function gayaIkonNotif(jenis: string) {
-  if (jenis.includes("foto_ulang")) return { Ikon: Camera, kelas: "bg-status-menunggu-bg text-status-menunggu-fg" };
-  if (jenis.includes("batas")) return { Ikon: Clock, kelas: "bg-status-menunggu-bg text-status-menunggu-fg" };
-  if (jenis.includes("ulang") || jenis.includes("dibuka_kembali"))
-    return { Ikon: RotateCcw, kelas: "bg-status-bahaya-bg text-status-bahaya-fg" };
-  if (jenis.includes("selesai")) return { Ikon: CheckCircle2, kelas: "bg-status-sukses-bg text-status-sukses-fg" };
-  if (jenis.includes("tanggapan")) return { Ikon: Star, kelas: "bg-status-sukses-bg text-status-sukses-fg" };
-  if (jenis.includes("perpanjangan") || jenis.includes("sahkan"))
-    return { Ikon: Scale, kelas: "bg-status-info-bg text-status-info-fg" };
-  return { Ikon: Inbox, kelas: "bg-status-info-bg text-status-info-fg" };
-}
 
 /** 11 Notifikasi Operator OPD (Figma `Hi-fi / Operator / 11 Notifikasi`). */
 export function NotifikasiOpd({

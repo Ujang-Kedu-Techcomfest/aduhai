@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { rapikanJenisPetugas } from "@/components/petugas/jenis-label";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
@@ -82,7 +83,7 @@ function KartuAntrean({ a, foto, terpilih, onPilih }: { a: AduanMasuk; foto: str
         <span className="min-w-0 flex-1">
         <div className="flex items-center justify-between gap-2">
           <p className={cn("min-w-0 truncate text-[13.5px] font-semibold leading-snug", terpilih ? "text-brand" : "text-fg group-hover:text-brand")}>
-            {a.jenisKerusakan ?? a.kategoriNama}
+            {rapikanJenisPetugas(a.jenisKerusakan) ?? a.kategoriNama}
           </p>
           <PrioritasBadge skor={a.skorPrioritas} className="h-5 shrink-0 px-2 text-[11px]" />
         </div>

@@ -298,8 +298,9 @@ export function NotifikasiPetugasClient({
         {/* Daftar Notifikasi terkelompok HARI INI / KEMARIN / SEBELUMNYA */}
         <div className="overflow-hidden rounded-card border border-border bg-card shadow-card">
           {grupTampil.length === 0 ? (
-            <div className="p-8">
+            <div>
               <EmptyState
+                className="rounded-none border-0"
                 ikon={<Bell className="h-6 w-6" strokeWidth={1.8} />}
                 judul="Belum ada notifikasi"
                 deskripsi={

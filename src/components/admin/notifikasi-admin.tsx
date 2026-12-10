@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
+import { gayaIkonNotif } from "@/components/ui/ikon-notif";
 import { useRouter } from "next/navigation";
 import { motion } from "motion/react";
 import { AlertTriangle, Bell, CheckCheck, Clock, Inbox, RotateCcw, Scale, SlidersHorizontal } from "lucide-react";
@@ -13,6 +14,14 @@ import type { PrefNotifikasi } from "@/server/dal/admin-kelola";
 import { HalamanAdmin, KELAS_KARTU, KELAS_TOMBOL_SEKUNDER, KepalaHalaman } from "./halaman-admin";
 
 type Kelompok = "laporan" | "bukti" | "persetujuan" | "batas" | "lain";
+
+/** Kategori notifikasi tersimpan (kolom `kategori`) → tab filter admin. */
+const KELOMPOK_TERSIMPAN: Record<string, Kelompok> = {
+  laporan: "laporan",
+  verifikasi_bukti: "bukti",
+  persetujuan: "persetujuan",
+  batas_waktu: "batas",
+};
 type Filter = "semua" | "belum" | Exclude<Kelompok, "lain">;
 
 type Item = {
@@ -23,6 +32,8 @@ type Item = {
   isi?: string;
   ikon: React.ElementType;
   nada: "kuning" | "biru" | "merah" | "hijau" | "abu";
+  /** Kelas warna ikon langsung (mengalahkan `nada`), dipakai notifikasi tersimpan. */
+  kelasIkon?: string;
   /** Butuh keputusan / belum dibaca: tampil di "Hari ini" dengan titik kuning. */
   belum: boolean;
   aksi?: React.ReactNode;
@@ -36,19 +47,23 @@ const NADA: Record<Item["nada"], string> = {
   abu: "bg-subtle text-fg-muted-strong",
 };
 
-const JAM = new Intl.DateTimeFormat("id-ID", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Jakarta" });
 const TGL = new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "short", timeZone: "Asia/Jakarta" });
 const HARI = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta" });
 
+const RELATIF = new Intl.RelativeTimeFormat("id-ID", { numeric: "auto" });
+
+/** Waktu relatif seperti portal OPD & Petugas: "9 jam lalu", "kemarin", "6 hari lalu". */
 function relatif(iso: string, sekarang: number) {
-  const d = new Date(iso);
-  const menit = Math.max(0, Math.round((sekarang - d.getTime()) / 60000));
-  const hariIni = HARI.format(sekarang) === HARI.format(d);
-  const kemarin = HARI.format(sekarang - 86400000) === HARI.format(d);
-  if (hariIni && menit < 60) return `${Math.max(1, menit)} menit`;
-  if (hariIni) return `${Math.floor(menit / 60)} jam`;
-  if (kemarin) return `Kemarin ${JAM.format(d)}`;
-  return `${TGL.format(d)} ${JAM.format(d)}`;
+  const detik = (new Date(iso).getTime() - sekarang) / 1000;
+  const satuan: [Intl.RelativeTimeFormatUnit, number][] = [
+    ["day", 86400],
+    ["hour", 3600],
+    ["minute", 60],
+  ];
+  for (const [u, n] of satuan) {
+    if (Math.abs(detik) >= n) return RELATIF.format(Math.round(detik / n), u).replace(" yang lalu", " lalu");
+  }
+  return "baru saja";
 }
 
 function grupWaktu(iso: string, sekarang: number) {
@@ -168,21 +183,25 @@ export function NotifikasiAdmin({ data, pref: prefAwal, sekarang }: { data: Data
       nada: "merah",
       belum: false,
     })),
-    ...data.tersimpan.map<Item>((n) => ({
+    ...data.tersimpan.map<Item>((n) => {
+      const gaya = gayaIkonNotif(n.jenis);
+      return {
       id: `n-${n.id}`,
-      kelompok: "lain",
+      kelompok: KELOMPOK_TERSIMPAN[n.kategori] ?? "lain",
       waktu: n.waktu,
       judul: n.judul,
       isi: n.isi ?? undefined,
-      ikon: Bell,
+      ikon: gaya.Ikon,
       nada: "abu",
+      kelasIkon: gaya.kelas,
       belum: !n.dibaca,
       aksi: n.tautan ? (
         <Link href={n.tautan} className={cn(KELAS_TOMBOL_SEKUNDER, "h-8 px-3 text-[13px]")}>
           Buka
         </Link>
       ) : undefined,
-    })),
+      };
+    }),
   ].sort((a, b) => Number(b.belum) - Number(a.belum) || b.waktu.localeCompare(a.waktu));
 
   const hitung = (f: Filter) => items.filter((i) => cocok(i, f)).length;
@@ -280,6 +299,7 @@ export function NotifikasiAdmin({ data, pref: prefAwal, sekarang }: { data: Data
         <section aria-label="Daftar notifikasi" className={KELAS_KARTU}>
           {grup.length === 0 ? (
             <EmptyState
+              className="rounded-none border-0"
               ikon={<Bell className="h-6 w-6" strokeWidth={1.75} aria-hidden="true" />}
               judul="Tidak ada notifikasi"
               deskripsi={filter === "semua" ? "Semua beres. Notifikasi baru akan muncul di sini." : "Tidak ada notifikasi untuk filter ini."}
@@ -297,7 +317,7 @@ export function NotifikasiAdmin({ data, pref: prefAwal, sekarang }: { data: Data
                         className={cn("flex gap-3 px-5 py-4 animate-[aduhai-muncul_320ms_var(--ease-out)_both]", i.belum && "bg-page")}
                         style={{ animationDelay: `${Math.min(idx, 10) * 25}ms` }}
                       >
-                        <span className={cn("grid h-9 w-9 shrink-0 place-items-center rounded-control", NADA[i.nada])}>
+                        <span className={cn("grid h-9 w-9 shrink-0 place-items-center rounded-control", i.kelasIkon ?? NADA[i.nada])}>
                           <Ikon className="h-[18px] w-[18px]" strokeWidth={2} aria-hidden="true" />
                         </span>
                         <div className="min-w-0 flex-1">
