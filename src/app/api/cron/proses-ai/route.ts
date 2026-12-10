@@ -10,8 +10,11 @@ import { kirimNotifikasiTerjadwal } from "@/server/dal/notifikasi";
 
 const BATAS_PER_RUN = 10;
 const BATAS_TUTUP_PER_RUN = 100;
+/** Tahap AI tidak memulai panggilan Gemini baru setelah ini (sisa ~25 dtk cukup untuk satu panggilan 20 dtk). */
+const TENGGAT_AI_MS = 35_000;
 
-// Penutupan masa tanggapan (hanya DB), lalu sampai 10 panggilan Gemini untuk laporan, lalu sampai 10 untuk bukti.
+// Penutupan masa tanggapan (hanya DB), lalu sampai 10 panggilan Gemini untuk laporan, lalu sampai 10 untuk bukti,
+// dengan tenggat bersama TENGGAT_AI_MS sejak awal request agar run tidak terpotong di 60 dtk.
 export const maxDuration = 60;
 
 function samaAman(a: string, b: string): boolean {
@@ -22,6 +25,8 @@ function samaAman(a: string, b: string): boolean {
 
 /** Cron: tutup masa tanggapan, lalu proses laporan dan bukti yang menunggu AI. Wajib `Authorization: Bearer ${CRON_SECRET}`. */
 export async function GET(request: Request): Promise<Response> {
+  const mulai = Date.now();
+  const masihSempat = () => Date.now() - mulai < TENGGAT_AI_MS;
   const rahasia = process.env.CRON_SECRET?.trim();
   if (!rahasia) return Response.json({ pesan: "CRON_SECRET belum diatur." }, { status: 503 });
   if (!samaAman(request.headers.get("authorization") ?? "", `Bearer ${rahasia}`)) {
@@ -49,6 +54,7 @@ export async function GET(request: Request): Promise<Response> {
     laporan = await prosesLaporanMenungguAi(BATAS_PER_RUN, {
       analisis: analisisFotoLaporan,
       unduhFoto: unduhFotoLaporan,
+      masihSempat,
     });
     // Segera setelah tahap ini, supaya kegagalan/penghentian tahap berikutnya tidak melewatkannya.
     // Laporan yang ditolak otomatis juga mengubah total laporan publik.
@@ -61,6 +67,7 @@ export async function GET(request: Request): Promise<Response> {
       bandingkan: bandingkanBukti,
       unduhFotoBukti: (path) => unduhFoto("bukti", path),
       unduhFotoSebelum: unduhFotoLaporan,
+      masihSempat,
     });
     if (bukti.diproses > 0) revalidateTag("aduan-publik", "max");
   } catch (e) {

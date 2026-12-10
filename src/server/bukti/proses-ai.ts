@@ -26,6 +26,8 @@ export type DepsProsesBukti = {
   unduhFotoBukti: (path: string) => Promise<FotoValid>;
   /** Foto laporan utama (bucket `laporan`). */
   unduhFotoSebelum: (path: string) => Promise<FotoValid>;
+  /** Tenggat run; false -> hentikan loop AI tanpa menyentuh bukti tersisa. Bawaan: selalu true. */
+  masihSempat?: () => boolean;
 };
 
 const kosong = (): HasilProsesBukti => ({ diproses: 0, selesai: 0, perluTinjau: 0, tertunda: 0, gagal: 0 });
@@ -33,8 +35,8 @@ const nama = (e: unknown) => (e instanceof Error ? e.name : typeof e);
 
 /**
  * Proses ulang bukti yang `keputusan`-nya null (AI tidak tersedia saat kirim). Pola `prosesLaporanMenungguAi`:
- * kunci advisory terpisah, isolasi per item, berhenti hanya pada `kuota`/`tanpa_kunci` (tidak menaikkan
- * `percobaan_ai`). `format`/`error`, foto bukti hilang, dan error tak terduga menaikkan `percobaan_ai`; ke-3
+ * kunci advisory terpisah, isolasi per item, berhenti hanya pada `kuota`/`tanpa_kunci`/`waktu_habis` (tidak
+ * menaikkan `percobaan_ai`) atau saat `masihSempat()` false sebelum bukti berikutnya. `format`/`error`, foto bukti hilang, dan error tak terduga menaikkan `percobaan_ai`; ke-3
  * memutuskan bukti `perlu_tinjau` (alasan "Analisis AI gagal 3 kali; perlu ditinjau admin."). Foto sebelum
  * hilang/tidak ada → `tanpaFotoSebelum`. Bukti ber-`percobaan_ai` ≥ 3 langsung `putuskanBukti({ gagalAi: true })` lebih dulu
  * (tanpa unduh/AI, tidak terhalang berhenti kuota). Bukti lebih muda dari 2 menit dilewati (lihat `listBuktiMenungguAi`).
@@ -56,6 +58,7 @@ export async function prosesBuktiMenungguAi(limit: number, deps: DepsProsesBukti
     }
     for (const b of await listBuktiMenungguAi(limit)) {
       if (b.percobaanAi >= BATAS_PERCOBAAN_AI_BUKTI) continue; // sudah ditangani di atas
+      if (deps.masihSempat && !deps.masihSempat()) break;
       try {
         const sesudah = await deps.unduhFotoBukti(b.fotoPath);
         const pathSebelum = await pathFotoSebelumBukti(b.id);
@@ -73,7 +76,7 @@ export async function prosesBuktiMenungguAi(limit: number, deps: DepsProsesBukti
         }
         const a = await deps.bandingkan(sebelum, sesudah);
         if (a.status === "tidak_tersedia") {
-          if (a.alasan === "kuota" || a.alasan === "tanpa_kunci") {
+          if (a.alasan === "kuota" || a.alasan === "tanpa_kunci" || a.alasan === "waktu_habis") {
             r.tertunda += 1;
             break;
           }

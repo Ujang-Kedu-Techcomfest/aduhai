@@ -47,6 +47,12 @@ describe("bandingkanBukti", () => {
     expect(await jalankan(gagal(new Error("RESOURCE_EXHAUSTED")))).toEqual(kuota);
     expect(await jalankan(gagal(new Error("boom")))).toEqual({ status: "tidak_tersedia", alasan: "error" });
   });
+  it("TimeoutError/AbortError (juga lewat cause) -> waktu_habis", async () => {
+    const waktuHabis = { status: "tidak_tersedia", alasan: "waktu_habis" };
+    expect(await jalankan(gagal(new DOMException("habis", "TimeoutError")))).toEqual(waktuHabis);
+    expect(await jalankan(gagal(new DOMException("batal", "AbortError")))).toEqual(waktuHabis);
+    expect(await jalankan(gagal(new Error("x", { cause: new DOMException("habis", "TimeoutError") })))).toEqual(waktuHabis);
+  });
   it("tanpa kunci -> tanpa_kunci, generate tidak dipanggil", async () => {
     for (const apiKey of [undefined, "", "  "]) {
       const generate = balas(valid);

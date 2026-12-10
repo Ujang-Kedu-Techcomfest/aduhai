@@ -18,8 +18,9 @@ export const BATAS_PERCOBAAN_AI = 3;
 export type HasilProsesAi = { diproses: number; jadiAduan: number; ditolak: number; tertunda: number; gagal: number };
 
 /**
- * Proses ulang laporan `menunggu_ai`. Berhenti di laporan pertama yang tertunda karena kuota
- * atau tanpa kunci. Kegagalan `format`/`error` dan error tak terduga dihitung `gagal` dan
+ * Proses ulang laporan `menunggu_ai`. Berhenti di laporan pertama yang tertunda karena kuota,
+ * tanpa kunci, atau waktu habis (tanpa menaikkan `percobaan_ai`), dan sebelum analisis berikutnya
+ * bila `masihSempat()` false (tenggat run cron). Kegagalan `format`/`error` dan error tak terduga dihitung `gagal` dan
  * menambah `percobaan_ai`; di 3 kali laporan ditolak otomatis agar tidak menyumbat antrean.
  * Run yang tumpang tindih dilewati lewat kunci advisory, jadi Gemini tidak dipanggil ganda.
  */
@@ -28,16 +29,19 @@ export async function prosesLaporanMenungguAi(
   deps: {
     analisis: typeof analisisFotoLaporan;
     unduhFoto: (path: string) => Promise<FotoValid>;
+    /** Tenggat run; false -> hentikan loop tanpa menyentuh laporan tersisa. Bawaan: selalu true. */
+    masihSempat?: () => boolean;
   },
 ): Promise<HasilProsesAi> {
   const hasil = await denganKunciCronAi(async () => {
     const r: HasilProsesAi = { diproses: 0, jadiAduan: 0, ditolak: 0, tertunda: 0, gagal: 0 };
     for (const l of await listLaporanMenungguAi(limit)) {
+      if (deps.masihSempat && !deps.masihSempat()) break;
       // Satu laporan bermasalah tidak boleh menahan antrean: isolasi per item.
       try {
         const a = await deps.analisis(await deps.unduhFoto(l.fotoPath));
         if (a.status === "tidak_tersedia") {
-          if (a.alasan === "kuota" || a.alasan === "tanpa_kunci") {
+          if (a.alasan === "kuota" || a.alasan === "tanpa_kunci" || a.alasan === "waktu_habis") {
             r.tertunda += 1;
             break;
           }
