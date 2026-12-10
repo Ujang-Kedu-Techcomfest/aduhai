@@ -548,12 +548,14 @@ export async function koreksiAduan(
     await tx.update(aduan).set(set).where(eq(aduan.id, aduanId));
     if (input.jenisKerusakan) {
       // Jenis kerusakan hidup di hasil AI laporan utama; tebakan asli AI disimpan sekali di `jenisKerusakanAi`.
+      // Laporan manual (hasil_ai null, AI tidak pernah berjalan) dimulai dari objek kosong agar koreksi tetap tersimpan.
       await tx.execute(sql`
         update laporan set hasil_ai = jsonb_set(
-          case when hasil_ai ? 'jenisKerusakanAi' then hasil_ai
-               else jsonb_set(hasil_ai, '{jenisKerusakanAi}', coalesce(hasil_ai -> 'jenisKerusakan', 'null'::jsonb)) end,
+          case when coalesce(hasil_ai, '{}'::jsonb) ? 'jenisKerusakanAi' then coalesce(hasil_ai, '{}'::jsonb)
+               else jsonb_set(coalesce(hasil_ai, '{}'::jsonb), '{jenisKerusakanAi}', coalesce(hasil_ai -> 'jenisKerusakan', 'null'::jsonb)) end,
           '{jenisKerusakan}', to_jsonb(${input.jenisKerusakan}::text))
-        where aduan_id = ${aduanId}::uuid and peran = 'utama' and jsonb_typeof(hasil_ai) = 'object'`);
+        where aduan_id = ${aduanId}::uuid and peran = 'utama'
+          and (hasil_ai is null or jsonb_typeof(hasil_ai) = 'object')`);
     }
     await hitungUlangSkor(tx, aduanId);
     await catatAktivitas(tx, {
