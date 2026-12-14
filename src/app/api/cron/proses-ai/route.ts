@@ -10,8 +10,11 @@ import { kirimNotifikasiTerjadwal } from "@/server/dal/notifikasi";
 
 const BATAS_PER_RUN = 10;
 const BATAS_TUTUP_PER_RUN = 100;
-/** Tahap AI tidak memulai panggilan Gemini baru setelah ini (sisa ~25 dtk cukup untuk satu panggilan 20 dtk). */
-const TENGGAT_AI_MS = 35_000;
+/**
+ * Tahap AI tidak memulai analisis baru setelah ini. Sisa ~32 dtk cukup untuk satu analisis terburuk:
+ * percobaan model terakhir dimulai paling lambat 15 dtk, ditambah batas 10 dtk per percobaan (~25 dtk).
+ */
+const TENGGAT_AI_MS = 28_000;
 
 // Penutupan masa tanggapan (hanya DB), lalu sampai 10 panggilan Gemini untuk laporan, lalu sampai 10 untuk bukti,
 // dengan tenggat bersama TENGGAT_AI_MS sejak awal request agar run tidak terpotong di 60 dtk.

@@ -2,7 +2,7 @@ import "server-only";
 import { z } from "zod";
 import { GoogleGenAI } from "@google/genai";
 import { serverEnv } from "@/lib/env";
-import { adalahWaktuHabis, opsiThinking } from "@/server/ai/opsi-gemini";
+import { adalahWaktuHabis, daftarCadangan, opsiThinking, panggilDenganCadangan } from "@/server/ai/opsi-gemini";
 import type { AlasanTidakTersedia } from "@/server/ai/analisis-laporan";
 import type { FotoValid } from "@/server/foto";
 
@@ -46,7 +46,8 @@ function bangunJsonSchema(): unknown {
   return schema;
 }
 
-const WAKTU_HABIS_MS = 20_000;
+// Per percobaan model; lihat `panggilDenganCadangan` untuk total tunggu (~15 dtk + satu percobaan).
+const WAKTU_HABIS_MS = 10_000;
 
 function buatGenerateBawaan(apiKey: string): GenerateBandingFn {
   return async ({ model, bagian, prompt, jsonSchema }) => {
@@ -90,7 +91,7 @@ function tidakTersedia(alasan: AlasanTidakTersedia, detail?: string): HasilBandi
 export async function bandingkanFotoLaporan(
   fotoBaru: FotoValid,
   kandidat: Array<{ aduanId: string; foto: FotoValid }>,
-  deps: { generate?: GenerateBandingFn; model?: string; apiKey?: string } = {},
+  deps: { generate?: GenerateBandingFn; model?: string; modelCadangan?: string; apiKey?: string } = {},
 ): Promise<HasilBandingFoto> {
   if (kandidat.length === 0) return { status: "ok", hasil: [] };
   let generate = deps.generate;
@@ -102,15 +103,22 @@ export async function bandingkanFotoLaporan(
 
   let teks: string;
   try {
-    teks = await generate({
-      model: deps.model ?? serverEnv.GEMINI_MODEL,
-      bagian: [
-        { label: "FOTO BARU", foto: fotoBaru },
-        ...kandidat.map((k, i) => ({ label: `KANDIDAT ${i + 1} (aduanId: ${k.aduanId})`, foto: k.foto })),
-      ],
-      prompt: PROMPT_BANDING,
-      jsonSchema: bangunJsonSchema(),
-    });
+    const gen = generate;
+    const utama = deps.model ?? serverEnv.GEMINI_MODEL;
+    teks = await panggilDenganCadangan(
+      utama,
+      daftarCadangan(deps.modelCadangan ?? serverEnv.GEMINI_MODEL_CADANGAN, utama),
+      (model) =>
+        gen({
+          model,
+          bagian: [
+            { label: "FOTO BARU", foto: fotoBaru },
+            ...kandidat.map((k, i) => ({ label: `KANDIDAT ${i + 1} (aduanId: ${k.aduanId})`, foto: k.foto })),
+          ],
+          prompt: PROMPT_BANDING,
+          jsonSchema: bangunJsonSchema(),
+        }),
+    );
   } catch (e) {
     if (adalahKuota(e)) return tidakTersedia("kuota");
     if (adalahWaktuHabis(e)) return tidakTersedia("waktu_habis");

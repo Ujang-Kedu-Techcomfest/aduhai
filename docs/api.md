@@ -593,7 +593,7 @@ Status: **Tersedia** (`@/server/ai/analisis-laporan`). **Server-only**: modul in
 
 **Lokasi:** `src/server/ai/analisis-laporan.ts`
 
-**Input:** `foto: FotoValid` (hasil `validasiFoto`, lihat bagian Foto). Parameter kedua `deps` hanya untuk test (`generate`, `model`, `apiKey`).
+**Input:** `foto: FotoValid` (hasil `validasiFoto`, lihat bagian Foto). Parameter kedua `deps` hanya untuk test (`generate`, `model`, `modelCadangan`, `apiKey`).
 
 **Hasil:** tidak pernah melempar exception.
 
@@ -639,20 +639,23 @@ Nilai `alasan` pada `tidak_tersedia`:
 | `waktu_habis` | Panggilan Gemini kena timeout atau abort (`TimeoutError`/`AbortError`, termasuk yang dibungkus `cause`). Pemanggil interaktif memperlakukannya sama seperti `error`; cron menunda tanpa menambah `percobaan_ai` |
 | `format` | Balasan bukan JSON atau tidak lolos validasi skema (mis. kategori di luar 8 kode, keparahan di luar 1-5) |
 
-Setiap kegagalan dicatat satu kali dengan `console.warn` tanpa isi foto. Model dibaca dari `GEMINI_MODEL` (bawaan `gemini-3.5-flash`). Untuk model `gemini-3*`, `thinkingLevel` diatur ke `LOW` agar respons cepat (lihat `opsiThinking`). Alasan `waktu_habis` juga berlaku untuk `bandingkanFotoLaporan` dan `bandingkanBukti`.
+Setiap kegagalan dicatat satu kali dengan `console.warn` tanpa isi foto. Model dibaca dari `GEMINI_MODEL` (bawaan `gemini-3.5-flash`). Bila model itu sibuk (503), kuotanya habis (429), galat sementara (500/504), atau lewat batas waktu, permintaan diulang dengan model di `GEMINI_MODEL_CADANGAN` (dipisah koma, bawaan `gemini-3.1-flash-lite,gemini-3.5-flash-lite,gemini-2.5-flash`) satu per satu; hasil gagal baru dikembalikan bila semuanya gagal. Batas waktu 10 detik per percobaan, dan percobaan baru tidak dimulai setelah 15 detik, jadi paling lama sekitar 25 detik. Untuk model `gemini-3*`, `thinkingLevel` diatur ke `LOW` agar respons cepat (lihat `opsiThinking`). Alasan `waktu_habis` juga berlaku untuk `bandingkanFotoLaporan` dan `bandingkanBukti`.
 
-### `opsiThinking(model)` dan `adalahWaktuHabis(e)`: internal (helper Gemini)
+### `opsiThinking`, `adalahWaktuHabis`, `perluCadangan`, `panggilDenganCadangan`: internal (helper Gemini)
 
 **Lokasi:** `src/server/ai/opsi-gemini.ts`. Server-only, dipakai `analisis-laporan`, `bandingkan-foto`, dan `bandingkan-bukti`; frontend tidak memanggilnya.
 
 - `opsiThinking(model)`: `{ thinkingConfig: { thinkingLevel: LOW } }` bila nama model berawalan `gemini-3`, selain itu `{}`.
 - `adalahWaktuHabis(e)`: `true` bila `name` error atau `cause.name`-nya `TimeoutError` atau `AbortError`.
+- `perluCadangan(e)`: `true` untuk galat yang mungkin beres dengan model lain: status 429/500/503/504, pesan berisi `UNAVAILABLE`, `RESOURCE_EXHAUSTED`, `DEADLINE_EXCEEDED`, atau "high demand", dan waktu habis. Galat lain (400, kunci salah) `false`.
+- `daftarCadangan(env, utama)`: ubah teks `GEMINI_MODEL_CADANGAN` menjadi daftar model, tanpa entri kosong, duplikat, atau model utama.
+- `panggilDenganCadangan(utama, cadangan[], panggil, opsi?)`: jalankan `panggil(utama)`; bila gagal dan `perluCadangan` benar, catat `console.warn` lalu coba model cadangan berikutnya. Percobaan baru tidak dimulai setelah 15 detik sejak awal (`opsi.batasMulaiMs`). Galat lain, atau galat terakhir bila semua gagal, dilempar. Untuk mematikan cadangan, isi `GEMINI_MODEL_CADANGAN` sama dengan `GEMINI_MODEL`.
 
 ### `bandingkanFotoLaporan(fotoBaru, kandidat, deps?)`: internal (bandingkan foto dengan aduan serupa)
 
 **Lokasi:** `src/server/ai/bandingkan-foto.ts`. **Internal**: hanya dipanggil `cekDuplikat`; frontend tidak memanggilnya.
 
-**Input:** `fotoBaru: FotoValid`, `kandidat: Array<{ aduanId: string; foto: FotoValid }>`. `deps` hanya untuk test (`generate`, `model`, `apiKey`). Satu panggilan Gemini berisi semua foto: "FOTO BARU", lalu "KANDIDAT 1 (aduanId: ...)", dst., masing-masing label teks diikuti fotonya. Prompt bahasa Indonesia: `sama` hanya bila kerusakan yang sama di lokasi yang sama.
+**Input:** `fotoBaru: FotoValid`, `kandidat: Array<{ aduanId: string; foto: FotoValid }>`. `deps` hanya untuk test (`generate`, `model`, `modelCadangan`, `apiKey`). Satu panggilan Gemini berisi semua foto: "FOTO BARU", lalu "KANDIDAT 1 (aduanId: ...)", dst., masing-masing label teks diikuti fotonya. Prompt bahasa Indonesia: `sama` hanya bila kerusakan yang sama di lokasi yang sama.
 
 **Hasil:** tidak pernah melempar. Tanpa kandidat: `{ status: "ok", hasil: [] }` tanpa memanggil AI.
 
@@ -661,13 +664,13 @@ Setiap kegagalan dicatat satu kali dengan `console.warn` tanpa isi foto. Model d
 | `"ok"` | `hasil: Array<{ aduanId, sama: boolean, keyakinan: number (0-1), alasan: string (maks 200) }>`, tepat satu per kandidat |
 | `"tidak_tersedia"` | `alasan` sama seperti `analisisFotoLaporan` (`tanpa_kunci`, `kuota`, `error`, `waktu_habis`, `format`). `format` juga bila jumlah hasil tidak sama dengan jumlah kandidat, `aduanId` tidak dikenal atau ganda, `keyakinan` di luar 0-1, atau `alasan` lebih dari 200 karakter |
 
-Timeout 20 detik (dihitung `waktu_habis`). Kegagalan dicatat satu kali dengan `console.warn` tanpa isi foto.
+Timeout 10 detik per percobaan, dengan pindah ke model di `GEMINI_MODEL_CADANGAN` bila model sibuk atau lambat (dihitung `waktu_habis` bila percobaan terakhir habis waktu). Kegagalan dicatat satu kali dengan `console.warn` tanpa isi foto.
 
 ### `bandingkanBukti(sebelum, sesudah, deps?)`: internal (AI pembanding bukti)
 
 **Lokasi:** `src/server/ai/bandingkan-bukti.ts`. **Internal / server-only**: dipanggil `prosesKirimBukti` (kirim bukti) dan cron `prosesBuktiMenungguAi`; frontend tidak memanggilnya.
 
-**Input:** `sebelum: FotoValid` (foto warga), `sesudah: FotoValid` (foto bukti petugas). `deps` hanya untuk test (`generate`, `model`, `apiKey`). Satu panggilan Gemini dengan dua foto berlabel teks "FOTO SEBELUM" dan "FOTO SESUDAH". Prompt bahasa Indonesia: `perbaikanTerlihat` hanya bila kerusakan spesifik di foto sebelum tampak diperbaiki di lokasi yang sama pada foto sesudah; beda sudut atau pencahayaan saja bukan editan.
+**Input:** `sebelum: FotoValid` (foto warga), `sesudah: FotoValid` (foto bukti petugas). `deps` hanya untuk test (`generate`, `model`, `modelCadangan`, `apiKey`). Satu panggilan Gemini dengan dua foto berlabel teks "FOTO SEBELUM" dan "FOTO SESUDAH". Prompt bahasa Indonesia: `perbaikanTerlihat` hanya bila kerusakan spesifik di foto sebelum tampak diperbaiki di lokasi yang sama pada foto sesudah; beda sudut atau pencahayaan saja bukan editan.
 
 **Hasil:** tidak pernah melempar.
 
@@ -690,7 +693,7 @@ Timeout 20 detik (dihitung `waktu_habis`). Kegagalan dicatat satu kali dengan `c
 { "status": "ok", "hasil": { "perbaikanTerlihat": true, "keyakinan": 0.9, "indikasiEditan": false, "jenisIndikasi": "tidak_ada", "catatan": "Lubang sudah ditambal rata." } }
 ```
 
-Timeout 20 detik (dihitung `waktu_habis`). Kegagalan dicatat satu kali dengan `console.warn` tanpa isi foto. Model dari `GEMINI_MODEL`.
+Timeout 10 detik per percobaan, dengan pindah ke model di `GEMINI_MODEL_CADANGAN` bila model sibuk atau lambat (dihitung `waktu_habis` bila percobaan terakhir habis waktu). Kegagalan dicatat satu kali dengan `console.warn` tanpa isi foto. Model dari `GEMINI_MODEL`.
 
 ## Laporan (DAL)
 
@@ -984,7 +987,7 @@ Catatan: input file tidak bisa diisi ulang setelah action selesai; simpan `File`
 - **Bentuk respons:** route menjalankan tiga tahap berurutan dan menjawab `{ tanggapan: { diproses, ditutup, gagal }, laporan: { diproses, jadiAduan, ditolak, tertunda, gagal }, bukti: { diproses, selesai, perluTinjau, tertunda, gagal } }`. Tahap `tanggapan` (sub-rencana 05) berjalan **pertama** (hanya DB, limit 100) agar tidak tersingkir tahap AI. Sub-rencana 04 menambah `bukti`; sebelumnya respons hanya ringkasan laporan di tingkat atas.
 - **`tutupMasaTanggapan(limit, deps?)`** (`@/server/tanggapan/tutup`): menutup aduan `selesai` yang masa tanggapannya habis (`now() > batasTanggapan`, kebalikan tepat aturan penilaian `now() <= batas`) dan tidak punya penilaian `belum_beres` menjadi `selesai_terverifikasi`, aktor sistem (riwayat `oleh = null`, catatan "Masa penilaian berakhir tanpa keberatan."). Terlama dulu. Aduan tanpa riwayat `selesai` tidak pernah ditutup. Tiap aduan satu transaksi: baris aduan dikunci `for update` (kunci yang sama dengan `catatTanggapan`), lalu status, masa, dan ketiadaan `belum_beres` dicek ulang; bila syarat berubah (mis. penilaian yang mulai di dalam masa dan menang kunci) aduan dilewati tanpa perubahan, sehingga tidak ada penilaian hilang maupun dua keputusan. Hasil `{ diproses, ditutup, gagal }`: `diproses` = aduan yang dicoba, `ditutup` = benar-benar ditutup, `gagal` = melempar error (dilog nama errornya saja). Item rusak tidak menghalangi sisanya: ia dikecualikan dari pengambilan berikutnya di run yang sama, dan jatah `limit` hanya dihitung untuk yang berhasil ditutup, jadi item rusak terlama tidak membuat batch kelaparan (ia tetap kandidat di run berikutnya; run berhenti bila `ditutup` atau `gagal` mencapai `limit`). `deps.aduanIds` (hanya test) membatasi kandidat ke id tertentu.
 - `prosesLaporanMenungguAi` hanya membersihkan laporan `menunggu_ai` **lama** (sisa data sebelum AI jadi opsional; laporan baru tidak pernah `menunggu_ai`). Urutan: unduh foto (`unduhFotoLaporan`), analisis, lalu `jadikanAduanDariLaporan` (terlama dulu). Berhenti di laporan pertama yang tertunda karena `kuota` atau `tanpa_kunci` (dihitung `tertunda`). `waktu_habis` (Gemini kena timeout atau abort) juga dihitung `tertunda`, tetapi loop **lanjut** ke laporan berikutnya dan `percobaan_ai` tidak naik, supaya foto yang selalu lambat tidak menahan antrean dan tidak ditolak karena lambat. `deps.masihSempat?: () => boolean` dicek di awal tiap iterasi (sebelum unduh) dan sekali lagi tepat sebelum analisis; bila `false` loop berhenti tanpa menghitung laporan itu. Kegagalan `format`/`error` dan error tak terduga dihitung `gagal`, loop lanjut ke laporan berikutnya, dan `percobaan_ai` bertambah; pada percobaan ke-3 laporan ditolak dengan alasan "Foto tidak dapat dianalisis otomatis. Silakan kirim ulang laporan dengan foto lain." (dihitung `diproses` dan `ditolak`). Mengembalikan `{ diproses, jadiAduan, ditolak, tertunda, gagal }`. Bila run lain sedang berjalan (kunci advisory), mengembalikan semua `0` tanpa memanggil AI.
-- Route: header `Authorization: Bearer ${CRON_SECRET}` wajib. Route mencatat waktu mulai dan memberi `masihSempat` ke tahap laporan dan bukti dengan tenggat `TENGGAT_AI_MS = 35000` (35 dtk, `maxDuration` tetap 60). Item yang belum sempat diproses diambil di run berikutnya.
+- Route: header `Authorization: Bearer ${CRON_SECRET}` wajib. Route mencatat waktu mulai dan memberi `masihSempat` ke tahap laporan dan bukti dengan tenggat `TENGGAT_AI_MS = 28000` (28 dtk, menyisakan waktu untuk satu analisis terburuk ~25 dtk; `maxDuration` tetap 60). Item yang belum sempat diproses diambil di run berikutnya.
 
 | Status | Kapan |
 |---|---|

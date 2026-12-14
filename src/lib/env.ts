@@ -10,6 +10,11 @@ const schema = z.object({
   SUPABASE_SECRET_KEY: z.string().min(1),
   GEMINI_API_KEY: z.preprocess(kosongJadiUndefined, z.string().optional()),
   GEMINI_MODEL: z.preprocess(kosongJadiUndefined, z.string().min(1).default("gemini-3.5-flash")),
+  // Model cadangan (dipisah koma), dicoba berurutan bila GEMINI_MODEL sibuk (503), kuotanya habis (429), atau lambat.
+  GEMINI_MODEL_CADANGAN: z.preprocess(
+    kosongJadiUndefined,
+    z.string().min(1).default("gemini-3.1-flash-lite,gemini-3.5-flash-lite,gemini-2.5-flash"),
+  ),
   CRON_SECRET: z.preprocess(kosongJadiUndefined, z.string().optional()),
   // Statistik pengunjung (Vercel Web Analytics API). Opsional: kosong -> bagian pengunjung disembunyikan.
   VERCEL_ANALYTICS_TOKEN: z.preprocess(kosongJadiUndefined, z.string().optional()),

@@ -2,7 +2,7 @@ import "server-only";
 import { z } from "zod";
 import { GoogleGenAI } from "@google/genai";
 import { serverEnv } from "@/lib/env";
-import { adalahWaktuHabis, opsiThinking } from "@/server/ai/opsi-gemini";
+import { adalahWaktuHabis, daftarCadangan, opsiThinking, panggilDenganCadangan } from "@/server/ai/opsi-gemini";
 import type { AlasanTidakTersedia } from "@/server/ai/analisis-laporan";
 import type { FotoValid } from "@/server/foto";
 
@@ -53,7 +53,8 @@ function bangunJsonSchema(): unknown {
   return schema;
 }
 
-const WAKTU_HABIS_MS = 20_000;
+// Per percobaan model; lihat `panggilDenganCadangan` untuk total tunggu (~15 dtk + satu percobaan).
+const WAKTU_HABIS_MS = 10_000;
 
 function buatGenerateBawaan(apiKey: string): GenerateBuktiFn {
   return async ({ model, bagian, prompt, jsonSchema }) => {
@@ -97,7 +98,7 @@ function tidakTersedia(alasan: AlasanTidakTersedia, detail?: string): HasilBandi
 export async function bandingkanBukti(
   sebelum: FotoValid,
   sesudah: FotoValid,
-  deps: { generate?: GenerateBuktiFn; model?: string; apiKey?: string } = {},
+  deps: { generate?: GenerateBuktiFn; model?: string; modelCadangan?: string; apiKey?: string } = {},
 ): Promise<HasilBandingBukti> {
   let generate = deps.generate;
   if (!generate || "apiKey" in deps) {
@@ -108,15 +109,22 @@ export async function bandingkanBukti(
 
   let teks: string;
   try {
-    teks = await generate({
-      model: deps.model ?? serverEnv.GEMINI_MODEL,
-      bagian: [
-        { label: "FOTO SEBELUM", foto: sebelum },
-        { label: "FOTO SESUDAH", foto: sesudah },
-      ],
-      prompt: PROMPT_BUKTI,
-      jsonSchema: bangunJsonSchema(),
-    });
+    const gen = generate;
+    const utama = deps.model ?? serverEnv.GEMINI_MODEL;
+    teks = await panggilDenganCadangan(
+      utama,
+      daftarCadangan(deps.modelCadangan ?? serverEnv.GEMINI_MODEL_CADANGAN, utama),
+      (model) =>
+        gen({
+          model,
+          bagian: [
+            { label: "FOTO SEBELUM", foto: sebelum },
+            { label: "FOTO SESUDAH", foto: sesudah },
+          ],
+          prompt: PROMPT_BUKTI,
+          jsonSchema: bangunJsonSchema(),
+        }),
+    );
   } catch (e) {
     if (adalahKuota(e)) return tidakTersedia("kuota");
     if (adalahWaktuHabis(e)) return tidakTersedia("waktu_habis");

@@ -75,3 +75,27 @@ describe("bandingkanBukti", () => {
     expect(JSON.stringify(arg.jsonSchema)).not.toContain("$schema");
   });
 });
+
+describe("model cadangan", () => {
+  const sibuk = Object.assign(new Error("UNAVAILABLE"), { status: 503 });
+  it("model utama sibuk -> hasil dari model cadangan", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const generate = vi.fn(async ({ model }: { model: string }) => {
+      if (model === "m") throw sibuk;
+      return JSON.stringify(valid);
+    });
+    const r = await bandingkanBukti(foto(1), foto(2), { generate, model: "m", modelCadangan: "c" });
+    expect(r.status).toBe("ok");
+    expect(generate.mock.calls.map((c) => c[0].model)).toEqual(["m", "c"]);
+    warn.mockRestore();
+  });
+  it("utama dan cadangan sama-sama habis waktu -> waktu_habis", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const generate = vi.fn(async () => {
+      throw new DOMException("habis", "TimeoutError");
+    });
+    expect(await bandingkanBukti(foto(1), foto(2), { generate, model: "m", modelCadangan: "c" })).toEqual({ status: "tidak_tersedia", alasan: "waktu_habis" });
+    expect(generate).toHaveBeenCalledTimes(2);
+    warn.mockRestore();
+  });
+});

@@ -3,7 +3,7 @@ import { z } from "zod";
 import { GoogleGenAI } from "@google/genai";
 import { KODE_KATEGORI } from "@/domain/kategori";
 import { serverEnv } from "@/lib/env";
-import { adalahWaktuHabis, opsiThinking } from "@/server/ai/opsi-gemini";
+import { adalahWaktuHabis, daftarCadangan, opsiThinking, panggilDenganCadangan } from "@/server/ai/opsi-gemini";
 import type { FotoValid } from "@/server/foto";
 
 export const hasilAiSchema = z.object({
@@ -53,7 +53,8 @@ function bangunJsonSchema(): unknown {
   return schema;
 }
 
-const WAKTU_HABIS_MS = 20_000;
+// Per percobaan model; lihat `panggilDenganCadangan` untuk total tunggu (~15 dtk + satu percobaan).
+const WAKTU_HABIS_MS = 10_000;
 
 function buatGenerateBawaan(apiKey: string): GenerateFn {
   return async ({ model, foto, prompt, jsonSchema }) => {
@@ -101,7 +102,7 @@ function tidakTersedia(alasan: AlasanTidakTersedia, detail?: string): HasilAnali
  */
 export async function analisisFotoLaporan(
   foto: FotoValid,
-  deps: { generate?: GenerateFn; model?: string; apiKey?: string } = {},
+  deps: { generate?: GenerateFn; model?: string; modelCadangan?: string; apiKey?: string } = {},
 ): Promise<HasilAnalisis> {
   let generate = deps.generate;
   if (!generate || "apiKey" in deps) {
@@ -112,12 +113,19 @@ export async function analisisFotoLaporan(
 
   let teks: string;
   try {
-    teks = await generate({
-      model: deps.model ?? serverEnv.GEMINI_MODEL,
-      foto,
-      prompt: PROMPT_ANALISIS,
-      jsonSchema: bangunJsonSchema(),
-    });
+    const gen = generate;
+    const utama = deps.model ?? serverEnv.GEMINI_MODEL;
+    teks = await panggilDenganCadangan(
+      utama,
+      daftarCadangan(deps.modelCadangan ?? serverEnv.GEMINI_MODEL_CADANGAN, utama),
+      (model) =>
+        gen({
+          model,
+          foto,
+          prompt: PROMPT_ANALISIS,
+          jsonSchema: bangunJsonSchema(),
+        }),
+    );
   } catch (e) {
     if (adalahKuota(e)) return tidakTersedia("kuota");
     if (adalahWaktuHabis(e)) return tidakTersedia("waktu_habis");
