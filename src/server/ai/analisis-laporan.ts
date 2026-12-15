@@ -46,6 +46,15 @@ Aturan:
 - deskripsi: 1 sampai 2 kalimat faktual tentang apa yang terlihat (maksimal 500 karakter). Jangan menyebut identitas atau ciri pribadi orang.
 - Tulis semua teks dalam bahasa Indonesia.`;
 
+/** Tambahkan daftar jenis kerusakan resmi ke prompt agar AI memilih, bukan mengarang frasa. */
+export function promptDenganDaftarJenis(daftar?: Record<string, string[]>): string {
+  const baris = Object.entries(daftar ?? {}).filter(([, j]) => j.length);
+  if (!baris.length) return PROMPT_ANALISIS;
+  return `${PROMPT_ANALISIS}
+- jenisKerusakan WAJIB disalin persis dari salah satu pilihan untuk kategori yang kamu pilih:
+${baris.map(([k, j]) => `  - ${k}: ${j.join("; ")}`).join("\n")}`;
+}
+
 // Gemini tidak membutuhkan "$schema"; buang agar subset skema yang dikirim tetap bersih.
 function bangunJsonSchema(): unknown {
   const schema = z.toJSONSchema(hasilAiSchema) as Record<string, unknown>;
@@ -102,7 +111,14 @@ function tidakTersedia(alasan: AlasanTidakTersedia, detail?: string): HasilAnali
  */
 export async function analisisFotoLaporan(
   foto: FotoValid,
-  deps: { generate?: GenerateFn; model?: string; modelCadangan?: string; apiKey?: string } = {},
+  deps: {
+    generate?: GenerateFn;
+    model?: string;
+    modelCadangan?: string;
+    apiKey?: string;
+    /** Jenis kerusakan resmi per kode kategori (Pengaturan admin); AI wajib memilih salah satunya. */
+    daftarJenis?: Record<string, string[]>;
+  } = {},
 ): Promise<HasilAnalisis> {
   let generate = deps.generate;
   if (!generate || "apiKey" in deps) {
@@ -122,7 +138,7 @@ export async function analisisFotoLaporan(
         gen({
           model,
           foto,
-          prompt: PROMPT_ANALISIS,
+          prompt: promptDenganDaftarJenis(deps.daftarJenis),
           jsonSchema: bangunJsonSchema(),
         }),
     );

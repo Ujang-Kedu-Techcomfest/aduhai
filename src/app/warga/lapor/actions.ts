@@ -9,6 +9,10 @@ import { hapusFotoLaporan, simpanFotoLaporan, unduhFotoLaporan, urlFotoLaporan, 
 import { type HasilCekDuplikat, prosesCekDuplikat } from "@/server/lapor/cek-duplikat";
 import { prosesKirimLaporan, type HasilKirimLaporan } from "@/server/lapor/kirim";
 import { bacaPengaturan } from "@/server/dal/pengaturan";
+import { eq } from "drizzle-orm";
+import { db } from "@/db";
+import { kategori } from "@/db/schema";
+import { cocokkanJenisKerusakan, pisahJenisKerusakan } from "@/lib/jenis-kerusakan";
 
 export type HasilAnalisisFoto =
   | {
@@ -20,6 +24,16 @@ export type HasilAnalisisFoto =
 
 const teks = (v: FormDataEntryValue | null) => (typeof v === "string" ? v : "");
 const angka = (v: FormDataEntryValue | null) => (typeof v === "string" && v.trim() !== "" ? Number(v) : Number.NaN);
+
+/** Jenis kerusakan resmi per kode kategori aktif (`kategori.deskripsi`, diatur admin). */
+async function bacaDaftarJenis(): Promise<Record<string, string[]>> {
+  const baris = await db
+    .select({ kode: kategori.kode, deskripsi: kategori.deskripsi })
+    .from(kategori)
+    .where(eq(kategori.aktif, true))
+    .catch(() => []);
+  return Object.fromEntries(baris.map((b) => [b.kode, pisahJenisKerusakan(b.deskripsi)]));
+}
 
 const PESAN_AI_MATI = "Analisis otomatis sedang tidak tersedia. Silakan isi data laporan secara manual.";
 
@@ -35,11 +49,14 @@ export async function analisisFoto(formData: FormData): Promise<HasilAnalisisFot
   const f = formData.get("foto");
   const v = await validasiFoto(f instanceof File ? f : null);
   if (!v.ok) return { ok: false, pesan: v.pesan };
-  const a = await analisisFotoLaporan(v.foto);
+  const daftarJenis = await bacaDaftarJenis();
+  const a = await analisisFotoLaporan(v.foto, { daftarJenis });
   if (a.status === "tidak_tersedia") return { ok: true, ai: null, pesanAi: PESAN_AI_MATI };
   if (!a.hasil.relevan && (await bacaPengaturan()).tolakOtomatisTidakRelevan)
     return { ok: false, pesan: a.hasil.alasanTolak ?? ALASAN_TOLAK_BAWAAN };
-  const { kategoriKode, jenisKerusakan, keparahan, deskripsi } = a.hasil;
+  const { kategoriKode, keparahan, deskripsi } = a.hasil;
+  // Pengaman: tetap petakan ke pilihan resmi kategori itu walau AI menulis frasa sendiri.
+  const jenisKerusakan = cocokkanJenisKerusakan(a.hasil.jenisKerusakan, daftarJenis[kategoriKode] ?? []) ?? a.hasil.jenisKerusakan;
   return { ok: true, ai: { kategoriKode, jenisKerusakan, keparahan, deskripsi }, pesanAi: null };
 }
 

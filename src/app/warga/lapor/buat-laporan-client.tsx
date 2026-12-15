@@ -38,6 +38,7 @@ import {
 } from "@/components/warga/kompres-foto";
 import {
   DAFTAR_KATEGORI_LAPORAN,
+  type OpsiKategoriLaporan,
   cariKategoriByKode,
   formatTimestampSekarang,
   keparahanDariPreset,
@@ -111,12 +112,17 @@ export function BuatLaporanClient({
   ulangAwal = null,
   izinGaleri = true,
   lokasiPenting = [],
+  daftarKategori = DAFTAR_KATEGORI_LAPORAN,
 }: {
   ulangAwal?: DataAwalLaporUlang | null;
   izinGaleri?: boolean;
   lokasiPenting?: LokasiPeta[];
+  /** Kategori & jenis kerusakan dari database (Pengaturan admin). */
+  daftarKategori?: OpsiKategoriLaporan[];
 }) {
   const { tampilkanToast } = useToast();
+  const cariKategori = (kode: KodeKategori) =>
+    daftarKategori.find((k) => k.kode === kode) ?? cariKategoriByKode(kode);
 
   // Navigasi 3 langkah (bila datang dari "Belum beres", langsung ke Langkah 3 dengan data lama)
   const [langkah, setLangkah] = React.useState<LangkahWizard>(
@@ -476,7 +482,7 @@ export function BuatLaporanClient({
   );
 
   function handleUbahKategori(kodeBaru: string) {
-    const kat = cariKategoriByKode(kodeBaru as KodeKategori);
+    const kat = cariKategori(kodeBaru as KodeKategori);
     setKategoriKode(kat.kode);
     setJenisKerusakan(kat.jenisKerusakan[0]);
   }
@@ -536,7 +542,7 @@ export function BuatLaporanClient({
     });
   }
 
-  const kategoriAktif = cariKategoriByKode(kategoriKode);
+  const kategoriAktif = cariKategori(kategoriKode);
 
   function lanjutKeLangkah2() {
     if (!foto?.file) {
@@ -1421,7 +1427,7 @@ export function BuatLaporanClient({
                   <Select
                     value={kategoriKode}
                     onValueChange={handleUbahKategori}
-                    options={DAFTAR_KATEGORI_LAPORAN.map((k) => ({
+                    options={daftarKategori.map((k) => ({
                       value: k.kode,
                       label: k.nama,
                     }))}
@@ -2054,7 +2060,7 @@ export function BuatLaporanClient({
                       <Select
                         value={kategoriKode}
                         onValueChange={handleUbahKategori}
-                        options={DAFTAR_KATEGORI_LAPORAN.map((k) => ({
+                        options={daftarKategori.map((k) => ({
                           value: k.kode,
                           label: k.nama,
                         }))}

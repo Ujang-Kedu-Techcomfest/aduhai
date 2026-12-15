@@ -1,9 +1,9 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
-import { asc, sql } from "drizzle-orm";
+import { asc, eq, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { lokasiPenting } from "@/db/schema";
+import { kategori, lokasiPenting } from "@/db/schema";
 import { requireRole } from "@/server/auth";
 import type { LokasiPeta } from "@/server/dal/admin-kelola";
 import { bacaPengaturan } from "@/server/dal/pengaturan";
@@ -16,6 +16,7 @@ import { Skeleton } from "@/components/ui";
 import {
   buatDataLaporUlangAwalDariDb,
   gabungLokasiPentingWarga,
+  susunKategoriLaporan,
   type DataAwalLaporUlang,
 } from "@/components/warga/lapor-helper";
 import { BuatLaporanClient } from "./buat-laporan-client";
@@ -41,7 +42,7 @@ async function KontenBuatLaporan({
 }) {
   await connection();
   const [sesi, sp] = await Promise.all([requireRole("warga"), searchParams]);
-  const [pengaturan, lokasiBaris] = await Promise.all([
+  const [pengaturan, lokasiBaris, kategoriBaris] = await Promise.all([
     bacaPengaturan().catch(() => ({ izinGaleriWarga: true })),
     db
       .select({
@@ -53,6 +54,12 @@ async function KontenBuatLaporan({
       })
       .from(lokasiPenting)
       .orderBy(asc(lokasiPenting.nama))
+      .catch(() => []),
+    db
+      .select({ kode: kategori.kode, nama: kategori.nama, deskripsi: kategori.deskripsi })
+      .from(kategori)
+      .where(eq(kategori.aktif, true))
+      .orderBy(asc(kategori.nama))
       .catch(() => []),
   ]);
   const lokasiPeta: LokasiPeta[] = gabungLokasiPentingWarga(
@@ -103,6 +110,7 @@ async function KontenBuatLaporan({
           ulangAwal={ulangAwal}
           izinGaleri={pengaturan.izinGaleriWarga}
           lokasiPenting={lokasiPeta}
+          daftarKategori={susunKategoriLaporan(kategoriBaris)}
         />
       </main>
     </div>

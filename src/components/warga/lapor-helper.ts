@@ -1,4 +1,5 @@
 import type { KodeKategori } from "@/domain/kategori";
+import { pisahJenisKerusakan } from "@/lib/jenis-kerusakan";
 import type { LokasiPeta } from "@/server/dal/admin-kelola";
 import type { DetailVerifikasiPerbaikan } from "@/server/dal/tanggapan";
 import { CONTOH_SEMUA_ADUAN } from "./data-contoh-aduan";
@@ -368,6 +369,26 @@ export function presetDariKeparahan(
   if (nilai <= 2) return "ringan";
   if (nilai === 3) return "sedang";
   return "berat";
+}
+
+/**
+ * Kategori laporan dari database (yang aktif, diatur admin di Pengaturan). Jenis kerusakan = `kategori.deskripsi`
+ * (teks dipisah koma, sumber yang sama dengan AI & admin). Daftar bawaan hanya cadangan & sumber contoh deskripsi.
+ */
+export function susunKategoriLaporan(
+  baris: { kode: string; nama: string; deskripsi: string | null }[],
+): OpsiKategoriLaporan[] {
+  const hasil = baris.map((b) => {
+    const bawaan = DAFTAR_KATEGORI_LAPORAN.find((k) => k.kode === b.kode);
+    const dariDb = pisahJenisKerusakan(b.deskripsi);
+    return {
+      kode: b.kode as KodeKategori,
+      nama: b.nama,
+      jenisKerusakan: dariDb.length ? dariDb : (bawaan?.jenisKerusakan ?? ["Lainnya"]),
+      contohDeskripsi: bawaan?.contohDeskripsi ?? "",
+    };
+  });
+  return hasil.length ? hasil : DAFTAR_KATEGORI_LAPORAN;
 }
 
 export function cariKategoriByKode(kode: KodeKategori): OpsiKategoriLaporan {
