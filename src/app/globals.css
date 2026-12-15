@@ -326,3 +326,14 @@ input:-webkit-autofill:focus {
 @media (prefers-reduced-motion: reduce) {
   .aduhai-penanda-pilih, .aduhai-penanda-pilih::after { animation: none; }
 }
+
+
+/* Tombol oranye utama (warga & publik): gradasi satu warna, terang di atas → gelap di bawah,
+   plus garis cahaya tipis di tepi atas agar terasa bisa ditekan. Hover sedikit lebih gelap. */
+.bg-oranye.text-white {
+  background-image: linear-gradient(180deg, #ee5d1e 0%, #d9480f 55%, #c43f0c 100%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.18), 0 1px 2px rgb(124 45 18 / 0.25);
+}
+.bg-oranye.text-white:hover {
+  background-image: linear-gradient(180deg, #dc5217 0%, #c2410c 55%, #a8370a 100%);
+}
