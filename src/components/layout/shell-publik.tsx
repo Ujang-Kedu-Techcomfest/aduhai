@@ -1,4 +1,5 @@
 "use client";
+import { HeaderLengket } from "@/components/layout/header-lengket";
 import { TandaAduhai } from "@/components/layout/tanda-aduhai";
 
 import * as React from "react";
@@ -27,7 +28,7 @@ function NavbarPublikWarga({
   const [menuHpTerbuka, setMenuHpTerbuka] = React.useState(false);
 
   return (
-    <header className="sticky top-0 z-30 border-b border-white/70 bg-white/75 shadow-[0_1px_0_rgb(15_44_89/0.05),0_10px_30px_-18px_rgb(15_44_89/0.25)] backdrop-blur-xl backdrop-saturate-150">
+    <HeaderLengket className="z-30">
       <IsiHeaderMuncul className="wadah flex h-16 items-center justify-between gap-4 lg:grid lg:grid-cols-[1fr_auto_1fr]">
         <Link href={berandaHref} className="flex min-h-11 items-center gap-2.5 justify-self-start" aria-label="Beranda ADUHAI">
           <span className="flex h-9 w-9 items-center justify-center text-[#0D2B57]">
@@ -58,7 +59,7 @@ function NavbarPublikWarga({
       {menuHpTerbuka && (
         <MenuUtamaHp items={items} berandaHref={berandaHref} onPilih={() => setMenuHpTerbuka(false)} />
       )}
-    </header>
+    </HeaderLengket>
   );
 }
 

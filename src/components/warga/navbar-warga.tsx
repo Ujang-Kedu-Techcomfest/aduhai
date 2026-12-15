@@ -1,4 +1,5 @@
 "use client";
+import { HeaderLengket } from "@/components/layout/header-lengket";
 import { TandaAduhai } from "@/components/layout/tanda-aduhai";
 
 import * as React from "react";
@@ -46,7 +47,7 @@ export function NavbarWarga({
   );
 
   return (
-    <header className="sticky top-0 z-40 border-b border-white/70 bg-white/75 shadow-[0_1px_0_rgb(15_44_89/0.05),0_10px_30px_-18px_rgb(15_44_89/0.25)] backdrop-blur-xl backdrop-saturate-150">
+    <HeaderLengket className="z-40">
       <IsiHeaderMuncul className="wadah flex h-16 items-center justify-between gap-4 lg:grid lg:grid-cols-[1fr_auto_1fr]">
         {/* Brand & Logo */}
         <div className="flex items-center gap-6 justify-self-start">
@@ -62,7 +63,7 @@ export function NavbarWarga({
               <span className="block text-[17px] font-bold leading-tight tracking-tight text-brand">
                 ADUHAI
               </span>
-              <span className="hidden text-[11px] text-slate-500 font-normal sm:block">
+              <span className="hidden whitespace-nowrap text-[11px] font-normal text-slate-500 sm:block lg:hidden xl:block">
                 Aduan &amp; Hasil Analisis Infrastruktur
               </span>
             </div>
@@ -120,6 +121,6 @@ export function NavbarWarga({
       {menuHpTerbuka && (
         <MenuUtamaHp items={itemsNavigasi} berandaHref="/warga" onPilih={() => setMenuHpTerbuka(false)} />
       )}
-    </header>
+    </HeaderLengket>
   );
 }
