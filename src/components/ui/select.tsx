@@ -26,6 +26,8 @@ export interface SelectProps {
   className?: string;
   children?: React.ReactNode;
   "aria-describedby"?: string;
+  /** Nama aksesibel bila tidak ada <label htmlFor>. */
+  "aria-label"?: string;
   /** Ikon kecil di kiri label tombol (mis. kalender untuk pilihan periode). */
   ikon?: React.ReactNode;
   /** Tampilkan kolom cari di atas daftar (untuk daftar panjang, mis. kecamatan). */
@@ -73,6 +75,7 @@ export function Select({
   className,
   children,
   "aria-describedby": ariaDescribedBy,
+  "aria-label": ariaLabel,
   cari = false,
 }: SelectProps) {
   const daftarOpsi = React.useMemo(
@@ -125,6 +128,8 @@ export function Select({
     }
     onValueChange?.(opsi.value);
     onChange?.({ target: { value: opsi.value, name } });
+    // Beri tahu form induk (mis. pencarian otomatis) bahwa nilai berubah; input tersembunyi diperbarui setelah render.
+    if (opsi.value !== nilaiAktif) wadahRef.current?.dispatchEvent(new CustomEvent("aduhai-pilih", { bubbles: true }));
     tutup();
     if (cari) tombolRef.current?.focus();
   }
@@ -192,6 +197,7 @@ export function Select({
         aria-haspopup="listbox"
         aria-invalid={hasError || undefined}
         aria-describedby={ariaDescribedBy}
+        aria-label={ariaLabel}
         aria-activedescendant={
           terbuka && indeksFokus >= 0 ? `${listboxId}-${indeksFokus}` : undefined
         }
