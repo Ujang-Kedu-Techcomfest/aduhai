@@ -10,6 +10,9 @@ import { hitungSkorPrioritas } from "@/domain/prioritas";
 import type { StatusAduan } from "@/domain/status";
 import type { Role } from "@/lib/role";
 import { ALASAN_TOLAK_BAWAAN, type HasilAi } from "@/server/ai/analisis-laporan";
+
+/** Isian manual warga (tanpa AI) yang disimpan di kolom `hasil_ai`; `sumber` membedakannya dari hasil AI. */
+export type IsianPelapor = { sumber: "pelapor"; jenisKerusakan: string };
 import type { SesiPengguna } from "@/server/auth";
 import { cariAduanAsalOtomatis } from "@/server/dal/laporan-ulang";
 import { STATUS_NONAKTIF, type Transaksi, cariAduanDalamRadius, getAduan } from "@/server/dal/aduan";
@@ -22,7 +25,7 @@ export type InputLaporan = {
   deskripsi: string;
   kategoriKode: KodeKategori;
   keparahan: 1 | 2 | 3 | 4 | 5;
-  hasilAi: HasilAi | null;
+  hasilAi: HasilAi | IsianPelapor | null;
 };
 
 function tahunJakarta(): number {
@@ -207,7 +210,7 @@ export type DataLaporanAduan = {
   alamat: string | null;
   deskripsi: string;
   fotoPath: string | null;
-  hasilAi: HasilAi | null;
+  hasilAi: HasilAi | IsianPelapor | null;
   /** Hanya laporan ulang: disalin dari / menunjuk aduan asal. */
   kecamatanId?: string | null;
 } & TautanUlang;

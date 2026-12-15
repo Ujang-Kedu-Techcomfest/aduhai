@@ -8,7 +8,7 @@ import {
 } from "@/server/ai/analisis-laporan";
 import type { SesiPengguna } from "@/server/auth";
 import { catatKandidatDuplikat } from "@/server/dal/duplikat";
-import { buatLaporanBaru, dukungAduan, hitungLaporanSejak } from "@/server/dal/laporan";
+import { buatLaporanBaru, dukungAduan, hitungLaporanSejak, type IsianPelapor } from "@/server/dal/laporan";
 import { type FotoValid, validasiFoto } from "@/server/foto";
 import { sha256Foto } from "@/server/lapor/cek-duplikat";
 import { bacaPengaturan } from "@/server/dal/pengaturan";
@@ -23,6 +23,8 @@ export type InputKirimLaporan = {
   deskripsi: string;
   kategoriKode: string;
   keparahan: number;
+  /** Jenis kerusakan pilihan warga (sudah dicocokkan ke daftar resmi); null bila tidak ada. */
+  jenisKerusakan?: string | null;
   dukungAduanId: string | null;
   dariAi: boolean;
 };
@@ -115,7 +117,7 @@ export async function prosesKirimLaporan(
       return { ok: true, laporanKode: r.laporanKode, aduanKode: r.aduanKode, menungguAi: false };
     }
 
-    let hasilAi: HasilAi | null = null;
+    let hasilAi: HasilAi | IsianPelapor | null = null;
     // Hasil AI dari klien tidak dipercaya: analisis diulang di server dari foto yang sama.
     if (input.dariAi) {
       const a = await deps.analisis(fv.foto);
@@ -125,8 +127,13 @@ export async function prosesKirimLaporan(
           await hapusFotoAman(deps, fotoPath);
           return { ok: false, pesan: a.hasil.alasanTolak ?? ALASAN_TOLAK_BAWAAN };
         }
-        hasilAi = a.hasil;
+        // Simpan jenis pilihan/koreksi warga di form, bukan frasa mentah dari analisis ulang.
+        hasilAi = input.jenisKerusakan ? { ...a.hasil, jenisKerusakan: input.jenisKerusakan } : a.hasil;
       }
+    }
+    // Laporan manual: tetap simpan jenis kerusakan, ditandai isian pelapor (bukan hasil AI).
+    if (!hasilAi && input.jenisKerusakan) {
+      hasilAi = { sumber: "pelapor", jenisKerusakan: input.jenisKerusakan };
     }
     // Tanpa hasil AI (isi manual atau AI tidak tersedia): laporan tetap langsung jadi aduan.
     const r = await buatLaporanBaru(sesi, {

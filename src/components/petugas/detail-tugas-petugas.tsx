@@ -1,5 +1,6 @@
 "use client";
 
+import { BadgeSumberData, dianalisisAi } from "@/components/ui/badge-sumber-data";
 import * as React from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
@@ -419,11 +420,12 @@ export function DetailTugasPetugasClient({
           {/* Kartu Laporan warga */}
           <section className="rounded-card border border-border bg-card p-4 shadow-card lg:p-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-[15.5px] font-bold text-fg">Laporan warga</h3>
-              <span className="text-[12px] text-fg-muted">
-                {jumlahPendukung > 0
-                  ? `Laporan utama + ${jumlahPendukung} pendukung · sumber Web`
-                  : "Sumber: web"}
+              <h3 className="text-[15.5px] font-bold text-fg">Rincian laporan</h3>
+              <span className="flex flex-wrap items-center gap-2">
+                <span className="text-[12px] text-fg-muted">
+                  {jumlahPendukung > 0 ? `Laporan utama + ${jumlahPendukung} pendukung` : "1 laporan"}
+                </span>
+                <BadgeSumberData dariAi={dianalisisAi(laporanUtama?.hasilAi)} />
               </span>
             </div>
 
@@ -475,7 +477,7 @@ export function DetailTugasPetugasClient({
                 </dl>
 
                 <p className="mt-3.5 border-t border-border pt-3 text-[13px] leading-relaxed text-fg-muted-strong">
-                  <span className="font-medium text-fg-muted">Deskripsi (disusun AI): </span>
+                  <span className="font-medium text-fg-muted">Deskripsi pelapor: </span>
                   {laporanUtama?.deskripsi || aiUtama.deskripsiAi || "Tidak ada deskripsi tambahan."}
                 </p>
               </div>
@@ -1007,7 +1009,7 @@ function ModalLaporanPendukung({
             </div>
             {ai.jenisKerusakan && (
               <div className="flex items-center justify-between gap-3 py-2.5">
-                <dt className="text-fg-muted">Hasil AI</dt>
+                <dt className="text-fg-muted">Jenis kerusakan</dt>
                 <dd className="font-semibold text-fg">
                   {ai.jenisKerusakan}
                   {ai.keparahan ? `, keparahan ${ai.keparahan} dari 5` : ""}

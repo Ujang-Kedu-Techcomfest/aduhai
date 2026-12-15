@@ -1,11 +1,13 @@
 "use client";
 
+import { BadgeSumberData } from "@/components/ui/badge-sumber-data";
 import * as React from "react";
 import dynamic from "next/dynamic";
 import {
   ChevronLeft,
   Camera,
   MapPin,
+  ClipboardList,
   Sparkles,
   AlertTriangle,
   CheckCircle2,
@@ -225,14 +227,13 @@ export function DetailLaporanPendukung({
       <RincianLaporan l={l} titikUtama={d.titik} />
 
       <Bagian
-        judul="Hasil analisis AI"
-        ikon={Sparkles}
+        judul="Rincian laporan"
+        ikon={ClipboardList}
         aksi={
-          // relevan null: AI tidak pernah berjalan (laporan manual) atau tidak tersedia; admin memeriksa foto sendiri.
-          ai.relevan === null ? (
-            <span className="inline-flex h-6 items-center gap-1 rounded-full border border-border bg-card px-2 text-[12px] font-semibold text-fg-muted-strong">
-              Tanpa analisis AI — periksa foto
-            </span>
+          <span className="flex flex-wrap items-center gap-1.5">
+            {// relevan null: AI tidak pernah berjalan (laporan manual) atau tidak tersedia; admin memeriksa foto sendiri.
+          ai.dariPelapor ? (
+            <BadgeSumberData dariAi={false} />
           ) : ai.relevan === false ? (
             <span className="inline-flex h-6 items-center gap-1 rounded-full border border-attention-fg/20 bg-attention-bg px-2 text-[12px] font-semibold text-attention-fg">
               <AlertTriangle
@@ -251,7 +252,10 @@ export function DetailLaporanPendukung({
               />
               Foto relevan
             </span>
-          )
+          )}
+            {!ai.dariPelapor && <BadgeSumberData dariAi />}
+          </span>
+        
         }
       >
         <p className="-mt-1 mb-3 text-[12.5px] text-fg-muted">

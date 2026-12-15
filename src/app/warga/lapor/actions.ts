@@ -96,6 +96,11 @@ export async function kirimLaporan(
       deskripsi: teks(formData.get("deskripsi")),
       kategoriKode: teks(formData.get("kategoriKode")),
       keparahan: angka(formData.get("keparahan")),
+      // Dicocokkan ke daftar resmi kategori itu agar tidak ada teks bebas yang tersimpan.
+      jenisKerusakan: cocokkanJenisKerusakan(
+        teks(formData.get("jenisKerusakan")),
+        (await bacaDaftarJenis())[teks(formData.get("kategoriKode"))] ?? [],
+      ),
       dukungAduanId: teks(formData.get("dukungAduanId")) || null,
       dariAi: formData.get("dariAi") === "true",
     },

@@ -14,7 +14,7 @@ import {
   MapPin,
   Search,
   Send,
-  Sparkles,
+  ClipboardList,
   Users,
   XCircle,
   Undo2,
@@ -36,6 +36,7 @@ import {
   Textarea,
   useToast,
 } from "@/components/ui";
+import { BadgeSumberData } from "@/components/ui/badge-sumber-data";
 import { cn } from "@/lib/cn";
 import { Thumbnail } from "./thumbnail";
 import { KELAS_HALAMAN_ADMIN } from "./halaman-admin";
@@ -286,15 +287,14 @@ function DetailLaporan({
       {utama && <RincianLaporan l={utama} />}
 
       <Bagian
-        judul="Hasil analisis AI"
-        ikon={Sparkles}
+        judul="Rincian laporan"
+        ikon={ClipboardList}
         aksi={
-          // Foto tak relevan biasanya sudah ditolak otomatis; cukup penanda ringkas, bukan isian sendiri.
+          <span className="flex flex-wrap items-center gap-1.5">
+            {// Foto tak relevan biasanya sudah ditolak otomatis; cukup penanda ringkas, bukan isian sendiri.
           // relevan null: AI tidak pernah berjalan (laporan manual) atau tidak tersedia; admin memeriksa foto sendiri.
-          ai.relevan === null ? (
-            <span className="inline-flex h-6 items-center gap-1 rounded-full border border-border bg-card px-2 text-[12px] font-semibold text-fg-muted-strong">
-              Tanpa analisis AI — periksa foto
-            </span>
+          ai.dariPelapor ? (
+            <BadgeSumberData dariAi={false} />
           ) : ai.relevan === false ? (
             <span className="inline-flex h-6 items-center gap-1 rounded-full border border-attention-fg/20 bg-attention-bg px-2 text-[12px] font-semibold text-attention-fg">
               <AlertTriangle className="h-3.5 w-3.5" strokeWidth={2.25} aria-hidden="true" />
@@ -305,10 +305,17 @@ function DetailLaporan({
               <CheckCircle2 className="h-3.5 w-3.5" strokeWidth={2.25} aria-hidden="true" />
               Foto relevan
             </span>
-          )
+          )}
+            {!ai.dariPelapor && <BadgeSumberData dariAi />}
+          </span>
+        
         }
       >
-        <p className="-mt-1 mb-3 text-[12.5px] text-fg-muted">Kategori, jenis kerusakan, dan tingkat keparahan dapat dikoreksi sebelum disposisi; skor dihitung ulang.</p>
+        <p className="-mt-1 mb-3 text-[12.5px] text-fg-muted">
+          {ai.dariPelapor
+            ? "Diisi pelapor tanpa analisis AI. Cocokkan dengan foto, lalu koreksi kategori, jenis, atau keparahan bila perlu sebelum disposisi; skor dihitung ulang."
+            : "Kategori, jenis kerusakan, dan tingkat keparahan dapat dikoreksi sebelum disposisi; skor dihitung ulang."}
+        </p>
         <div className="grid gap-3 sm:grid-cols-3">
           <label className="text-[13px] font-medium text-fg-muted-strong">
             Kategori

@@ -1,5 +1,6 @@
 "use client";
 
+import { BadgeSumberData, dianalisisAi } from "@/components/ui/badge-sumber-data";
 import * as React from "react";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
@@ -284,10 +285,13 @@ export function DetailTugasOpd({
         <div className="flex min-w-0 flex-1 flex-col gap-6">
           {/* Laporan warga */}
           <Kartu
-            judul="Laporan warga"
+            judul="Rincian laporan"
             kanan={
-              <span className="text-[12.5px] text-fg-muted">
-                Laporan utama{pendukung.length > 0 ? ` + ${pendukung.length} pendukung` : ""} · identitas disamarkan
+              <span className="flex flex-wrap items-center gap-2">
+                <span className="text-[12.5px] text-fg-muted">
+                  Laporan utama{pendukung.length > 0 ? ` + ${pendukung.length} pendukung` : ""} · identitas disamarkan
+                </span>
+                <BadgeSumberData dariAi={dianalisisAi(utama?.hasilAi)} />
               </span>
             }
           >
@@ -325,7 +329,7 @@ export function DetailTugasOpd({
                 </dl>
 
                 <p className="rounded-control bg-subtle/70 px-3.5 py-2.5 text-[13.5px] leading-relaxed text-fg-muted-strong">
-                  <span className="font-medium text-fg">Deskripsi (disusun AI): </span>
+                  <span className="font-medium text-fg">Deskripsi pelapor: </span>
                   {utama?.deskripsi ?? ai.deskripsi ?? "Tidak ada deskripsi tertulis."}
                 </p>
               </div>

@@ -14,6 +14,8 @@ export function bacaAi(x: unknown) {
     ),
     deskripsi: typeof o.deskripsi === "string" ? o.deskripsi : null,
     relevan: typeof o.relevan === "boolean" ? o.relevan : null,
+    /** true = data diisi warga sendiri (laporan manual / AI tidak tersedia), bukan hasil analisis AI. */
+    dariPelapor: o.sumber === "pelapor" || typeof o.relevan !== "boolean",
     keparahan: typeof o.keparahan === "number" ? o.keparahan : null,
   };
 }

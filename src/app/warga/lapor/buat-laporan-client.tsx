@@ -685,6 +685,8 @@ export function BuatLaporanClient({
       fd.set("deskripsi", isi);
       fd.set("kategoriKode", kategoriKode);
       fd.set("keparahan", String(keparahan));
+      // Jenis kerusakan pilihan warga (dari daftar resmi) selalu ikut, baik hasil Isi Otomatis maupun manual.
+      fd.set("jenisKerusakan", jenisKerusakan);
       // AI hanya dipakai bila formulir diisi lewat tombol Isi Otomatis; laporan manual tidak menyentuh AI dan disaring admin.
       if (modeIsiAi) fd.set("dariAi", "true");
       if (sebagaiPendukung && kandidatDuplikat) {
