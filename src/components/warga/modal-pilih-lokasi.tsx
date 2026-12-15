@@ -14,6 +14,7 @@ import {
   type TitikLokasiSemarang,
 } from "./lapor-helper";
 import { PetaPilihLokasi } from "./peta-pilih-lokasi";
+import { ambilPosisiTerbaik } from "@/components/warga/posisi-gps";
 
 export interface ModalPilihLokasiProps {
   terbuka: boolean;
@@ -233,28 +234,21 @@ function KontenModalPilihLokasi({
   }
 
   function handleLokasiSaatIni() {
-    if (typeof navigator === "undefined" || !("geolocation" in navigator)) {
-      return;
-    }
+    const geo = typeof navigator !== "undefined" ? navigator.geolocation : undefined;
     setSedangGps(true);
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        const nextLat = Number(pos.coords.latitude.toFixed(4));
-        const nextLng = Number(pos.coords.longitude.toFixed(4));
+    ambilPosisiTerbaik(geo)
+      .then((pos) => {
+        const nextLat = Number(pos.lat.toFixed(5));
+        const nextLng = Number(pos.lng.toFixed(5));
         setDraftLat(nextLat);
         setDraftLng(nextLng);
         setSaranTerbuka(false);
-        setSedangGps(false);
         void perbaruiAlamatDariKoordinat(nextLat, nextLng);
-      },
-      () => {
-        setDraftLat(-7.0014);
-        setDraftLng(110.4281);
-        setDraftAlamat("Jl. Pandanaran No.45, Pekunden, Kec. Semarang Tengah");
-        setSedangGps(false);
-      },
-      { enableHighAccuracy: true, timeout: 4500 },
-    );
+      })
+      .catch(() => {
+        // GPS gagal/izin ditolak: titik di peta dibiarkan; jangan pindah diam-diam ke lokasi bawaan.
+      })
+      .finally(() => setSedangGps(false));
   }
 
   return (

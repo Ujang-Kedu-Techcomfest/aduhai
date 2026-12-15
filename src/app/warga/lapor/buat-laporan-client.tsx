@@ -36,7 +36,7 @@ import {
   siapkanFileFoto,
   tangkapKameraSebagaiFile,
 } from "@/components/warga/kompres-foto";
-import { AKURASI_KASAR_M, ambilPosisiTerbaik, GagalGps } from "@/components/warga/posisi-gps";
+import { ambilPosisiTerbaik } from "@/components/warga/posisi-gps";
 import {
   DAFTAR_KATEGORI_LAPORAN,
   type OpsiKategoriLaporan,
@@ -222,8 +222,7 @@ export function BuatLaporanClient({
     };
   }, [hentikanTracksKamera]);
 
-  // Baca GPS perangkat: tunggu titik yang akurat. Bila gagal, titik lama TIDAK diganti diam-diam dengan
-  // lokasi bawaan; warga diminta mengizinkan lokasi atau menentukan titik di peta.
+  // Baca GPS perangkat: tunggu titik yang akurat. Bila gagal, titik lama TIDAK diganti dengan lokasi bawaan.
   const permintaanGpsRef = React.useRef(0);
   const bacaLokasiPerangkat = React.useCallback(
     (sumber: "gps_kamera" | "lokasi_terkini") => {
@@ -239,12 +238,6 @@ export function BuatLaporanClient({
           const nextLng = Number(pos.lng.toFixed(5));
           setLat(nextLat);
           setLng(nextLng);
-          if (pos.akurasiM > AKURASI_KASAR_M) {
-            tampilkanToast({
-              jenis: "gagal",
-              pesan: `Lokasi kurang akurat (meleset sekitar ${Math.round(pos.akurasiM / 100) / 10} km). Aktifkan GPS/lokasi presisi atau geser titik di peta.`,
-            });
-          }
           if (!alamatDieditManual) {
             const fallback = perkirakanAlamatDariKoordinat(
               nextLat,
@@ -258,21 +251,14 @@ export function BuatLaporanClient({
             }
           }
         })
-        .catch((e: unknown) => {
-          if (id !== permintaanGpsRef.current) return;
-          const ditolak = e instanceof GagalGps && e.alasan === "izin_ditolak";
-          tampilkanToast({
-            jenis: "gagal",
-            pesan: ditolak
-              ? "Izin lokasi ditolak. Izinkan akses lokasi di browser, atau tentukan titik kerusakan di peta."
-              : "Lokasi perangkat belum terbaca. Pastikan GPS aktif lalu coba lagi, atau tentukan titik kerusakan di peta.",
-          });
+        .catch(() => {
+          // GPS gagal/izin ditolak: titik dibiarkan apa adanya; warga bisa menentukannya di peta.
         })
         .finally(() => {
           if (id === permintaanGpsRef.current) setSedangBacaGps(false);
         });
     },
-    [alamatDieditManual, lokasiPenting, tampilkanToast],
+    [alamatDieditManual, lokasiPenting],
   );
 
   // Aktifkan stream kamera saat mode kamera dibuka
@@ -334,10 +320,6 @@ export function BuatLaporanClient({
     setAlamatDieditManual(true);
     setSumberLokasi("pin_peta");
     setModalPetaTerbuka(false);
-    tampilkanToast({
-      jenis: "sukses",
-      pesan: "Titik lokasi berhasil diperbarui.",
-    });
   }
 
   async function handleAmbilFotoKamera() {

@@ -18,9 +18,6 @@ export class GagalGps extends Error {
 /** Bagian `navigator.geolocation` yang dipakai; bisa diganti tiruan di test. */
 export type GeolokasiMinimal = Pick<Geolocation, "watchPosition" | "clearWatch">;
 
-/** Titik dengan akurasi seburuk ini (meter) sebaiknya diperiksa warga di peta. */
-export const AKURASI_KASAR_M = 500;
-
 const KODE_IZIN_DITOLAK = 1; // GeolocationPositionError.PERMISSION_DENIED
 
 export function ambilPosisiTerbaik(
