@@ -5,7 +5,6 @@ import { BrandAduhai } from "@/components/layout/brand-aduhai";
 
 import * as React from "react";
 
-const abaikanLangganan = () => () => {};
 import { IsiHeaderMuncul } from "@/components/gerak/isi-header-muncul";
 import { IkonTukar } from "@/components/gerak/ikon-tukar";
 import { BadgeNotif } from "@/components/gerak/badge-notif";
@@ -13,7 +12,7 @@ import Link from "next/link";
 import { Bell, Menu, X } from "lucide-react";
 import { MenuProfil } from "@/components/layout/menu-profil";
 import { MENU_WARGA } from "@/components/layout/navigasi-role";
-import { MenuUtamaDesktop, MenuUtamaHp } from "@/components/layout/menu-utama";
+import { MenuUtamaDesktop, MenuUtamaHp, type SusunItemMenu } from "@/components/layout/menu-utama";
 import { useSorotLaporanku } from "./sorot-laporanku";
 
 export interface NavbarWargaProps {
@@ -38,33 +37,25 @@ export function NavbarWarga({
 }: NavbarWargaProps) {
   const [menuHpTerbuka, setMenuHpTerbuka] = React.useState(false);
   const sorotDariHalaman = useSorotLaporanku();
-  // Detail aduan yang dibuka dari beranda/daftar/peta membawa `?dari=semua`: langsung tahu milik umum,
-  // tanpa menunggu halaman detail selesai dimuat (mencegah garis meluncur ke Laporanku lalu hilang).
-  const dariSemua = React.useSyncExternalStore(
-    abaikanLangganan,
-    () => new URLSearchParams(window.location.search).get("dari") === "semua",
-    () => false,
-  );
-  // Dibaca dari alamat (bukan usePathname) agar navbar tidak perlu Suspense saat prerender (cacheComponents).
-  const diDetail = React.useSyncExternalStore(
-    abaikanLangganan,
-    () => window.location.pathname.startsWith("/warga/aduan/"),
-    () => false,
-  );
-  const sorot = sorotDariHalaman ?? (diDetail ? !dariSemua : sorotLaporanku);
-  const itemsNavigasi = React.useMemo(
-    () =>
-      sorot
-        ? MENU_WARGA
-        : MENU_WARGA.map((item) =>
-            item.id === "laporanku"
-              ? { ...item, aktifAwalan: undefined }
-              : item.id === "peta"
-                ? // Aduan warga lain: bagian dari "Peta & Aduan", bukan menu yang hilang sorotnya.
-                  { ...item, aktifAwalan: [...(item.aktifAwalan ?? []), "/warga/aduan/"] }
-                : item,
-          ),
-    [sorot],
+
+  // Sorot dihitung di dalam menu dari pathname yang sama dengan garis penanda, jadi tidak sempat ke Laporanku dulu.
+  const susunItems = React.useCallback<SusunItemMenu>(
+    (items, pathname, cari) => {
+      const diDetail = pathname?.startsWith("/warga/aduan/") ?? false;
+      // Detail dari beranda/daftar/peta membawa `?dari=semua`: aduan umum, sorot "Peta & Aduan".
+      const dariSemua = cari?.get("dari") === "semua";
+      const sorot = sorotDariHalaman ?? (diDetail ? !dariSemua : sorotLaporanku);
+      if (sorot) return items;
+      return items.map((item) =>
+        item.id === "laporanku"
+          ? { ...item, aktifAwalan: undefined }
+          : item.id === "peta"
+            ? // Aduan warga lain: bagian dari "Peta & Aduan", bukan menu yang hilang sorotnya.
+              { ...item, aktifAwalan: [...(item.aktifAwalan ?? []), "/warga/aduan/"] }
+            : item,
+      );
+    },
+    [sorotDariHalaman, sorotLaporanku],
   );
 
   return (
@@ -74,7 +65,7 @@ export function NavbarWarga({
       <IsiHeaderMuncul className="wadah flex h-16 items-center justify-between gap-4 lg:grid lg:grid-cols-[1fr_auto_1fr]">
         <BrandAduhai href="/warga" />
 
-        <MenuUtamaDesktop items={itemsNavigasi} berandaHref="/warga" />
+        <MenuUtamaDesktop items={MENU_WARGA} berandaHref="/warga" susun={susunItems} />
 
         {/* Bagian Kanan: Notifikasi & Profil */}
         <div className="flex items-center gap-2.5 justify-self-end">
@@ -122,7 +113,7 @@ export function NavbarWarga({
       </IsiHeaderMuncul>
 
       {menuHpTerbuka && (
-        <MenuUtamaHp items={itemsNavigasi} berandaHref="/warga" onPilih={() => setMenuHpTerbuka(false)} />
+        <MenuUtamaHp items={MENU_WARGA} berandaHref="/warga" susun={susunItems} onPilih={() => setMenuHpTerbuka(false)} />
       )}
     </HeaderLengket>
     </>

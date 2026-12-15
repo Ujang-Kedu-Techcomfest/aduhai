@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { motion } from "motion/react";
 import { cn } from "@/lib/cn";
 import type { ItemNavigasi } from "./navigasi-role";
@@ -109,31 +109,47 @@ function MenuUtamaDesktopDaftar({
   );
 }
 
-function MenuUtamaDesktopAktif({ items, berandaHref }: { items: ItemNavigasi[]; berandaHref: string }) {
+/** Aturan sorot tambahan per halaman, dihitung dari pathname yang SAMA dengan penanda garis (tidak tertinggal satu render). */
+export type SusunItemMenu = (items: ItemNavigasi[], pathname: string | null, cari: URLSearchParams | null) => ItemNavigasi[];
+
+function MenuUtamaDesktopAktif({ items, berandaHref, susun }: { items: ItemNavigasi[]; berandaHref: string; susun?: SusunItemMenu }) {
   const pathname = usePathname();
-  return <MenuUtamaDesktopDaftar items={items} berandaHref={berandaHref} pathname={pathname} />;
+  const cari = useSearchParams();
+  return <MenuUtamaDesktopDaftar items={susun ? susun(items, pathname, cari) : items} berandaHref={berandaHref} pathname={pathname} />;
 }
 
 /** Menu utama desktop: tautan teks di tengah navbar; garis navy tipis meluncur ke menu aktif. */
-export function MenuUtamaDesktop({ items, berandaHref }: { items: ItemNavigasi[]; berandaHref: string }) {
+export function MenuUtamaDesktop({
+  items,
+  berandaHref,
+  susun,
+}: {
+  items: ItemNavigasi[];
+  berandaHref: string;
+  susun?: SusunItemMenu;
+}) {
   return (
     <React.Suspense fallback={<MenuUtamaDesktopDaftar items={items} berandaHref={berandaHref} pathname={null} />}>
-      <MenuUtamaDesktopAktif items={items} berandaHref={berandaHref} />
+      <MenuUtamaDesktopAktif items={items} berandaHref={berandaHref} susun={susun} />
     </React.Suspense>
   );
 }
 
 /** Menu utama HP (panel di bawah navbar). */
 export function MenuUtamaHp({
-  items,
+  items: itemsDasar,
   berandaHref,
   onPilih,
+  susun,
 }: {
   items: ItemNavigasi[];
   berandaHref: string;
   onPilih: () => void;
+  susun?: SusunItemMenu;
 }) {
   const pathname = usePathname();
+  const cari = useSearchParams();
+  const items = susun ? susun(itemsDasar, pathname, cari) : itemsDasar;
   return (
     <motion.nav
       aria-label="Navigasi utama"
