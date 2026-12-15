@@ -99,6 +99,9 @@ export async function notifikasiDisposisiDipindah(tx: Transaksi, aduanId: string
   });
 }
 
+/** Tujuan notifikasi petugas: halaman detail tugas aduan itu (bukan beranda). */
+const kePetugas = (aduanId: string) => `/petugas/aduan/${aduanId}`;
+
 /** Dipanggil `ubahStatusAduanTx` setelah status & riwayat tercatat. */
 export async function notifikasiStatusAduan(
   tx: Transaksi,
@@ -139,7 +142,7 @@ export async function notifikasiStatusAduan(
         return;
       case "dikerjakan":
         if (a.petugas_id && dari === "didisposisikan")
-          await kirim(t, "petugas", satu(a.petugas_id), { jenis: "tugas_baru", judul: `Tugas baru: ${nama}`, isi: catatan, tautan: "/petugas" });
+          await kirim(t, "petugas", satu(a.petugas_id), { jenis: "tugas_baru", judul: `Tugas baru: ${nama}`, isi: catatan, tautan: kePetugas(aduanId) });
         if (dari === "didisposisikan")
           await kirim(t, "warga", pelapor(aduanId), { jenis: "aduan_dikerjakan", judul: `Aduan Anda sedang dikerjakan: ${nama}`, tautan: keWarga });
         return;
@@ -149,7 +152,7 @@ export async function notifikasiStatusAduan(
             jenis: "bukti_ditinjau",
             judul: `Bukti Anda sedang ditinjau admin: ${nama}`,
             isi: "Admin memeriksa foto bukti Anda. Anda akan diberi tahu hasilnya.",
-            tautan: "/petugas",
+            tautan: kePetugas(aduanId),
           });
         await kirim(t, "admin", admin, {
           jenis: "bukti_ditinjau",
@@ -160,7 +163,7 @@ export async function notifikasiStatusAduan(
         return;
       case "foto_ulang":
         if (a.petugas_id)
-          await kirim(t, "petugas", satu(a.petugas_id), { jenis: "foto_ulang", judul: `Foto bukti perlu diulang: ${nama}`, isi: catatan, tautan: "/petugas" });
+          await kirim(t, "petugas", satu(a.petugas_id), { jenis: "foto_ulang", judul: `Foto bukti perlu diulang: ${nama}`, isi: catatan, tautan: kePetugas(aduanId) });
         if (a.opd_id)
           await kirim(t, "operator", operator(a.opd_id), {
             jenis: "foto_ulang",
@@ -181,7 +184,7 @@ export async function notifikasiStatusAduan(
           });
         if (a.opd_id) await kirim(t, "operator", operator(a.opd_id), { jenis: "aduan_selesai", judul: `Bukti lolos, aduan selesai: ${nama}`, tautan: `/opd/tugas/${aduanId}` });
         if (a.petugas_id)
-          await kirim(t, "petugas", satu(a.petugas_id), { jenis: "aduan_selesai", judul: `Bukti Anda lolos, aduan selesai: ${nama}`, tautan: "/petugas" });
+          await kirim(t, "petugas", satu(a.petugas_id), { jenis: "aduan_selesai", judul: `Bukti Anda lolos, aduan selesai: ${nama}`, tautan: kePetugas(aduanId) });
         return;
       }
       case "dibuka_kembali":
@@ -233,7 +236,7 @@ export async function notifikasiTugasPetugas(tx: Transaksi, aduanId: string, pet
   await aman(tx, "ganti petugas", async (t) => {
     const a = await infoAduan(t, aduanId);
     if (!a) return;
-    await kirim(t, "petugas", satu(petugasId), { jenis: "tugas_baru", judul: `Tugas baru: ${a.kategori} (${a.kode})`, tautan: "/petugas" });
+    await kirim(t, "petugas", satu(petugasId), { jenis: "tugas_baru", judul: `Tugas baru: ${a.kategori} (${a.kode})`, tautan: kePetugas(aduanId) });
   });
 }
 
@@ -300,7 +303,7 @@ export async function notifikasiTindakLanjutKendala(tx: Transaksi, aduanId: stri
     await kirim(t, "petugas", satu(petugasId), {
       jenis: "tindak_lanjut_kendala",
       judul: `Kendala Anda ditindaklanjuti operator: ${a.kategori} (${a.kode})`,
-      tautan: "/petugas",
+      tautan: kePetugas(aduanId),
     });
   });
 }
@@ -350,7 +353,7 @@ export async function notifikasiPenilaian(
     const judul = `Warga menilai perbaikan ${nilai === "beres" ? "sudah beres" : "belum beres"}: ${a.kategori} (${a.kode})`;
     if (a.opd_id && !tanpaOperator)
       await kirim(t, "operator", operator(a.opd_id), { jenis: "tanggapan", judul, tautan: `/opd/tugas/${aduanId}` });
-    if (a.petugas_id) await kirim(t, "petugas", satu(a.petugas_id), { jenis: "tanggapan", judul, tautan: "/petugas" });
+    if (a.petugas_id) await kirim(t, "petugas", satu(a.petugas_id), { jenis: "tanggapan", judul, tautan: kePetugas(aduanId) });
   });
 }
 
@@ -362,7 +365,7 @@ export async function notifikasiAkun(tx: Transaksi, profilId: string, peran: Rol
       jenis: aktif ? "akun_dipulihkan" : warga ? "akun_ditangguhkan" : "akun_dinonaktifkan",
       judul: aktif ? "Akun Anda dipulihkan" : warga ? "Akun Anda ditangguhkan" : "Akun Anda dinonaktifkan",
       isi: alasan ? `Alasan dari admin: ${alasan}` : null,
-      tautan: warga ? "/warga/profil" : peran === "operator" ? "/opd/profil" : "/petugas",
+      tautan: warga ? "/warga/profil" : peran === "operator" ? "/opd/profil" : "/petugas/profil",
     });
   });
 }
@@ -427,7 +430,7 @@ export async function kirimNotifikasiTerjadwal(sekarang = new Date(), klien: Pic
         select l.*, p.id as penerima_id, ${kategoriNotifikasi("operator", "pengingat_batas")}::text as kat, '/opd/tugas/' || l.id as tautan from l
           join profil p on p.role = 'operator' and p.aktif and p.opd_id = l.opd_id and ${prefP("operator", "pengingat_batas")}
         union all
-        select l.*, p.id, ${kategoriNotifikasi("petugas", "pengingat_batas")}::text, '/petugas' from l
+        select l.*, p.id, ${kategoriNotifikasi("petugas", "pengingat_batas")}::text, '/petugas/aduan/' || l.id from l
           join profil p on p.id = l.petugas_id and p.role = 'petugas' and p.aktif and ${prefP("petugas", "pengingat_batas")}
       )
       select penerima_id, 'pengingat_batas', kat, 'Batas waktu segera tiba: ' || kategori || ' (' || kode || ')',

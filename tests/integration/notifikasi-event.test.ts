@@ -201,7 +201,7 @@ describe("event: perpanjangan, kendala, ganti petugas", () => {
     expect((await tindaklanjutiKendala(op, kd.id)).ok).toBe(false);
     const t = (await rows(ptg, { jenis: "tindak_lanjut_kendala" })).filter((n) => n.judul.includes(`(${a.kode})`));
     expect(t).toHaveLength(1);
-    expect(t[0]).toMatchObject({ kategori: "tugas", tautan: "/petugas" });
+    expect(t[0]).toMatchObject({ kategori: "tugas", tautan: `/petugas/aduan/${a.id}` });
     // Petugas lain tidak mendapat apa pun.
     expect(await rows(ptg2, { jenis: "tindak_lanjut_kendala" })).toHaveLength(0);
   });
@@ -321,7 +321,7 @@ describe("event: bukti ditinjau, penilaian, laporan ulang", () => {
     await ubahStatusAduan("sistem", a.id, "perlu_tinjau_bukti");
     const p = (await rows(ptg, { jenis: "bukti_ditinjau" })).filter((n) => n.judul.includes(`(${a.kode})`));
     expect(p).toHaveLength(1);
-    expect(p[0]).toMatchObject({ kategori: "hasil_cek", tautan: "/petugas" });
+    expect(p[0]).toMatchObject({ kategori: "hasil_cek", tautan: `/petugas/aduan/${a.id}` });
     expect(p[0].judul + (p[0].isi ?? "")).toMatch(/ditinjau/i);
     const ad = (await rows(admin, { jenis: "bukti_ditinjau" })).filter((n) => n.judul.includes(`(${a.kode})`));
     expect(ad).toHaveLength(1);
@@ -343,7 +343,7 @@ describe("event: bukti ditinjau, penilaian, laporan ulang", () => {
     expect(o).toHaveLength(1);
     expect(p).toHaveLength(1);
     expect(o[0]).toMatchObject({ kategori: "hasil_cek", tautan: `/opd/tugas/${a.id}` });
-    expect(p[0]).toMatchObject({ kategori: "hasil_cek", tautan: "/petugas" });
+    expect(p[0]).toMatchObject({ kategori: "hasil_cek", tautan: `/petugas/aduan/${a.id}` });
     expect(o[0].judul + (o[0].isi ?? "")).not.toContain(warga.nama);
     // Sudah menilai: ditolak, tidak menulis ulang.
     expect((await catatTanggapan(warga, { aduanId: a.id, nilai: "beres" })).ok).toBe(false);
@@ -375,7 +375,7 @@ describe("event: bukti lolos -> petugas, kembalikan -> admin", () => {
     await ubahStatusAduan("sistem", a.id, "selesai");
     const p = (await rows(ptg, { jenis: "aduan_selesai" })).filter((n) => n.judul.includes(`(${a.kode})`));
     expect(p).toHaveLength(1);
-    expect(p[0]).toMatchObject({ kategori: "hasil_cek", tautan: "/petugas", dibaca: false });
+    expect(p[0]).toMatchObject({ kategori: "hasil_cek", tautan: `/petugas/aduan/${a.id}`, dibaca: false });
     // selesai -> selesai_terverifikasi tidak mengulang.
     await ubahStatusAduan("sistem", a.id, "selesai_terverifikasi");
     expect((await rows(ptg, { jenis: "aduan_selesai" })).filter((n) => n.judul.includes(`(${a.kode})`))).toHaveLength(1);
@@ -509,7 +509,7 @@ describe("cron terjadwal: idempoten dan sesuai preferensi", () => {
     expect(o).toHaveLength(1);
     expect(p).toHaveLength(1);
     expect(o[0]).toMatchObject({ jenis: "pengingat_batas", kategori: "tugas", tautan: `/opd/tugas/${a.id}` });
-    expect(p[0]).toMatchObject({ jenis: "pengingat_batas", tautan: "/petugas" });
+    expect(p[0]).toMatchObject({ jenis: "pengingat_batas", tautan: `/petugas/aduan/${a.id}` });
   });
 
   it("pengingat: petugas nonaktif tidak diberi pengingat, operator tetap", async () => {
