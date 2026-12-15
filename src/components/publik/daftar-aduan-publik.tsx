@@ -1,0 +1,313 @@
+import Link from "next/link";
+import { connection } from "next/server";
+import { MapPin, Search } from "lucide-react";
+import { PaginasiHalaman } from "@/components/publik/paginasi-halaman";
+import { FormCariOtomatis } from "@/components/publik/form-cari-otomatis";
+import { STATUS_ADUAN, type StatusAduan } from "@/domain/status";
+import { STATUS_TAMPILAN } from "@/lib/status-tampilan";
+import { normalisasiUrut } from "@/domain/publik";
+import {
+  cariAduanPublik,
+  listFilterPublik,
+  type HasilCari,
+  type OpsiFilterPublik,
+} from "@/server/dal/publik";
+import { EmptyState, Select, Skeleton } from "@/components/ui";
+import { KartuLaporanPublik } from "@/components/publik/kartu-laporan-publik";
+import { HeaderHalaman, TombolHeader } from "@/components/publik/header-halaman";
+
+
+const UKURAN_HALAMAN = 12;
+
+const OPSI_STATUS = STATUS_ADUAN.filter((s) => s !== "ditolak").map((s) => ({
+  value: s,
+  label:
+    s === "menunggu_verifikasi"
+      ? "Belum Terverifikasi"
+      : STATUS_TAMPILAN[s as StatusAduan].label,
+}));
+
+const OPSI_URUT = [
+  { value: "terbaru", label: "Terbaru" },
+  { value: "prioritas", label: "Prioritas tertinggi" },
+  { value: "pelapor", label: "Pelapor terbanyak" },
+] as const;
+
+const KELAS_KONTROL =
+  "h-10 w-full rounded-control border border-border-control bg-card text-sm text-fg shadow-2xs transition-[border-color,box-shadow] focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20";
+
+/** Dropdown bawaan (form GET tetap jalan tanpa JavaScript) dengan tampilan seragam halaman Peta. */
+function PilihanFilter({
+  id,
+  name,
+  label,
+  nilai,
+  children,
+}: {
+  id: string;
+  name: string;
+  label: string;
+  nilai: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="relative">
+      <label htmlFor={id} className="sr-only">
+        {label}
+      </label>
+      {/* Dropdown kustom yang sama dengan admin & warga (bukan popup bawaan browser). */}
+      <Select id={id} name={name} defaultValue={nilai}>
+        {children}
+      </Select>
+    </div>
+  );
+}
+
+function buatHrefHalaman(
+  params: {
+    q: string;
+    status: string;
+    kategori: string;
+    kecamatan: string;
+    urut: string;
+  },
+  halaman: number,
+  dasar: string,
+): string {
+  const sp = new URLSearchParams();
+  if (params.q) sp.set("q", params.q);
+  if (params.status) sp.set("status", params.status);
+  if (params.kategori) sp.set("kategori", params.kategori);
+  if (params.kecamatan) sp.set("kecamatan", params.kecamatan);
+  if (params.urut && params.urut !== "terbaru") sp.set("urut", params.urut);
+  if (halaman > 1) sp.set("halaman", String(halaman));
+  const qs = sp.toString();
+  return qs ? `${dasar}?${qs}` : dasar;
+}
+
+export type ModeDaftarAduan = "tamu" | "warga";
+
+/** Isi halaman daftar & cari aduan, sama untuk tamu (/aduan) dan warga (/warga/semua-laporan). */
+export async function KontenDaftarAduan({
+  searchParams,
+  mode,
+}: {
+  mode: ModeDaftarAduan;
+  searchParams: Promise<{
+    q?: string;
+    status?: string;
+    kategori?: string;
+    kecamatan?: string;
+    urut?: string;
+    halaman?: string;
+  }>;
+}) {
+  await connection();
+  const sp = await searchParams;
+  const dasar = mode === "warga" ? "/warga/semua-laporan" : "/aduan";
+  const hrefDetail = (kode: string) =>
+    mode === "warga" ? `/warga/aduan/${encodeURIComponent(kode)}?dari=semua` : `/aduan/${encodeURIComponent(kode)}`;
+  const q = typeof sp.q === "string" ? sp.q.trim() : "";
+  const status = typeof sp.status === "string" ? sp.status.trim() : "";
+  const kategori = typeof sp.kategori === "string" ? sp.kategori.trim() : "";
+  const kecamatan = typeof sp.kecamatan === "string" ? sp.kecamatan.trim() : "";
+  const urut = normalisasiUrut(sp.urut);
+  const halamanMentah = Number(sp.halaman ?? "1");
+  const halaman =
+    Number.isFinite(halamanMentah) && halamanMentah >= 1
+      ? Math.trunc(halamanMentah)
+      : 1;
+
+  let filterOpsi: OpsiFilterPublik = { kategori: [], kecamatan: [] };
+  let hasil: HasilCari = { item: [], total: 0 };
+  let gagalMuat = false;
+
+  try {
+    const [opsi, cari] = await Promise.all([
+      listFilterPublik(),
+      cariAduanPublik({
+        cari: q || null,
+        status: status || null,
+        kategoriId: kategori || null,
+        kecamatanId: kecamatan || null,
+        urut,
+        halaman,
+        ukuran: UKURAN_HALAMAN,
+      }),
+    ]);
+    filterOpsi = opsi;
+    hasil = cari;
+  } catch (e) {
+    console.error("[aduan-publik] gagal memuat daftar pencarian aduan", e);
+    gagalMuat = true;
+  }
+
+  const totalHalaman = Math.max(1, Math.ceil(hasil.total / UKURAN_HALAMAN));
+  const halamanAktif = Math.min(halaman, totalHalaman);
+  const adaFilter = Boolean(q || status || kategori || kecamatan || urut !== "terbaru");
+
+  return (
+    <>
+    <HeaderHalaman
+      eyebrow="Peta & aduan"
+      judul="Cari & daftar aduan publik"
+      deskripsi="Lacak progres aduan dari laporan awal hingga bukti perbaikan di Kota Semarang."
+      meta={`${hasil.total.toLocaleString("id-ID")} aduan publik tercatat`}
+      aksi={
+        <>
+          <TombolHeader href={mode === "warga" ? "/warga/peta" : "/peta"} varian="garis">
+            <MapPin className="h-4 w-4" aria-hidden="true" />
+            Lihat di peta
+          </TombolHeader>
+          {mode === "warga" ? (
+            <TombolHeader href="/warga/lapor">Buat laporan</TombolHeader>
+          ) : (
+            <TombolHeader href="/masuk">Masuk untuk melapor</TombolHeader>
+          )}
+        </>
+      }
+    />
+    <div className="wadah py-8 sm:py-10 text-fg">
+
+      {/* Filter & pencarian: otomatis saat diubah (tanpa tombol Cari), hasil diperbarui di tempat */}
+      <FormCariOtomatis
+        className="space-y-3.5 rounded-large border border-border bg-card p-4 shadow-card sm:p-5"
+        filter={
+      <>
+        <div className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-12">
+          <div className="relative col-span-2 lg:col-span-4">
+            <label htmlFor="cari-q" className="sr-only">
+              Kode aduan atau alamat
+            </label>
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-fg-muted" aria-hidden="true" />
+            <input
+              id="cari-q"
+              name="q"
+              type="search"
+              defaultValue={q}
+              placeholder="Cari kode (ADH-...) atau alamat..."
+              className={`${KELAS_KONTROL} pl-9 pr-3 placeholder:text-fg-muted`}
+            />
+          </div>
+          <div className="lg:col-span-2">
+            <PilihanFilter id="cari-status" name="status" label="Status" nilai={status}>
+              <option value="">Semua Status</option>
+              {OPSI_STATUS.map((o) => (
+                <option key={o.value} value={o.value}>
+                  {o.label}
+                </option>
+              ))}
+            </PilihanFilter>
+          </div>
+          <div className="lg:col-span-2">
+            <PilihanFilter id="cari-kategori" name="kategori" label="Kategori" nilai={kategori}>
+              <option value="">Semua Kategori</option>
+              {filterOpsi.kategori.map((k) => (
+                <option key={k.id} value={k.id}>
+                  {k.nama}
+                </option>
+              ))}
+            </PilihanFilter>
+          </div>
+          <div className="lg:col-span-2">
+            <PilihanFilter id="cari-kecamatan" name="kecamatan" label="Kecamatan" nilai={kecamatan}>
+              <option value="">Semua Kecamatan</option>
+              {filterOpsi.kecamatan.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.nama}
+                </option>
+              ))}
+            </PilihanFilter>
+          </div>
+          <div className="lg:col-span-2">
+            <PilihanFilter id="cari-urut" name="urut" label="Urutkan" nilai={urut}>
+              {OPSI_URUT.map((o) => (
+                <option key={o.value} value={o.value}>
+                  Urut: {o.label}
+                </option>
+              ))}
+            </PilihanFilter>
+          </div>
+        </div>
+
+        {adaFilter && (
+          <div className="flex items-center justify-end border-t border-border pt-3">
+            <Link
+              href={dasar}
+              className="inline-flex h-9 items-center rounded-control border border-border bg-page px-3.5 text-sm font-medium text-fg-muted-strong hover:bg-subtle hover:text-fg"
+            >
+              Reset filter
+            </Link>
+          </div>
+        )}
+        {/* Tanpa JS: Enter tetap mengirim form GET */}
+        <button type="submit" className="sr-only">
+          Cari
+        </button>
+      </>
+        }
+      >
+
+      {/* Hasil */}
+      {gagalMuat ? (
+        <div
+          role="alert"
+          className="rounded-card border border-status-bahaya-fg/30 bg-status-bahaya-bg px-5 py-4 text-sm text-status-bahaya-fg"
+        >
+          Daftar aduan publik tidak dapat dimuat saat ini. Muat ulang halaman beberapa saat lagi.
+        </div>
+      ) : hasil.item.length === 0 ? (
+        <EmptyState
+          ikon={<Search className="h-6 w-6" aria-hidden="true" />}
+          judul="Aduan tidak ditemukan"
+          deskripsi="Pastikan kode aduan (ADH-...) atau kata kunci alamat minimal 3 karakter sudah benar, atau ubah filter di atas."
+          aksi={
+            adaFilter ? (
+              <Link
+                href={dasar}
+                className="inline-flex h-10 items-center rounded-control bg-brand px-4 text-sm font-semibold text-fg-inverse hover:bg-brand-hover"
+              >
+                Tampilkan Semua Aduan
+              </Link>
+            ) : undefined
+          }
+        />
+      ) : (
+        <>
+          <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {hasil.item.map((a) => (
+              <li key={a.kode} className="h-full">
+                <KartuLaporanPublik aduan={a} href={hrefDetail(a.kode)} />
+              </li>
+            ))}
+          </ul>
+
+          <PaginasiHalaman
+            halaman={halamanAktif}
+            totalHalaman={totalHalaman}
+            totalItem={hasil.total}
+            ukuran={UKURAN_HALAMAN}
+            jumlahTampil={hasil.item.length}
+            hrefHalaman={(n) => buatHrefHalaman({ q, status, kategori, kecamatan, urut }, n, dasar)}
+          />
+        </>
+      )}
+      </FormCariOtomatis>
+    </div>
+    </>
+  );
+}
+
+export function KerangkaDaftarAduan() {
+  return (
+    <div className="wadah space-y-6 py-8" aria-busy="true" aria-label="Memuat daftar aduan publik">
+      <Skeleton className="h-20 rounded-card" />
+      <Skeleton className="h-36 rounded-large" />
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {[0, 1, 2, 3, 4, 5].map((i) => (
+          <Skeleton key={i} className="h-[420px] rounded-card" />
+        ))}
+      </div>
+    </div>
+  );
+}
