@@ -5,11 +5,10 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { ArrowRight, Camera, MapPin, Users } from "lucide-react";
 import type { LokasiPeta } from "@/server/dal/admin-kelola";
-import { getTampilanStatus } from "@/lib/status-tampilan";
 import { Skeleton } from "@/components/ui";
+import { StatusBadgePublik } from "./label-publik";
 import type { TingkatPrioritas } from "@/domain/prioritas";
-import { WARNA_VARIAN } from "@/components/admin/warna-peta";
-import { KONFIG_TINGKAT_PRIORITAS, umurLaporanPublik } from "./label-publik";
+import { BadgeTingkatPrioritas, umurLaporanPublik } from "./label-publik";
 import type { TitikPetaMarker, WilayahKecamatanPublik } from "./peta-publik-map";
 
 const PetaPublikMap = dynamic(() => import("./peta-publik-map").then((m) => m.PetaPublikMap), {
@@ -24,6 +23,7 @@ const PetaPublikMap = dynamic(() => import("./peta-publik-map").then((m) => m.Pe
 export function PetaBeranda<
   T extends TitikPetaMarker & {
     tingkat: TingkatPrioritas;
+    skorPrioritas?: number | null;
     laporanUlang: number;
     deskripsi: string | null;
     dibuatPadaIso: string | null;
@@ -56,18 +56,13 @@ export function PetaBeranda<
         posisiPopup="otomatis"
         renderPopup={(m) => {
           const a = m as T;
-          const st = getTampilanStatus(a.status);
-          const prio = KONFIG_TINGKAT_PRIORITAS[a.tingkat];
           return (
             <div className="flex w-[320px] sm:w-[540px]">
               <FotoPopup src={a.fotoUrl ?? `/api/foto-publik/${encodeURIComponent(a.kode)}/sebelum`} alt={`Foto laporan ${a.kategoriNama}`} />
               <div className="min-w-0 flex-1 p-3 sm:p-4">
                 <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
                   <span className="whitespace-nowrap text-[11.5px] font-semibold tabular-nums tracking-wide text-fg-muted">{a.kode}</span>
-                  <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-subtle px-2 py-0.5 text-[11px] sm:text-[11.5px] font-semibold text-fg-muted-strong">
-                    <span className="h-2 w-2 rounded-full" style={{ backgroundColor: WARNA_VARIAN[st.varian] }} />
-                    {st.label}
-                  </span>
+                  <StatusBadgePublik status={a.status} belumTerverifikasi={a.status === "menunggu_verifikasi"} />
                 </div>
                 <p className="mt-1 text-[15px] font-bold sm:text-[17px] leading-snug text-fg">{a.kategoriNama}</p>
                 {a.alamat && (
@@ -90,7 +85,7 @@ export function PetaBeranda<
                     </dd>
                   </div>
                   <div className="col-span-2 flex flex-wrap gap-1.5">
-                    <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${prio.kelas}`}>{prio.label}</span>
+                    <BadgeTingkatPrioritas tingkat={a.tingkat} skor={a.skorPrioritas} className="h-5 px-2 text-[11px]" />
                     {a.laporanUlang > 0 && (
                       <span className="rounded-full bg-status-bahaya-bg px-2 py-0.5 text-[11px] font-semibold text-status-bahaya-fg">
                         {a.laporanUlang} laporan ulang

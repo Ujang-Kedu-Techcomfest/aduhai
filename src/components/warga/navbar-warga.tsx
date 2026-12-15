@@ -1,11 +1,12 @@
 "use client";
+import { TandaAduhai } from "@/components/layout/tanda-aduhai";
 
 import * as React from "react";
 import { IsiHeaderMuncul } from "@/components/gerak/isi-header-muncul";
 import { IkonTukar } from "@/components/gerak/ikon-tukar";
 import { BadgeNotif } from "@/components/gerak/badge-notif";
 import Link from "next/link";
-import { Bell, Menu, ShieldCheck, X } from "lucide-react";
+import { Bell, Menu, X } from "lucide-react";
 import { MenuProfil } from "@/components/layout/menu-profil";
 import { MENU_WARGA } from "@/components/layout/navigasi-role";
 import { MenuUtamaDesktop, MenuUtamaHp } from "@/components/layout/menu-utama";
@@ -54,8 +55,8 @@ export function NavbarWarga({
             className="flex items-center gap-2.5 group"
             aria-label="Beranda ADUHAI"
           >
-            <div className="flex h-9 w-9 items-center justify-center rounded-[10px] bg-gradient-to-br from-[#2F57C2] via-[#1A3D78] to-[#0F2C59] text-white shadow-[0_6px_16px_-6px_rgb(47_87_194/0.7)] ring-1 ring-white/20 transition-transform group-hover:scale-105">
-              <ShieldCheck className="h-5 w-5" strokeWidth={2.2} aria-hidden="true" />
+            <div className="flex h-9 w-9 items-center justify-center text-[#0D2B57] transition-transform group-hover:scale-105">
+              <TandaAduhai className="h-[34px] w-[34px]" />
             </div>
             <div className="leading-none">
               <span className="block text-[17px] font-bold leading-tight tracking-tight text-brand">

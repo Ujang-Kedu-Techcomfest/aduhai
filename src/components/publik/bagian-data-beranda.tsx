@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, BadgeCheck, CircleCheckBig, MapPinned, Search, Timer, type LucideIcon } from "lucide-react";
+import { ArrowRight, CircleCheckBig, Clock3, MapPinned, Search, ShieldCheck, type LucideIcon } from "lucide-react";
 import {
   getBerandaPublik,
   listPeringkatWilayah,
@@ -33,26 +33,32 @@ export async function BagianDataBeranda({ mode = "publik" }: { mode?: "publik" |
   }
 
   const respons = beranda?.responsJam ?? null;
-  const ringkasan: { label: string; nilai: number | null; desimal?: number; akhiran?: string; ket: string; ikon: LucideIcon; nada: string }[] = [
-    { label: "Aduan tuntas", nilai: beranda ? beranda.tuntas : null, ket: "Selesai & terverifikasi", ikon: CircleCheckBig, nada: "bg-status-sukses-bg text-status-sukses-fg" },
+  const titikRawan = beranda ? beranda.titikRawan : null;
+  const persenTerverifikasi = beranda?.persenTerverifikasi ?? null;
+  const ringkasan: { label: string; nilai: number | null; desimal?: number; akhiran?: string; ket: string; bilah?: number | null; ikon: LucideIcon }[] = [
+    { label: "Aduan tuntas", nilai: beranda ? beranda.tuntas : null, ket: "Selesai dan sudah terverifikasi", ikon: CircleCheckBig },
     {
       label: "Selesai terverifikasi",
-      nilai: beranda?.persenTerverifikasi ?? null,
+      nilai: persenTerverifikasi,
       akhiran: "%",
-      ket: "Dari aduan yang pernah selesai",
-      ikon: BadgeCheck,
-      nada: "bg-status-info-bg text-status-info-fg",
+      ket: "Dari aduan yang pernah dinyatakan selesai",
+      bilah: persenTerverifikasi,
+      ikon: ShieldCheck,
     },
     {
       label: "Rata-rata respons",
       nilai: respons === null ? null : respons < 24 ? respons : respons / 24,
       desimal: 1,
       akhiran: respons === null ? "" : respons < 24 ? " jam" : " hari",
-      ket: "Disposisi ke penerimaan dinas",
-      ikon: Timer,
-      nada: "bg-prioritas-sedang-bg text-prioritas-sedang-fg",
+      ket: "Dari disposisi sampai diterima dinas",
+      ikon: Clock3,
     },
-    { label: "Klaster titik rawan", nilai: beranda ? beranda.titikRawan : null, ket: "≥ 3 aduan sejenis dalam 50 m", ikon: MapPinned, nada: "bg-status-bahaya-bg text-status-bahaya-fg" },
+    {
+      label: "Klaster titik rawan",
+      nilai: titikRawan,
+      ket: titikRawan === 0 ? "Belum ada titik rawan saat ini" : "≥ 3 aduan sejenis dalam radius 50 m",
+      ikon: MapPinned,
+    },
   ];
 
   const contohKode = (beranda?.terbaru ?? []).slice(0, 2).map((a) => a.kode);
@@ -139,27 +145,30 @@ export async function BagianDataBeranda({ mode = "publik" }: { mode?: "publik" |
               Ringkasan statistik publik tidak dapat dimuat saat ini.
             </div>
           ) : (
-            <ul className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-              {ringkasan.map((r, i) => (
-                <Muncul
-                  as="li"
-                  key={r.label}
-                  tunda={i * 0.06}
-                  className="group rounded-card border border-border bg-card p-4 shadow-2xs transition-[transform,box-shadow,border-color] duration-300 ease-[var(--ease-out)] hover:-translate-y-0.5 hover:border-brand/20 hover:shadow-card sm:p-5"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <p className="text-[13px] font-medium text-fg-muted-strong">{r.label}</p>
-                    <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-control transition-transform duration-300 ease-[var(--ease-out)] group-hover:-rotate-6 group-hover:scale-110 ${r.nada}`}>
-                      <r.ikon className="h-4 w-4" aria-hidden="true" />
-                    </span>
-                  </div>
-                  <p className="mt-2 text-[26px] font-bold tracking-tight text-fg tabular-nums sm:text-[32px]">
-                    {r.nilai === null ? "—" : <AngkaNaik nilai={r.nilai} desimal={r.desimal} akhiran={r.akhiran} />}
-                  </p>
-                  <p className="mt-1 text-[12.5px] text-fg-muted">{r.ket}</p>
-                </Muncul>
-              ))}
-            </ul>
+            <Muncul className="overflow-hidden rounded-large border border-border bg-card shadow-2xs">
+              <ul className="grid grid-cols-2 gap-px bg-border lg:grid-cols-4">
+                {ringkasan.map((r) => (
+                  <li key={r.label} className="flex flex-col bg-card px-5 py-5 sm:px-7 sm:py-6">
+                    <p className="flex items-center gap-2 text-[12.5px] font-semibold uppercase tracking-[0.06em] text-fg-muted">
+                      <r.ikon className="h-4 w-4 shrink-0 text-brand/70" strokeWidth={2} aria-hidden="true" />
+                      {r.label}
+                    </p>
+                    <p className="mt-3 text-[30px] font-bold leading-none tracking-tight text-brand tabular-nums sm:text-[40px]">
+                      {r.nilai === null ? "—" : <AngkaNaik nilai={r.nilai} desimal={r.desimal} akhiran={r.akhiran} />}
+                    </p>
+                    {r.bilah != null && (
+                      <span
+                        className="mt-3.5 block h-1 w-full max-w-[160px] overflow-hidden rounded-full bg-subtle"
+                        role="presentation"
+                      >
+                        <span className="block h-full rounded-full bg-status-sukses-fg" style={{ width: `${Math.min(100, Math.max(0, r.bilah))}%` }} />
+                      </span>
+                    )}
+                    <p className="mt-auto pt-3 text-[13px] leading-snug text-fg-muted-strong">{r.ket}</p>
+                  </li>
+                ))}
+              </ul>
+            </Muncul>
           )}
         </div>
       </section>

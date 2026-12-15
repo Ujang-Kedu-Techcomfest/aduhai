@@ -1,5 +1,6 @@
 "use client";
 
+import { WARNA_URGENSI } from "@/lib/peta-urgensi";
 import { pasangGayaPetaLembut } from "@/lib/peta-style";
 import * as React from "react";
 import "maplibre-gl/dist/maplibre-gl.css";
@@ -18,12 +19,9 @@ export type TitikMiniOpd = {
 
 const PUSAT_SEMARANG: [number, number] = [110.4203, -6.9932];
 
+/** Warna urgensi bersama semua peta (lib/peta-urgensi.ts). */
 function warnaSkor(skor: number, tingkatDari: (skor: number) => TingkatPrioritas): string {
-  const t = tingkatDari(skor);
-  if (t === "kritis") return "#B91C1C";
-  if (t === "tinggi") return "#9A3412";
-  if (t === "sedang") return "#1D4ED8";
-  return "#475569";
+  return WARNA_URGENSI[tingkatDari(skor)];
 }
 
 /** Peta ringkas sebaran tugas aktif untuk kartu "Peta tugas" di Beranda Operator OPD (Figma 01). */

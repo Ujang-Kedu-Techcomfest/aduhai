@@ -10,6 +10,7 @@ import type { TingkatPrioritas } from "@/domain/prioritas";
 import type { StatusAduan } from "@/domain/status";
 import { cn } from "@/lib/cn";
 import { getTampilanStatus } from "@/lib/status-tampilan";
+import { IKON_BELUM_DIMULAI, IKON_LAPORAN_ULANG, IKON_STATUS } from "@/components/ui/ikon-status";
 import type { LabelTugas } from "@/server/dal/petugas";
 import { useShellPetugas } from "./petugas-shell";
 
@@ -167,55 +168,34 @@ export function BadgeStatusPetugas({
   status: StatusAduan;
   label?: LabelTugas | null;
 }) {
-  if (label === "baru_diterima") {
-    return (
-      <span className="inline-flex items-center whitespace-nowrap rounded-full bg-status-info-bg px-2.5 py-0.5 text-[12px] font-semibold leading-5 text-status-info-fg">
-        Belum dimulai
-      </span>
-    );
-  }
-  if (label === "laporan_ulang") {
-    return (
-      <span className="inline-flex items-center whitespace-nowrap rounded-full bg-status-bahaya-bg px-2.5 py-0.5 text-[12px] font-semibold leading-5 text-status-bahaya-fg">
-        Laporan ulang
-      </span>
-    );
-  }
-  if (status === "foto_ulang" || label === "foto_ulang") {
-    return (
-      <span className="inline-flex items-center whitespace-nowrap rounded-full bg-status-menunggu-bg px-2.5 py-0.5 text-[12px] font-semibold leading-5 text-status-menunggu-fg">
-        Foto ulang
-      </span>
-    );
-  }
-  if (status === "dikerjakan") {
-    return (
-      <span className="inline-flex items-center whitespace-nowrap rounded-full bg-status-dikerjakan-bg px-2.5 py-0.5 text-[12px] font-semibold leading-5 text-status-dikerjakan-fg">
-        Dikerjakan
-      </span>
-    );
-  }
   const t = getTampilanStatus(status);
-  const gayaVarian: Record<string, string> = {
-    sukses: "bg-status-sukses-bg text-status-sukses-fg",
-    menunggu: "bg-status-menunggu-bg text-status-menunggu-fg",
-    info: "bg-status-info-bg text-status-info-fg",
-    dikerjakan: "bg-status-dikerjakan-bg text-status-dikerjakan-fg",
-    bahaya: "bg-status-bahaya-bg text-status-bahaya-fg",
-    eskalasi: "bg-status-bahaya-fg text-fg-inverse",
-    netral: "bg-subtle text-fg-muted-strong",
-  };
+  const [teks, kelas, Ikon] =
+    label === "baru_diterima"
+      ? ["Belum dimulai", "bg-status-info-bg text-status-info-fg", IKON_BELUM_DIMULAI]
+      : label === "laporan_ulang"
+        ? ["Laporan ulang", "bg-status-bahaya-bg text-status-bahaya-fg", IKON_LAPORAN_ULANG]
+        : status === "foto_ulang" || label === "foto_ulang"
+          ? ["Foto ulang", "bg-status-menunggu-bg text-status-menunggu-fg", IKON_STATUS.foto_ulang]
+          : status === "dikerjakan"
+            ? ["Dikerjakan", "bg-status-dikerjakan-bg text-status-dikerjakan-fg", IKON_STATUS.dikerjakan]
+            : [t.label, GAYA_VARIAN_PETUGAS[t.varian] ?? GAYA_VARIAN_PETUGAS.netral, IKON_STATUS[status]];
   return (
-    <span
-      className={cn(
-        "inline-flex items-center whitespace-nowrap rounded-full px-2.5 py-0.5 text-[12px] font-semibold leading-5",
-        gayaVarian[t.varian] ?? gayaVarian.netral,
-      )}
-    >
-      {t.label}
+    <span className={cn("inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-0.5 text-[12px] font-semibold leading-5", kelas)}>
+      <Ikon className="h-3.5 w-3.5 shrink-0" strokeWidth={2.2} aria-hidden="true" />
+      {teks}
     </span>
   );
 }
+
+const GAYA_VARIAN_PETUGAS: Record<string, string> = {
+  sukses: "bg-status-sukses-bg text-status-sukses-fg",
+  menunggu: "bg-status-menunggu-bg text-status-menunggu-fg",
+  info: "bg-status-info-bg text-status-info-fg",
+  dikerjakan: "bg-status-dikerjakan-bg text-status-dikerjakan-fg",
+  bahaya: "bg-status-bahaya-bg text-status-bahaya-fg",
+  eskalasi: "bg-status-bahaya-fg text-fg-inverse",
+  netral: "bg-subtle text-fg-muted-strong",
+};
 
 /* ── Teks Sisa Waktu / Target ("Sisa 1 hari" / "Target 11 Nov, sisa 1 hari" / "Lewat 1 hari") ── */
 export function formatTanggalSingkat(isoDate: string | null | undefined): string {

@@ -1,7 +1,7 @@
 import type { AduanPublik } from "@/server/dal/publik";
 import { EmptyState } from "@/components/ui";
 import { Muncul } from "@/components/gerak";
-import { KartuAduan } from "./kartu-aduan";
+import { KartuLaporanPublik } from "@/components/publik/kartu-laporan-publik";
 import { JudulSeksi, TautanAksiSeksi } from "@/components/publik/judul-seksi";
 
 export interface DaftarAduanTerbaruProps {
@@ -17,7 +17,6 @@ export interface DaftarAduanTerbaruProps {
 export function DaftarAduanTerbaru({
   aduan,
   tautanSemua,
-  denganTautanDetail = false,
   awalanDetail = "/warga/aduan",
 }: DaftarAduanTerbaruProps) {
   return (
@@ -43,19 +42,9 @@ export function DaftarAduanTerbaru({
           <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {aduan.map((a, i) => (
               <Muncul as="li" key={a.kode} tunda={(i % 3) * 0.08}>
-                <KartuAduan
-                  kode={a.kode}
-                  kategori={a.kategoriNama}
-                  status={a.status}
-                  dibuatPada={a.dibuatPada}
-                  alamat={a.alamat}
-                  href={
-                    denganTautanDetail
-                      ? `${awalanDetail}/${encodeURIComponent(a.kode)}${
-                          awalanDetail === "/warga/aduan" ? "?dari=semua" : ""
-                        }`
-                      : undefined
-                  }
+                <KartuLaporanPublik
+                  aduan={a}
+                  href={`${awalanDetail}/${encodeURIComponent(a.kode)}${awalanDetail === "/warga/aduan" ? "?dari=semua" : ""}`}
                 />
               </Muncul>
             ))}

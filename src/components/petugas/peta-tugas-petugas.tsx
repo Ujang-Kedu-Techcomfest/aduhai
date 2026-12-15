@@ -1,5 +1,8 @@
 "use client";
 
+import { LegendaPetaPopover } from "@/components/peta/legenda-urgensi";
+import { buatPenandaAduan } from "@/components/peta/penanda-aduan";
+import { WARNA_URGENSI, adalahSelesai } from "@/lib/peta-urgensi";
 import { pasangGayaPetaLembut } from "@/lib/peta-style";
 import * as React from "react";
 import { AnimatePresence, motion } from "motion/react";
@@ -45,11 +48,7 @@ const LABEL_PRIORITAS: Record<TingkatPrioritas, string> = {
 };
 
 function warnaPrioritas(skor: number, tingkatDari: (skor: number) => TingkatPrioritas): string {
-  const t = tingkatDari(skor);
-  if (t === "kritis") return "#B91C1C";
-  if (t === "tinggi") return "#9A3412";
-  if (t === "sedang") return "#1D4ED8";
-  return "#475569";
+  return WARNA_URGENSI[tingkatDari(skor)];
 }
 
 /** Susun rute nearest-neighbor maksimal 6 titik mulai dari Kantor OPD (atau posisi GPS petugas). */
@@ -445,7 +444,7 @@ export function PetaTugasPetugasClient({
                           <span className="min-w-0 flex-1">
                             <span className="block truncate text-[13.5px] font-semibold text-fg">{judul}</span>
                             <span className="block truncate text-[12px] text-fg-muted">
-                              {t.skorPrioritas} · {LABEL_PRIORITAS[tingkatDari(t.skorPrioritas)]} ·{" "}
+                              {LABEL_PRIORITAS[tingkatDari(t.skorPrioritas)]} · {t.skorPrioritas}/100 ·{" "}
                               {jrkKm.toLocaleString("id-ID", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} km
                             </span>
                           </span>
@@ -705,16 +704,16 @@ function KanvasPetaPetugas({
 
         daftar.forEach((t, idxDaftar) => {
           const idxRute = urutanRute.findIndex((r) => r.id === t.id);
-          const warna = warnaPrioritas(t.skorPrioritas, tingkatDari);
-          const aktifIni = dipilih?.id === t.id;
-          const el = document.createElement("button");
-          el.type = "button";
-          const ukuran = aktifIni ? 30 : 24;
-          el.style.cssText = `width:${ukuran}px;height:${ukuran}px;border-radius:9999px;background:${warna};color:#fff;font-size:11px;font-weight:700;border:2.5px solid #fff;box-shadow:0 3px 10px rgba(0,0,0,0.28);cursor:pointer;display:flex;align-items:center;justify-content:center;`;
-          // Desktop: nomor urut rute. HP (tanpa rute): nomor sesuai urutan daftar/prioritas.
-          el.textContent =
-            idxRute >= 0 ? String(idxRute + 1) : urutanRute.length === 0 ? String(idxDaftar + 1) : "";
-          el.setAttribute("aria-label", `Tugas ${t.kode}`);
+          if (adalahSelesai(t.status)) return; // aturan peta semua peran: aduan selesai tidak digambar
+          // Desktop: nomor urut rute. HP (tanpa rute): nomor sesuai urutan daftar/prioritas. Selain itu ikon status.
+          const el = buatPenandaAduan({
+            status: t.status,
+            tingkat: tingkatDari(t.skorPrioritas),
+            nomor: idxRute >= 0 ? idxRute + 1 : urutanRute.length === 0 ? idxDaftar + 1 : null,
+            dipilih: dipilih?.id === t.id,
+            ukuran: 24,
+            label: `Tugas ${t.kode}`,
+          });
           el.addEventListener("click", (ev) => {
             ev.stopPropagation();
             onPilihRef.current(t);
@@ -740,6 +739,7 @@ function KanvasPetaPetugas({
     <>
       <div ref={wadah} className="h-full w-full" />
       <TombolLokasiPenting
+        legendaTambahan={<LegendaPetaPopover />}
         jumlah={lokasi.length}
         tampil={tampilLokasi}
         onUbah={setTampilLokasi}

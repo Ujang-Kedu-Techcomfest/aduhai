@@ -6,6 +6,8 @@ import type { StatusAduan } from "@/domain/status";
 import type { TingkatPrioritas } from "@/domain/prioritas";
 import { getTampilanStatus, type VarianStatus } from "@/lib/status-tampilan";
 import { cn } from "@/lib/cn";
+import { IKON_STATUS } from "./ikon-status";
+import type { LucideIcon } from "lucide-react";
 
 export type BadgeTone = VarianStatus | "attention" | "netral";
 
@@ -27,12 +29,16 @@ const TONE_CLASSES: Record<BadgeTone, string> = {
 
 export interface BadgeProps extends React.HTMLAttributes<HTMLSpanElement> {
   tone?: BadgeTone;
+  /** Ikon kecil di kiri label (mis. ikon status). */
+  ikon?: LucideIcon;
 }
 
 /** Pill badge dasar (±24px, teks 12px) sesuai DESIGN.md §3. */
 export function Badge({
   className,
   tone = "netral",
+  ikon: Ikon,
+  children,
   ...props
 }: BadgeProps) {
   return (
@@ -43,7 +49,10 @@ export function Badge({
         className,
       )}
       {...props}
-    />
+    >
+      {Ikon && <Ikon className="h-3.5 w-3.5 shrink-0" strokeWidth={2.2} aria-hidden="true" />}
+      {children}
+    </span>
   );
 }
 
@@ -57,7 +66,7 @@ export function StatusBadge({
 }) {
   const { label, varian } = getTampilanStatus(status);
   return (
-    <Badge tone={varian} className={className}>
+    <Badge tone={varian} ikon={IKON_STATUS[status]} className={className}>
       {label}
     </Badge>
   );

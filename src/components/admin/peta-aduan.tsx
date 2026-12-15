@@ -6,7 +6,11 @@ import { createPortal } from "react-dom";
 import "maplibre-gl/dist/maplibre-gl.css";
 import type { Map as PetaMapLibre, GeoJSONSource, Popup as PopupMapLibre } from "maplibre-gl";
 import type { AduanAdmin } from "@/server/dal/admin-daftar";
-import { getTampilanStatus } from "@/lib/status-tampilan";
+import type { TingkatPrioritas } from "@/domain/prioritas";
+import { useTingkatPrioritas } from "@/components/ambang-prioritas";
+import { adalahSelesai } from "@/lib/peta-urgensi";
+import { PROPERTI_KLASTER, pasangLapisanAduan, propertiTitikAduan, sorotTitikAduan } from "@/components/peta/lapisan-aduan";
+import { LegendaPetaPopover } from "@/components/peta/legenda-urgensi";
 
 import { WARNA_VARIAN } from "./warna-peta";
 import { LocateFixed } from "lucide-react";
@@ -17,12 +21,18 @@ export { WARNA_VARIAN };
 
 const PUSAT_SEMARANG: [number, number] = [110.4203, -6.9932];
 
-function keGeoJson(aduan: AduanAdmin[]) {
+function keGeoJson(aduan: AduanAdmin[], tingkatDari: (skor: number) => TingkatPrioritas, tampilkanSelesai: boolean) {
   return {
     type: "FeatureCollection" as const,
-    features: aduan.map((a) => ({
+    // Aturan peta semua peran: aduan selesai tidak digambar kecuali diminta (filter status Selesai).
+    features: aduan
+      .filter((a) => tampilkanSelesai || !adalahSelesai(a.status))
+      .map((a) => ({
       type: "Feature" as const,
-      properties: { id: a.id, warna: WARNA_VARIAN[getTampilanStatus(a.status).varian], laporan: Math.max(1, a.jumlahLaporan ?? 1) },
+      properties: {
+        id: a.id,
+        ...propertiTitikAduan({ status: a.status, tingkat: tingkatDari(a.skorPrioritas), laporan: a.jumlahLaporan }),
+      },
       geometry: { type: "Point" as const, coordinates: [a.titik.lng, a.titik.lat] },
     })),
   };
@@ -42,9 +52,12 @@ export function PetaAduan({
   onTutupPopup,
   kelasTinggi = "min-h-[420px]",
   legendaStatus = false,
+  tampilkanSelesai = false,
 }: {
-  /** Tampilkan keterangan warna status & skala klaster di panel "?". */
+  /** Tampilkan keterangan urgensi, ikon status & klaster di panel "?". */
   legendaStatus?: boolean;
+  /** Gambar juga aduan selesai (bawaan disembunyikan; aktif saat filter status Selesai). */
+  tampilkanSelesai?: boolean;
   aduan: AduanAdmin[];
   dipilih: string | null;
   onPilih: (id: string) => void;
@@ -63,6 +76,11 @@ export function PetaAduan({
   const [siap, setSiap] = React.useState(false);
   const [galat, setGalat] = React.useState(false);
   const data = React.useRef(aduan);
+  const tingkatDari = useTingkatPrioritas();
+  const geo = React.useRef({ tingkatDari, tampilkanSelesai });
+  React.useEffect(() => {
+    geo.current = { tingkatDari, tampilkanSelesai };
+  });
   const lokasi = useLokasiPenting();
   const lokasiRef = React.useRef(lokasi);
   const { daftar: kantorOpd } = useKantorOpd();
@@ -116,59 +134,13 @@ export function PetaAduan({
           // Klaster menjumlahkan LAPORAN warga (utama + pendukung), bukan banyaknya aduan.
           p.addSource("aduan", {
             type: "geojson",
-            data: keGeoJson(data.current),
+            data: keGeoJson(data.current, geo.current.tingkatDari, geo.current.tampilkanSelesai),
             cluster: true,
             clusterRadius: 42,
             clusterMaxZoom: 15,
-            clusterProperties: { laporan: ["+", ["get", "laporan"]] },
+            clusterProperties: PROPERTI_KLASTER as never,
           });
-          // Skala panas: makin banyak laporan makin merah (kuning → oranye → merah → merah tua).
-          const warnaPanas = ["interpolate", ["linear"], ["get", "laporan"], 2, "#F2B53A", 6, "#F08A24", 12, "#E5484D", 24, "#B4232A"];
-          const jariKlaster = ["interpolate", ["linear"], ["get", "laporan"], 2, 15, 8, 20, 20, 26, 40, 32];
-          p.addLayer({
-            id: "klaster-halo",
-            type: "circle",
-            source: "aduan",
-            filter: ["has", "point_count"],
-            paint: {
-              "circle-color": warnaPanas as never,
-              "circle-opacity": 0.22,
-              "circle-radius": ["+", jariKlaster, 9] as never,
-              "circle-blur": 0.35,
-            },
-          });
-          p.addLayer({
-            id: "klaster",
-            type: "circle",
-            source: "aduan",
-            filter: ["has", "point_count"],
-            paint: {
-              "circle-color": warnaPanas as never,
-              "circle-radius": jariKlaster as never,
-              "circle-stroke-width": 2.5,
-              "circle-stroke-color": "#FFFFFF",
-            },
-          });
-          p.addLayer({
-            id: "klaster-angka",
-            type: "symbol",
-            source: "aduan",
-            filter: ["has", "point_count"],
-            layout: { "text-field": ["to-string", ["get", "laporan"]], "text-size": 13, "text-font": ["Noto Sans Bold"], "text-allow-overlap": true },
-            paint: { "text-color": "#FFFFFF", "text-halo-color": "rgba(0,0,0,0.18)", "text-halo-width": 0.6 },
-          });
-          p.addLayer({
-            id: "titik",
-            type: "circle",
-            source: "aduan",
-            filter: ["!", ["has", "point_count"]],
-            paint: {
-              "circle-color": ["get", "warna"],
-              "circle-radius": ["interpolate", ["linear"], ["get", "laporan"], 1, 7, 4, 10],
-              "circle-stroke-width": 2.5,
-              "circle-stroke-color": "#FFFFFF",
-            },
-          });
+          pasangLapisanAduan(p, "aduan", "id");
 
           // Lokasi penting di bawah lapisan aduan (radius) dengan penanda ikon.
           aturLokasi.current = pasangLokasiPenting(p, maplibregl, lokasiRef.current, "klaster-halo");
@@ -215,10 +187,10 @@ export function PetaAduan({
   React.useEffect(() => {
     const p = peta.current;
     if (!siap || !p) return;
-    (p.getSource("aduan") as GeoJSONSource | undefined)?.setData(keGeoJson(aduan));
+    (p.getSource("aduan") as GeoJSONSource | undefined)?.setData(keGeoJson(aduan, tingkatDari, tampilkanSelesai));
     const b = p.getBounds();
     panggilan.current.onAreaBerubah(aduan.filter((a) => b.contains([a.titik.lng, a.titik.lat])).map((a) => a.id));
-  }, [aduan, siap]);
+  }, [aduan, siap, tingkatDari, tampilkanSelesai]);
 
   const adaPopup = !!renderPopup;
   const adaPopupRef = React.useRef(adaPopup);
@@ -229,16 +201,15 @@ export function PetaAduan({
   // Titik terpilih: sorot dan arahkan peta ke sana.
   React.useEffect(() => {
     const p = peta.current;
-    if (!siap || !p || !dipilih) return;
+    if (!siap || !p) return;
+    if (!dipilih) return sorotTitikAduan(p, "id", null);
     const a = aduan.find((x) => x.id === dipilih);
     if (!a) return;
     // Dengan popup: titik diletakkan agak ke bawah agar popup (di atas titik) muat di dalam peta.
     // Titik ditaruh ~24 px dari dasar peta: ruang di atasnya maksimal untuk popup (kartu ringkasan ±260 px).
     const geser: [number, number] = adaPopupRef.current ? [0, Math.max(0, p.getContainer().clientHeight / 2 - 40)] : [0, 0];
     p.easeTo({ center: [a.titik.lng, a.titik.lat], zoom: Math.max(p.getZoom(), 15), offset: geser, duration: 600 });
-    const jari = ["interpolate", ["linear"], ["get", "laporan"], 1, 7, 4, 10];
-    p.setPaintProperty("titik", "circle-radius", ["case", ["==", ["get", "id"], dipilih], ["+", jari, 3], jari] as never);
-    p.setPaintProperty("titik", "circle-stroke-width", ["case", ["==", ["get", "id"], dipilih], 4, 2.5]);
+    return sorotTitikAduan(p, "id", dipilih);
   }, [dipilih, siap, aduan]);
 
   // Popup menempel di titik terpilih (ikut bergeser bersama peta).
@@ -287,7 +258,7 @@ export function PetaAduan({
         tampil={tampilLokasi}
         onUbah={setTampilLokasi}
         className="absolute left-2.5 top-2.5"
-        legendaTambahan={legendaStatus ? <LegendaStatus /> : undefined}
+        legendaTambahan={legendaStatus ? <LegendaPetaPopover /> : undefined}
       />
       <button
         type="button"
@@ -305,34 +276,5 @@ export function PetaAduan({
         </p>
       )}
     </div>
-  );
-}
-
-const STATUS_LEGENDA: [keyof typeof WARNA_VARIAN, string][] = [
-  ["menunggu", "Menunggu verifikasi / cek bukti"],
-  ["info", "Didisposisikan"],
-  ["dikerjakan", "Dalam pengerjaan"],
-  ["sukses", "Selesai"],
-  ["bahaya", "Ditolak / foto ulang / dibuka kembali"],
-];
-
-function LegendaStatus() {
-  return (
-    <>
-      <li className="pb-0.5 text-[10.5px] font-semibold uppercase tracking-wide text-fg-muted">Status aduan</li>
-      {STATUS_LEGENDA.map(([v, l]) => (
-        <li key={v} className="flex items-center gap-2 py-0.5">
-          <span className="h-2.5 w-2.5 rounded-full ring-2 ring-white" style={{ background: WARNA_VARIAN[v] }} aria-hidden="true" />
-          {l}
-        </li>
-      ))}
-      <li className="pb-0.5 pt-1.5 text-[10.5px] font-semibold uppercase tracking-wide text-fg-muted">Klaster (jumlah laporan)</li>
-      <li className="flex items-center gap-1.5 py-0.5">
-        {["#F2B53A", "#F08A24", "#E5484D", "#B4232A"].map((w) => (
-          <span key={w} className="h-3 w-3 rounded-full" style={{ background: w }} aria-hidden="true" />
-        ))}
-        <span className="ml-1">sedikit → banyak</span>
-      </li>
-    </>
   );
 }

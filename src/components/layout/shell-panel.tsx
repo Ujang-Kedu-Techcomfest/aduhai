@@ -1,4 +1,5 @@
 "use client";
+import { TandaAduhai } from "@/components/layout/tanda-aduhai";
 
 import * as React from "react";
 import Link from "next/link";
@@ -11,7 +12,6 @@ import {
   Menu,
   PanelLeftClose,
   PanelLeftOpen,
-  ShieldCheck,
   X,
 } from "lucide-react";
 import { LencanaOpd, useToast } from "@/components/ui";
@@ -100,10 +100,10 @@ function Logo({ singkatanOpd, gelap }: { singkatanOpd?: string | null; gelap: bo
     <span
       className={cn(
         "flex h-10 w-10 shrink-0 items-center justify-center rounded-control",
-        gelap ? "bg-white text-brand" : "bg-brand text-fg-inverse",
+        gelap ? "text-white" : "text-brand",
       )}
     >
-      <ShieldCheck className="h-[22px] w-[22px]" strokeWidth={2} aria-hidden="true" />
+      <TandaAduhai className="h-[38px] w-[38px]" />
     </span>
   );
 }

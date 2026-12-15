@@ -1,5 +1,7 @@
 "use client";
 
+import { adalahSelesai } from "@/lib/peta-urgensi";
+import { LegendaUrgensi } from "@/components/peta/legenda-urgensi";
 import * as React from "react";
 import { PitaKepala } from "@/components/publik/header-halaman";
 import Link from "next/link";
@@ -11,15 +13,13 @@ import {
 } from "lucide-react";
 import { STATUS_ADUAN, type StatusAduan } from "@/domain/status";
 import { cn } from "@/lib/cn";
-import { getTampilanStatus } from "@/lib/status-tampilan";
 import type { LokasiPeta } from "@/server/dal/admin-kelola";
 import type { TitikPeta } from "@/server/dal/publik";
 import { EmptyState, Select } from "@/components/ui";
 import { lokasiTerdekat } from "@/components/admin/lokasi-penting-peta";
-import { WARNA_VARIAN } from "@/components/admin/warna-peta";
 import {
   IkonKategoriPublik,
-  KONFIG_TINGKAT_PRIORITAS,
+  BadgeTingkatPrioritas,
   StatusBadgePublik,
   umurLaporanPublik,
 } from "./label-publik";
@@ -28,7 +28,7 @@ import {
   type WilayahKecamatanPublik,
 } from "./peta-publik-map";
 
-export type ItemPetaPublik = TitikPeta & {
+export type ItemPetaPublik = Omit<TitikPeta, "skorPrioritas"> & {
   fotoUrl: string | null;
   deskripsi: string | null;
   kecamatanId?: string | null;
@@ -78,11 +78,6 @@ function PopupAduanPublik({
   onTutup: () => void;
 }) {
   const mode = React.useContext(KonteksModePeta);
-  const tingkat = KONFIG_TINGKAT_PRIORITAS[item.tingkat];
-  const st = getTampilanStatus(item.status);
-  const labelStatus = item.belumTerverifikasi
-    ? "Belum terverifikasi"
-    : st.label;
   const dekat = lokasiTerdekat(item.titik, lokasiPenting, 600);
   const fotoSrc = item.fotoUrl ?? `/api/foto-publik/${item.kode}/sebelum`;
 
@@ -136,16 +131,7 @@ function PopupAduanPublik({
       </div>
 
       <div className="mt-2.5 flex flex-wrap gap-1.5">
-        <span
-          className={cn(
-            "rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums",
-            tingkat.kelas,
-          )}
-        >
-          {item.skorPrioritas != null
-            ? `${tingkat.label} · ${item.skorPrioritas}`
-            : tingkat.label}
-        </span>
+        <BadgeTingkatPrioritas tingkat={item.tingkat} skor={item.skorPrioritas} className="h-5 px-2 text-[11px]" />
         <span className="rounded-full bg-subtle px-2 py-0.5 text-[11px] font-medium text-fg-muted-strong tabular-nums">
           {item.jumlahPelapor} pelapor
         </span>
@@ -158,13 +144,8 @@ function PopupAduanPublik({
 
       <dl className="mt-2.5 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 border-t border-border pt-2.5 text-[12px]">
         <dt className="text-fg-muted">Status</dt>
-        <dd className="flex items-center gap-1.5 font-medium text-fg">
-          <span
-            className="h-2 w-2 shrink-0 rounded-full"
-            style={{ background: WARNA_VARIAN[st.varian] }}
-            aria-hidden="true"
-          />
-          {labelStatus}
+        <dd>
+          <StatusBadgePublik status={item.status} belumTerverifikasi={item.belumTerverifikasi} />
         </dd>
         <dt className="text-fg-muted">Dilaporkan</dt>
         <dd className="font-medium text-fg">
@@ -317,7 +298,8 @@ export function PetaPublikClient({
         : null;
 
     return items.filter((item) => {
-      if (filterStatus !== "semua" && item.status !== filterStatus) return false;
+      // Bawaan: aduan selesai tidak ditampilkan; tetap bisa dilihat lewat filter status "Selesai".
+      if (filterStatus === "semua" ? adalahSelesai(item.status) : item.status !== filterStatus) return false;
       if (filterKategori !== "semua" && item.kategoriNama !== filterKategori)
         return false;
       if (filterWilayah !== "semua" && item.kecamatanId !== filterWilayah)
@@ -641,20 +623,7 @@ export function PetaPublikClient({
                   />
                 )}
               />
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-border px-4 py-2.5 text-xs text-fg-muted-strong">
-                {[
-                  ["#A16207", "Belum terverifikasi"],
-                  ["#0F2C59", "Didisposisikan"],
-                  ["#1D4ED8", "Dalam pengerjaan"],
-                  ["#15803D", "Selesai"],
-                  ["#B91C1C", "Laporan ulang"],
-                ].map(([w, l]) => (
-                  <span key={l} className="inline-flex items-center gap-1.5">
-                    <span className="h-2.5 w-2.5 rounded-full" style={{ background: w }} />
-                    {l}
-                  </span>
-                ))}
-              </div>
+              <LegendaUrgensi ringkas className="border-t border-border px-4 py-2.5 text-xs" />
             </div>
 
             {/* Daftar aduan */}

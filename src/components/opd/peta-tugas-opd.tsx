@@ -1,5 +1,8 @@
 "use client";
 
+import { LegendaPetaPopover } from "@/components/peta/legenda-urgensi";
+import { buatPenandaAduan } from "@/components/peta/penanda-aduan";
+import { adalahSelesai } from "@/lib/peta-urgensi";
 import { pasangGayaPetaLembut } from "@/lib/peta-style";
 import * as React from "react";
 import { AnimatePresence, motion } from "motion/react";
@@ -36,14 +39,6 @@ const LABEL_PRIORITAS: Record<TingkatPrioritas, string> = {
   sedang: "Sedang",
   rendah: "Rendah",
 };
-
-function warnaPrioritas(skor: number, tingkatDari: (skor: number) => TingkatPrioritas): string {
-  const t = tingkatDari(skor);
-  if (t === "kritis") return "#B91C1C";
-  if (t === "tinggi") return "#9A3412";
-  if (t === "sedang") return "#1D4ED8";
-  return "#15803D";
-}
 
 /** Jarak haversine dalam kilometer antara dua koordinat. */
 function jarakKm(a: { lat: number; lng: number }, b: { lat: number; lng: number }): number {
@@ -245,7 +240,7 @@ export function PetaTugasOpd({
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-[13.5px] font-semibold text-fg">{judul}</span>
                         <span className="block truncate text-[12px] text-fg-muted">
-                          {t.skorPrioritas} · {LABEL_PRIORITAS[tingkatDari(t.skorPrioritas)]} ·{" "}
+                          {LABEL_PRIORITAS[tingkatDari(t.skorPrioritas)]} · {t.skorPrioritas}/100 ·{" "}
                           {jrk.toLocaleString("id-ID", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} km
                         </span>
                       </span>
@@ -448,19 +443,15 @@ function KanvasPetaRute({
       // Marker tugas
       daftar.forEach((t) => {
         const idxRute = urutanRute.findIndex((r) => r.id === t.id);
-        const warna = warnaPrioritas(t.skorPrioritas, tingkatDari);
-        const dipilihIni = dipilih?.id === t.id;
-        const el = document.createElement("button");
-        el.type = "button";
-        if (idxRute >= 0) {
-          const sz = dipilihIni ? 30 : 26;
-          el.style.cssText = `width:${sz}px;height:${sz}px;border-radius:999px;background:${warna};color:#fff;font:700 12px/1 var(--font-inter),sans-serif;border:${dipilihIni ? 3 : 2}px solid #fff;box-shadow:0 3px 8px rgba(15,23,42,.3);cursor:pointer;display:flex;align-items:center;justify-content:center;`;
-          el.textContent = String(idxRute + 1);
-        } else {
-          const sz = dipilihIni ? 18 : 14;
-          el.style.cssText = `width:${sz}px;height:${sz}px;border-radius:999px;background:${warna};border:${dipilihIni ? 3 : 2}px solid #fff;box-shadow:0 2px 5px rgba(15,23,42,.25);cursor:pointer;`;
-        }
-        el.setAttribute("aria-label", `${t.kode} ${t.kategoriNama}`);
+        if (adalahSelesai(t.status)) return; // aturan peta semua peran: aduan selesai tidak digambar
+        const el = buatPenandaAduan({
+          status: t.status,
+          tingkat: tingkatDari(t.skorPrioritas),
+          nomor: idxRute >= 0 ? idxRute + 1 : null,
+          dipilih: dipilih?.id === t.id,
+          ukuran: idxRute >= 0 ? 26 : 22,
+          label: `${t.kode} ${t.kategoriNama}`,
+        });
         el.addEventListener("click", (ev) => {
           ev.stopPropagation();
           onPilihRef.current(t.id);
@@ -506,6 +497,7 @@ function KanvasPetaRute({
     <div className="relative min-h-[480px] min-w-0 flex-1 overflow-hidden rounded-card border border-border bg-[#EAF0F7]">
       <div ref={wadah} className="h-full min-h-[480px] w-full" role="region" aria-label="Peta lokasi tugas aktif OPD" />
       <TombolLokasiPenting
+        legendaTambahan={<LegendaPetaPopover />}
         jumlah={lokasi.length}
         tampil={tampilLokasi}
         onUbah={setTampilLokasi}

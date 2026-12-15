@@ -211,11 +211,12 @@ export function pasangLokasiPenting(
       source: "lokasi-penting",
       maxzoom: ZOOM_IKON_LOKASI,
       paint: {
-        "circle-color": ["get", "warna"],
-        "circle-radius": ["interpolate", ["linear"], ["zoom"], 9, 2.5, 12.8, 4.5],
-        "circle-stroke-width": 1.5,
+        // Abu netral saat peta jauh: warna merah/oranye/kuning khusus urgensi aduan (lihat lib/peta-urgensi.ts).
+        "circle-color": "#A3ADBC",
+        "circle-radius": ["interpolate", ["linear"], ["zoom"], 9, 2, 12.8, 3.5],
+        "circle-stroke-width": 1,
         "circle-stroke-color": "#FFFFFF",
-        "circle-opacity": 0.9,
+        "circle-opacity": 0.85,
       },
     },
     sebelum(),
@@ -349,7 +350,7 @@ export function TombolLokasiPenting({
         </button>
       </div>
       {buka && (
-        <ul className="max-h-[260px] overflow-y-auto rounded-card bg-card/95 px-3 py-2 text-[11.5px] text-fg-muted-strong shadow-sm ring-1 ring-border">
+        <ul className="max-h-[min(400px,calc(100vh-12rem))] overflow-y-auto rounded-card bg-card/95 px-3 py-2 text-[11.5px] text-fg-muted-strong shadow-sm ring-1 ring-border">
           {legendaTambahan}
           <li className="pb-0.5 pt-1 text-[10.5px] font-semibold uppercase tracking-wide text-fg-muted">Lokasi penting</li>
           {Object.values(GAYA_LOKASI).map((g) => (

@@ -47,6 +47,12 @@ export type AduanPublik = {
   fotoUrl: string | null;
   /** Deskripsi laporan utama (null bila tidak diisi). */
   deskripsi: string | null;
+  /** Skor prioritas 0..100 (publik: ditampilkan sebagai tingkat urgensi). */
+  skor: number;
+  /** Jumlah warga berbeda yang melaporkan aduan ini. */
+  jumlahPelapor: number;
+  /** Tingkat urgensi menurut ambang pengaturan; hanya diisi daftar terbaru beranda. */
+  tingkat?: TingkatPrioritas;
 };
 
 const jadiDate = (v: unknown): Date => (v instanceof Date ? v : new Date(v as string));
@@ -76,13 +82,17 @@ type BarisItem = {
   lng: number;
   deskripsi: string | null;
   ada_foto: boolean;
+  skor: number | null;
+  jumlah_pelapor: number;
 };
 
 // Fungsi (bukan konstanta): dibangun saat dipakai agar tidak bergantung urutan inisialisasi modul yang saling impor.
 const kolomItem = () => sql`a.kode, k.nama as kategori_nama, a.status, a.alamat, a.dibuat_pada,
   st_y(a.lokasi)::float8 as lat, st_x(a.lokasi)::float8 as lng,
   ${DESKRIPSI_UTAMA} as deskripsi,
-  ${adaFotoSebelumPublikSql(sql`a.id`, sql`a.aduan_asal_id`)} as ada_foto`;
+  ${adaFotoSebelumPublikSql(sql`a.id`, sql`a.aduan_asal_id`)} as ada_foto,
+  a.skor_prioritas as skor,
+  (select count(distinct l.pelapor_id)::int from laporan l where l.aduan_id = a.id) as jumlah_pelapor`;
 
 function petakanItem(b: BarisItem): AduanPublik {
   return {
@@ -95,6 +105,8 @@ function petakanItem(b: BarisItem): AduanPublik {
     titik: { lat: Number(b.lat), lng: Number(b.lng) },
     fotoUrl: b.ada_foto ? urlFotoPublik(b.kode, "sebelum") : null,
     deskripsi: b.deskripsi,
+    skor: Number(b.skor ?? 0),
+    jumlahPelapor: Number(b.jumlah_pelapor ?? 0),
   };
 }
 
@@ -105,13 +117,19 @@ function petakanItem(b: BarisItem): AduanPublik {
 /** Inti query tanpa cache. Diekspor terpisah supaya bisa diuji. `limit` dipotong 1..2000. */
 export async function listAduanPublikTanpaCache(limit: number): Promise<AduanPublik[]> {
   const n = Number.isFinite(limit) ? Math.min(BATAS_PETA, Math.max(1, Math.trunc(limit))) : 6;
-  const baris = await db.execute<BarisItem>(sql`
+  const [{ ambang }, baris] = await Promise.all([
+    bacaPengaturan(),
+    db.execute<BarisItem>(sql`
     select ${kolomItem()}
     from aduan a join kategori k on k.id = a.kategori_id
     where a.status <> 'ditolak'
     order by a.dibuat_pada desc, a.id desc
-    limit ${n}`);
-  return Array.from(baris, petakanItem);
+    limit ${n}`),
+  ]);
+  return Array.from(baris, (b) => {
+    const item = petakanItem(b);
+    return { ...item, tingkat: tingkatPrioritas(item.skor, ambang) };
+  });
 }
 
 /** Aduan terbaru untuk halaman publik, tanpa identitas pelapor/petugas. Ter-cache. */
@@ -186,6 +204,8 @@ export type TitikPeta = {
   belumTerverifikasi: boolean;
   kategoriNama: string;
   tingkat: TingkatPrioritas;
+  /** Skor prioritas 0..100, ditampilkan bersama tingkat ("Kritis · 88/100"). */
+  skorPrioritas: number;
   jumlahPelapor: number;
   alamat: string | null;
   /** Jumlah aduan ulang (bukan `ditolak`) yang menaut ke aduan ini. */
@@ -224,6 +244,7 @@ export async function listPetaPublikTanpaCache(filter: FilterPeta = {}): Promise
     belumTerverifikasi: b.status === "menunggu_verifikasi",
     kategoriNama: b.kategori_nama,
     tingkat: tingkatPrioritas(Number(b.skor), ambang),
+    skorPrioritas: Math.round(Number(b.skor)),
     jumlahPelapor: Number(b.jumlah_pelapor),
     alamat: b.alamat,
     laporanUlang: Number(b.laporan_ulang),

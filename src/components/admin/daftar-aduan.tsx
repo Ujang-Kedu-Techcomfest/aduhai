@@ -440,7 +440,14 @@ export function DaftarAduan({
             </ul>
           </div>
           <div className="relative h-[600px]">
-            <PetaAduan aduan={aduanTersaring} dipilih={dipilih} onPilih={setDipilih} onAreaBerubah={setIdTerlihat} />
+            <PetaAduan
+              legendaStatus
+              tampilkanSelesai={status === "selesai" || status === "selesai_terverifikasi"}
+              aduan={aduanTersaring}
+              dipilih={dipilih}
+              onPilih={setDipilih}
+              onAreaBerubah={setIdTerlihat}
+            />
             <AnimatePresence>{aduanDipilih && (
               <motion.div key={aduanDipilih.id} {...GERAK_POPUP_PETA} className="absolute bottom-4 right-4 z-10 w-[280px] rounded-card border border-border bg-card p-3 shadow-[0_16px_32px_-12px_rgb(15_44_89/0.35)]">
                 <div className="aspect-[16/9] overflow-hidden rounded-control bg-subtle">

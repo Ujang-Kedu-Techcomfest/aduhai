@@ -299,3 +299,30 @@ input:-webkit-autofill:focus {
   box-shadow: 0 0 0 1000px var(--color-card) inset, inset 0 0 0 0.5px var(--color-brand);
 }
 
+
+/* Penanda aduan HTML (peta OPD/petugas): pantul + riak saat dipilih. Memakai `scale` (bukan transform)
+   karena MapLibre memakai transform untuk posisi penanda. */
+@keyframes aduhai-penanda-pantul {
+  0% { scale: 1; }
+  45% { scale: 1.22; }
+  75% { scale: 0.95; }
+  100% { scale: 1; }
+}
+@keyframes aduhai-penanda-riak {
+  from { opacity: 0.45; inset: 0; }
+  to { opacity: 0; inset: -18px; }
+}
+.aduhai-penanda { transition: scale 160ms var(--ease-out, ease-out); }
+.aduhai-penanda:hover { scale: 1.12; }
+.aduhai-penanda-pilih { animation: aduhai-penanda-pantul 380ms var(--ease-out, ease-out); z-index: 2; }
+.aduhai-penanda-pilih::after {
+  content: "";
+  position: absolute;
+  border-radius: 999px;
+  background: var(--warna, currentColor);
+  pointer-events: none;
+  animation: aduhai-penanda-riak 720ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+@media (prefers-reduced-motion: reduce) {
+  .aduhai-penanda-pilih, .aduhai-penanda-pilih::after { animation: none; }
+}

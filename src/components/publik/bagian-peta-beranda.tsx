@@ -1,10 +1,11 @@
 import { JudulSeksi, TautanAksiSeksi } from "./judul-seksi";
+import { adalahSelesai } from "@/lib/peta-urgensi";
+import { LegendaUrgensi } from "@/components/peta/legenda-urgensi";
 import { asc, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { kecamatan, lokasiPenting } from "@/db/schema";
 import { listAduanPublik, listPetaPublik } from "@/server/dal/publik";
 import { gabungLokasiPentingWarga } from "@/components/warga/lapor-helper";
-import { WARNA_VARIAN } from "@/components/admin/warna-peta";
 import { PetaBeranda } from "./peta-beranda";
 
 /** Seksi peta sebaran di beranda: data sama dengan halaman /peta, dipangkas jadi pratinjau interaktif. */
@@ -41,7 +42,8 @@ export async function BagianPetaBeranda({
   const lokasi = gabungLokasiPentingWarga(barisLokasi.map((b) => ({ ...b, lat: Number(b.lat), lng: Number(b.lng) })));
   // Lengkapi titik dengan deskripsi, tanggal masuk, dan foto untuk popup peta.
   const rincian = new Map(rincianAduan.map((a) => [a.kode, a]));
-  const titikLengkap = titik.map((t) => {
+  // Aduan selesai tidak ditampilkan di peta (aturan peta semua peran).
+  const titikLengkap = titik.filter((t) => !adalahSelesai(t.status)).map((t) => {
     const r = rincian.get(t.kode);
     return {
       ...t,
@@ -50,14 +52,7 @@ export async function BagianPetaBeranda({
       fotoUrl: r?.fotoUrl ?? null,
     };
   });
-  const aktif = titik.filter((t) => t.status !== "selesai").length;
-  const LEGENDA = [
-    { warna: WARNA_VARIAN.menunggu, label: "Menunggu verifikasi" },
-    { warna: WARNA_VARIAN.info, label: "Didisposisikan" },
-    { warna: WARNA_VARIAN.dikerjakan, label: "Dalam pengerjaan" },
-    { warna: WARNA_VARIAN.sukses, label: "Selesai" },
-    { warna: WARNA_VARIAN.bahaya, label: "Laporan ulang" },
-  ];
+  const aktif = titik.filter((t) => !adalahSelesai(t.status)).length;
 
   return (
     <section aria-labelledby="judul-peta-beranda" className="bg-page pb-14 pt-14 sm:pb-20 sm:pt-20">
@@ -70,14 +65,7 @@ export async function BagianPetaBeranda({
           aksi={<TautanAksiSeksi href={hrefPetaLengkap}>Buka peta lengkap</TautanAksiSeksi>}
         />
         <PetaBeranda items={titikLengkap} wilayah={barisWilayah} lokasiPenting={lokasi} awalanDetail={awalanDetail} />
-        <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5 text-[12.5px] text-fg-muted-strong">
-          {LEGENDA.map((l) => (
-            <li key={l.label} className="inline-flex items-center gap-1.5">
-              <span className="h-2.5 w-2.5 rounded-full ring-2 ring-white" style={{ backgroundColor: l.warna }} />
-              {l.label}
-            </li>
-          ))}
-        </ul>
+        <LegendaUrgensi className="mt-3" />
       </div>
     </section>
   );

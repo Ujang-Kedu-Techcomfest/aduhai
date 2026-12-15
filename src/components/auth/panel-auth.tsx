@@ -1,4 +1,5 @@
-import { Activity, Camera, Map as IkonPeta, ShieldCheck, Star } from "lucide-react";
+import { TandaAduhai } from "@/components/layout/tanda-aduhai";
+import { Activity, Camera, Map as IkonPeta, Star } from "lucide-react";
 import { Suspense } from "react";
 import { Peta3dAuth } from "./peta-3d-auth";
 import { getStatistikPublik } from "@/server/dal/statistik";
@@ -48,8 +49,8 @@ export function PanelAuth() {
       <div aria-hidden="true" className="pointer-events-none absolute left-1/2 top-1/2 -z-10 h-[520px] w-[520px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#3B82F6]/20 blur-[110px]" />
 
       <div className="auth-muncul flex items-center gap-3">
-        <span className="flex h-11 w-11 items-center justify-center rounded-control bg-white text-brand">
-          <ShieldCheck className="h-6 w-6" strokeWidth={2} aria-hidden="true" />
+        <span className="flex h-11 w-11 items-center justify-center text-white">
+          <TandaAduhai className="h-[42px] w-[42px]" />
         </span>
         <span className="leading-tight">
           <span className="block text-[20px] font-bold tracking-tight">ADUHAI</span>

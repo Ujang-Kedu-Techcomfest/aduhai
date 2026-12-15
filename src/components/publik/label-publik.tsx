@@ -8,6 +8,7 @@ import {
   Sparkles,
   Trees,
 } from "lucide-react";
+import { IKON_STATUS } from "@/components/ui/ikon-status";
 import type { StatusAduan } from "@/domain/status";
 import type { TingkatPrioritas } from "@/domain/prioritas";
 import { cn } from "@/lib/cn";
@@ -91,27 +92,41 @@ export function StatusBadgePublik({
   belumTerverifikasi: boolean;
 }) {
   if (belumTerverifikasi) {
-    return <Badge tone="menunggu">Belum Terverifikasi</Badge>;
+    return (
+      <Badge tone="menunggu" ikon={IKON_STATUS.menunggu_verifikasi}>
+        Belum Terverifikasi
+      </Badge>
+    );
   }
   return <StatusBadge status={status} />;
 }
 
+/** Label pendek tingkat ("Kritis", "Tinggi", ...) tanpa awalan "Prioritas". */
+export function labelTingkatPendek(tingkat: TingkatPrioritas): string {
+  return KONFIG_TINGKAT_PRIORITAS[tingkat].label.replace(/^Prioritas\s+/, "");
+}
+
+/** Badge urgensi publik, format sama dengan panel admin: "Kritis · 88/100". */
 export function BadgeTingkatPrioritas({
   tingkat,
   skor,
+  className,
 }: {
   tingkat: TingkatPrioritas;
-  skor?: number;
+  skor?: number | null;
+  className?: string;
 }) {
-  const { label, kelas } = KONFIG_TINGKAT_PRIORITAS[tingkat];
+  const { kelas } = KONFIG_TINGKAT_PRIORITAS[tingkat];
+  const label = labelTingkatPendek(tingkat);
   return (
     <span
       className={cn(
         "inline-flex h-6 items-center rounded-full px-2.5 text-[12px] font-semibold leading-none whitespace-nowrap ring-1 ring-inset ring-current/15 tabular-nums",
         kelas,
+        className,
       )}
     >
-      {skor !== undefined ? `${label} · ${skor}/100` : label}
+      {skor != null ? `${label} · ${Math.round(skor)}/100` : label}
     </span>
   );
 }

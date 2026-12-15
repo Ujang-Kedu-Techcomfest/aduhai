@@ -1,22 +1,34 @@
 "use client";
 
+import type { TingkatPrioritas } from "@/domain/prioritas";
+import { WARNA_URGENSI, adalahBelumTerverifikasi } from "@/lib/peta-urgensi";
+import { IKON_STATUS } from "@/components/ui/ikon-status";
+import { renderToStaticMarkup } from "react-dom/server";
+import { NILAI_URGENSI } from "@/components/peta/lapisan-aduan";
 import * as React from "react";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { useReducedMotion } from "motion/react";
 import type { Map as PetaMapLibre, StyleSpecification } from "maplibre-gl";
 import { STYLE_PETA_MODERN } from "@/lib/peta-style";
-import { WARNA_VARIAN } from "@/components/admin/warna-peta";
-import { getTampilanStatus } from "@/lib/status-tampilan";
 import type { StatusAduan } from "@/domain/status";
 
 /** Pin lokasi tetesan bergaya 3D: gradasi cahaya dari kiri atas, sisi kanan berbayang, kilap, dan bayangan tanah. */
-function pin3d(warna: string, id: string, jumlah = 1) {
+function svgIkonPin(status: StatusAduan, warna: string): string {
+  return renderToStaticMarkup(
+    React.createElement(IKON_STATUS[status], { size: 10, x: 9, y: 9.5, color: warna, strokeWidth: 2.8, "aria-hidden": true }),
+  );
+}
+
+/** Pin 3D berwarna urgensi. Tunggal: ikon status di lingkaran putih. Kelompok: angka di lingkaran putih. */
+function pin3d(warna: string, id: string, jumlah = 1, status: StatusAduan | null = null, belum = false) {
+  void belum; // semua pin berwarna urgensi; status dibedakan lewat ikon di lingkaran putih
+  const isi = warna;
   return `<svg width="${jumlah > 1 ? 26 : 20}" height="${jumlah > 1 ? 35 : 27}" viewBox="0 0 28 38" fill="none">
   <defs>
     <radialGradient id="${id}-k" cx="0.32" cy="0.28" r="0.85">
       <stop offset="0" stop-color="#fff" stop-opacity="0.75"/>
-      <stop offset="0.3" stop-color="${warna}"/>
-      <stop offset="1" stop-color="${warna}"/>
+      <stop offset="0.3" stop-color="${isi}"/>
+      <stop offset="1" stop-color="${isi}"/>
     </radialGradient>
     <linearGradient id="${id}-b" x1="0" x2="1" y1="0" y2="0">
       <stop offset="0.5" stop-color="#000" stop-opacity="0"/>
@@ -28,14 +40,16 @@ function pin3d(warna: string, id: string, jumlah = 1) {
   <path d="M14 35s11-10.4 11-20C25 8.4 20.1 3 14 3S3 8.4 3 15c0 9.6 11 20 11 20z" fill="url(#${id}-b)"/>
   ${jumlah > 1
     ? `<circle cx="14" cy="14.5" r="7" fill="#fff"/><text x="14" y="18.3" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-size="10.5" font-weight="700" fill="${warna}">${jumlah > 99 ? "99+" : jumlah}</text>`
-    : `<circle cx="14" cy="14.5" r="4.4" fill="#fff"/>`}
+    : status
+      ? `<circle cx="14" cy="14.5" r="7.2" fill="#fff"/>${svgIkonPin(status, warna)}`
+      : `<circle cx="14" cy="14.5" r="4.4" fill="#fff"/>`}
   <ellipse cx="9.4" cy="9.2" rx="2.6" ry="1.6" fill="#fff" opacity="0.5" transform="rotate(-30 9.4 9.2)"/>
 </svg>`;
 }
 
 /**
  * Menggabungkan aduan yang berdekatan (sel ±0,012° ≈ 1,3 km) menjadi satu pin berangka agar pusat kota tidak
- * menumpuk. Posisi = rata-rata anggota; warna = status terbanyak di kelompok.
+ * menumpuk. Posisi = rata-rata anggota; warna = urgensi tertinggi di kelompok (aturan peta semua peran).
  */
 function kelompokkan(titik: TitikHero[]) {
   const SEL = 0.012;
@@ -45,22 +59,21 @@ function kelompokkan(titik: TitikHero[]) {
     grup.set(kunci, [...(grup.get(kunci) ?? []), t]);
   }
   return [...grup.values()].map((anggota) => {
-    const hitung = new Map<string, number>();
-    for (const a of anggota) {
-      const w = WARNA_VARIAN[getTampilanStatus(a.status).varian];
-      hitung.set(w, (hitung.get(w) ?? 0) + 1);
-    }
-    const warna = [...hitung.entries()].sort((x, y) => y[1] - x[1])[0][0];
+    const tertinggi = anggota.reduce((m, a) => (NILAI_URGENSI[a.tingkat] > NILAI_URGENSI[m] ? a.tingkat : m), anggota[0].tingkat);
+    const warna = WARNA_URGENSI[tertinggi];
+    const tunggal = anggota.length === 1 ? anggota[0] : null;
     return {
       lat: anggota.reduce((n, a) => n + a.lat, 0) / anggota.length,
       lng: anggota.reduce((n, a) => n + a.lng, 0) / anggota.length,
       jumlah: anggota.length,
       warna,
+      status: tunggal?.status ?? null,
+      belum: tunggal ? adalahBelumTerverifikasi(tunggal.status) : false,
     };
   });
 }
 
-export type TitikHero = { lat: number; lng: number; status: StatusAduan; jumlahPelapor: number };
+export type TitikHero = { lat: number; lng: number; status: StatusAduan; tingkat: TingkatPrioritas; jumlahPelapor: number };
 
 /** Sumber ketinggian publik (tanpa kunci API) untuk medan 3D dan bayangan bukit. */
 const DEM = "https://tiles.mapterhorn.com/tilejson.json";
@@ -149,11 +162,11 @@ export function Semarang3d({ titik }: { titik: TitikHero[] }) {
       });
 
       p.on("load", () => {
-        // Pin lokasi (marker HTML) menempel di medan 3D; warna mengikuti status aduan.
+        // Pin lokasi (marker HTML) menempel di medan 3D; warna mengikuti urgensi tertinggi.
         const daftarPin: import("maplibre-gl").Marker[] = [];
         kelompokkan(titik).forEach((k, i) => {
           const el = document.createElement("div");
-          el.innerHTML = pin3d(k.warna, `pin-${i}`, k.jumlah);
+          el.innerHTML = pin3d(k.warna, `pin-${i}`, k.jumlah, k.status, k.belum);
           const m = new maplibregl.Marker({
             element: el,
             anchor: "bottom",

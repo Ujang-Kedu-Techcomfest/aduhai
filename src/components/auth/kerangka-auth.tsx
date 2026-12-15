@@ -1,5 +1,6 @@
+import { TandaAduhai } from "@/components/layout/tanda-aduhai";
 import Link from "next/link";
-import { ChevronLeft, ShieldCheck } from "lucide-react";
+import { ChevronLeft } from "lucide-react";
 import { LatarGradasiAuth } from "./latar-gradasi-auth";
 
 /**
@@ -46,8 +47,8 @@ export function KartuAuth({ children }: { children: React.ReactNode }) {
     <div className="relative overflow-hidden rounded-large border border-border bg-card p-6 shadow-[0_1px_2px_rgb(0_0_0/0.04),0_16px_40px_-16px_rgb(15_44_89/0.18)] sm:p-9">
       {/* Logo hanya saat panel navy kiri tersembunyi (di bawah lg) */}
       <div className="flex items-center gap-2.5 lg:hidden" style={{ marginBottom: 24 }}>
-        <span className="flex h-9 w-9 items-center justify-center rounded-control bg-brand text-fg-inverse">
-          <ShieldCheck className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
+        <span className="flex h-9 w-9 items-center justify-center text-brand">
+          <TandaAduhai className="h-[34px] w-[34px]" />
         </span>
         <span className="leading-tight">
           <span className="block text-[16px] font-bold tracking-tight text-fg">ADUHAI</span>

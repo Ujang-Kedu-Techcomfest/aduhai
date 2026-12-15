@@ -1,5 +1,6 @@
+import { TandaAduhai } from "@/components/layout/tanda-aduhai";
 import Link from "next/link";
-import { Clock, MapPin, Phone, ShieldCheck } from "lucide-react";
+import { Clock, MapPin, Phone } from "lucide-react";
 import { MENU_PUBLIK, MENU_WARGA } from "./navigasi-role";
 import { KembaliKeAtas } from "./kembali-ke-atas";
 
@@ -49,8 +50,8 @@ export function FooterSitus({ mode }: { mode: "publik" | "warga" }) {
       <div className="wadah grid gap-10 py-14 sm:grid-cols-2 lg:grid-cols-12 lg:gap-8">
         <div className="space-y-4 sm:col-span-2 lg:col-span-4">
           <Link href={beranda} className="inline-flex items-center gap-2.5" aria-label="Beranda ADUHAI">
-            <span className="flex h-9 w-9 items-center justify-center rounded-[10px] bg-white text-[#0F2C59]">
-              <ShieldCheck className="h-5 w-5" strokeWidth={2.2} aria-hidden="true" />
+            <span className="flex h-9 w-9 items-center justify-center text-white">
+              <TandaAduhai className="h-[34px] w-[34px]" />
             </span>
             <span className="leading-tight">
               <span className="block text-[17px] font-bold tracking-tight">ADUHAI</span>

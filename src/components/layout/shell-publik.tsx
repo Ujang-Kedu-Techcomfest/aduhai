@@ -1,10 +1,11 @@
 "use client";
+import { TandaAduhai } from "@/components/layout/tanda-aduhai";
 
 import * as React from "react";
 import { IsiHeaderMuncul } from "@/components/gerak/isi-header-muncul";
 import { IkonTukar } from "@/components/gerak/ikon-tukar";
 import Link from "next/link";
-import { Bell, FilePlus2, Menu, ShieldCheck, X, LogIn } from "lucide-react";
+import { Bell, FilePlus2, Menu, X, LogIn } from "lucide-react";
 import { FooterSitus } from "./footer-situs";
 import { MenuProfil } from "./menu-profil";
 import { MenuUtamaDesktop, MenuUtamaHp } from "./menu-utama";
@@ -29,8 +30,8 @@ function NavbarPublikWarga({
     <header className="sticky top-0 z-30 border-b border-white/70 bg-white/75 shadow-[0_1px_0_rgb(15_44_89/0.05),0_10px_30px_-18px_rgb(15_44_89/0.25)] backdrop-blur-xl backdrop-saturate-150">
       <IsiHeaderMuncul className="wadah flex h-16 items-center justify-between gap-4 lg:grid lg:grid-cols-[1fr_auto_1fr]">
         <Link href={berandaHref} className="flex min-h-11 items-center gap-2.5 justify-self-start" aria-label="Beranda ADUHAI">
-          <span className="flex h-9 w-9 items-center justify-center rounded-[10px] bg-gradient-to-br from-[#2F57C2] via-[#1A3D78] to-[#0F2C59] text-white shadow-[0_6px_16px_-6px_rgb(47_87_194/0.7)] ring-1 ring-white/20">
-            <ShieldCheck className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
+          <span className="flex h-9 w-9 items-center justify-center text-[#0D2B57]">
+            <TandaAduhai className="h-[34px] w-[34px]" />
           </span>
           <span className="leading-tight">
             <span className="block text-[17px] font-bold leading-tight tracking-tight text-brand">ADUHAI</span>

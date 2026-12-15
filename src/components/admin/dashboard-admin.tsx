@@ -1,5 +1,6 @@
 "use client";
 
+import { LegendaUrgensi } from "@/components/peta/legenda-urgensi";
 import { lokasiTerdekat, useLokasiPenting } from "./lokasi-penting-peta";
 import * as React from "react";
 import Link from "next/link";
@@ -22,7 +23,7 @@ import {
   Wrench,
   type LucideIcon,
 } from "lucide-react";
-import { Card, useToast } from "@/components/ui";
+import { Card, PrioritasBadge, StatusBadge, useToast } from "@/components/ui";
 import { PilihPeriode, dalamPeriode, labelPeriode, type Periode } from "./pilih-periode";
 import type { TingkatPrioritas } from "@/domain/prioritas";
 import { useTingkatPrioritas } from "@/components/ambang-prioritas";
@@ -32,8 +33,6 @@ import type { AduanAdmin } from "@/server/dal/admin-daftar";
 import type { AngkaKpi, DashboardAdmin as DataDashboard, TitikTren } from "@/server/dal/dashboard-admin";
 import type { PeriodeDashboard } from "@/domain/periode-dashboard";
 import { fotoAduanAksi, muatDashboardAksi } from "@/app/admin/actions";
-import { getTampilanStatus } from "@/lib/status-tampilan";
-import { WARNA_VARIAN } from "./warna-peta";
 import { KELAS_HALAMAN_ADMIN } from "./halaman-admin";
 
 // MapLibre dimuat dinamis hanya saat dashboard dibuka (docs/performa.md).
@@ -332,15 +331,11 @@ function umurLaporan(d: Date | string): string {
 /** Ringkasan aduan di popup peta: foto laporan, prioritas, status, pelapor, OPD, umur. */
 function PopupAduan({
   a,
-  tingkatDari,
   opdNama,
 }: {
   a: AduanAdmin;
-  tingkatDari: (skor: number) => TingkatPrioritas;
   opdNama: string | null;
 }) {
-  const tingkat = LABEL_PRIORITAS[tingkatDari(a.skorPrioritas)];
-  const st = getTampilanStatus(a.status);
   const menunggu = a.status === "menunggu_verifikasi";
   const dekat = lokasiTerdekat(a.titik, useLokasiPenting(), 500);
   // Dashboard tidak membuat signed URL untuk semua titik (lambat); foto diambil saat popup dibuka.
@@ -381,9 +376,7 @@ function PopupAduan({
         </div>
       </div>
       <div className="mt-2.5 flex flex-wrap gap-1.5">
-        <span className={cn("rounded-full px-2 py-0.5 text-[11.5px] font-semibold", tingkat.kelas)}>
-          {tingkat.label} · {a.skorPrioritas}
-        </span>
+        <PrioritasBadge skor={a.skorPrioritas} className="h-5 px-2 text-[11px]" />
         <span className="rounded-full bg-subtle px-2 py-0.5 text-[11.5px] font-medium text-fg-muted-strong">
           {a.jumlahLaporan} pelapor
         </span>
@@ -391,9 +384,8 @@ function PopupAduan({
       <div>
         <dl className="mt-2.5 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 border-t border-border pt-2.5 text-[12.5px]">
           <dt className="text-fg-muted">Status</dt>
-          <dd className="flex items-center gap-1.5 font-medium text-fg">
-            <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: WARNA_VARIAN[st.varian] }} aria-hidden="true" />
-            {st.label}
+          <dd>
+            <StatusBadge status={a.status} />
           </dd>
           <dt className="text-fg-muted">OPD</dt>
           <dd className="truncate font-medium text-fg">{opdNama ?? "Belum didisposisikan"}</dd>
@@ -812,39 +804,19 @@ export function DashboardAdmin({
           <div className="relative h-[340px] w-full overflow-hidden rounded-[8px] bg-[#EEF3F8] sm:h-[380px]">
             <PetaAduan
               legendaStatus
+              tampilkanSelesai={filterStatusPeta === "selesai"}
               aduan={titikPeta}
               dipilih={dipilihPeta}
               onPilih={setDipilihPeta}
               onAreaBerubah={abaikanArea}
               onTutupPopup={() => setDipilihPeta(null)}
               kelasTinggi="min-h-0"
-              renderPopup={(a) => <PopupAduan a={a} tingkatDari={tingkatDari} opdNama={a.opdId ? (namaOpd.get(a.opdId) ?? null) : null} />}
+              renderPopup={(a) => <PopupAduan a={a} opdNama={a.opdId ? (namaOpd.get(a.opdId) ?? null) : null} />}
             />
           </div>
 
-          {/* Legenda 5 status */}
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[12.5px] leading-snug text-fg-muted">
-            <span className="inline-flex items-center gap-1.5">
-              <span className="h-2 w-2 rounded-full bg-[#A16207]" />
-              Menunggu verifikasi
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="h-2 w-2 rounded-full bg-[#1D4ED8]" />
-              Dalam pengerjaan
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="h-2 w-2 rounded-full bg-[#92400E]" />
-              Menunggu cek AI
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="h-2 w-2 rounded-full bg-[#15803D]" />
-              Selesai
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="h-2 w-2 rounded-full bg-[#B91C1C]" />
-              Laporan ulang
-            </span>
-          </div>
+          {/* Legenda peta: sama untuk semua peran */}
+          <LegendaUrgensi ringkas className="leading-snug" />
         </Card>
 
         {/* Panel Perlu Tindakan Anda */}

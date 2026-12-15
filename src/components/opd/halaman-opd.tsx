@@ -8,6 +8,7 @@ import type { StatusAduan } from "@/domain/status";
 import { cn } from "@/lib/cn";
 import { AvatarInisial, Badge, Button, ResponsiveDialog, StatusBadge } from "@/components/ui";
 import type { PetugasUntukPenugasan } from "@/server/dal/opd-tugas";
+import { IKON_BELUM_DIMULAI, IKON_LAPORAN_ULANG, IKON_STATUS } from "@/components/ui/ikon-status";
 
 export {
   HalamanAdmin as HalamanOpd,
@@ -142,13 +143,13 @@ export function BadgeStatusTugasOpd({
   jenisUlang?: "belum_beres" | "otomatis" | null;
 }) {
   if (jenisUlang && (status === "dikerjakan" || status === "dibuka_kembali")) {
-    return <Badge tone="bahaya">Laporan ulang</Badge>;
+    return <Badge tone="bahaya" ikon={IKON_LAPORAN_ULANG}>Laporan ulang</Badge>;
   }
   if (status === "dikerjakan" && !mulaiDikerjakanPada) {
-    return <Badge tone="info">Belum dimulai</Badge>;
+    return <Badge tone="info" ikon={IKON_BELUM_DIMULAI}>Belum dimulai</Badge>;
   }
   if (status === "dikerjakan") {
-    return <Badge tone="dikerjakan">Dikerjakan</Badge>;
+    return <Badge tone="dikerjakan" ikon={IKON_STATUS.dikerjakan}>Dikerjakan</Badge>;
   }
   return <StatusBadge status={status} />;
 }

@@ -11,7 +11,6 @@ import type {
 import { LocateFixed } from "lucide-react";
 import type { TingkatPrioritas } from "@/domain/prioritas";
 import type { StatusAduan } from "@/domain/status";
-import { getTampilanStatus } from "@/lib/status-tampilan";
 import {
   STYLE_PETA_MODERN,
   hapusRadiusLokasiPenting,
@@ -22,11 +21,11 @@ import {
   pasangLokasiPenting,
   TombolLokasiPenting,
 } from "@/components/admin/lokasi-penting-peta";
-import { WARNA_VARIAN } from "@/components/admin/warna-peta";
+import { PROPERTI_KLASTER, pasangLapisanAduan, propertiTitikAduan, sorotTitikAduan } from "@/components/peta/lapisan-aduan";
+import { LegendaPetaPopover } from "@/components/peta/legenda-urgensi";
 
 
 /** Faktor jari-jari titik: 1,3× saat disorot (feature-state `hover`). */
-const PEMBESAR_HOVER = ["case", ["boolean", ["feature-state", "hover"], false], 1.3, 1];
 
 
 /**
@@ -58,20 +57,13 @@ export type WilayahKecamatanPublik = {
 
 const PUSAT_SEMARANG: [number, number] = [110.4203, -6.9932];
 
-export function warnaMarkerPublik(status: StatusAduan): string {
-  return WARNA_VARIAN[getTampilanStatus(status).varian];
-}
 
 function keGeoJsonAduan(items: TitikPetaMarker[]) {
   return {
     type: "FeatureCollection" as const,
     features: items.map((a) => ({
       type: "Feature" as const,
-      properties: {
-        kode: a.kode,
-        warna: WARNA_VARIAN[getTampilanStatus(a.status).varian],
-        laporan: Math.max(1, a.jumlahPelapor ?? 1),
-      },
+      properties: { kode: a.kode, ...propertiTitikAduan({ status: a.status, tingkat: a.tingkat, laporan: a.jumlahPelapor }) },
       geometry: {
         type: "Point" as const,
         coordinates: [a.titik.lng, a.titik.lat],
@@ -285,111 +277,10 @@ export function PetaPublikMap<T extends TitikPetaMarker>({
             generateId: true,
             clusterRadius: 42,
             clusterMaxZoom: 15,
-            clusterProperties: { laporan: ["+", ["get", "laporan"]] },
+            clusterProperties: PROPERTI_KLASTER as never,
           });
 
-          const warnaPanas = [
-            "interpolate",
-            ["linear"],
-            ["get", "laporan"],
-            2,
-            "#F2B53A",
-            6,
-            "#F08A24",
-            12,
-            "#E5484D",
-            24,
-            "#B4232A",
-          ];
-          const jariKlaster = [
-            "interpolate",
-            ["linear"],
-            ["get", "laporan"],
-            2,
-            15,
-            8,
-            20,
-            20,
-            26,
-            40,
-            32,
-          ];
-
-          p.addLayer({
-            id: "klaster-halo",
-            type: "circle",
-            source: "aduan-publik",
-            filter: ["has", "point_count"],
-            paint: {
-              "circle-color": warnaPanas as never,
-              // Tanpa halo buram (konsisten dengan peta admin); layer tetap ada sebagai jangkar urutan.
-              "circle-opacity": 0,
-              "circle-radius": jariKlaster as never,
-            },
-          });
-
-          p.addLayer({
-            id: "klaster",
-            type: "circle",
-            source: "aduan-publik",
-            filter: ["has", "point_count"],
-            paint: {
-              "circle-color": warnaPanas as never,
-              "circle-opacity": 0.94,
-              "circle-radius": jariKlaster as never,
-              "circle-stroke-width": 1.5,
-              "circle-stroke-color": "rgba(255,255,255,0.75)",
-            },
-          });
-
-          p.addLayer({
-            id: "klaster-angka",
-            type: "symbol",
-            source: "aduan-publik",
-            filter: ["has", "point_count"],
-            layout: {
-              "text-field": ["to-string", ["get", "laporan"]],
-              "text-size": 13,
-              "text-font": ["Noto Sans Bold"],
-              "text-allow-overlap": true,
-            },
-            paint: {
-              "text-color": "#FFFFFF",
-              "text-halo-color": "rgba(0,0,0,0.2)",
-              "text-halo-width": 0.6,
-            },
-          });
-
-          p.addLayer({
-            id: "titik-area",
-            type: "circle",
-            source: "aduan-publik",
-            filter: ["!", ["has", "point_count"]],
-            paint: {
-              "circle-color": ["get", "warna"],
-              // Cincin sorotan hanya untuk titik terpilih (tanpa blur).
-              "circle-opacity": 0,
-              "circle-radius": 17,
-            },
-          });
-
-          p.addLayer({
-            id: "titik",
-            type: "circle",
-            source: "aduan-publik",
-            filter: ["!", ["has", "point_count"]],
-            paint: {
-              "circle-color": ["get", "warna"],
-              "circle-radius": [
-                "*",
-                ["interpolate", ["linear"], ["get", "laporan"], 1, 7, 4, 10],
-                PEMBESAR_HOVER,
-              ] as never,
-              "circle-radius-transition": { duration: 180 },
-              "circle-stroke-width": 2,
-              "circle-stroke-color": "#FFFFFF",
-            },
-          });
+          pasangLapisanAduan(p, "aduan-publik", "kode");
 
           // 3. Patokan tempat & gedung penting tanpa lingkaran radius agar bubble fokus ke area laporan
           if (lokasiRef.current.length > 0) {
@@ -561,42 +452,13 @@ export function PetaPublikMap<T extends TitikPetaMarker>({
   React.useEffect(() => {
     const p = peta.current;
     if (!siap || !p) return;
-    const jari = [
-      "interpolate",
-      ["linear"],
-      ["get", "laporan"],
-      1,
-      7,
-      4,
-      10,
-    ];
-    if (p.getLayer("titik-area")) {
-      p.setPaintProperty(
-        "titik-area",
-        "circle-opacity",
-        dipilihKode
-          ? (["case", ["==", ["get", "kode"], dipilihKode], 0.22, 0] as never)
-          : 0,
-      );
-    }
-    p.setPaintProperty(
-      "titik",
-      "circle-radius",
-      dipilihKode
-        ? (["*", ["case", ["==", ["get", "kode"], dipilihKode], ["+", jari, 3], jari], PEMBESAR_HOVER] as never)
-        : (["*", jari, PEMBESAR_HOVER] as never),
-    );
-    p.setPaintProperty(
-      "titik",
-      "circle-stroke-width",
-      dipilihKode
-        ? ["case", ["==", ["get", "kode"], dipilihKode], 3, 2]
-        : 2,
-    );
 
-    if (!dipilihKode || !popupTerbuka) return;
+    // Pantul + riak saat dipilih (lapisan-aduan.ts, sama untuk semua peran).
+    const bersihkanGerak = sorotTitikAduan(p, "kode", dipilihKode);
+
+    if (!dipilihKode || !popupTerbuka) return bersihkanGerak;
     const item = items.find((x) => x.kode === dipilihKode);
-    if (!item) return;
+    if (!item) return bersihkanGerak;
 
     const lebar = p.getContainer().clientWidth;
     const kanan = popupDiSamping(posisiPopup, p.getContainer());
@@ -611,6 +473,7 @@ export function PetaPublikMap<T extends TitikPetaMarker>({
       offset: geser,
       duration: 550,
     });
+    return bersihkanGerak;
   }, [dipilihKode, items, popupTerbuka, renderPopup, posisiPopup, siap]);
 
   // Popup kartu laporan ala Google Maps / Dashboard Admin
@@ -673,7 +536,7 @@ export function PetaPublikMap<T extends TitikPetaMarker>({
           jumlah={lokasiPenting.length}
           tampil={tampilLokasi}
           onUbah={setTampilLokasi}
-          legendaTambahan={<LegendaPetaPublik />}
+          legendaTambahan={<LegendaPetaPopover />}
         />
         {wilayah.length > 0 && (
           <button
@@ -735,47 +598,5 @@ export function PetaPublikMap<T extends TitikPetaMarker>({
         </div>
       )}
     </div>
-  );
-}
-
-const STATUS_LEGENDA: [keyof typeof WARNA_VARIAN, string][] = [
-  ["menunggu", "Belum terverifikasi / cek bukti"],
-  ["info", "Didisposisikan"],
-  ["dikerjakan", "Dalam pengerjaan"],
-  ["sukses", "Selesai"],
-  ["bahaya", "Laporan ulang / foto ulang"],
-];
-
-function LegendaPetaPublik() {
-  return (
-    <>
-      <li className="pb-0.5 text-[10.5px] font-semibold uppercase tracking-wide text-fg-muted">
-        Status aduan
-      </li>
-      {STATUS_LEGENDA.map(([v, l]) => (
-        <li key={v} className="flex items-center gap-2 py-0.5">
-          <span
-            className="h-2.5 w-2.5 rounded-full ring-2 ring-white"
-            style={{ background: WARNA_VARIAN[v] }}
-            aria-hidden="true"
-          />
-          {l}
-        </li>
-      ))}
-      <li className="pb-0.5 pt-1.5 text-[10.5px] font-semibold uppercase tracking-wide text-fg-muted">
-        Klaster (jumlah pelapor)
-      </li>
-      <li className="flex items-center gap-1.5 py-0.5">
-        {["#F2B53A", "#F08A24", "#E5484D", "#B4232A"].map((w) => (
-          <span
-            key={w}
-            className="h-3 w-3 rounded-full"
-            style={{ background: w }}
-            aria-hidden="true"
-          />
-        ))}
-        <span className="ml-1">sedikit → banyak</span>
-      </li>
-    </>
   );
 }
