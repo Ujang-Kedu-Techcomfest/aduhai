@@ -1,8 +1,12 @@
 "use client";
 import { HeaderLengket } from "@/components/layout/header-lengket";
-import { TandaAduhai } from "@/components/layout/tanda-aduhai";
+import { RekamRute } from "@/components/layout/rekam-rute";
+import { BrandAduhai } from "@/components/layout/brand-aduhai";
 
 import * as React from "react";
+import { usePathname } from "next/navigation";
+
+const abaikanLangganan = () => () => {};
 import { IsiHeaderMuncul } from "@/components/gerak/isi-header-muncul";
 import { IkonTukar } from "@/components/gerak/ikon-tukar";
 import { BadgeNotif } from "@/components/gerak/badge-notif";
@@ -35,41 +39,37 @@ export function NavbarWarga({
 }: NavbarWargaProps) {
   const [menuHpTerbuka, setMenuHpTerbuka] = React.useState(false);
   const sorotDariHalaman = useSorotLaporanku();
-  const sorot = sorotDariHalaman ?? sorotLaporanku;
+  const pathname = usePathname();
+  // Detail aduan yang dibuka dari beranda/daftar/peta membawa `?dari=semua`: langsung tahu milik umum,
+  // tanpa menunggu halaman detail selesai dimuat (mencegah garis meluncur ke Laporanku lalu hilang).
+  const dariSemua = React.useSyncExternalStore(
+    abaikanLangganan,
+    () => new URLSearchParams(window.location.search).get("dari") === "semua",
+    () => false,
+  );
+  const diDetail = pathname?.startsWith("/warga/aduan/") ?? false;
+  const sorot = sorotDariHalaman ?? (diDetail ? !dariSemua : sorotLaporanku);
   const itemsNavigasi = React.useMemo(
     () =>
       sorot
         ? MENU_WARGA
         : MENU_WARGA.map((item) =>
-            item.id === "laporanku" ? { ...item, aktifAwalan: undefined } : item,
+            item.id === "laporanku"
+              ? { ...item, aktifAwalan: undefined }
+              : item.id === "peta"
+                ? // Aduan warga lain: bagian dari "Peta & Aduan", bukan menu yang hilang sorotnya.
+                  { ...item, aktifAwalan: [...(item.aktifAwalan ?? []), "/warga/aduan/"] }
+                : item,
           ),
     [sorot],
   );
 
   return (
+    <>
+    <RekamRute />
     <HeaderLengket className="z-40">
       <IsiHeaderMuncul className="wadah flex h-16 items-center justify-between gap-4 lg:grid lg:grid-cols-[1fr_auto_1fr]">
-        {/* Brand & Logo */}
-        <div className="flex items-center gap-6 justify-self-start">
-          <Link
-            href="/warga"
-            className="flex items-center gap-2.5 group"
-            aria-label="Beranda ADUHAI"
-          >
-            <div className="flex h-9 w-9 items-center justify-center text-[#0D2B57] transition-transform group-hover:scale-105">
-              <TandaAduhai className="h-[34px] w-[34px]" />
-            </div>
-            <div className="leading-none">
-              <span className="block text-[17px] font-bold leading-tight tracking-tight text-brand">
-                ADUHAI
-              </span>
-              <span className="hidden whitespace-nowrap text-[11px] font-normal text-slate-500 sm:block lg:hidden xl:block">
-                Aduan &amp; Hasil Analisis Infrastruktur
-              </span>
-            </div>
-          </Link>
-
-        </div>
+        <BrandAduhai href="/warga" />
 
         <MenuUtamaDesktop items={itemsNavigasi} berandaHref="/warga" />
 
@@ -122,5 +122,6 @@ export function NavbarWarga({
         <MenuUtamaHp items={itemsNavigasi} berandaHref="/warga" onPilih={() => setMenuHpTerbuka(false)} />
       )}
     </HeaderLengket>
+    </>
   );
 }

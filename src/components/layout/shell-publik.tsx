@@ -1,6 +1,7 @@
 "use client";
 import { HeaderLengket } from "@/components/layout/header-lengket";
-import { TandaAduhai } from "@/components/layout/tanda-aduhai";
+import { RekamRute } from "@/components/layout/rekam-rute";
+import { BrandAduhai } from "@/components/layout/brand-aduhai";
 
 import * as React from "react";
 import { IsiHeaderMuncul } from "@/components/gerak/isi-header-muncul";
@@ -28,17 +29,11 @@ function NavbarPublikWarga({
   const [menuHpTerbuka, setMenuHpTerbuka] = React.useState(false);
 
   return (
+    <>
+    <RekamRute />
     <HeaderLengket className="z-30">
       <IsiHeaderMuncul className="wadah flex h-16 items-center justify-between gap-4 lg:grid lg:grid-cols-[1fr_auto_1fr]">
-        <Link href={berandaHref} className="flex min-h-11 items-center gap-2.5 justify-self-start" aria-label="Beranda ADUHAI">
-          <span className="flex h-9 w-9 items-center justify-center text-[#0D2B57]">
-            <TandaAduhai className="h-[34px] w-[34px]" />
-          </span>
-          <span className="leading-tight">
-            <span className="block text-[17px] font-bold leading-tight tracking-tight text-brand">ADUHAI</span>
-            <span className="hidden text-[11px] text-fg-muted lg:block">Aduan &amp; Hasil Analisis Infrastruktur</span>
-          </span>
-        </Link>
+        <BrandAduhai href={berandaHref} />
 
         <MenuUtamaDesktop items={items} berandaHref={berandaHref} />
 
@@ -60,6 +55,7 @@ function NavbarPublikWarga({
         <MenuUtamaHp items={items} berandaHref={berandaHref} onPilih={() => setMenuHpTerbuka(false)} />
       )}
     </HeaderLengket>
+    </>
   );
 }
 

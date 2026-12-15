@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
+import { TombolKembali } from "@/components/layout/tombol-kembali";
 import { SalinKode } from "@/components/ui/salin-kode";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { asc, sql } from "drizzle-orm";
-import { ArrowLeft, ArrowRight, ShieldCheck, Star } from "lucide-react";
+import { ArrowRight, ShieldCheck, Star } from "lucide-react";
 import { db } from "@/db";
 import { lokasiPenting } from "@/db/schema";
 import type { StatusAduan } from "@/domain/status";
@@ -153,13 +154,7 @@ async function KontenDetailAduanPublik({
       {/* Header Aduan (bersih: judul & lokasi, detail teknis di Rincian Aduan) */}
       <header className="flex flex-wrap items-end justify-between gap-4 border-b border-border pb-5">
         <div className="space-y-1.5">
-          <Link
-            href="/aduan"
-            className="inline-flex items-center gap-1.5 text-sm font-semibold text-brand hover:underline"
-          >
-            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-            <span>Kembali ke Daftar Aduan</span>
-          </Link>
+          <TombolKembali cadangan="/aduan" labelCadangan="Kembali ke Daftar Aduan" />
 
           <h1 className="pt-1 text-[26px] sm:text-[32px] font-bold tracking-tight text-fg leading-tight">
             {detail.kategoriNama}
