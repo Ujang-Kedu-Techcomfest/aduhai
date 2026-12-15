@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, count, eq, gte, isNull, sql, type SQL } from "drizzle-orm";
+import { and, asc, count, eq, gte, isNull, or, sql, type SQL } from "drizzle-orm";
 import { db } from "@/db";
 import { aduan, bukti, sengketa } from "@/db/schema";
 import { type StatusAduan, TransisiTidakSahError } from "@/domain/status";
@@ -175,6 +175,7 @@ export async function pathFotoSebelumBukti(buktiId: string): Promise<string | nu
 export type KeputusanAi =
   | { hasil: HasilBukti }
   | { gagalAi: true }
+  | { terlaluLama: true }
   | { tidakTersedia: true }
   | { tanpaFotoSebelum: true };
 
@@ -196,6 +197,7 @@ export type HasilPutuskan = {
 
 export const ALASAN_TANPA_FOTO_SEBELUM = "Foto sebelum tidak tersedia untuk dibandingkan.";
 export const ALASAN_GAGAL_AI = "Analisis AI gagal 3 kali; perlu ditinjau admin.";
+export const ALASAN_TERLALU_LAMA = "Analisis AI belum tersedia setelah 30 menit; perlu ditinjau admin.";
 
 class SudahDiputuskan extends Error {}
 
@@ -236,7 +238,9 @@ export async function putuskanBukti(buktiId: string, k: KeputusanAi): Promise<Ha
     hasil === null
       ? "gagalAi" in k
         ? ALASAN_GAGAL_AI
-        : ALASAN_TANPA_FOTO_SEBELUM
+        : "terlaluLama" in k
+          ? ALASAN_TERLALU_LAMA
+          : ALASAN_TANPA_FOTO_SEBELUM
       : hasil.indikasiEditan
         ? `Indikasi ${LABEL_INDIKASI[hasil.jenisIndikasi as keyof typeof LABEL_INDIKASI]} pada foto bukti.`
         : hasil.catatan;
@@ -294,6 +298,12 @@ export async function putuskanBukti(buktiId: string, k: KeputusanAi): Promise<Ha
 export const UMUR_MIN_BUKTI_CRON_MENIT = 2;
 
 /**
+ * Bukti yang menunggu AI selama ini langsung diserahkan ke admin, apa pun penyebabnya (kuota, waktu habis,
+ * Gemini sibuk). Tanpa batas ini, kegagalan yang tidak menaikkan `percobaan_ai` menahan bukti selamanya.
+ */
+export const UMUR_MAKS_BUKTI_MENUNGGU_AI_MENIT = 30;
+
+/**
  * Bukti tertunda AI untuk cron: `keputusan` null, aduan `menunggu_cek_bukti`, `diambil_pada` lebih tua dari
  * `UMUR_MIN_BUKTI_CRON_MENIT` menurut jam DB. Urut `percobaan_ai` menaik, lalu `diambil_pada` menaik.
  */
@@ -301,8 +311,16 @@ export async function listBuktiMenungguAi(
   limit: number,
   opsi: { habis?: boolean; batasPercobaan?: number } = {},
 ): Promise<Array<{ id: string; aduanId: string; fotoPath: string; percobaanAi: number }>> {
-  // `habis`: hanya yang percobaan_ai >= batas (tinggal diputuskan); selain itu semua (perilaku bawaan).
-  const kondisiPercobaan = opsi.habis ? [gte(bukti.percobaanAi, opsi.batasPercobaan ?? 3)] : [];
+  // `habis`: hanya yang percobaan_ai >= batas atau sudah menunggu lebih dari UMUR_MAKS (tinggal diputuskan);
+  // selain itu semua (perilaku bawaan).
+  const kondisiPercobaan = opsi.habis
+    ? [
+        or(
+          gte(bukti.percobaanAi, opsi.batasPercobaan ?? 3),
+          sql`${bukti.diambilPada} < now() - make_interval(mins => ${UMUR_MAKS_BUKTI_MENUNGGU_AI_MENIT})`,
+        ),
+      ]
+    : [];
   return db
     .select({ id: bukti.id, aduanId: bukti.aduanId, fotoPath: bukti.fotoPath, percobaanAi: bukti.percobaanAi })
     .from(bukti)
