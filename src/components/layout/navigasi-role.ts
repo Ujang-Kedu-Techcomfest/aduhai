@@ -227,7 +227,8 @@ export const MENU_PUBLIK: ItemNavigasi[] = [
 
 export const MENU_WARGA: ItemNavigasi[] = [
   { id: "beranda", label: "Beranda", href: "/warga", ikon: Home },
-  { id: "peta", label: "Peta", href: "/warga/peta", ikon: Map },
+  // Sama dengan tamu: satu menu untuk peta sebaran + daftar/cari semua aduan.
+  { id: "peta", label: "Peta & Aduan", href: "/warga/peta", aktifAwalan: ["/warga/semua-laporan"], ikon: Map },
   {
     id: "laporanku",
     label: "Laporanku",
