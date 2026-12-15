@@ -13,6 +13,7 @@ import {
   listVerifikasiPerbaikan,
 } from "@/server/dal/tanggapan";
 import { Skeleton } from "@/components/ui";
+import { PitaKepala } from "@/components/publik/header-halaman";
 import {
   buatDataLaporUlangAwalDariDb,
   gabungLokasiPentingWarga,
@@ -126,9 +127,27 @@ export default function HalamanBuatLaporan({
     <Suspense
       fallback={
         <div className="flex flex-1 flex-col">
-          <main className="wadah flex-1 space-y-6 py-8">
-            <Skeleton className="h-10 w-72" />
-            <Skeleton className="h-[520px] w-full rounded-large" />
+          <main className="flex-1 pb-12">
+            <PitaKepala>
+              <div className="max-w-2xl space-y-2">
+                <p className="text-[12px] font-semibold uppercase tracking-[0.1em] text-[#BFDBFE]">
+                  Pelaporan warga
+                </p>
+                <h1 className="text-balance text-[28px] font-bold leading-tight tracking-tight text-white sm:text-[36px]">
+                  Buat Laporan Kerusakan
+                </h1>
+                <p className="text-[15px] leading-relaxed text-white/75 sm:text-[16px]">
+                  Lampirkan foto kerusakan di lokasi, lengkapi rincian kondisi lapangan, dan periksa kecocokan laporan serupa sebelum mengirim aduan.
+                </p>
+              </div>
+            </PitaKepala>
+            <div className="wadah space-y-6 py-7 sm:py-9">
+              <Skeleton className="h-[116px] w-full rounded-large" />
+              <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+                <Skeleton className="h-[420px] w-full rounded-large lg:col-span-6" />
+                <Skeleton className="h-[420px] w-full rounded-large lg:col-span-6" />
+              </div>
+            </div>
           </main>
         </div>
       }
