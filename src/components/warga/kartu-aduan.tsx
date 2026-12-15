@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import type { StatusAduan } from "@/domain/status";
 import { StatusBadge } from "@/components/ui";
-import { TAHAP_WARGA, tahapWarga } from "@/lib/tahap-warga";
+import { KETERANGAN_TAHAP_KINI, TAHAP_WARGA, tahapWarga } from "@/lib/tahap-warga";
 import { cn } from "@/lib/cn";
 import { GarisTahap } from "@/components/gerak";
 
@@ -93,7 +93,7 @@ export function KartuAduan({
           <>
             <GarisTahap jumlah={TAHAP_WARGA.length} terisi={tahap} />
             <p className="mt-2 text-[13px] text-fg-muted-strong">
-              Tahap {tahap} dari {TAHAP_WARGA.length}: <span className="font-medium text-fg">{TAHAP_WARGA[tahap - 1]}</span>
+              Tahap {tahap} dari {TAHAP_WARGA.length}: <span className="font-medium text-fg">{KETERANGAN_TAHAP_KINI[tahap - 1]}</span>
             </p>
           </>
         )}

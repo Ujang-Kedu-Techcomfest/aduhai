@@ -4,7 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { ArrowRight, ImageOff, MapPin, Users } from "lucide-react";
 import type { AduanPublik } from "@/server/dal/publik";
-import { TAHAP_WARGA, tahapWarga } from "@/lib/tahap-warga";
+import { KETERANGAN_TAHAP_KINI, TAHAP_WARGA, tahapWarga } from "@/lib/tahap-warga";
 import { GarisTahap } from "@/components/gerak";
 import { BadgeTingkatPrioritas, StatusBadgePublik } from "./label-publik";
 
@@ -130,7 +130,7 @@ export function KartuLaporanPublik({ aduan, href }: { aduan: AduanPublik; href: 
               <GarisTahap jumlah={TAHAP_WARGA.length} terisi={tahap} />
               <div className="mt-2 flex items-center justify-between gap-3 text-[12.5px]">
                 <span className="text-fg-muted-strong">
-                  Tahap {tahap}/{TAHAP_WARGA.length}: <span className="font-semibold text-fg">{TAHAP_WARGA[tahap - 1]}</span>
+                  Tahap {tahap}/{TAHAP_WARGA.length}: <span className="font-semibold text-fg">{KETERANGAN_TAHAP_KINI[tahap - 1]}</span>
                 </span>
                 <span className="inline-flex shrink-0 items-center gap-1 font-semibold text-brand">
                   Pantau

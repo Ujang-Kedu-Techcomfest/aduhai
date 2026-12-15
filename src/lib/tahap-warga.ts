@@ -33,3 +33,15 @@ export function tahapWarga(status: StatusAduan): number | null {
       return 5;
   }
 }
+
+/**
+ * Kalimat posisi aduan SAAT INI untuk kartu ("Tahap 5/5: Menunggu penilaian warga"), bukan nama tahap.
+ * Nama di TAHAP_WARGA tetap dipakai untuk garis waktu/legenda tahap.
+ */
+export const KETERANGAN_TAHAP_KINI = [
+  "Menunggu verifikasi admin",
+  "Diteruskan ke dinas",
+  "Sedang ditangani dinas",
+  "Selesai diperbaiki",
+  "Menunggu penilaian warga",
+] as const;
