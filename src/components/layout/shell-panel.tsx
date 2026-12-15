@@ -130,7 +130,6 @@ function IsiSidebar({
   ringkas,
   singkatanOpd,
   subjudulSidebar,
-  idIndikator,
   onToggleRingkas,
   onPilihItem,
   onKlikBantuan,
@@ -144,8 +143,6 @@ function IsiSidebar({
   ringkas: boolean;
   singkatanOpd?: string | null;
   subjudulSidebar?: string;
-  /** layoutId penanda aktif; dibedakan antara sidebar desktop dan drawer. */
-  idIndikator: string;
   onToggleRingkas?: () => void;
   onPilihItem?: () => void;
   onKlikBantuan?: () => void;
@@ -153,6 +150,29 @@ function IsiSidebar({
   const gelap = tema === "gelap";
   const bantuanAktif =
     !dariId && !!hrefBantuan && (pathname === hrefBantuan || pathname.startsWith(`${hrefBantuan}/`));
+  const navRef = React.useRef<HTMLElement>(null);
+  const [sorot, setSorot] = React.useState<{ x: number; y: number; w: number; h: number } | null>(null);
+  const [animasiSorot, setAnimasiSorot] = React.useState(false);
+  React.useLayoutEffect(() => {
+    const nav = navRef.current;
+    if (!nav) return;
+    const ukur = () => {
+      const el = nav.querySelector<HTMLElement>('a[aria-current="page"]');
+      if (!el) return setSorot(null);
+      const a = el.getBoundingClientRect();
+      const b = nav.getBoundingClientRect();
+      setSorot({ x: a.left - b.left + nav.scrollLeft, y: a.top - b.top + nav.scrollTop, w: a.width, h: a.height });
+    };
+    ukur();
+    const ro = new ResizeObserver(ukur);
+    ro.observe(nav);
+    return () => ro.disconnect();
+  }, [pathname, dariId, ringkas]);
+  React.useEffect(() => {
+    if (!sorot || animasiSorot) return;
+    const id = requestAnimationFrame(() => setAnimasiSorot(true));
+    return () => cancelAnimationFrame(id);
+  }, [sorot, animasiSorot]);
 
   return (
     <div
@@ -213,9 +233,21 @@ function IsiSidebar({
       </div>
 
       <nav
+        ref={navRef}
         aria-label="Menu utama"
-        className={cn("flex-1 px-3 pb-3 pt-4", ringkas ? "overflow-visible" : "overflow-y-auto overflow-x-hidden")}
+        className={cn("relative flex-1 px-3 pb-3 pt-4", ringkas ? "overflow-visible" : "overflow-y-auto overflow-x-hidden")}
       >
+        {/* Penanda aktif: satu kotak yang meluncur di DALAM sidebar (diukur dari menu aktif). Sengaja tanpa
+            layoutId, yang mengukur relatif halaman sehingga penanda "terbang" saat pindah dari posisi tergulir. */}
+        {sorot && (
+          <motion.span
+            aria-hidden="true"
+            className={cn("pointer-events-none absolute left-0 top-0 rounded-control", gelap ? "bg-card" : "bg-brand")}
+            initial={false}
+            animate={{ x: sorot.x, y: sorot.y, width: sorot.w, height: sorot.h }}
+            transition={animasiSorot ? GERAK : { duration: 0 }}
+          />
+        )}
         {onToggleRingkas && ringkas && (
           <button
             type="button"
@@ -269,15 +301,6 @@ function IsiSidebar({
                             : "font-medium text-fg-muted-strong hover:bg-subtle hover:text-fg",
                       )}
                     >
-                      {/* Penanda aktif meluncur antar-menu saat berpindah halaman */}
-                      {aktif && (
-                        <motion.span
-                          layoutId={idIndikator}
-                          transition={GERAK}
-                          aria-hidden="true"
-                          className={cn("absolute inset-0 rounded-control", gelap ? "bg-card" : "bg-brand")}
-                        />
-                      )}
                       <Ikon
                         className={cn(
                           "relative h-5 w-5 shrink-0 transition-[color,transform] duration-[var(--duration-cepat)]",
@@ -346,12 +369,7 @@ function IsiSidebar({
           )}
         >
           {bantuanAktif && (
-            <motion.span
-              layoutId={idIndikator}
-              transition={GERAK}
-              aria-hidden="true"
-              className={cn("absolute inset-0 rounded-control", gelap ? "bg-card" : "bg-brand")}
-            />
+            <span aria-hidden="true" className={cn("absolute inset-0 rounded-control", gelap ? "bg-card" : "bg-brand")} />
           )}
           <HelpCircle
             className={cn(
@@ -461,7 +479,6 @@ export function ShellPanel({
             ringkas={ringkas}
             singkatanOpd={singkatanOpd}
             subjudulSidebar={subjudulSidebar}
-            idIndikator="indikator-menu-desktop"
             onToggleRingkas={() => setRingkas((v) => !v)}
             onKlikBantuan={bukaPanduan}
           />
@@ -508,7 +525,6 @@ export function ShellPanel({
                 hrefBantuan={hrefBantuan}
                 ringkas={false}
                 singkatanOpd={singkatanOpd}
-                idIndikator="indikator-menu-drawer"
                 onPilihItem={() => setDrawerTerbuka(false)}
                 onKlikBantuan={bukaPanduan}
               />

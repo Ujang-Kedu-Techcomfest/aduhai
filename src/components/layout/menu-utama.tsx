@@ -31,9 +31,38 @@ function MenuUtamaDesktopDaftar({
   berandaHref: string;
   pathname: string | null;
 }) {
+  const daftarRef = React.useRef<HTMLUListElement>(null);
+  const idAktif = items.find((item) => !item.segera && isAktif(pathname, item, berandaHref))?.id ?? null;
+  const [garis, setGaris] = React.useState<{ x: number; w: number } | null>(null);
+  // Muat pertama: garis langsung di tempat; setelahnya baru meluncur saat pindah menu.
+  const [animasikan, setAnimasikan] = React.useState(false);
+
+  // Garis hanya bergeser horizontal (x & lebar) di dalam menu, diukur dari menu aktif.
+  // Sengaja tidak memakai layoutId: itu mengukur relatif halaman, sehingga pindah halaman dari posisi
+  // tergulir membuat garis "terbang" dari bawah ke atas pada header lengket.
+  React.useLayoutEffect(() => {
+    const ul = daftarRef.current;
+    const ukur = () => {
+      const el = idAktif ? ul?.querySelector<HTMLElement>(`[data-menu="${idAktif}"]`) : null;
+      if (!ul || !el) return setGaris(null);
+      // Selisih terhadap <ul> (bukan offsetLeft: induk <li> relative membuat offsetLeft selalu 0).
+      const a = el.getBoundingClientRect();
+      const b = ul.getBoundingClientRect();
+      setGaris({ x: a.left - b.left, w: a.width });
+    };
+    ukur();
+    window.addEventListener("resize", ukur);
+    return () => window.removeEventListener("resize", ukur);
+  }, [idAktif]);
+  React.useEffect(() => {
+    if (!garis || animasikan) return;
+    const id = requestAnimationFrame(() => setAnimasikan(true));
+    return () => cancelAnimationFrame(id);
+  }, [garis, animasikan]);
+
   return (
     <nav aria-label="Navigasi utama" className="hidden h-full md:block">
-      <ul className="flex h-full items-stretch gap-1 lg:gap-3">
+      <ul ref={daftarRef} className="relative flex h-full items-stretch gap-1 lg:gap-3">
         {items.map((item) => {
           if (item.segera) {
             return (
@@ -49,11 +78,12 @@ function MenuUtamaDesktopDaftar({
               </li>
             );
           }
-          const aktif = isAktif(pathname, item, berandaHref);
+          const aktif = item.id === idAktif;
           return (
             <li key={item.id} className="relative flex items-center">
               <Link
                 href={item.href}
+                data-menu={item.id}
                 aria-current={aktif ? "page" : undefined}
                 className={cn(
                   "relative inline-flex h-full items-center whitespace-nowrap px-2.5 text-[14.5px] transition-colors duration-[var(--duration-cepat)] lg:px-3",
@@ -62,17 +92,18 @@ function MenuUtamaDesktopDaftar({
               >
                 {item.label}
               </Link>
-              {aktif && (
-                <motion.span
-                  layoutId="garis-menu-utama"
-                  aria-hidden="true"
-                  className="absolute inset-x-2.5 bottom-0 h-[2.5px] rounded-full bg-brand lg:inset-x-3"
-                  transition={{ type: "spring", stiffness: 420, damping: 36 }}
-                />
-              )}
             </li>
           );
         })}
+        {garis && (
+          <motion.span
+            aria-hidden="true"
+            className="pointer-events-none absolute bottom-0 left-0 h-[2.5px] rounded-full bg-brand"
+            initial={false}
+            animate={{ x: garis.x + 10, width: Math.max(0, garis.w - 20) }}
+            transition={animasikan ? { type: "spring", stiffness: 420, damping: 36 } : { duration: 0 }}
+          />
+        )}
       </ul>
     </nav>
   );
