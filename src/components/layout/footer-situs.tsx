@@ -106,13 +106,6 @@ export function FooterSitus({ mode }: { mode: "publik" | "warga" }) {
               Senin–Jumat, 08.00–16.00 WIB
             </li>
           </ul>
-          <a
-            href="tel:112"
-            className="mt-4 flex items-center justify-between gap-3 rounded-control border border-white/15 px-3.5 py-2.5 text-[13px] transition-colors hover:border-white/35 hover:bg-white/5"
-          >
-            <span className="text-white/70">Darurat (pohon tumbang, banjir)</span>
-            <span className="font-bold tabular-nums text-[#FDBA74]">112</span>
-          </a>
         </div>
       </div>
 

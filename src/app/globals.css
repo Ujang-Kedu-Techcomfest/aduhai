@@ -157,7 +157,7 @@
 }
 
 .auth-muncul {
-  animation: aduhai-muncul 520ms var(--ease-out) both;
+  animation: aduhai-muncul 520ms var(--ease-out) backwards; /* bukan both: nilai akhir yang menempel membuat lapisan tumpukan, dropdown jadi tertimpa panel berikutnya */
 }
 
 /* Lonceng notifikasi bergoyang sekali saat di-hover. */
@@ -191,8 +191,16 @@
   animation: aduhai-gambar 900ms var(--ease-out) both;
 }
 
+/* Kilasan judul bagian dokumen legal setelah dipilih dari daftar isi. */
+@keyframes legal-kilas {
+  0%, 40% { background-color: #DBE7F8; box-shadow: 0 0 0 8px #DBE7F8; color: var(--color-brand); }
+  100% { background-color: transparent; box-shadow: 0 0 0 8px transparent; }
+}
+.legal-kilas { animation: legal-kilas 1.4s var(--ease-out); }
+@media (prefers-reduced-motion: reduce) { .legal-kilas { animation: none; } }
+
 .animate-ganti {
-  animation: aduhai-muncul 360ms var(--ease-out) both;
+  animation: aduhai-muncul 360ms var(--ease-out) backwards;
 }
 
 @keyframes aduhai-denyut {
