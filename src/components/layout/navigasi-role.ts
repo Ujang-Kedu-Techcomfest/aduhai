@@ -17,7 +17,6 @@ import {
   MapPin,
   RotateCcw,
   Scale,
-  ShieldCheck,
   SlidersHorizontal,
   Users,
   Wrench,
@@ -233,15 +232,11 @@ export const MENU_WARGA: ItemNavigasi[] = [
     id: "laporanku",
     label: "Laporanku",
     href: "/warga/laporanku",
-    aktifAwalan: ["/warga/aduan/"],
+    // Penilaian hasil perbaikan kini di Laporanku; alamat lama /warga/verifikasi dialihkan ke sini.
+    aktifAwalan: ["/warga/aduan/", "/warga/verifikasi"],
     ikon: ClipboardCheck,
   },
-  {
-    id: "verifikasi",
-    label: "Verifikasi Perbaikan",
-    href: "/warga/verifikasi",
-    ikon: ShieldCheck,
-  },
+  { id: "statistik", label: "Tentang & Statistik", href: "/warga/statistik", ikon: BarChart3 },
   { id: "bantuan", label: "Bantuan", href: "/warga/bantuan", ikon: HelpCircle },
 ];
 
