@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { IkonKategoriPublik } from "./label-publik";
 import { ArrowRight, CircleCheckBig, Clock3, MapPinned, Search, ShieldCheck, type LucideIcon } from "lucide-react";
 import {
   getBerandaPublik,
@@ -11,7 +12,6 @@ import { DaftarAduanTerbaru } from "@/components/warga/daftar-aduan-terbaru";
 import { JudulSeksi, TautanAksiSeksi } from "./judul-seksi";
 import { Muncul } from "@/components/gerak/muncul";
 import { AngkaNaik } from "@/components/gerak/angka-naik";
-import { BarIsi } from "@/components/gerak/bar-isi";
 
 /** Seksi data beranda bersama tamu & warga (lacak kode hanya untuk tamu). */
 export async function BagianDataBeranda({ mode = "publik" }: { mode?: "publik" | "warga" }) {
@@ -188,7 +188,7 @@ export async function BagianDataBeranda({ mode = "publik" }: { mode?: "publik" |
             id="judul-wilayah"
             eyebrow="Transparansi wilayah"
             judul="Kecamatan paling banyak melapor"
-            deskripsi="12 bulan terakhir, beserta kategori kerusakan yang paling sering muncul."
+            deskripsi="Empat kecamatan dengan aduan terbanyak dalam 12 bulan terakhir, lengkap dengan progres penanganannya."
             aksi={<TautanAksiSeksi href={warga ? "/warga/peta" : "/peta"}>Buka peta sebaran</TautanAksiSeksi>}
           />
           {wilayah.length === 0 ? (
@@ -196,36 +196,65 @@ export async function BagianDataBeranda({ mode = "publik" }: { mode?: "publik" |
               Belum ada ringkasan kecamatan dalam 12 bulan terakhir.
             </p>
           ) : (
-            <ul className="grid gap-3 sm:grid-cols-2 sm:gap-4">
-              {wilayah.map((w, i) => {
-                const persen = Math.max(8, Math.round((w.jumlah / maksWilayah) * 100));
-                return (
-                  <Muncul
-                    as="li"
-                    key={w.kecamatanNama}
-                    tunda={i * 0.06}
-                    className="space-y-3 rounded-card border border-border bg-card p-4 shadow-2xs transition-[transform,box-shadow,border-color] duration-300 ease-[var(--ease-out)] hover:-translate-y-0.5 hover:border-brand/20 hover:shadow-card sm:p-5"
-                  >
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="flex items-start gap-3">
-                        <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-control text-[13px] font-bold tabular-nums ${i === 0 ? "bg-brand text-fg-inverse" : "bg-subtle text-brand"}`}>
-                          {i + 1}
-                        </span>
-                        <div>
-                          <p className="text-[15px] font-semibold text-fg">{w.kecamatanNama}</p>
-                          <p className="text-[12.5px] text-fg-muted-strong">Dominan: {w.kategoriNama}</p>
+            <div className="overflow-hidden rounded-card border border-border bg-card shadow-2xs">
+              <ol className="grid divide-y divide-border lg:grid-cols-2 lg:divide-y-0">
+                {wilayah.map((w, i) => {
+                  const selesai = Math.max(0, w.jumlah - w.aktif);
+                  // Panjang bar = banyaknya aduan relatif kecamatan teratas; bagian hijau = yang sudah selesai.
+                  const panjang = Math.max(10, Math.round((w.jumlah / maksWilayah) * 100));
+                  const porsiSelesai = w.jumlah > 0 ? (selesai / w.jumlah) * 100 : 0;
+                  return (
+                    <Muncul
+                      as="li"
+                      key={w.kecamatanNama}
+                      tunda={i * 0.06}
+                      className={`flex items-center gap-4 p-4 sm:px-5 ${i >= 2 ? "lg:border-t lg:border-border" : ""} ${i % 2 === 1 ? "lg:border-l lg:border-border" : ""}`}
+                    >
+                      <span
+                        className={`w-6 shrink-0 text-center text-[20px] font-bold tabular-nums leading-none ${i === 0 ? "text-brand" : "text-fg-muted"}`}
+                        aria-label={`Peringkat ${i + 1}`}
+                      >
+                        {i + 1}
+                      </span>
+                      <div className="min-w-0 flex-1 space-y-2">
+                        <div className="flex items-baseline justify-between gap-3">
+                          <p className="truncate text-[15px] font-semibold text-fg">{w.kecamatanNama}</p>
+                          <p className="shrink-0 text-[15px] font-semibold tabular-nums text-fg">
+                            {w.jumlah} <span className="text-[12.5px] font-normal text-fg-muted-strong">aduan</span>
+                          </p>
+                        </div>
+                        <div className="h-2 overflow-hidden rounded-full bg-subtle" aria-hidden="true">
+                          <div className="flex h-full overflow-hidden rounded-full" style={{ width: `${panjang}%` }}>
+                            <span className="h-full bg-status-sukses-fg" style={{ width: `${porsiSelesai}%` }} />
+                            <span className="h-full flex-1 bg-brand" />
+                          </div>
+                        </div>
+                        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[12.5px] text-fg-muted-strong">
+                          <span className="inline-flex min-w-0 items-center gap-1.5">
+                            <IkonKategoriPublik kategori={w.kategoriNama} className="h-3.5 w-3.5 shrink-0 text-brand/70" />
+                            <span className="truncate">Paling sering: {w.kategoriNama}</span>
+                          </span>
+                          <span className="tabular-nums">
+                            {selesai} selesai · {w.aktif} masih ditangani
+                          </span>
                         </div>
                       </div>
-                      <div className="text-right tabular-nums">
-                        <p className="text-[15px] font-semibold text-fg">{w.jumlah} aduan</p>
-                        <p className="text-[12px] text-fg-muted">{w.aktif} diproses</p>
-                      </div>
-                    </div>
-                    <BarIsi persen={persen} tunda={0.1 + i * 0.06} />
-                  </Muncul>
-                );
-              })}
-            </ul>
+                    </Muncul>
+                  );
+                })}
+              </ol>
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-border bg-subtle/50 px-4 py-2.5 text-[12px] text-fg-muted sm:px-5">
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="h-2 w-2 rounded-full bg-status-sukses-fg" aria-hidden="true" />
+                  Selesai
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="h-2 w-2 rounded-full bg-brand" aria-hidden="true" />
+                  Masih ditangani
+                </span>
+                <span>Panjang bar = jumlah aduan dibanding kecamatan teratas</span>
+              </div>
+            </div>
           )}
         </div>
       </section>
