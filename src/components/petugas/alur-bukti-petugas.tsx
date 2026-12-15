@@ -3,7 +3,6 @@
 import * as React from "react";
 import Link from "next/link";
 import {
-  AlertTriangle,
   ArrowLeft,
   Camera,
   Check,
@@ -19,6 +18,7 @@ import { cekAwalBuktiAksi, kirimBuktiAksi, mulaiKerjakanAksi } from "@/app/petug
 import { IlustrasiHpBukti, formatJenisKerusakan } from "@/components/opd/halaman-opd";
 import { ResponsiveDialog } from "@/components/ui";
 import { cn } from "@/lib/cn";
+import { DaftarCek, statusCekAi } from "./daftar-cek";
 import type { HasilBukti } from "@/server/ai/bandingkan-bukti";
 import type { CekBukti } from "@/server/bukti/periksa";
 import type { KonteksBuktiPetugas } from "@/server/dal/petugas-tampilan";
@@ -402,80 +402,53 @@ export function AlurBuktiPetugasClient({
 
   /* ═══════════════════ M04: IZIN KAMERA & LOKASI ═══════════════════ */
   if (langkah === "izin") {
+    const syarat = [
+      {
+        ikon: Camera,
+        judul: "Kamera",
+        isi: "Foto diambil langsung di lokasi. Foto dari galeri tidak diterima.",
+      },
+      {
+        ikon: MapPin,
+        judul: "Lokasi",
+        isi: `Posisi Anda harus dalam ${konteks.radiusBuktiM} m dari titik aduan.`,
+      },
+      {
+        ikon: Clock,
+        judul: "Waktu",
+        isi: "Jam foto dicatat server, bukan jam HP.",
+      },
+    ];
     return (
-      <div className="flex min-h-dvh flex-col bg-[#F4F6FA]">
+      <div className="flex min-h-dvh flex-col bg-page">
         <AppBarHp judul="Foto bukti perbaikan" kembaliHref={`/petugas/aduan/${konteks.id}`} />
 
-        <div className="mx-auto flex w-full max-w-md flex-1 flex-col items-center px-4 pb-28 pt-6">
-          <div className="flex items-center gap-4">
-            <span className="flex h-14 w-14 items-center justify-center rounded-[20px] bg-status-info-bg text-brand">
-              <Camera className="h-7 w-7" strokeWidth={2} aria-hidden="true" />
-            </span>
-            <span className="flex h-14 w-14 items-center justify-center rounded-[20px] bg-status-info-bg text-brand">
-              <MapPin className="h-7 w-7" strokeWidth={2} aria-hidden="true" />
-            </span>
-          </div>
-
-          <h2 className="mt-4 text-center text-[20px] font-bold leading-snug text-fg">
-            ADUHAI perlu akses kamera &amp; lokasi
+        <div className="mx-auto w-full max-w-md flex-1 px-5 pb-32 pt-8">
+          <p className="text-[12px] font-semibold uppercase tracking-wide text-brand">Sebelum memotret</p>
+          <h2 className="mt-1.5 text-[22px] font-bold leading-tight text-fg">
+            Izinkan kamera dan lokasi
           </h2>
+          <p className="mt-2 text-[14px] leading-relaxed text-fg-muted">
+            Setelah menekan Lanjutkan, browser akan bertanya dua kali. Pilih <strong className="text-fg">Izinkan</strong>{" "}
+            pada keduanya.
+          </p>
 
-          <div className="mt-4 w-full divide-y divide-border rounded-card border border-border bg-card p-4 shadow-card">
-            <div className="flex items-start gap-3 pb-3">
-              <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-brand-soft text-brand">
-                <Camera className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
-              </span>
-              <div>
-                <p className="text-[14px] font-semibold text-fg">Kamera</p>
-                <p className="mt-0.5 text-[12.5px] leading-relaxed text-fg-muted">
-                  Foto bukti diambil langsung di lokasi. Unggah dari galeri tidak tersedia.
-                </p>
-              </div>
-            </div>
-
-            <div className="flex items-start gap-3 py-3">
-              <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-brand-soft text-brand">
-                <MapPin className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
-              </span>
-              <div>
-                <p className="text-[14px] font-semibold text-fg">Lokasi</p>
-                <p className="mt-0.5 text-[12.5px] leading-relaxed text-fg-muted">
-                  Memastikan foto diambil ≤ {konteks.radiusBuktiM} m dari titik aduan.
-                </p>
-              </div>
-            </div>
-
-            <div className="flex items-start gap-3 pt-3">
-              <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-brand-soft text-brand">
-                <Clock className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
-              </span>
-              <div>
-                <p className="text-[14px] font-semibold text-fg">Waktu</p>
-                <p className="mt-0.5 text-[12.5px] leading-relaxed text-fg-muted">
-                  Dicatat oleh server, bukan jam HP.
-                </p>
-              </div>
-            </div>
-          </div>
-
-          {/* Contoh pop-up browser sesuai Figma M04 */}
-          <div className="mt-4 w-full rounded-card border border-border bg-page p-3.5">
-            <p className="text-[11px] font-bold text-fg-muted">Contoh pop-up browser</p>
-            <p className="mt-1.5 text-[13px] leading-relaxed text-fg">
-              aduhai.semarangkota.go.id ingin: • Menggunakan kamera • Mengetahui lokasi Anda
-            </p>
-            <div className="mt-2.5 flex items-center justify-end gap-2" aria-hidden="true">
-              <span className="rounded-full border border-border bg-card px-2.5 py-0.5 text-[12px] font-semibold text-fg">
-                Blokir
-              </span>
-              <span className="rounded-full bg-brand px-2.5 py-0.5 text-[12px] font-semibold text-fg-inverse">
-                Izinkan
-              </span>
-            </div>
-          </div>
+          <ol className="mt-6 space-y-5">
+            {syarat.map(({ ikon: Ikon, judul, isi }) => (
+              <li key={judul} className="flex items-start gap-3.5">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] bg-brand-soft text-brand">
+                  <Ikon className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
+                </span>
+                <div className="pt-0.5">
+                  <p className="text-[15px] font-semibold text-fg">{judul}</p>
+                  <p className="mt-0.5 text-[13.5px] leading-relaxed text-fg-muted">{isi}</p>
+                </div>
+              </li>
+            ))}
+          </ol>
 
           {galatIzin && (
-            <div role="alert" className="mt-4 w-full rounded-card bg-status-bahaya-bg px-3.5 py-3 text-[13px] font-medium text-status-bahaya-fg">
+            <div role="alert" className="mt-6 rounded-[12px] border-l-[3px] border-brand bg-card px-4 py-3 text-[13.5px] leading-relaxed text-fg shadow-card">
               {galatIzin}
             </div>
           )}
@@ -487,7 +460,7 @@ export function AlurBuktiPetugasClient({
               type="button"
               disabled={sedangMemintaIzin}
               onClick={lanjutkanDariIzin}
-              className="inline-flex h-12 w-full cursor-pointer items-center justify-center rounded-[10px] bg-brand px-4 text-[15px] font-semibold text-fg-inverse hover:bg-brand/92 disabled:opacity-60"
+              className="inline-flex h-12 w-full cursor-pointer items-center justify-center rounded-[10px] bg-brand px-4 text-[15px] font-semibold text-fg-inverse transition-colors hover:bg-brand-hover active:bg-brand-dark disabled:opacity-60"
             >
               {sedangMemintaIzin ? "Membuka kamera…" : "Lanjutkan"}
             </button>
@@ -675,7 +648,7 @@ export function AlurBuktiPetugasClient({
 
           {/* Kartu Pemeriksaan awal [Sistem] */}
           <div className="rounded-card border border-border bg-card p-4 shadow-card">
-            <p className="text-[12.5px] font-bold text-fg-muted">Pemeriksaan awal [Sistem]</p>
+            <p className="text-[13px] font-semibold text-fg">Pemeriksaan awal</p>
 
             {sedangCekAwal ? (
               <div className="flex items-center gap-2.5 py-5 text-[13.5px] text-fg-muted">
@@ -683,33 +656,38 @@ export function AlurBuktiPetugasClient({
                 Memeriksa jarak GPS dan perangkat…
               </div>
             ) : (
-              <ul className="mt-2 divide-y divide-border">
-                <BarisCekSistem
-                  lolos={itemLokasi ? itemLokasi.lolos : true}
-                  judul={itemLokasi && !itemLokasi.lolos ? "Lokasi belum cocok" : "Lokasi cocok"}
-                  subjudul={
-                    itemLokasi?.pesan ??
-                    `${gpsSaatFoto ? Math.round(hitungJarakMeter(gpsSaatFoto, konteks.titik)) : 0} m dari titik aduan (maks. ${konteks.radiusBuktiM} m)`
-                  }
-                />
-                {itemAkurasi && !itemAkurasi.lolos && (
-                  <BarisCekSistem lolos={false} judul="Akurasi GPS rendah" subjudul={itemAkurasi.pesan} />
-                )}
-                <BarisCekSistem
-                  lolos={itemPerangkat ? itemPerangkat.lolos : true}
-                  judul="Kamera langsung"
-                  subjudul={
-                    itemPerangkat && !itemPerangkat.lolos
-                      ? itemPerangkat.pesan
-                      : "Bukan dari galeri atau tangkapan layar"
-                  }
-                />
-                <BarisCekSistem
-                  lolos
-                  judul="Waktu dicatat server"
-                  subjudul={itemWaktu?.pesan ?? `${waktuFoto.jam} WIB hari ini`}
-                />
-              </ul>
+              <DaftarCek
+                className="mt-1"
+                item={[
+                  {
+                    kunci: "lokasi",
+                    sumber: "Sistem",
+                    judul: itemLokasi && !itemLokasi.lolos ? "Lokasi belum cocok" : "Lokasi cocok",
+                    keterangan:
+                      itemLokasi?.pesan ??
+                      `${gpsSaatFoto ? Math.round(hitungJarakMeter(gpsSaatFoto, konteks.titik)) : 0} m dari titik aduan (maks. ${konteks.radiusBuktiM} m)`,
+                    status: itemLokasi && !itemLokasi.lolos ? "gagal" : "lolos",
+                  },
+                  ...(itemAkurasi && !itemAkurasi.lolos
+                    ? [{ kunci: "akurasi", sumber: "Sistem" as const, judul: "Akurasi GPS rendah", keterangan: itemAkurasi.pesan, status: "gagal" as const }]
+                    : []),
+                  {
+                    kunci: "perangkat",
+                    sumber: "Sistem",
+                    judul: "Kamera langsung",
+                    keterangan:
+                      itemPerangkat && !itemPerangkat.lolos ? itemPerangkat.pesan : "Bukan dari galeri atau tangkapan layar",
+                    status: itemPerangkat && !itemPerangkat.lolos ? "gagal" : "lolos",
+                  },
+                  {
+                    kunci: "waktu",
+                    sumber: "Sistem",
+                    judul: "Waktu dicatat server",
+                    keterangan: itemWaktu?.pesan ?? `${waktuFoto.jam} WIB hari ini`,
+                    status: "lolos",
+                  },
+                ]}
+              />
             )}
           </div>
 
@@ -739,7 +717,7 @@ export function AlurBuktiPetugasClient({
               type="button"
               disabled={sedangCekAwal}
               onClick={kirimUntukDiperiksa}
-              className="inline-flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-[10px] bg-brand px-4 text-[15px] font-semibold text-fg-inverse hover:bg-brand/92 disabled:opacity-60"
+              className="inline-flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-[10px] bg-brand px-4 text-[15px] font-semibold text-fg-inverse hover:bg-brand-hover disabled:opacity-60"
             >
               <Send className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
               Kirim untuk Diperiksa
@@ -772,20 +750,14 @@ export function AlurBuktiPetugasClient({
           </p>
 
           <div className="mt-6 w-full rounded-card border border-border bg-card px-4 py-2 shadow-card">
-            <ul className="divide-y divide-border">
-              <BarisCekSistem lolos judul="[Sistem] Lokasi cocok" subjudul={jarakTeks} />
-              <BarisCekSistem lolos judul="[Sistem] Kamera langsung" subjudul="Terverifikasi" />
-              <BarisCekSistem lolos judul="[Sistem] Waktu dicatat server" subjudul={`${waktuFoto.jam} WIB`} />
-              <li className="flex items-start gap-3 py-3">
-                <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-selection-bg text-brand">
-                  <Loader2 className="h-4 w-4 animate-spin" strokeWidth={2.2} aria-hidden="true" />
-                </span>
-                <div>
-                  <p className="text-[14px] font-semibold text-fg">[AI] Membandingkan foto sebelum &amp; sesudah</p>
-                  <p className="mt-0.5 text-[12.5px] text-fg-muted">Sedang berjalan…</p>
-                </div>
-              </li>
-            </ul>
+            <DaftarCek
+              item={[
+                { kunci: "lokasi", sumber: "Sistem", judul: "Lokasi cocok", keterangan: jarakTeks, status: "lolos" },
+                { kunci: "perangkat", sumber: "Sistem", judul: "Kamera langsung", keterangan: "Terverifikasi", status: "lolos" },
+                { kunci: "waktu", sumber: "Sistem", judul: "Waktu dicatat server", keterangan: `${waktuFoto.jam} WIB`, status: "lolos" },
+                { kunci: "ai", sumber: "AI", judul: "Membandingkan foto sebelum dan sesudah", status: "proses" },
+              ]}
+            />
           </div>
 
           <div className="mt-4 w-full rounded-card bg-selection-bg p-4 text-[13px] leading-relaxed text-brand">
@@ -807,27 +779,29 @@ export function AlurBuktiPetugasClient({
         <AppBarHp judul="Hasil pemeriksaan" kembaliHref="/petugas/tugas" />
 
         <div className="mx-auto flex w-full max-w-md flex-1 flex-col items-center px-4 pb-28 pt-7">
-          <span className="flex h-16 w-16 items-center justify-center rounded-[20px] bg-status-sukses-bg text-status-sukses-fg">
-            <Check className="h-8 w-8" strokeWidth={2.5} aria-hidden="true" />
+          <span className="flex h-16 w-16 items-center justify-center rounded-full bg-brand text-fg-inverse">
+            <Check className="h-8 w-8" strokeWidth={2.75} aria-hidden="true" />
           </span>
-          <h2 className="mt-4 text-center text-[21px] font-bold text-fg">Bukti lolos — aduan Selesai</h2>
-          <p className="mt-1 text-center text-[13.5px] text-fg-muted">3 cek sistem + 1 cek AI lolos</p>
+          <h2 className="mt-4 text-center text-[21px] font-bold text-fg">Bukti lolos, aduan selesai</h2>
+          <p className="mt-1 text-center text-[13.5px] text-fg-muted">Semua pemeriksaan sistem dan AI lolos</p>
 
           <div className="mt-5 w-full rounded-card border border-border bg-card px-4 py-2 shadow-card">
-            <ul className="divide-y divide-border">
-              <BarisCekSistem lolos judul="[Sistem] Lokasi cocok" subjudul={itemLokasi?.pesan} />
-              <BarisCekSistem lolos judul="[Sistem] Kamera langsung" />
-              <BarisCekSistem lolos judul="[Sistem] Waktu server" />
-              <BarisCekSistem
-                lolos
-                judul="[AI] Perbaikan terlihat"
-                subjudul={
-                  hasilAiAkhir
-                    ? `${labelTingkatKeyakinan(hasilAiAkhir.keyakinan)} — ${hasilAiAkhir.catatan}`
-                    : "Keyakinan Tinggi"
-                }
-              />
-            </ul>
+            <DaftarCek
+              item={[
+                { kunci: "lokasi", sumber: "Sistem", judul: "Lokasi cocok", keterangan: itemLokasi?.pesan, status: "lolos" },
+                { kunci: "perangkat", sumber: "Sistem", judul: "Kamera langsung", status: "lolos" },
+                { kunci: "waktu", sumber: "Sistem", judul: "Waktu dicatat server", status: "lolos" },
+                {
+                  kunci: "ai",
+                  sumber: "AI",
+                  judul: "Perbaikan terlihat",
+                  keterangan: hasilAiAkhir
+                    ? `Keyakinan ${labelTingkatKeyakinan(hasilAiAkhir.keyakinan).toLowerCase()}. ${hasilAiAkhir.catatan}`
+                    : null,
+                  status: "lolos",
+                },
+              ]}
+            />
           </div>
 
           <div className="mt-4 w-full rounded-card bg-selection-bg p-4 text-[13px] leading-relaxed text-brand">
@@ -865,29 +839,35 @@ export function AlurBuktiPetugasClient({
         <AppBarHp judul="Hasil pemeriksaan" kembaliHref="/petugas/tugas" />
 
         <div className="mx-auto flex w-full max-w-md flex-1 flex-col items-center px-4 pb-36 pt-7">
-          <span className="flex h-16 w-16 items-center justify-center rounded-[20px] bg-attention-bg text-attention-fg">
-            <AlertTriangle className="h-8 w-8" strokeWidth={2.2} aria-hidden="true" />
+          <span className="flex h-16 w-16 items-center justify-center rounded-full border-2 border-brand bg-card text-brand">
+            <Clock className="h-8 w-8" strokeWidth={2.2} aria-hidden="true" />
           </span>
-          <h2 className="mt-4 text-center text-[21px] font-bold text-fg">Bukti perlu ditinjau admin</h2>
+          <h2 className="mt-4 text-center text-[21px] font-bold text-fg">Bukti diteruskan ke admin</h2>
           <p className="mt-1 text-center text-[13.5px] text-fg-muted">
-            {hasilAiAkhir ? "AI belum yakin perbaikan terlihat" : "Menunggu pemeriksaan lanjutan"}
+            {!hasilAiAkhir
+              ? "AI belum sempat memeriksa foto"
+              : hasilAiAkhir.indikasiEditan
+                ? "AI menemukan tanda foto tidak asli"
+                : "AI belum yakin perbaikan terlihat"}
           </p>
 
           <div className="mt-5 w-full rounded-card border border-border bg-card px-4 py-2 shadow-card">
-            <ul className="divide-y divide-border">
-              <BarisCekSistem lolos judul="[Sistem] Lokasi cocok" subjudul={itemLokasi?.pesan} />
-              <BarisCekSistem lolos judul="[Sistem] Kamera langsung" />
-              <BarisCekSistem lolos judul="[Sistem] Waktu server" />
-              <BarisCekSistem
-                lolos="peringatan"
-                judul="[AI] Perbaikan terlihat"
-                subjudul={
-                  hasilAiAkhir
-                    ? `${labelTingkatKeyakinan(hasilAiAkhir.keyakinan)} — ${hasilAiAkhir.catatan}`
-                    : "Dijadwalkan untuk ditinjau otomatis / oleh admin"
-                }
-              />
-            </ul>
+            <DaftarCek
+              item={[
+                { kunci: "lokasi", sumber: "Sistem", judul: "Lokasi cocok", keterangan: itemLokasi?.pesan, status: "lolos" },
+                { kunci: "perangkat", sumber: "Sistem", judul: "Kamera langsung", status: "lolos" },
+                { kunci: "waktu", sumber: "Sistem", judul: "Waktu dicatat server", status: "lolos" },
+                {
+                  kunci: "ai",
+                  sumber: "AI",
+                  judul: "Perbaikan terlihat",
+                  keterangan: hasilAiAkhir
+                    ? hasilAiAkhir.catatan
+                    : "AI sedang sibuk. Foto diperiksa ulang otomatis atau langsung oleh admin.",
+                  status: hasilAiAkhir ? (statusCekAi(hasilAiAkhir) === "lolos" ? "tinjau" : statusCekAi(hasilAiAkhir)) : "tunggu",
+                },
+              ]}
+            />
           </div>
 
           <div className="mt-4 w-full rounded-card bg-selection-bg p-4 text-[13px] leading-relaxed text-brand">
@@ -933,16 +913,16 @@ export function AlurBuktiPetugasClient({
       <AppBarHp judul="Hasil pemeriksaan" onKembali={ulangiFoto} />
 
       <div className="mx-auto flex w-full max-w-md flex-1 flex-col items-center px-4 pb-36 pt-7">
-        <span className="flex h-16 w-16 items-center justify-center rounded-[20px] bg-status-bahaya-bg text-status-bahaya-fg">
-          <X className="h-8 w-8" strokeWidth={2.5} aria-hidden="true" />
+        <span className="flex h-16 w-16 items-center justify-center rounded-full border-2 border-brand bg-card text-brand">
+          <X className="h-8 w-8" strokeWidth={2.75} aria-hidden="true" />
         </span>
         <h2 className="mt-4 text-center text-[21px] font-bold text-fg">Bukti belum dapat diterima</h2>
         <p className="mt-1 text-center text-[13.5px] text-fg-muted">
           {jumlahGagal} pemeriksaan sistem gagal
         </p>
 
-        <div className="mt-4 w-full rounded-card bg-status-bahaya-bg p-4 text-[13px] leading-relaxed text-status-bahaya-fg">
-          <p className="font-bold">Alasan</p>
+        <div className="mt-4 w-full rounded-[12px] border-l-[3px] border-brand bg-card p-4 text-[13.5px] leading-relaxed text-fg shadow-card">
+          <p className="font-bold text-brand">Alasan</p>
           <p className="mt-0.5">
             {pesanGagalAkhir ||
               "Pastikan Anda berada di titik kerusakan dengan sinyal GPS stabil, lalu ambil ulang foto bukti."}
@@ -950,27 +930,35 @@ export function AlurBuktiPetugasClient({
         </div>
 
         <div className="mt-4 w-full rounded-card border border-border bg-card px-4 py-2 shadow-card">
-          <ul className="divide-y divide-border">
-            <BarisCekSistem
-              lolos={itemLokasiGagal ? itemLokasiGagal.lolos : false}
-              judul="[Sistem] Lokasi cocok"
-              subjudul={itemLokasiGagal?.pesan}
-            />
-            {itemAkurasiGagal && !itemAkurasiGagal.lolos && (
-              <BarisCekSistem lolos={false} judul="[Sistem] Akurasi GPS" subjudul={itemAkurasiGagal.pesan} />
-            )}
-            <BarisCekSistem
-              lolos={itemPerangkatGagal ? itemPerangkatGagal.lolos : true}
-              judul="[Sistem] Kamera langsung"
-              subjudul={itemPerangkatGagal && !itemPerangkatGagal.lolos ? itemPerangkatGagal.pesan : undefined}
-            />
-            <BarisCekSistem lolos judul="[Sistem] Waktu server" />
-            <BarisCekSistem
-              lolos="peringatan"
-              judul="[AI] Perbaikan terlihat"
-              subjudul="Tidak dinilai karena pemeriksaan sistem belum lolos"
-            />
-          </ul>
+          <DaftarCek
+            item={[
+              {
+                kunci: "lokasi",
+                sumber: "Sistem",
+                judul: "Lokasi cocok",
+                keterangan: itemLokasiGagal?.pesan,
+                status: itemLokasiGagal?.lolos ? "lolos" : "gagal",
+              },
+              ...(itemAkurasiGagal && !itemAkurasiGagal.lolos
+                ? [{ kunci: "akurasi", sumber: "Sistem" as const, judul: "Akurasi GPS", keterangan: itemAkurasiGagal.pesan, status: "gagal" as const }]
+                : []),
+              {
+                kunci: "perangkat",
+                sumber: "Sistem",
+                judul: "Kamera langsung",
+                keterangan: itemPerangkatGagal && !itemPerangkatGagal.lolos ? itemPerangkatGagal.pesan : null,
+                status: itemPerangkatGagal && !itemPerangkatGagal.lolos ? "gagal" : "lolos",
+              },
+              { kunci: "waktu", sumber: "Sistem", judul: "Waktu dicatat server", status: "lolos" },
+              {
+                kunci: "ai",
+                sumber: "AI",
+                judul: "Perbaikan terlihat",
+                keterangan: "Belum dinilai karena pemeriksaan sistem belum lolos",
+                status: "tunggu",
+              },
+            ]}
+          />
         </div>
       </div>
 
@@ -988,7 +976,7 @@ export function AlurBuktiPetugasClient({
           <button
             type="button"
             onClick={ulangiFoto}
-            className="inline-flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-[10px] bg-brand px-4 text-[15px] font-semibold text-fg-inverse hover:bg-brand/92"
+            className="inline-flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-[10px] bg-brand px-4 text-[15px] font-semibold text-fg-inverse hover:bg-brand-hover"
           >
             <Camera className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
             Foto Ulang
@@ -996,42 +984,5 @@ export function AlurBuktiPetugasClient({
         </div>
       </div>
     </div>
-  );
-}
-
-function BarisCekSistem({
-  lolos,
-  judul,
-  subjudul,
-}: {
-  lolos: boolean | "peringatan";
-  judul: string;
-  subjudul?: string;
-}) {
-  return (
-    <li className="flex items-start gap-3 py-3">
-      <span
-        className={cn(
-          "mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full",
-          lolos === "peringatan"
-            ? "bg-attention-bg text-attention-fg"
-            : lolos
-              ? "bg-status-sukses-bg text-status-sukses-fg"
-              : "bg-status-bahaya-bg text-status-bahaya-fg",
-        )}
-      >
-        {lolos === "peringatan" ? (
-          <AlertTriangle className="h-3.5 w-3.5" strokeWidth={2.2} aria-hidden="true" />
-        ) : lolos ? (
-          <Check className="h-3.5 w-3.5" strokeWidth={2.6} aria-hidden="true" />
-        ) : (
-          <X className="h-3.5 w-3.5" strokeWidth={2.6} aria-hidden="true" />
-        )}
-      </span>
-      <div className="min-w-0 flex-1">
-        <p className="text-[14px] font-semibold text-fg">{judul}</p>
-        {subjudul && <p className="mt-0.5 text-[12.5px] leading-snug text-fg-muted">{subjudul}</p>}
-      </div>
-    </li>
   );
 }

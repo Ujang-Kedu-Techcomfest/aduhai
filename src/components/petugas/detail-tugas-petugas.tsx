@@ -6,11 +6,9 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  AlertTriangle,
   ArrowLeft,
   Camera,
   Check,
-  CheckCircle2,
   ChevronLeft,
   ChevronRight,
   Clock,
@@ -19,7 +17,6 @@ import {
   Navigation,
   Play,
   Users,
-  XCircle,
 } from "lucide-react";
 import { laporkanKendalaAksi, mulaiKerjakanAksi } from "@/app/petugas/actions";
 import { Thumbnail } from "@/components/admin/thumbnail";
@@ -30,6 +27,7 @@ import { getTampilanStatus } from "@/lib/status-tampilan";
 import type { HasilBukti } from "@/server/ai/bandingkan-bukti";
 import type { CekBukti } from "@/server/bukti/periksa";
 import type { DetailTugasPetugas, LabelTugas } from "@/server/dal/petugas";
+import { DaftarCek, statusCekAi } from "./daftar-cek";
 import { rapikanJenisPetugas } from "./jenis-label";
 import {
   AppBarHp,
@@ -702,9 +700,7 @@ export function DetailTugasPetugasClient({
                       className={cn(
                         "relative z-10 flex h-6 w-6 shrink-0 items-center justify-center rounded-full",
                         terkini
-                          ? selesai
-                            ? "bg-status-sukses-fg text-fg-inverse ring-4 ring-status-sukses-bg"
-                            : "bg-brand text-fg-inverse ring-4 ring-selection-bg"
+                          ? "bg-brand text-fg-inverse ring-4 ring-selection-bg"
                           : "bg-brand/85 text-fg-inverse",
                       )}
                     >
@@ -852,20 +848,14 @@ function KartuBuktiTerakhir({
     <section className="rounded-card border border-border bg-card p-4 shadow-card lg:p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-[15.5px] font-bold text-fg">Bukti perbaikan terakhir</h3>
-        <Badge
-          tone={
-            bukti.keputusan === "lolos"
-              ? "sukses"
-              : bukti.keputusan === "gagal"
-                ? "bahaya"
-                : "menunggu"
-          }
-        >
+        <Badge tone={bukti.keputusan === "lolos" ? "info" : "netral"}>
           {bukti.keputusan === "lolos"
             ? "Lolos"
             : bukti.keputusan === "gagal"
               ? "Perlu foto ulang"
-              : "Menunggu / ditinjau"}
+              : bukti.keputusan === "perlu_tinjau"
+                ? "Ditinjau admin"
+                : "Menunggu AI"}
         </Badge>
       </div>
 
@@ -901,36 +891,32 @@ function KartuBuktiTerakhir({
       )}
 
       {(cek.length > 0 || ai) && (
-        <ul className="mt-3.5 divide-y divide-border rounded-[10px] border border-border px-3.5 py-1 text-[12.5px]">
-          {cek.map((c) => (
-            <li key={c.kode} className="flex items-center justify-between gap-2 py-2">
-              <span className="flex items-center gap-2 text-fg">
-                {c.lolos ? (
-                  <CheckCircle2 className="h-4 w-4 shrink-0 text-status-sukses-fg" strokeWidth={2} aria-hidden="true" />
-                ) : (
-                  <XCircle className="h-4 w-4 shrink-0 text-status-bahaya-fg" strokeWidth={2} aria-hidden="true" />
-                )}
-                <span>
-                  <strong className="font-semibold">[Sistem]</strong> {c.pesan}
-                </span>
-              </span>
-            </li>
-          ))}
-          {ai && (
-            <li className="flex items-start justify-between gap-2 py-2">
-              <span className="flex items-start gap-2 text-fg">
-                {ai.perbaikanTerlihat ? (
-                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-status-sukses-fg" strokeWidth={2} aria-hidden="true" />
-                ) : (
-                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-attention-fg" strokeWidth={2} aria-hidden="true" />
-                )}
-                <span>
-                  <strong className="font-semibold">[AI]</strong> {ai.catatan}
-                </span>
-              </span>
-            </li>
-          )}
-        </ul>
+        <DaftarCek
+          className="mt-3.5 rounded-[10px] border border-border px-3.5"
+          item={[
+            ...cek.map((c) => ({
+              kunci: c.kode,
+              sumber: "Sistem" as const,
+              judul: c.pesan,
+              status: c.lolos ? ("lolos" as const) : ("gagal" as const),
+            })),
+            ...(ai
+              ? [
+                  {
+                    kunci: "ai",
+                    sumber: "AI" as const,
+                    judul: ai.indikasiEditan
+                      ? "Foto terindikasi tidak asli"
+                      : ai.perbaikanTerlihat
+                        ? "Perbaikan terlihat"
+                        : "Perbaikan belum terlihat jelas",
+                    keterangan: ai.catatan,
+                    status: statusCekAi(ai),
+                  },
+                ]
+              : []),
+          ]}
+        />
       )}
 
       <p className="mt-2.5 text-[11.5px] text-fg-muted">
