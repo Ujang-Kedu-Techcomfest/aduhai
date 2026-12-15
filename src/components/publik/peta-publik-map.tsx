@@ -148,6 +148,7 @@ export function PetaPublikMap<T extends TitikPetaMarker>({
   wilayahIdDipilih = "semua",
   lokasiPenting = [],
   kelasTinggi = "h-[420px] sm:h-[490px]",
+  sorotKode = null,
 }: {
   items: T[];
   dipilihKode: string | null;
@@ -162,6 +163,8 @@ export function PetaPublikMap<T extends TitikPetaMarker>({
   lokasiPenting?: LokasiPeta[];
   /** Kelas tinggi wadah peta (bawaan 420/490 px). */
   kelasTinggi?: string;
+  /** Kode yang sedang disorot dari luar (mis. kursor di kartu daftar): pin membesar tanpa membuka popup. */
+  sorotKode?: string | null;
 }) {
   const modul = React.useRef<typeof import("maplibre-gl") | null>(null);
   const popup = React.useRef<PopupMapLibre | null>(null);
@@ -171,6 +174,9 @@ export function PetaPublikMap<T extends TitikPetaMarker>({
     null,
   );
   const [siap, setSiap] = React.useState(false);
+  // Boolean, bukan fungsinya: renderPopup dibuat ulang tiap render induk (mis. hover daftar) dan
+  // tidak boleh memicu ulang easeTo/pantulan titik (penyebab peta "berkedut" setelah memilih).
+  const adaPopup = Boolean(renderPopup);
   const [galat, setGalat] = React.useState(false);
   const [tampilLokasi, setTampilLokasi] = React.useState(true);
   const [tampilWilayah, setTampilWilayah] = React.useState(true);
@@ -454,27 +460,57 @@ export function PetaPublikMap<T extends TitikPetaMarker>({
     if (!siap || !p) return;
 
     // Pantul + riak saat dipilih (lapisan-aduan.ts, sama untuk semua peran).
-    const bersihkanGerak = sorotTitikAduan(p, "kode", dipilihKode);
-
-    if (!dipilihKode || !popupTerbuka) return bersihkanGerak;
+    if (!dipilihKode || !popupTerbuka) return sorotTitikAduan(p, "kode", dipilihKode);
     const item = items.find((x) => x.kode === dipilihKode);
-    if (!item) return bersihkanGerak;
+    if (!item) return sorotTitikAduan(p, "kode", dipilihKode);
+
+    // Pantulan dijalankan setelah peta tiba: selama easeTo titik masih tergabung dalam klaster (tak terlihat).
+    let bersihkanGerak = () => {};
+    let batal = false;
+    const mainkan = () => {
+      if (!batal) bersihkanGerak = sorotTitikAduan(p, "kode", dipilihKode);
+    };
+    p.once("moveend", mainkan);
 
     const lebar = p.getContainer().clientWidth;
     const kanan = popupDiSamping(posisiPopup, p.getContainer());
-    const geser: [number, number] = !renderPopup
+    const geser: [number, number] = !adaPopup
       ? [0, 36]
       : kanan
         ? [-Math.round(lebar * 0.22), 0] // titik ke kiri, popup punya ruang di kanan
-        : [0, Math.max(0, p.getContainer().clientHeight / 2 - 42)];
+        : (() => {
+            // Popup di atas titik: titik sedikit di bawah tengah (bukan mepet bawah), cukup ruang untuk popup ±340px.
+            const tinggi = p.getContainer().clientHeight;
+            const targetY = Math.min(tinggi - 56, Math.max(tinggi * 0.58, 340 + 56));
+            return [0, Math.round(targetY - tinggi / 2)] as [number, number];
+          })();
     p.easeTo({
       center: [item.titik.lng, item.titik.lat],
       zoom: Math.max(p.getZoom(), 15),
       offset: geser,
       duration: 550,
     });
-    return bersihkanGerak;
-  }, [dipilihKode, items, popupTerbuka, renderPopup, posisiPopup, siap]);
+    return () => {
+      batal = true;
+      p.off("moveend", mainkan);
+      bersihkanGerak();
+    };
+  }, [dipilihKode, items, popupTerbuka, adaPopup, posisiPopup, siap]);
+
+  // Sorot dari daftar: nyalakan feature-state `hover` pin yang sama seperti saat kursor di atas pin.
+  React.useEffect(() => {
+    const p = peta.current;
+    if (!siap || !p || !sorotKode || !p.getSource("aduan-publik")) return;
+    const ids = p
+      .querySourceFeatures("aduan-publik")
+      .filter((f) => f.properties?.kode === sorotKode && f.id !== undefined)
+      .map((f) => f.id as string | number);
+    ids.forEach((id) => p.setFeatureState({ source: "aduan-publik", id }, { hover: true }));
+    return () => {
+      if (!p.getSource("aduan-publik")) return;
+      ids.forEach((id) => p.setFeatureState({ source: "aduan-publik", id }, { hover: false }));
+    };
+  }, [sorotKode, siap]);
 
   // Popup kartu laporan ala Google Maps / Dashboard Admin
   React.useEffect(() => {
@@ -482,7 +518,7 @@ export function PetaPublikMap<T extends TitikPetaMarker>({
     const ml = modul.current;
     popup.current?.remove();
     popup.current = null;
-    if (!siap || !p || !ml || !dipilihKode || !popupTerbuka || !renderPopup) {
+    if (!siap || !p || !ml || !dipilihKode || !popupTerbuka || !adaPopup) {
       return;
     }
 
@@ -502,10 +538,21 @@ export function PetaPublikMap<T extends TitikPetaMarker>({
       .setDOMContent(el);
 
     pp.on("open", () => setWadahPopup(el));
-    pp.addTo(p);
     popup.current = pp;
+    // Munculkan setelah peta selesai bergeser ke titik, agar animasi masuk (globals.css) terlihat
+    // dan popup tidak ikut "terbang" bersama peta.
+    let ditambah = false;
+    const tampilkan = () => {
+      if (ditambah) return;
+      ditambah = true;
+      pp.addTo(p);
+    };
+    // Efek easeTo di atas berjalan lebih dulu pada render yang sama, jadi isMoving() sudah benar di sini.
+    if (p.isMoving()) p.once("moveend", tampilkan);
+    else tampilkan();
 
     return () => {
+      p.off("moveend", tampilkan);
       if (popup.current === pp) popup.current = null;
       // Animasi hilang dulu (160 ms), baru popup & isinya dilepas. Isi baru (popup lain) tidak ikut terhapus.
       pp.getElement()?.classList.add("aduhai-popup-keluar");
@@ -514,7 +561,7 @@ export function PetaPublikMap<T extends TitikPetaMarker>({
         setWadahPopup((w) => (w === el ? null : w));
       }, 160);
     };
-  }, [dipilihKode, items, popupTerbuka, renderPopup, posisiPopup, siap]);
+  }, [dipilihKode, items, popupTerbuka, adaPopup, posisiPopup, siap]);
 
   const terpilih =
     dipilihKode && popupTerbuka
