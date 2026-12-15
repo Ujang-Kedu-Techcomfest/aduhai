@@ -52,8 +52,11 @@ const skema = z.object({
   dukungAduanId: z.uuid("Aduan yang dipilih tidak valid.").nullable(),
 });
 
-// Jalur dukung mengabaikan kategori dan keparahan, jadi tidak wajib.
-const skemaDukung = skema.extend({ kategoriKode: z.unknown(), keparahan: z.unknown() });
+// Jalur dukung memakai kategori aduan yang didukung; keparahan isian pelapor disimpan bila sah, selain itu null.
+const skemaDukung = skema.extend({
+  kategoriKode: z.unknown(),
+  keparahan: z.literal([1, 2, 3, 4, 5]).nullable().catch(null),
+});
 
 /** Hapus foto tanpa pernah melempar, supaya pesan asli tetap sampai ke pengguna. */
 async function hapusFotoAman(deps: DepsKirimLaporan, path: string): Promise<void> {
@@ -108,7 +111,9 @@ export async function prosesKirimLaporan(
         titik,
         alamat,
         deskripsi: data.deskripsi,
-        hasilAi: null,
+        keparahan: (data.keparahan as 1 | 2 | 3 | 4 | 5 | null) ?? null,
+        // Isian pelapor tetap disimpan agar admin melihat jenis kerusakan yang dipilih warga.
+        hasilAi: input.jenisKerusakan ? { sumber: "pelapor", jenisKerusakan: input.jenisKerusakan } : null,
       });
       if (!r.ok) {
         await hapusFotoAman(deps, fotoPath);

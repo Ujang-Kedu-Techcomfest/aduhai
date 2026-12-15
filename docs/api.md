@@ -724,7 +724,7 @@ Hasil: `{ laporanKode: string; aduan: { id: string; kode: string } }`. `aduan` t
 
 ### `dukungAduan(sesi, aduanId, input)`: "Saya juga mengalami"
 
-`input` adalah `InputLaporan` tanpa `kategoriKode` dan `keparahan`. Aduan dikunci selama transaksi.
+`input` adalah `InputLaporan` tanpa `kategoriKode`, ditambah `keparahan?: 1-5 | null` opsional. Kategori laporan pendukung mengikuti aduan yang didukung. `keparahan` disimpan ke kolom `laporan.keparahan` dan `hasilAi` (dari `prosesKirimLaporan`: `{ sumber: "pelapor", jenisKerusakan }` bila warga memilih jenis, selain itu `null`), sehingga panel admin laporan pendukung menampilkan jenis dan keparahan isian warga. Aduan dikunci selama transaksi.
 
 | Hasil | Kondisi |
 |---|---|
@@ -923,7 +923,7 @@ Dipakai dengan `useActionState`. Pemanggilan tanpa `useActionState` cukup mengir
 | `alamat` | string | Maks 300 karakter, boleh kosong |
 | `deskripsi` | string | 10 sampai 500 karakter (spasi di awal dan akhir dibuang). Wajib di semua jalur, termasuk dukung |
 | `kategoriKode` | string | Salah satu dari 8 kode kategori. **Wajib kecuali `dukungAduanId` diisi** (jalur dukung mengabaikannya) |
-| `keparahan` | angka (string) | Bilangan bulat 1 sampai 5. **Wajib kecuali `dukungAduanId` diisi** |
+| `keparahan` | angka (string) | Bilangan bulat 1 sampai 5. **Wajib kecuali `dukungAduanId` diisi**; pada jalur dukung nilai sah tetap disimpan, nilai tidak sah dianggap kosong |
 | `dukungAduanId` | uuid | Opsional. Isi bila warga memilih "Saya juga mengalami" |
 | `dariAi` | `"true"` | Kirim `"true"` bila `analisisFoto` mengembalikan `ai` (server analisis ulang untuk memeriksa relevansi). Selain itu server tidak memanggil AI, dan laporan tetap langsung jadi aduan |
 

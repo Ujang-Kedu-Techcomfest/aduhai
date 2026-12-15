@@ -268,6 +268,40 @@ describe("prosesKirimLaporan", () => {
     expect(r).toMatchObject({ ok: true, aduanKode: awal.aduanKode });
   });
 
+  it("dukung menyimpan keparahan dan jenis kerusakan isian pelapor", async () => {
+    const pelapor1 = await userBaru(); // akun sendiri agar tidak kena batas 10 laporan/jam milik `sesi`
+    const awal = await kirim(pelapor1, { lat: -7.64, lng: 111.64 }, async () => ok());
+    if (!awal.ok) throw new Error();
+    const [a] = await testDb.select().from(aduan).where(eq(aduan.kode, awal.aduanKode!));
+    const warga2 = await userBaru();
+    const r = await kirim(
+      warga2,
+      { lat: -7.64, lng: 111.64, dukungAduanId: a.id, keparahan: 4, jenisKerusakan: "Jalan Berlubang", dariAi: false },
+      async () => ok(),
+    );
+    if (!r.ok) throw new Error(r.pesan);
+    const [l] = await testDb.select().from(laporan).where(eq(laporan.kode, r.laporanKode));
+    expect(l.keparahan).toBe(4);
+    expect(l.hasilAi).toEqual({ sumber: "pelapor", jenisKerusakan: "Jalan Berlubang" });
+  });
+
+  it("dukung dengan keparahan tidak sah dan tanpa jenis: keduanya kosong", async () => {
+    const pelapor1 = await userBaru(); // akun sendiri agar tidak kena batas 10 laporan/jam milik `sesi`
+    const awal = await kirim(pelapor1, { lat: -7.65, lng: 111.65 }, async () => ok());
+    if (!awal.ok) throw new Error();
+    const [a] = await testDb.select().from(aduan).where(eq(aduan.kode, awal.aduanKode!));
+    const warga2 = await userBaru();
+    const r = await kirim(
+      warga2,
+      { lat: -7.65, lng: 111.65, dukungAduanId: a.id, keparahan: 9, jenisKerusakan: null, dariAi: false },
+      async () => ok(),
+    );
+    if (!r.ok) throw new Error(r.pesan);
+    const [l] = await testDb.select().from(laporan).where(eq(laporan.kode, r.laporanKode));
+    expect(l.keparahan).toBeNull();
+    expect(l.hasilAi).toBeNull();
+  });
+
   it("simpanFoto gagal: pesan khusus", async () => {
     const r = await prosesKirimLaporan(sesi, masukan(), {
       ...deps(async () => ok()),
