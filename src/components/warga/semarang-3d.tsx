@@ -164,9 +164,27 @@ export function Semarang3d({ titik }: { titik: TitikHero[] }) {
       p.on("load", () => {
         // Pin lokasi (marker HTML) menempel di medan 3D; warna mengikuti urgensi tertinggi.
         const daftarPin: import("maplibre-gl").Marker[] = [];
-        kelompokkan(titik).forEach((k, i) => {
+        // Muncul satu per satu: dari pusat kota menyebar ke luar, kelompok berangka terakhir.
+        const jarak = (k: { lat: number; lng: number }) => Math.hypot(k.lng - PUSAT[0], k.lat - PUSAT[1]);
+        const urut = kelompokkan(titik).sort((x, y) => Number(x.jumlah > 1) - Number(y.jumlah > 1) || jarak(x) - jarak(y));
+        urut.forEach((k, i) => {
           const el = document.createElement("div");
-          el.innerHTML = pin3d(k.warna, `pin-${i}`, k.jumlah, k.status, k.belum);
+          const isi = document.createElement("div");
+          isi.innerHTML = pin3d(k.warna, `pin-${i}`, k.jumlah, k.status, k.belum);
+          el.appendChild(isi);
+          if (!diam) {
+            // Pegas kecil: turun dari atas, sedikit melewati, lalu mendarat. Sekali saja saat peta dimuat.
+            isi.style.transformOrigin = "50% 100%";
+            isi.animate(
+              [
+                { opacity: 0, transform: "translateY(-12px) scale(0.85)" },
+                { opacity: 1, transform: "translateY(2px) scale(1.04)", offset: 0.6 },
+                { transform: "translateY(-1px) scale(0.99)", offset: 0.8 },
+                { opacity: 1, transform: "none" },
+              ],
+              { duration: 380, delay: 250 + Math.min(i * 40, 1400), easing: "cubic-bezier(0.33, 1, 0.68, 1)", fill: "backwards" },
+            );
+          }
           const m = new maplibregl.Marker({
             element: el,
             anchor: "bottom",
