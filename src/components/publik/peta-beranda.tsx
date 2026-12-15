@@ -24,6 +24,7 @@ export function PetaBeranda<
     tingkat: TingkatPrioritas;
     skorPrioritas?: number | null;
     laporanUlang: number;
+    jenisKerusakan?: string | null;
     deskripsi: string | null;
     dibuatPadaIso: string | null;
     fotoUrl: string | null;
@@ -59,9 +60,11 @@ export function PetaBeranda<
           return (
             <PopupAduanPublik
               varian="lebar"
+              onTutup={() => setDipilih(null)}
               a={{
                 kode: a.kode,
                 kategoriNama: a.kategoriNama,
+                jenisKerusakan: a.jenisKerusakan,
                 status: a.status,
                 belumTerverifikasi: a.status === "menunggu_verifikasi",
                 alamat: a.alamat,

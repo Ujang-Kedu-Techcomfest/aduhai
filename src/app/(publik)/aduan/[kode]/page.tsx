@@ -12,6 +12,8 @@ import type { StatusAduan } from "@/domain/status";
 import { getTampilanStatus } from "@/lib/status-tampilan";
 import type { LokasiPeta } from "@/server/dal/admin-kelola";
 import { getAduanPublik } from "@/server/dal/publik";
+import { JudulAduan } from "@/components/publik/judul-aduan";
+import { rapikanJenisPetugas } from "@/components/petugas/jenis-label";
 import { gabungLokasiPentingWarga } from "@/components/warga/lapor-helper";
 import { Badge, Skeleton, StatusBadge } from "@/components/ui";
 import {
@@ -156,9 +158,13 @@ async function KontenDetailAduanPublik({
         <div className="space-y-1.5">
           <TombolKembali cadangan="/aduan" labelCadangan="Kembali ke Daftar Aduan" />
 
-          <h1 className="pt-1 text-[26px] sm:text-[32px] font-bold tracking-tight text-fg leading-tight">
-            {detail.kategoriNama}
-          </h1>
+          <JudulAduan
+            as="h1"
+            className="pt-1"
+            kategori={detail.kategoriNama}
+            jenis={detail.jenisKerusakan}
+            kelasJudul="text-[26px] tracking-tight leading-tight sm:text-[32px]"
+          />
 
           <p className="text-sm sm:text-base text-fg-muted-strong">
             <span>{detail.alamat ?? "Kota Semarang"}</span>
@@ -386,6 +392,12 @@ async function KontenDetailAduanPublik({
                   {detail.kategoriNama}
                 </dd>
               </div>
+              {rapikanJenisPetugas(detail.jenisKerusakan) && (
+                <div className="flex items-center justify-between gap-4 py-2.5">
+                  <dt className="text-fg-muted-strong">Jenis kerusakan</dt>
+                  <dd className="text-right font-semibold text-fg">{rapikanJenisPetugas(detail.jenisKerusakan)}</dd>
+                </div>
+              )}
               <div className="flex items-start justify-between gap-4 py-2.5">
                 <dt className="shrink-0 text-fg-muted-strong">
                   Dinas Penanggung Jawab

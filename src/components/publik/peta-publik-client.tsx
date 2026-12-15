@@ -4,6 +4,7 @@ import { adalahSelesai, LABEL_URGENSI, URUTAN_URGENSI, WARNA_URGENSI } from "@/l
 import { motion } from "motion/react";
 import { LegendaUrgensi } from "@/components/peta/legenda-urgensi";
 import { PopupAduanPublik } from "@/components/publik/popup-aduan-publik";
+import { JudulAduan } from "@/components/publik/judul-aduan";
 import * as React from "react";
 import { PitaKepala } from "@/components/publik/header-halaman";
 import Link from "next/link";
@@ -93,6 +94,7 @@ function PopupPetaAduan({
       a={{
         kode: item.kode,
         kategoriNama: item.kategoriNama,
+        jenisKerusakan: item.jenisKerusakan,
         status: item.status,
         belumTerverifikasi: item.belumTerverifikasi,
         alamat: [item.alamat, item.kecamatanNama ? `Kec. ${item.kecamatanNama}` : null].filter(Boolean).join(", ") || null,
@@ -636,9 +638,12 @@ export function PetaPublikClient({
                             <span className="text-[11.5px] font-semibold tabular-nums text-fg-muted">{item.kode}</span>
                             <StatusBadgePublik status={item.status} belumTerverifikasi={item.belumTerverifikasi} />
                           </span>
-                          <span className="mt-1 block truncate text-[14.5px] font-semibold text-fg transition-colors group-hover:text-brand">
-                            {item.kategoriNama}
-                          </span>
+                          <JudulAduan
+                            className="mt-1"
+                            kategori={item.kategoriNama}
+                            jenis={item.jenisKerusakan}
+                            kelasJudul="text-[14.5px] transition-colors group-hover:text-brand"
+                          />
                           <span className="mt-0.5 flex min-w-0 items-center gap-1 text-[12.5px] text-fg-muted-strong">
                             <MapPin className="h-3.5 w-3.5 shrink-0 text-fg-muted" aria-hidden="true" />
                             <span className="truncate">{item.alamat ?? "Kota Semarang"}</span>

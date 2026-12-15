@@ -6,11 +6,13 @@ import { ArrowRight, Camera, MapPin, X } from "lucide-react";
 import type { StatusAduan } from "@/domain/status";
 import type { TingkatPrioritas } from "@/domain/prioritas";
 import { cn } from "@/lib/cn";
-import { BadgeTingkatPrioritas, IkonKategoriPublik, StatusBadgePublik } from "./label-publik";
+import { BadgeTingkatPrioritas, StatusBadgePublik } from "./label-publik";
+import { JudulAduan } from "./judul-aduan";
 
 export type DataPopupAduan = {
   kode: string;
   kategoriNama: string;
+  jenisKerusakan?: string | null;
   status: StatusAduan;
   belumTerverifikasi: boolean;
   alamat: string | null;
@@ -64,10 +66,12 @@ export function PopupAduanPublik({
         <div className={"mt-1.5 flex gap-3"}>
           {!lebar && <FotoPopup src={a.fotoSrc} alt={`Foto laporan ${a.kategoriNama}`} />}
           <div className="min-w-0 flex-1">
-            <p className={cn("flex items-center gap-1.5 font-bold leading-snug text-fg", lebar ? "text-[15px] sm:text-[17px]" : "text-[14.5px]")}>
-              <IkonKategoriPublik kategori={a.kategoriNama} className="h-4 w-4 shrink-0 text-brand" />
-              <span className="truncate">{a.kategoriNama}</span>
-            </p>
+            <JudulAduan
+              as="p"
+              kategori={a.kategoriNama}
+              jenis={a.jenisKerusakan}
+              kelasJudul={lebar ? "text-[15px] sm:text-[17px]" : "text-[14.5px]"}
+            />
             {a.alamat && (
               <p className="mt-1 flex items-start gap-1.5 text-[12.5px] leading-snug text-fg-muted-strong">
                 <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />

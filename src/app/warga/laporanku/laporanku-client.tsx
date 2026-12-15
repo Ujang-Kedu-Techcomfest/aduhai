@@ -30,6 +30,8 @@ import { PanelPenilaianPerbaikan } from "@/components/warga/panel-penilaian-perb
 import type { ItemLaporanku } from "@/components/warga/laporanku-helper";
 import { TimelineStatusPenanganan } from "@/components/warga/timeline-status-penanganan";
 import { muatDetailLaporankuAksi } from "./actions";
+import { JudulAduan } from "@/components/publik/judul-aduan";
+import { rapikanJenisPetugas } from "@/components/petugas/jenis-label";
 
 const OPSI_FILTER_STATUS = [
   { value: "semua", label: "Semua" },
@@ -584,14 +586,7 @@ export function LaporankuClient({
                             )}
                           </div>
 
-                          <div>
-                            <h2 className="text-[15.5px] font-bold text-fg line-clamp-1">
-                              {item.kategori}
-                            </h2>
-                            <p className="text-xs font-medium text-brand/90 line-clamp-1">
-                              {item.jenisKerusakan}
-                            </p>
-                          </div>
+                          <JudulAduan as="h2" kategori={item.kategori} jenis={item.jenisKerusakan} kelasJudul="text-[15.5px]" />
 
                           <p className="text-xs text-fg-muted-strong line-clamp-1">
                             {item.alamat}
@@ -736,7 +731,7 @@ export function LaporankuClient({
                         )}
                       </div>
                       <p className="text-xs font-semibold text-brand">
-                        Jenis Kerusakan: {itemAktif.jenisKerusakan} · Kec.{" "}
+                        Jenis kerusakan: {rapikanJenisPetugas(itemAktif.jenisKerusakan) ?? itemAktif.kategori} · Kec.{" "}
                         {itemAktif.kecamatan}
                       </p>
                       <p className="text-[13.5px] leading-relaxed text-fg">

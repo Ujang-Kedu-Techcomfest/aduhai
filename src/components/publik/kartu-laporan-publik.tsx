@@ -7,6 +7,7 @@ import type { AduanPublik } from "@/server/dal/publik";
 import { KETERANGAN_TAHAP_KINI, TAHAP_WARGA, tahapWarga } from "@/lib/tahap-warga";
 import { GarisTahap } from "@/components/gerak";
 import { BadgeTingkatPrioritas, StatusBadgePublik } from "./label-publik";
+import { JudulAduan } from "./judul-aduan";
 
 const FORMAT_JAM = new Intl.DateTimeFormat("id-ID", {
   day: "numeric",
@@ -105,7 +106,7 @@ export function KartuLaporanPublik({ aduan, href }: { aduan: AduanPublik; href: 
           </time>
         </div>
 
-        <h3 className="mt-1.5 text-[17px] font-bold leading-snug text-fg">{aduan.kategoriNama}</h3>
+        <JudulAduan as="h3" className="mt-1.5" kategori={aduan.kategoriNama} jenis={aduan.jenisKerusakan} kelasJudul="text-[17px]" />
         <p className="mt-1 flex items-start gap-1.5 text-[13.5px] leading-snug text-fg-muted-strong">
           <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           <span className="line-clamp-1">{aduan.alamat ?? "Kota Semarang"}</span>

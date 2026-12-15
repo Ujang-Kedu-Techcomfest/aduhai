@@ -38,6 +38,8 @@ export type Titik = { lat: number; lng: number };
 export type AduanPublik = {
   kode: string;
   kategoriNama: string;
+  /** Jenis kerusakan pilihan pelapor/AI; null pada laporan lama. Judul kartu, kategori jadi label kecil. */
+  jenisKerusakan: string | null;
   status: StatusAduan;
   belumTerverifikasi: boolean;
   alamat: string | null;
@@ -69,12 +71,17 @@ function syaratFilter(f: FilterPublik): SQL {
   return sql.join(bagian, sql` and `);
 }
 
+/** Jenis kerusakan (mis. "Jalan Berlubang") dari laporan utama; sama dengan sumber admin/OPD/petugas. */
+const JENIS_KERUSAKAN_UTAMA = sql`(select coalesce(l.hasil_ai ->> 'jenisKerusakan', l.hasil_ai ->> 'jenis_kerusakan') from laporan l
+  where l.aduan_id = a.id and l.status_laporan <> 'ditolak' order by (l.peran = 'utama') desc, l.dibuat_pada, l.id limit 1)`;
+
 const DESKRIPSI_UTAMA = sql`(select l.deskripsi from laporan l where l.aduan_id = a.id and l.peran = 'utama' and l.status_laporan <> 'ditolak'
   order by l.dibuat_pada, l.id limit 1)`;
 
 type BarisItem = {
   kode: string;
   kategori_nama: string;
+  jenis_kerusakan: string | null;
   status: StatusAduan;
   alamat: string | null;
   dibuat_pada: string | Date;
@@ -90,6 +97,7 @@ type BarisItem = {
 const kolomItem = () => sql`a.kode, k.nama as kategori_nama, a.status, a.alamat, a.dibuat_pada,
   st_y(a.lokasi)::float8 as lat, st_x(a.lokasi)::float8 as lng,
   ${DESKRIPSI_UTAMA} as deskripsi,
+  ${JENIS_KERUSAKAN_UTAMA} as jenis_kerusakan,
   ${adaFotoSebelumPublikSql(sql`a.id`, sql`a.aduan_asal_id`)} as ada_foto,
   a.skor_prioritas as skor,
   (select count(distinct l.pelapor_id)::int from laporan l where l.aduan_id = a.id) as jumlah_pelapor`;
@@ -98,6 +106,7 @@ function petakanItem(b: BarisItem): AduanPublik {
   return {
     kode: b.kode,
     kategoriNama: b.kategori_nama,
+    jenisKerusakan: b.jenis_kerusakan,
     status: b.status,
     belumTerverifikasi: b.status === "menunggu_verifikasi",
     alamat: b.alamat,
@@ -203,6 +212,7 @@ export type TitikPeta = {
   status: StatusAduan;
   belumTerverifikasi: boolean;
   kategoriNama: string;
+  jenisKerusakan: string | null;
   tingkat: TingkatPrioritas;
   /** Skor prioritas 0..100, ditampilkan bersama tingkat ("Kritis · 88/100"). */
   skorPrioritas: number;
@@ -224,13 +234,14 @@ export async function listPetaPublikTanpaCache(filter: FilterPeta = {}): Promise
     lng: number;
     status: StatusAduan;
     kategori_nama: string;
+    jenis_kerusakan: string | null;
     skor: number;
     alamat: string | null;
     jumlah_pelapor: number;
     laporan_ulang: number;
   }>(sql`
     select a.kode, st_y(a.lokasi)::float8 as lat, st_x(a.lokasi)::float8 as lng, a.status,
-           k.nama as kategori_nama, a.skor_prioritas as skor, a.alamat,
+           k.nama as kategori_nama, ${JENIS_KERUSAKAN_UTAMA} as jenis_kerusakan, a.skor_prioritas as skor, a.alamat,
            (select count(distinct l.pelapor_id)::int from laporan l where l.aduan_id = a.id) as jumlah_pelapor,
            (select count(*)::int from aduan u where u.aduan_asal_id = a.id and u.status <> 'ditolak') as laporan_ulang
     from aduan a join kategori k on k.id = a.kategori_id
@@ -243,6 +254,7 @@ export async function listPetaPublikTanpaCache(filter: FilterPeta = {}): Promise
     status: b.status,
     belumTerverifikasi: b.status === "menunggu_verifikasi",
     kategoriNama: b.kategori_nama,
+    jenisKerusakan: b.jenis_kerusakan,
     tingkat: tingkatPrioritas(Number(b.skor), ambang),
     skorPrioritas: Math.round(Number(b.skor)),
     jumlahPelapor: Number(b.jumlah_pelapor),
@@ -357,6 +369,7 @@ export type DetailAduanPublik = {
   label: string;
   belumTerverifikasi: boolean;
   kategoriNama: string;
+  jenisKerusakan: string | null;
   alamat: string | null;
   titik: Titik;
   opd: { nama: string; singkatan: string } | null;
@@ -389,6 +402,7 @@ export async function getAduanPublikTanpaCache(kodeMentah: string): Promise<Deta
     kode: string;
     status: StatusAduan;
     kategori_nama: string;
+    jenis_kerusakan: string | null;
     alamat: string | null;
     lat: number;
     lng: number;
@@ -402,7 +416,7 @@ export async function getAduanPublikTanpaCache(kodeMentah: string): Promise<Deta
     asal_kode: string | null;
     asal_status: StatusAduan | null;
   }>(sql`
-    select a.id, a.kode, a.status, k.nama as kategori_nama, a.alamat,
+    select a.id, a.kode, a.status, k.nama as kategori_nama, ${JENIS_KERUSAKAN_UTAMA} as jenis_kerusakan, a.alamat,
            st_y(a.lokasi)::float8 as lat, st_x(a.lokasi)::float8 as lng,
            o.nama as opd_nama, o.singkatan as opd_singkatan,
            a.keparahan, a.skor_prioritas as skor, a.dibuat_pada,
@@ -437,6 +451,7 @@ export async function getAduanPublikTanpaCache(kodeMentah: string): Promise<Deta
     label: labelStatus(a.status),
     belumTerverifikasi: a.status === "menunggu_verifikasi",
     kategoriNama: a.kategori_nama,
+    jenisKerusakan: a.jenis_kerusakan,
     alamat: a.alamat,
     titik: { lat: Number(a.lat), lng: Number(a.lng) },
     opd: a.opd_nama ? { nama: a.opd_nama, singkatan: a.opd_singkatan ?? "" } : null,

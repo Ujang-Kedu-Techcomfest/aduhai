@@ -23,6 +23,8 @@ import type { DetailAduanData } from "@/components/warga/detail-aduan-helper";
 import { siapkanFileFoto } from "@/components/warga/kompres-foto";
 import { TimelineStatusPenanganan } from "@/components/warga/timeline-status-penanganan";
 import { dukungAduanWargaAksi } from "./actions";
+import { JudulAduan } from "@/components/publik/judul-aduan";
+import { rapikanJenisPetugas } from "@/components/petugas/jenis-label";
 
 function VisualFotoAduan({
   kategori,
@@ -199,9 +201,13 @@ export function DetailAduanClient({
         <div className="space-y-1.5">
           <TombolKembali cadangan={kembaliHref} labelCadangan={kembaliLabel} />
 
-          <h1 className="pt-1 text-[24px] font-bold tracking-tight text-fg sm:text-[30px] leading-tight">
-            {detail.judul}
-          </h1>
+          <JudulAduan
+            as="h1"
+            className="pt-1"
+            kategori={detail.kategori}
+            jenis={detail.jenisKerusakan}
+            kelasJudul="text-[24px] tracking-tight leading-tight sm:text-[30px]"
+          />
 
           <p className="text-sm sm:text-base text-fg-muted-strong">
             {detail.alamatLengkap}
@@ -482,11 +488,15 @@ export function DetailAduanClient({
                 </dd>
               </div>
               <div className="flex items-center justify-between gap-4 py-2.5">
-                <dt className="text-fg-muted-strong">Kategori &amp; Jenis</dt>
-                <dd className="text-right font-semibold text-fg">
-                  {detail.kategori} · {detail.jenisKerusakan}
-                </dd>
+                <dt className="text-fg-muted-strong">Kategori</dt>
+                <dd className="text-right font-semibold text-fg">{detail.kategori}</dd>
               </div>
+              {rapikanJenisPetugas(detail.jenisKerusakan) && (
+                <div className="flex items-center justify-between gap-4 py-2.5">
+                  <dt className="text-fg-muted-strong">Jenis kerusakan</dt>
+                  <dd className="text-right font-semibold text-fg">{rapikanJenisPetugas(detail.jenisKerusakan)}</dd>
+                </div>
+              )}
               <div className="flex items-center justify-between gap-4 py-2.5">
                 <dt className="shrink-0 whitespace-nowrap text-fg-muted-strong">Prioritas &amp; Urgensi</dt>
                 <dd className="flex flex-wrap items-center justify-end gap-x-2 gap-y-1 text-right font-semibold text-fg">
