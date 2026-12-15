@@ -70,11 +70,16 @@ export function Badge({
 export function StatusBadge({
   status,
   className,
+  publik = false,
 }: {
   status: StatusAduan;
   className?: string;
+  /** Label versi warga/tamu: `menunggu_verifikasi` tampil "Belum Terverifikasi" (sama dengan StatusBadgePublik). */
+  publik?: boolean;
 }) {
-  const { label, varian } = getTampilanStatus(status);
+  const tampilan = getTampilanStatus(status);
+  const varian = tampilan.varian;
+  const label = publik && status === "menunggu_verifikasi" ? "Belum Terverifikasi" : tampilan.label;
   return (
     <Badge tone={varian} ikon={IKON_STATUS[status]} className={className}>
       {label}
