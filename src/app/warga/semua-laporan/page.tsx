@@ -31,6 +31,7 @@ async function KontenSemuaLaporan({ searchParams }: { searchParams: Promise<{ q?
       dibuatPadaIso: new Date(a.dibuatPada).toISOString(),
       alamat: a.alamat,
       deskripsi: a.deskripsi ?? undefined,
+      aduan: a,
     }));
   } catch (e) {
     console.error("Gagal memuat daftar aduan publik", e);

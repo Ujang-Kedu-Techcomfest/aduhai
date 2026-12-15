@@ -304,7 +304,8 @@ export async function cariAduanPublikTanpaCache(input: InputCari): Promise<Hasil
     syarat.push(sql`(${sql.join(atau, sql` or `)})`);
   }
   const where = sql.join(syarat, sql` and `);
-  const [baris, hitung] = await Promise.all([
+  const [{ ambang }, baris, hitung] = await Promise.all([
+    bacaPengaturan(),
     db.execute<BarisItem>(sql`
       select ${kolomItem()}
       from aduan a join kategori k on k.id = a.kategori_id
@@ -313,7 +314,13 @@ export async function cariAduanPublikTanpaCache(input: InputCari): Promise<Hasil
       limit ${ukuran} offset ${(halaman - 1) * ukuran}`),
     db.execute<{ n: number }>(sql`select count(*)::int as n from aduan a where ${where}`),
   ]);
-  return { item: Array.from(baris, petakanItem), total: Number(hitung[0]?.n ?? 0) };
+  return {
+    item: Array.from(baris, (b) => {
+      const item = petakanItem(b);
+      return { ...item, tingkat: tingkatPrioritas(item.skor, ambang) };
+    }),
+    total: Number(hitung[0]?.n ?? 0),
+  };
 }
 
 async function cariAduanPublikCache(

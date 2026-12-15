@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { connection } from "next/server";
-import { ArrowLeft, ArrowRight, ChevronDown, MapPin, Search } from "lucide-react";
+import { ArrowLeft, ArrowRight, MapPin, Search } from "lucide-react";
+import { FormCariOtomatis } from "@/components/publik/form-cari-otomatis";
 import { STATUS_ADUAN, type StatusAduan } from "@/domain/status";
 import { STATUS_TAMPILAN } from "@/lib/status-tampilan";
 import { normalisasiUrut } from "@/domain/publik";
@@ -12,8 +13,8 @@ import {
   type HasilCari,
   type OpsiFilterPublik,
 } from "@/server/dal/publik";
-import { EmptyState, Skeleton } from "@/components/ui";
-import { KartuAduan } from "@/components/warga";
+import { EmptyState, Select, Skeleton } from "@/components/ui";
+import { KartuLaporanPublik } from "@/components/publik/kartu-laporan-publik";
 import { HeaderHalaman, TombolHeader } from "@/components/publik/header-halaman";
 
 export const metadata: Metadata = {
@@ -60,10 +61,10 @@ function PilihanFilter({
       <label htmlFor={id} className="sr-only">
         {label}
       </label>
-      <select id={id} name={name} defaultValue={nilai} className={`${KELAS_KONTROL} cursor-pointer appearance-none pl-3 pr-9`}>
+      {/* Dropdown kustom yang sama dengan admin & warga (bukan popup bawaan browser). */}
+      <Select id={id} name={name} defaultValue={nilai}>
         {children}
-      </select>
-      <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-fg-muted" aria-hidden="true" />
+      </Select>
     </div>
   );
 }
@@ -159,14 +160,13 @@ async function KontenDaftarAduanPublik({
         </>
       }
     />
-    <div className="wadah space-y-6 py-8 sm:py-10 text-fg">
+    <div className="wadah py-8 sm:py-10 text-fg">
 
-      {/* Form Filter & Pencarian Server */}
-      <form
-        action="/aduan"
-        method="get"
+      {/* Filter & pencarian: otomatis saat diubah (tanpa tombol Cari), hasil diperbarui di tempat */}
+      <FormCariOtomatis
         className="space-y-3.5 rounded-large border border-border bg-card p-4 shadow-card sm:p-5"
-      >
+        filter={
+      <>
         <div className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-12">
           <div className="relative col-span-2 lg:col-span-4">
             <label htmlFor="cari-q" className="sr-only">
@@ -223,31 +223,23 @@ async function KontenDaftarAduanPublik({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-3">
-          <p className="text-xs text-fg-muted-strong tabular-nums">
-            Menampilkan{" "}
-            <span className="font-semibold text-fg">{hasil.item.length}</span> dari{" "}
-            <span className="font-semibold text-fg">{hasil.total.toLocaleString("id-ID")}</span> aduan publik
-          </p>
-          <div className="flex items-center gap-2">
-            {adaFilter && (
-              <Link
-                href="/aduan"
-                className="inline-flex h-10 items-center rounded-control border border-border bg-page px-3.5 text-sm font-medium text-fg-muted-strong hover:bg-subtle hover:text-fg"
-              >
-                Reset
-              </Link>
-            )}
-            <button
-              type="submit"
-              className="inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-control bg-brand px-5 text-sm font-semibold text-fg-inverse transition-[background-color,transform] hover:bg-brand-hover active:scale-[0.97]"
+        {adaFilter && (
+          <div className="flex items-center justify-end border-t border-border pt-3">
+            <Link
+              href="/aduan"
+              className="inline-flex h-9 items-center rounded-control border border-border bg-page px-3.5 text-sm font-medium text-fg-muted-strong hover:bg-subtle hover:text-fg"
             >
-              <Search className="h-4 w-4" aria-hidden="true" />
-              Cari
-            </button>
+              Reset filter
+            </Link>
           </div>
-        </div>
-      </form>
+        )}
+        {/* Tanpa JS: Enter tetap mengirim form GET */}
+        <button type="submit" className="sr-only">
+          Cari
+        </button>
+      </>
+        }
+      >
 
       {/* Hasil */}
       {gagalMuat ? (
@@ -277,26 +269,26 @@ async function KontenDaftarAduanPublik({
         <>
           <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {hasil.item.map((a) => (
-              <li key={a.kode}>
-                <KartuAduan
-                  kode={a.kode}
-                  kategori={a.kategoriNama}
-                  status={a.status}
-                  dibuatPada={a.dibuatPada}
-                  alamat={a.alamat}
-                  deskripsi={a.deskripsi ?? undefined}
-                  href={`/aduan/${encodeURIComponent(a.kode)}`}
-                />
+              <li key={a.kode} className="h-full">
+                <KartuLaporanPublik aduan={a} href={`/aduan/${encodeURIComponent(a.kode)}`} />
               </li>
             ))}
           </ul>
 
-          {totalHalaman > 1 && (
+          {totalHalaman <= 1 ? (
+            <p className="text-center text-sm text-fg-muted-strong tabular-nums">
+              Menampilkan <strong className="text-fg">{hasil.item.length}</strong> dari{" "}
+              <strong className="text-fg">{hasil.total.toLocaleString("id-ID")}</strong> aduan publik
+            </p>
+          ) : (
             <nav
               aria-label="Navigasi halaman aduan publik"
               className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-border bg-card px-4 py-3 text-sm"
             >
               <span className="text-fg-muted-strong tabular-nums">
+                Menampilkan <strong className="text-fg">{hasil.item.length}</strong> dari{" "}
+                <strong className="text-fg">{hasil.total.toLocaleString("id-ID")}</strong> aduan
+                <span className="mx-2 text-border-strong" aria-hidden="true">·</span>
                 Halaman <strong className="text-fg">{halamanAktif}</strong> dari{" "}
                 <strong className="text-fg">{totalHalaman}</strong>
               </span>
@@ -335,6 +327,7 @@ async function KontenDaftarAduanPublik({
           )}
         </>
       )}
+      </FormCariOtomatis>
     </div>
     </>
   );
@@ -347,7 +340,7 @@ function KerangkaDaftarAduanPublik() {
       <Skeleton className="h-36 rounded-large" />
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {[0, 1, 2, 3, 4, 5].map((i) => (
-          <Skeleton key={i} className="h-52 rounded-card" />
+          <Skeleton key={i} className="h-[420px] rounded-card" />
         ))}
       </div>
     </div>
