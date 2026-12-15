@@ -207,16 +207,23 @@ export function TrenAduan({ seri }: { seri: TitikTren[] }) {
           </linearGradient>
         </defs>
         {[0, 0.5, 1].map((k) => (
-          <line
-            key={k}
-            x1={padX - 10}
-            x2={W - padX + 10}
-            y1={dasar - k * tinggi}
-            y2={dasar - k * tinggi}
-            stroke={k === 0 ? "#CBD5E1" : "#E2E8F0"}
-            strokeDasharray={k === 0 ? undefined : "4 4"}
-          />
+          <g key={k}>
+            <line
+              x1={padX - 10}
+              x2={W - padX + 10}
+              y1={dasar - k * tinggi}
+              y2={dasar - k * tinggi}
+              stroke={k === 0 ? "#CBD5E1" : "#E2E8F0"}
+              strokeDasharray={k === 0 ? undefined : "4 4"}
+            />
+            {/* Skala sumbu Y */}
+            <text x={padX - 16} y={dasar - k * tinggi + 3.5} textAnchor="end" fontSize="10" fill="#94A3B8" style={{ fontVariantNumeric: "tabular-nums" }}>
+              {Math.round(maks * k)}
+            </text>
+          </g>
         ))}
+        {/* Sumbu Y */}
+        <line x1={padX - 10} x2={padX - 10} y1={atas - 6} y2={dasar} stroke="#CBD5E1" />
         <motion.path
           d={area}
           fill="url(#gradienTren)"
@@ -359,23 +366,33 @@ export function KartuHeroStatistik({
   persenSelesai: number;
   selesai: number;
   total: number;
-  seri: number[];
+  seri: TitikTren[];
   hrefPeta: string;
 }) {
   const r = 26;
   const k = 2 * Math.PI * r;
-  const W = 132;
-  const H = 40;
-  const maks = Math.max(1, ...seri);
-  const pts = seri.map((v, i) => [seri.length === 1 ? W / 2 : (i / (seri.length - 1)) * W, H - (v / maks) * (H - 6) - 3] as const);
-  const garis = pts.map(([x, y], i) => `${i ? "L" : "M"} ${x.toFixed(1)} ${y.toFixed(1)}`).join(" ");
+  // Grafik mini: lengkung + area + titik per periode + label periode & angka terbaru, agar terbaca sebagai grafik.
+  const W = 380;
+  const H = 46;
+  const nilai = seri.map((t) => t.jumlah);
+  const maks = Math.max(1, ...nilai);
+  const pts = nilai.map((v, i) => [nilai.length === 1 ? W / 2 : 6 + (i / (nilai.length - 1)) * (W - 12), H - 4 - (v / maks) * (H - 14)] as const);
+  let garis = pts.length ? `M ${pts[0][0].toFixed(1)} ${pts[0][1].toFixed(1)}` : "";
+  for (let i = 1; i < pts.length; i++) {
+    const cx = ((pts[i - 1][0] + pts[i][0]) / 2).toFixed(1);
+    garis += ` C ${cx} ${pts[i - 1][1].toFixed(1)}, ${cx} ${pts[i][1].toFixed(1)}, ${pts[i][0].toFixed(1)} ${pts[i][1].toFixed(1)}`;
+  }
+  const area = pts.length > 1 ? `${garis} L ${pts.at(-1)![0]} ${H} L ${pts[0][0]} ${H} Z` : "";
+  const akhir = nilai.at(-1) ?? 0;
+  const sebelum = nilai.at(-2);
+  const selisih = sebelum !== undefined ? akhir - sebelum : null;
 
   return (
     <motion.div
       initial={{ opacity: 0, y: 14 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.7, delay: 0.25, ease: GERAK }}
-      className="hidden w-[360px] shrink-0 rounded-[18px] bg-white/[0.08] p-4 ring-1 ring-white/15 lg:block"
+      className="hidden w-[420px] min-w-[340px] shrink rounded-[18px] bg-white/[0.08] p-5 ring-1 ring-white/15 lg:block"
     >
       <div className="flex items-center gap-4">
         <div className="relative h-[68px] w-[68px] shrink-0">
@@ -404,39 +421,68 @@ export function KartuHeroStatistik({
         </div>
       </div>
       {pts.length > 0 && (
-        <div className="mt-3.5 flex items-end justify-between gap-3 border-t border-white/10 pt-3">
+        <div className="mt-3.5 border-t border-white/10 pt-3">
           <div>
-            <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-white/55">Aduan masuk</p>
-            <svg viewBox={`0 0 ${W} ${H}`} className="mt-1 h-10 w-[132px] overflow-visible" aria-hidden="true">
+            <div className="flex items-baseline justify-between gap-2 whitespace-nowrap">
+              <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-white/55">Aduan masuk</p>
+              {selisih !== null && (
+                <span className={cn("text-[11px] font-semibold tabular-nums", selisih >= 0 ? "text-[#FDBA74]" : "text-[#86EFAC]")}>
+                  {selisih >= 0 ? "▲" : "▼"} {Math.abs(selisih)} vs bulan lalu
+                </span>
+              )}
+            </div>
+            <svg viewBox={`0 0 ${W} ${H + 14}`} className="mt-2 h-auto w-full overflow-visible" aria-hidden="true">
+              <defs>
+                <linearGradient id="gradienMini" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="#BFDBFE" stopOpacity="0.35" />
+                  <stop offset="100%" stopColor="#BFDBFE" stopOpacity="0" />
+                </linearGradient>
+              </defs>
+              <line x1="0" x2={W} y1={H} y2={H} stroke="rgb(255 255 255 / 0.15)" />
+              <motion.path d={area} fill="url(#gradienMini)" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 1.2, duration: 0.6 }} />
               <motion.path
                 d={garis}
                 fill="none"
                 stroke="#BFDBFE"
                 strokeWidth="2"
                 strokeLinecap="round"
-                strokeLinejoin="round"
                 initial={{ pathLength: 0 }}
                 animate={{ pathLength: 1 }}
                 transition={{ duration: 1.1, delay: 0.7, ease: GERAK }}
               />
-              {pts.length > 0 && (
-                <motion.circle
-                  cx={pts.at(-1)![0]}
-                  cy={pts.at(-1)![1]}
-                  r="3.5"
-                  fill="#FB923C"
-                  initial={{ scale: 0 }}
-                  animate={{ scale: 1 }}
-                  transition={{ delay: 1.7, type: "spring", stiffness: 400, damping: 18 }}
-                />
-              )}
+              {pts.map(([x, y], i) => {
+                const terbaru = i === pts.length - 1;
+                return (
+                  <g key={seri[i].kunci}>
+                    <motion.circle
+                      cx={x}
+                      cy={y}
+                      r={terbaru ? 4 : 2.75}
+                      fill={terbaru ? "#FB923C" : "#0F2C59"}
+                      stroke={terbaru ? "#FFFFFF" : "#BFDBFE"}
+                      strokeWidth="1.75"
+                      initial={{ scale: 0 }}
+                      animate={{ scale: 1 }}
+                      transition={{ delay: 0.8 + i * 0.25, type: "spring", stiffness: 400, damping: 20 }}
+                    />
+                    {terbaru && (
+                      <text x={x + 4} y={y - 8} textAnchor="end" fontSize="12" fontWeight="700" fill="#FFFFFF" style={{ fontVariantNumeric: "tabular-nums" }}>
+                        {akhir}
+                      </text>
+                    )}
+                    <text x={x} y={H + 12} textAnchor={i === 0 ? "start" : terbaru ? "end" : "middle"} fontSize="10" fill={terbaru ? "#FDBA74" : "rgb(255 255 255 / 0.55)"}>
+                      {seri[i].label.split(" ")[0]}
+                    </text>
+                  </g>
+                );
+              })}
             </svg>
           </div>
           <Link
             href={hrefPeta}
-            className="group inline-flex h-9 items-center gap-1.5 rounded-control bg-oranye px-3.5 text-[13px] font-semibold text-white transition-colors hover:bg-oranye-strong"
+            className="group ml-auto mt-3 flex h-9 w-fit items-center justify-center gap-1.5 whitespace-nowrap rounded-control bg-oranye px-3.5 text-[13px] font-semibold text-white transition-colors hover:bg-oranye-strong"
           >
-            Buka peta
+            Buka peta sebaran
             <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
           </Link>
         </div>

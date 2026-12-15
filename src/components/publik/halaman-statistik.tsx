@@ -352,7 +352,7 @@ export async function KontenStatistikPublik({ mode = "tamu" }: { mode?: ModeStat
               persenSelesai={totalAduanAktif > 0 ? Math.round((hitSelesai / totalAduanAktif) * 100) : 0}
               selesai={hitSelesai}
               total={totalAduanAktif}
-              seri={tren.seri.map((t) => t.jumlah)}
+              seri={tren.seri}
               hrefPeta={T.peta}
             />
           )}
