@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { ArrowRight, FileText, LifeBuoy, ShieldCheck } from "lucide-react";
+import { ArrowRight, FileText, ShieldCheck } from "lucide-react";
 import { motion } from "motion/react";
 import { cn } from "@/lib/cn";
 import { IsiKebijakanPrivasi, IsiKetentuanLayanan, type JenisDokumenLegal } from "@/components/auth/dokumen-legal";
@@ -127,7 +127,6 @@ export function HalamanLegal({ jenis }: { jenis: JenisDokumenLegal }) {
           </nav>
           <div className="hidden space-y-2 lg:block">
             <TautanDokumen href={lain.href} ikon={jenis === "ketentuan" ? ShieldCheck : FileText} judul={lain.judul} />
-            <TautanDokumen href="/bantuan" ikon={LifeBuoy} judul="Pusat Bantuan" />
           </div>
         </aside>
 
@@ -135,13 +134,11 @@ export function HalamanLegal({ jenis }: { jenis: JenisDokumenLegal }) {
           className="auth-muncul rounded-card border border-border bg-card p-6 shadow-card sm:p-9"
           style={{ animationDelay: "140ms" }}
         >
-          {/* Lebar baris dibatasi agar nyaman dibaca; kartunya tetap mengisi kolom. */}
-          <div ref={refIsi} className="max-w-[72ch] text-[15px] [&_h3]:text-[16.5px] [&_p]:leading-relaxed">
+          <div ref={refIsi} className="text-[15px] [&_h3]:text-[16.5px] [&_p]:leading-relaxed">
             {jenis === "ketentuan" ? <IsiKetentuanLayanan /> : <IsiKebijakanPrivasi />}
           </div>
-          <div className="mt-8 grid gap-2 border-t border-border pt-6 sm:grid-cols-2 lg:hidden">
+          <div className="mt-8 border-t border-border pt-6 lg:hidden">
             <TautanDokumen href={lain.href} ikon={jenis === "ketentuan" ? ShieldCheck : FileText} judul={lain.judul} />
-            <TautanDokumen href="/bantuan" ikon={LifeBuoy} judul="Pusat Bantuan" />
           </div>
         </article>
       </div>
