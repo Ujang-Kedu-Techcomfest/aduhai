@@ -199,7 +199,7 @@ export function DaftarTugasPetugasClient({
 
         {/* Banner PWA di HP sesuai Figma M02 */}
         {!sembunyiBanner && (
-          <div className="flex items-center justify-between gap-3 rounded-card bg-gradient-to-r from-[#14356B] to-[#0B1F3F] px-3.5 py-3 text-fg-inverse shadow-xs lg:hidden">
+          <div className="flex items-center justify-between gap-3 rounded-card bg-brand px-3.5 py-3 text-fg-inverse shadow-xs lg:hidden">
             <div className="flex min-w-0 items-center gap-3">
               <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-white/12">
                 <Download className="h-4 w-4 text-fg-inverse" strokeWidth={2} aria-hidden="true" />

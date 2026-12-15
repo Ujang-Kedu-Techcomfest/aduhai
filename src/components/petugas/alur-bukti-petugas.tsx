@@ -494,10 +494,10 @@ export function AlurBuktiPetugasClient({
                 className={cn(
                   "h-2.5 w-2.5 rounded-full",
                   gps === null
-                    ? "animate-pulse bg-badge-champagne-bg"
+                    ? "animate-pulse bg-white/50"
                     : gpsCocok
-                      ? "bg-[#22C55E]"
-                      : "bg-[#F59E0B]",
+                      ? "bg-white"
+                      : "border-2 border-white bg-transparent",
                 )}
               />
               {gps === null
@@ -508,7 +508,7 @@ export function AlurBuktiPetugasClient({
             </span>
 
             <span className="inline-flex items-center gap-2 rounded-full bg-black/55 px-3 py-1.5 text-[12px] font-semibold text-white ring-1 ring-white/10">
-              <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full bg-[#22C55E]" />
+              <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full bg-white" />
               Kamera langsung · unggah galeri tidak tersedia
             </span>
           </div>

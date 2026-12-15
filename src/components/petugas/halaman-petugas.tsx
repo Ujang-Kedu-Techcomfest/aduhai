@@ -131,7 +131,7 @@ export function HeaderUtamaHp({ judul }: { judul: string }) {
 /* ── Pil Prioritas Petugas ("Prioritas Kritis · 91/100" atau "Kritis · 91/100") ── */
 const GAYA_PRIORITAS: Record<TingkatPrioritas, { label: string; kelas: string }> = {
   kritis: { label: "Kritis", kelas: "bg-status-bahaya-bg text-status-bahaya-fg" },
-  tinggi: { label: "Tinggi", kelas: "bg-[#FFEDD5] text-[#9A3412]" },
+  tinggi: { label: "Tinggi", kelas: "bg-brand-soft text-brand" },
   sedang: { label: "Sedang", kelas: "bg-status-menunggu-bg text-status-menunggu-fg" },
   rendah: { label: "Rendah", kelas: "bg-subtle text-fg-muted-strong" },
 };
@@ -265,7 +265,7 @@ export function TeksSisaHariPetugas({
   }
   if (sisaHari === 0) {
     return (
-      <span className="text-[12.5px] font-semibold text-[#9A3412] tabular-nums">
+      <span className="text-[12.5px] font-semibold text-brand tabular-nums">
         {awalan}
         {awalan ? "batas hari ini" : "Batas hari ini"}
       </span>

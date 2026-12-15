@@ -76,7 +76,7 @@ export function TindakLanjutPetugasClient({
         </div>
 
         {/* Banner penjelasan sesuai M13 & D04 */}
-        <div className="rounded-card border border-[#FCD34D] bg-attention-bg px-4 py-3 text-[13px] leading-relaxed text-attention-fg lg:px-5">
+        <div className="rounded-card border border-border bg-attention-bg px-4 py-3 text-[13px] leading-relaxed text-attention-fg lg:px-5">
           <span className="lg:hidden">
             Foto bukti yang diminta ulang admin. Ambil foto baru dari lokasi sebelum batas waktu.
           </span>
@@ -120,7 +120,7 @@ export function TindakLanjutPetugasClient({
                         <p className="mt-0.5 truncate text-[13px] text-fg-muted">{lokasi || t.kode}</p>
                         <div className="mt-2 flex flex-wrap items-center gap-2">
                           <BadgeStatusPetugas status="foto_ulang" />
-                          <span className="inline-flex items-center rounded-full bg-[#FFEDD5] px-2.5 py-0.5">
+                          <span className="inline-flex items-center rounded-full bg-brand-soft px-2.5 py-0.5">
                             <TeksSisaHariPetugas sisaHari={t.sisaHari} />
                           </span>
                         </div>

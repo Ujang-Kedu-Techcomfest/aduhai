@@ -62,7 +62,7 @@ export function BerandaPetugasClient({
   return (
     <div>
       {/* ═══════════════════ HEADER HP (M01 Beranda HP) ═══════════════════ */}
-      <section className="rounded-b-[24px] bg-gradient-to-b from-[#16376D] to-[#07152B] px-4 pb-5 pt-4 text-fg-inverse shadow-[0_12px_28px_-12px_rgb(11_31_63/0.4)] lg:hidden">
+      <section className="rounded-b-[24px] bg-brand px-4 pb-5 pt-4 text-fg-inverse lg:hidden">
         <div className="flex items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-2.5">
             <LencanaOpd singkatan={opd.singkatan} ukuran="md" onDark />
@@ -153,13 +153,13 @@ export function BerandaPetugasClient({
             className="rounded-card bg-white/[0.08] p-3 ring-1 ring-white/10 transition-colors active:bg-white/[0.14]"
           >
             <div className="flex items-center gap-1.5 text-[12px] font-medium text-sidebar-dark-text">
-              <AlertTriangle className="h-4 w-4 shrink-0 text-[#FCA5A5]" strokeWidth={2} aria-hidden="true" />
+              <AlertTriangle className="h-4 w-4 shrink-0 text-fg-inverse" strokeWidth={2} aria-hidden="true" />
               <span className="truncate">Lewat batas</span>
             </div>
             <p
               className={cn(
                 "mt-1.5 text-[22px] font-bold leading-none tabular-nums",
-                ringkasan.lewatBatas > 0 ? "text-[#FCA5A5]" : "text-fg-inverse",
+                ringkasan.lewatBatas > 0 ? "text-fg-inverse" : "text-fg-inverse",
               )}
             >
               {ringkasan.lewatBatas}

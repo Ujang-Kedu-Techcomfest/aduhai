@@ -58,7 +58,7 @@ export function ProfilPetugasClient({
       {/* ═══════════════════ TAMPILAN HP (< lg, M18 Profil & Notifikasi) ═══════════════════ */}
       <div className="mx-auto max-w-xl space-y-5 px-4 pt-4 lg:hidden">
         <div className="flex items-center gap-3.5 rounded-card border border-border bg-card p-4 shadow-card">
-          <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#2563EB] to-[#1D4ED8] text-[18px] font-bold text-white">
+          <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-brand text-[18px] font-bold text-white">
             {inisialPetugas(profil.nama)}
           </span>
           <div className="min-w-0">
@@ -164,7 +164,7 @@ export function ProfilPetugasClient({
         {/* Kartu identitas atas sesuai D09 */}
         <div className="flex items-center justify-between gap-4 rounded-card border border-border bg-card p-6 shadow-card">
           <div className="flex items-center gap-4">
-            <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#1E40AF] to-[#0F2C59] text-[20px] font-bold text-white">
+            <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-brand text-[20px] font-bold text-white">
               {inisialPetugas(profil.nama)}
             </span>
             <div>
@@ -242,7 +242,7 @@ export function ProfilPetugasClient({
                   <form action={keluarSemuaPetugasAksi}>
                     <button
                       type="submit"
-                      className="inline-flex h-9 shrink-0 cursor-pointer items-center justify-center rounded-control border border-[#FECACA] bg-card px-3.5 text-[12.5px] font-semibold text-status-bahaya-fg transition-colors hover:bg-status-bahaya-bg"
+                      className="inline-flex h-9 shrink-0 cursor-pointer items-center justify-center rounded-control border border-border bg-card px-3.5 text-[12.5px] font-semibold text-status-bahaya-fg transition-colors hover:bg-status-bahaya-bg"
                     >
                       Keluar dari semua
                     </button>
@@ -276,7 +276,7 @@ export function ProfilPetugasClient({
           <FormKeluar>
             <button
               type="submit"
-              className="inline-flex h-10 cursor-pointer items-center justify-center rounded-control border border-[#FECACA] bg-status-bahaya-bg/45 px-4 text-[13.5px] font-semibold text-status-bahaya-fg transition-colors hover:bg-status-bahaya-bg"
+              className="inline-flex h-10 cursor-pointer items-center justify-center rounded-control border border-border bg-status-bahaya-bg/45 px-4 text-[13.5px] font-semibold text-status-bahaya-fg transition-colors hover:bg-status-bahaya-bg"
             >
               Keluar dari akun
             </button>

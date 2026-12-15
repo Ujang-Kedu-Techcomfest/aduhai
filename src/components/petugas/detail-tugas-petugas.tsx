@@ -349,7 +349,7 @@ export function DetailTugasPetugasClient({
 
         {/* Banner catatan Foto Ulang dari Admin */}
         {catatanFotoUlang && (
-          <div className="rounded-card border border-[#FCD34D] bg-attention-bg px-4 py-3 text-[13px] text-attention-fg">
+          <div className="rounded-card border border-border bg-attention-bg px-4 py-3 text-[13px] text-attention-fg">
             <p className="font-semibold">Admin meminta foto ulang</p>
             <p className="mt-0.5 leading-relaxed">“{catatanFotoUlang}”</p>
           </div>
@@ -409,7 +409,7 @@ export function DetailTugasPetugasClient({
         <div className="min-w-0 flex-1 space-y-5">
           {/* Banner Foto Ulang di Desktop */}
           {catatanFotoUlang && (
-            <div className="hidden rounded-card border border-[#FCD34D] bg-attention-bg px-5 py-3.5 text-[13.5px] text-attention-fg lg:block">
+            <div className="hidden rounded-card border border-border bg-attention-bg px-5 py-3.5 text-[13.5px] text-attention-fg lg:block">
               <p className="font-semibold">Admin meminta foto ulang</p>
               <p className="mt-0.5">“{catatanFotoUlang}”</p>
             </div>
@@ -1005,14 +1005,14 @@ function ModalLaporanPendukung({
           </dl>
 
           {/* Ilustrasi radius jarak 20 m sesuai M19 */}
-          <div className="relative flex h-28 items-center justify-center overflow-hidden rounded-[12px] border border-border bg-[#EEF4FB]">
+          <div className="relative flex h-28 items-center justify-center overflow-hidden rounded-[12px] border border-border bg-brand-soft">
             <div className="relative flex h-24 w-24 items-center justify-center rounded-full border border-dashed border-brand/55 bg-brand/10">
               <span className="h-3 w-3 rounded-full bg-status-bahaya-fg ring-2 ring-white" />
               <span className="absolute -bottom-1 rounded bg-white px-1.5 py-0.5 text-[10px] font-semibold text-status-bahaya-fg shadow-2xs">
                 Titik utama
               </span>
-              <span className="absolute right-1 top-4 h-3 w-3 rounded-full bg-[#1D4ED8] ring-2 ring-white" />
-              <span className="absolute -right-14 -top-1 rounded bg-white px-1.5 py-0.5 text-[10px] font-semibold text-[#1D4ED8] shadow-2xs">
+              <span className="absolute right-1 top-4 h-3 w-3 rounded-full bg-brand ring-2 ring-white" />
+              <span className="absolute -right-14 -top-1 rounded bg-white px-1.5 py-0.5 text-[10px] font-semibold text-brand shadow-2xs">
                 Pendukung ini, {Math.round(item.jarakDariUtamaM)} m
               </span>
             </div>
