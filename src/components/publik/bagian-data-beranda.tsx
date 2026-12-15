@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { IkonKategoriPublik } from "./label-publik";
 import { ArrowRight, CircleCheckBig, Clock3, MapPinned, Search, ShieldCheck, type LucideIcon } from "lucide-react";
 import {
@@ -61,7 +60,6 @@ export async function BagianDataBeranda({ mode = "publik" }: { mode?: "publik" |
     },
   ];
 
-  const contohKode = (beranda?.terbaru ?? []).slice(0, 2).map((a) => a.kode);
   const maksWilayah = wilayah.length > 0 ? Math.max(...wilayah.map((w) => w.jumlah), 1) : 1;
 
   return (
@@ -71,29 +69,10 @@ export async function BagianDataBeranda({ mode = "publik" }: { mode?: "publik" |
         <div className="wadah">
           <Muncul className="rounded-large border border-border bg-card p-5 shadow-card sm:p-6">
             <div className="grid gap-5 lg:grid-cols-[1fr_1.4fr] lg:items-center">
-              <div className="flex items-start gap-3.5">
-                <span className="hidden h-11 w-11 shrink-0 place-items-center rounded-card bg-brand/[0.07] text-brand sm:grid">
-                  <Search className="h-5 w-5" aria-hidden="true" />
-                </span>
+              <div>
                 <div>
                 <h2 className="text-[19px] font-bold tracking-tight text-fg sm:text-[21px]">Lacak kode aduan atau alamat</h2>
-                <p className="mt-1 text-[14px] text-fg-muted-strong">
-                  Masukkan kode aduan (<code className="font-mono text-[13px] text-fg">ADH-...</code>) atau nama jalan di Kota Semarang.
-                </p>
-                {contohKode.length > 0 && (
-                  <p className="mt-2.5 flex flex-wrap items-center gap-1.5 text-[12.5px] text-fg-muted">
-                    Coba:
-                    {contohKode.map((k) => (
-                      <Link
-                        key={k}
-                        href={`${warga ? "/warga/semua-laporan" : "/aduan"}?q=${encodeURIComponent(k)}`}
-                        className="rounded-full border border-border bg-page px-2.5 py-0.5 font-mono text-[12px] font-medium text-fg-muted-strong transition-colors duration-200 hover:border-brand/30 hover:bg-brand/[0.06] hover:text-brand"
-                      >
-                        {k}
-                      </Link>
-                    ))}
-                  </p>
-                )}
+                <p className="mt-1 text-[14px] text-fg-muted-strong">Pantau progres aduan dengan kode atau nama jalannya.</p>
                 </div>
               </div>
               <form action={warga ? "/warga/semua-laporan" : "/aduan"} method="get" className="flex flex-col gap-2.5 sm:flex-row">
@@ -109,7 +88,7 @@ export async function BagianDataBeranda({ mode = "publik" }: { mode?: "publik" |
                     id="beranda-cari-aduan"
                     name="q"
                     type="search"
-                    placeholder="Contoh: ADH-000001 atau Jl. Pandanaran"
+                    placeholder="ADH-000001 atau nama jalan"
                     className="h-11 w-full rounded-control border border-border-control bg-page pl-10 pr-3.5 text-[14.5px] text-fg transition-[border-color,box-shadow,background-color] duration-200 placeholder:text-fg-muted focus:border-brand focus:bg-card focus:outline-none focus:ring-4 focus:ring-brand/10"
                   />
                 </div>
