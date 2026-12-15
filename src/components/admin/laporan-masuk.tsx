@@ -263,6 +263,9 @@ function DetailLaporan({
           {utama?.fotoUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={utama.fotoUrl} alt={`Foto laporan ${utama.kode}`} className="h-full w-full object-cover" />
+          ) : d.fotoAsal ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={d.fotoAsal.url} alt={`Foto aduan asal ${d.fotoAsal.kode}`} className="h-full w-full object-cover" />
           ) : (
             <div className="flex h-full flex-col items-center justify-center gap-2 text-fg-muted">
               <Camera className="h-8 w-8" strokeWidth={1.75} aria-hidden="true" />
@@ -271,7 +274,9 @@ function DetailLaporan({
           )}
           {utama && (
             <figcaption className="absolute bottom-2 left-2 rounded-full bg-fg/75 px-2.5 py-1 text-[12px] font-medium text-white backdrop-blur-sm">
-              Foto warga · {FORMAT_TANGGAL.format(new Date(utama.dibuatPada))}
+              {!utama.fotoUrl && d.fotoAsal
+                ? `Foto aduan asal ${d.fotoAsal.kode} · laporan ulang tanpa foto baru`
+                : `Foto warga · ${FORMAT_TANGGAL.format(new Date(utama.dibuatPada))}`}
             </figcaption>
           )}
         </figure>

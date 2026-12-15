@@ -92,16 +92,25 @@ export async function listAduanAdmin(
       lokasi: aduan.lokasi,
       kecamatanNama: kecamatan.nama,
       jumlahLaporan: sql<number>`(select count(*)::int from laporan l where l.aduan_id = "aduan"."id")`,
-      jenisKerusakan: sql<string | null>`(
+      // Laporan ulang tanpa jenis/foto sendiri memakai milik aduan asalnya (satu tingkat).
+      jenisKerusakan: sql<string | null>`coalesce((
         select l.hasil_ai ->> 'jenisKerusakan' from laporan l
         where l.aduan_id = "aduan"."id" and l.hasil_ai ? 'jenisKerusakan'
         order by (l.peran = 'utama') desc, l.dibuat_pada asc limit 1
-      )`,
-      fotoPath: sql<string | null>`(
+      ), (
+        select l.hasil_ai ->> 'jenisKerusakan' from laporan l
+        where l.aduan_id = "aduan"."aduan_asal_id" and l.hasil_ai ? 'jenisKerusakan'
+        order by (l.peran = 'utama') desc, l.dibuat_pada asc limit 1
+      ))`,
+      fotoPath: sql<string | null>`coalesce((
         select l.foto_path from laporan l
         where l.aduan_id = "aduan"."id" and l.foto_path is not null
         order by (l.peran = 'utama') desc, l.dibuat_pada asc limit 1
-      )`,
+      ), (
+        select l.foto_path from laporan l
+        where l.aduan_id = "aduan"."aduan_asal_id" and l.foto_path is not null
+        order by (l.peran = 'utama') desc, l.dibuat_pada asc limit 1
+      ))`,
     })
     .from(aduan)
     .innerJoin(kategori, eq(kategori.id, aduan.kategoriId))

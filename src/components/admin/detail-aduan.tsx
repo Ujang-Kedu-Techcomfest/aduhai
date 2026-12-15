@@ -285,7 +285,7 @@ export function DetailAduan({
           >
             <div className="grid gap-4 sm:grid-cols-2">
               <Foto
-                url={bukti?.fotoSebelumUrl ?? utama?.fotoUrl ?? null}
+                url={bukti?.fotoSebelumUrl ?? utama?.fotoUrl ?? d.fotoAsal?.url ?? null}
                 label="Sebelum · foto warga"
                 ket={
                   utama

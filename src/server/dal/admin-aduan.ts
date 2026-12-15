@@ -19,6 +19,7 @@ import { hariIniJakarta, tambahHari } from "@/lib/tanggal";
 import { bacaPengaturan } from "@/server/dal/pengaturan";
 import { ringkasanTanggapan, type RingkasanTanggapan } from "@/server/dal/tanggapan";
 import { urlFotoLaporan } from "@/server/foto";
+import { pathFotoSebelumAduan } from "@/server/dal/bukti";
 import { MAKS_HARI_TARGET, PESAN_TARGET_JAUH } from "@/server/skema-aksi";
 import { catatAktivitas } from "@/server/dal/log-aktivitas";
 import { notifikasiDisposisiDipindah, notifikasiStatusAduan } from "@/server/dal/notifikasi";
@@ -175,6 +176,11 @@ export type DetailAduan = {
     keyakinan: number;
     alasan: string;
   }>;
+  /**
+   * Laporan ulang tanpa foto sendiri (penilaian "belum beres" boleh tanpa foto): foto aduan asal sebagai
+   * pengganti, dengan kode asalnya. null bila aduan punya foto sendiri atau bukan laporan ulang.
+   */
+  fotoAsal: { url: string; kode: string } | null;
   /** Aduan yang digantikan laporan ulang ini (`aduan_asal_id`), atau null. */
   aduanAsal: { id: string; kode: string; jenisUlang: "belum_beres" | "otomatis" | null } | null;
   /** Aduan baru dari penilaian "belum beres" atas aduan ini, terbaru dulu. */
@@ -300,10 +306,15 @@ export async function getDetailAduan(
     : [];
   const pathMirip = new Map<string, string | null>();
   for (const f of fotoMirip) if (f.aduanId && !pathMirip.has(f.aduanId)) pathMirip.set(f.aduanId, f.fotoPath);
+  // Laporan ulang tanpa foto & jenis kerusakan sendiri: ambil dari rantai aduan asal.
+  const perluAsal = !!a.aduanAsalId && !lap.some((l) => l.fotoPath);
+  const pathAsal = perluAsal ? await pathFotoSebelumAduan(aduanId) : null;
+  const jenisAsal =
+    a.aduanAsalId && !lap.some((l) => bacaJenis(l.hasilAi)) ? await jenisKerusakanAduan(a.aduanAsalId) : null;
   let urls: Record<string, string> = {};
   try {
     urls = await (deps.urlFoto ?? urlFotoLaporan)(
-      [...lap.map((l) => l.fotoPath), ...pathMirip.values()].filter((p): p is string => !!p),
+      [...lap.map((l) => l.fotoPath), ...pathMirip.values(), pathAsal].filter((p): p is string => !!p),
     );
   } catch (e) {
     // Gagal membuat signed URL tidak boleh menggagalkan halaman: foto tampil kosong.
@@ -353,9 +364,15 @@ export async function getDetailAduan(
     dibuatPada: a.dibuatPada,
     laporan: lap.map(({ fotoPath, lokasi, ...l }) => ({
       ...l,
+      // Jenis kerusakan aduan asal hanya mengisi laporan utama yang tidak punya jenis sendiri.
+      hasilAi:
+        jenisAsal && l.peran === "utama" && !bacaJenis(l.hasilAi)
+          ? { ...(l.hasilAi && typeof l.hasilAi === "object" ? l.hasilAi : {}), sumber: "pelapor", jenisKerusakan: jenisAsal }
+          : l.hasilAi,
       titik: { lat: lokasi.y, lng: lokasi.x },
       fotoUrl: fotoPath ? (urls[fotoPath] ?? null) : null,
     })),
+    fotoAsal: pathAsal && urls[pathAsal] && asal ? { url: urls[pathAsal], kode: asal.kode } : null,
     riwayat: riwayat ?? [],
     saranOpd: saran,
     kandidatDuplikat: kandidat.map((k) => ({
@@ -566,4 +583,28 @@ export async function koreksiAduan(
     });
     return { ok: true as const };
   });
+}
+
+/** `jenisKerusakan` dari `hasil_ai` (camelCase baru atau snake_case seed lama), atau null. */
+function bacaJenis(hasilAi: unknown): string | null {
+  if (!hasilAi || typeof hasilAi !== "object") return null;
+  const o = hasilAi as Record<string, unknown>;
+  const j = o.jenisKerusakan ?? o.jenis_kerusakan;
+  return typeof j === "string" && j.trim() ? j : null;
+}
+
+/** Jenis kerusakan sebuah aduan: dari laporan utama dulu, lalu laporan tertua yang punya jenis. */
+export async function jenisKerusakanAduan(aduanId: string): Promise<string | null> {
+  const [r] = await db
+    .select({ jenis: sql<string | null>`coalesce(${laporan.hasilAi} ->> 'jenisKerusakan', ${laporan.hasilAi} ->> 'jenis_kerusakan')` })
+    .from(laporan)
+    .where(
+      and(
+        eq(laporan.aduanId, aduanId),
+        sql`coalesce(${laporan.hasilAi} ->> 'jenisKerusakan', ${laporan.hasilAi} ->> 'jenis_kerusakan') is not null`,
+      ),
+    )
+    .orderBy(sql`(${laporan.peran} = 'utama') desc`, asc(laporan.dibuatPada))
+    .limit(1);
+  return r?.jenis ?? null;
 }

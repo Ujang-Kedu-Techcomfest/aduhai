@@ -1,7 +1,7 @@
 import "server-only";
-import { and, desc, eq, notInArray, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, notInArray, sql, type SQL } from "drizzle-orm";
 import { db } from "@/db";
-import { aduan, bukti, tanggapan } from "@/db/schema";
+import { aduan, bukti, laporan, tanggapan } from "@/db/schema";
 import type { StatusAduan } from "@/domain/status";
 import { type HasilBukti, hasilBuktiSchema } from "@/server/ai/bandingkan-bukti";
 import type { SesiPengguna } from "@/server/auth";
@@ -311,6 +311,19 @@ async function laporUlangTx(
   asal: Pick<typeof aduan.$inferSelect, "id" | "kategoriId" | "keparahan" | "lokasi" | "alamat" | "kecamatanId">,
   isi: { alasan: string; fotoPath: string | null },
 ): Promise<{ laporanId: string; laporanUlang: LaporanUlang }> {
+  // Jenis kerusakan aduan asal ikut disalin agar laporan ulang tidak tampil tanpa jenis di admin/OPD/petugas.
+  const [j] = await tx
+    .select({ jenis: sql<string | null>`coalesce(${laporan.hasilAi} ->> 'jenisKerusakan', ${laporan.hasilAi} ->> 'jenis_kerusakan')` })
+    .from(laporan)
+    .where(
+      and(
+        eq(laporan.aduanId, asal.id),
+        sql`coalesce(${laporan.hasilAi} ->> 'jenisKerusakan', ${laporan.hasilAi} ->> 'jenis_kerusakan') is not null`,
+      ),
+    )
+    .orderBy(sql`(${laporan.peran} = 'utama') desc`, asc(laporan.dibuatPada))
+    .limit(1);
+  const hasilAi = j?.jenis ? { sumber: "pelapor" as const, jenisKerusakan: j.jenis } : null;
   const [anak] = await tx
     .select({ id: aduan.id, kode: aduan.kode, lokasi: aduan.lokasi, alamat: aduan.alamat })
     .from(aduan)
@@ -330,7 +343,7 @@ async function laporUlangTx(
           alamat: anak.alamat,
           deskripsi: isi.alasan,
           fotoPath: isi.fotoPath,
-          hasilAi: null,
+          hasilAi,
         })
       ).id;
     return { laporanId, laporanUlang: { aduanId: anak.id, kode: anak.kode, baru: false } };
@@ -346,7 +359,7 @@ async function laporUlangTx(
     jenisUlang: "belum_beres",
     deskripsi: isi.alasan,
     fotoPath: isi.fotoPath,
-    hasilAi: null,
+    hasilAi,
   });
   return { laporanId: h.laporan.id, laporanUlang: { aduanId: h.aduan.id, kode: h.aduan.kode, baru: true } };
 }

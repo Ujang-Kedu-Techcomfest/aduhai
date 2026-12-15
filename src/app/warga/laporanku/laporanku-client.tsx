@@ -26,6 +26,7 @@ import {
   StatusBadge,
 } from "@/components/ui";
 import { cn } from "@/lib/cn";
+import { LihatFoto } from "@/components/ui/lihat-foto";
 import { PanelPenilaianPerbaikan } from "@/components/warga/panel-penilaian-perbaikan";
 import type { ItemLaporanku } from "@/components/warga/laporanku-helper";
 import { TimelineStatusPenanganan } from "@/components/warga/timeline-status-penanganan";
@@ -162,6 +163,8 @@ export function LaporankuClient({
     return null;
   });
   const [memuatDetailId, setMemuatDetailId] = React.useState<string | null>(null);
+  const [fotoTerbuka, setFotoTerbuka] = React.useState<number | null>(null);
+  const tutupFoto = React.useCallback(() => setFotoTerbuka(null), []);
   const sudahRefreshAwal = React.useRef(false);
 
   React.useEffect(() => {
@@ -808,13 +811,21 @@ export function LaporankuClient({
                     </div>
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                       <div className="overflow-hidden rounded-control border border-border bg-page/50">
-                        <div className="h-28 w-full">
-                          <FotoLaporanLaporanku
-                            src={itemAktif.fotoSebelumUrl}
-                            kategori={itemAktif.kategori}
-                            ringkas
-                          />
-                        </div>
+                        <button
+                          type="button"
+                          disabled={!itemAktif.fotoSebelumUrl}
+                          onClick={() => setFotoTerbuka(0)}
+                          aria-label="Perbesar foto awal laporan"
+                          className="group block h-28 w-full cursor-zoom-in overflow-hidden disabled:cursor-default"
+                        >
+                          <span className="block h-full w-full transition-transform duration-200 group-hover:scale-[1.03] group-disabled:scale-100">
+                            <FotoLaporanLaporanku
+                              src={itemAktif.fotoSebelumUrl}
+                              kategori={itemAktif.kategori}
+                              ringkas
+                            />
+                          </span>
+                        </button>
                         <div className="border-t border-border bg-subtle/60 px-3 py-1.5 text-xs font-semibold text-fg">
                           Foto Awal Laporan
                         </div>
@@ -822,13 +833,20 @@ export function LaporankuClient({
 
                       {itemAktif.fotoSesudahUrl ? (
                         <div className="overflow-hidden rounded-control border border-border bg-page/50">
-                          <div className="h-28 w-full">
-                            <FotoLaporanLaporanku
-                              src={itemAktif.fotoSesudahUrl}
-                              kategori={itemAktif.kategori}
-                              ringkas
-                            />
-                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setFotoTerbuka(itemAktif.fotoSebelumUrl ? 1 : 0)}
+                            aria-label="Perbesar foto bukti sesudah perbaikan"
+                            className="group block h-28 w-full cursor-zoom-in overflow-hidden"
+                          >
+                            <span className="block h-full w-full transition-transform duration-200 group-hover:scale-[1.03]">
+                              <FotoLaporanLaporanku
+                                src={itemAktif.fotoSesudahUrl}
+                                kategori={itemAktif.kategori}
+                                ringkas
+                              />
+                            </span>
+                          </button>
                           <div className="border-t border-border bg-status-sukses-bg/50 px-3 py-1.5 text-xs font-semibold text-status-sukses-fg">
                             Bukti Sesudah Perbaikan
                           </div>
@@ -846,6 +864,16 @@ export function LaporankuClient({
                       )}
                     </div>
                   </div>
+
+                  <LihatFoto
+                    foto={[
+                      ...(itemAktif.fotoSebelumUrl ? [{ src: itemAktif.fotoSebelumUrl, label: "Foto awal laporan" }] : []),
+                      ...(itemAktif.fotoSesudahUrl ? [{ src: itemAktif.fotoSesudahUrl, label: "Bukti sesudah perbaikan" }] : []),
+                    ]}
+                    indeks={fotoTerbuka}
+                    onTutup={tutupFoto}
+                    onPindah={setFotoTerbuka}
+                  />
 
                   {/* Daftar Laporan Pendukung */}
                   {itemAktif.pendukungList.length > 0 && (

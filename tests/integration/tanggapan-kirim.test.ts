@@ -7,7 +7,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { tambahHari, hariIniJakarta } from "@/lib/tanggal";
 import { type SesiPengguna, getSesiDariUserId } from "@/server/auth";
 import { AksesDitolakError, ubahStatusAduan } from "@/server/dal/aduan";
-import { disposisikanAduan } from "@/server/dal/admin-aduan";
+import { disposisikanAduan, getDetailAduan } from "@/server/dal/admin-aduan";
 import { pathFotoSebelumAduan } from "@/server/dal/bukti";
 import { gabungkanAduan, listKandidatSerupa } from "@/server/dal/duplikat";
 import { dukungAduan, hitungLaporanSejak, listAduanDekat } from "@/server/dal/laporan";
@@ -391,6 +391,25 @@ describe("belum beres", () => {
     expect((await laporanDari(anak.id))[0].fotoPath).toBeNull();
     expect((await tanggapanDari(a))[0].fotoPath).toBeNull();
     expect(await pathFotoSebelumAduan(anak.id)).toBe("uji/foto-asal.jpg");
+  });
+
+  it("laporan ulang tanpa foto: jenis kerusakan asal disalin; admin melihat foto dan jenis dari aduan asal", async () => {
+    const a = await buat(KODE[0]);
+    const l0 = await lap(a, utama, "utama", "uji/foto-asal-2.jpg");
+    await testDb.update(laporan).set({ hasilAi: { sumber: "pelapor", jenisKerusakan: "Jalan berlubang" } }).where(eq(laporan.id, l0.id));
+    await prosesTanggapan(utama, belum(a, { foto: new File([], "kosong.jpg") }), deps());
+    const [anak] = await anakDari(a);
+    const [la] = await laporanDari(anak.id);
+    expect(la.hasilAi).toEqual({ sumber: "pelapor", jenisKerusakan: "Jalan berlubang" });
+
+    // Data lama (sebelum perbaikan) tidak punya jenis: admin tetap melihat jenis dan foto asal.
+    await testDb.update(laporan).set({ hasilAi: null }).where(eq(laporan.id, la.id));
+    const urlFoto = async (paths: string[]) => Object.fromEntries(paths.map((x) => [x, `https://uji/${x}`]));
+    const d = await getDetailAduan(admin, anak.id, { urlFoto });
+    const [asalRow] = await testDb.select({ kode: aduan.kode }).from(aduan).where(eq(aduan.id, a));
+    expect(d?.fotoAsal).toEqual({ url: "https://uji/uji/foto-asal-2.jpg", kode: asalRow.kode });
+    expect(d?.laporan.find((x) => x.peran === "utama")?.hasilAi).toMatchObject({ jenisKerusakan: "Jalan berlubang" });
+    expect(d?.laporan.find((x) => x.peran === "utama")?.fotoUrl).toBeNull();
   });
 
   it("penilai berikutnya digabung sebagai pendukung anak aktif, skor naik", async () => {
