@@ -6,8 +6,19 @@ import { usePathname } from "next/navigation";
 const KUNCI_KINI = "aduhai-rute-kini";
 const KUNCI_SEBELUM = "aduhai-rute-sebelum";
 
-/** Mencatat rute sebelumnya (per tab) agar tombol "Kembali" bisa kembali ke halaman asal yang sebenarnya. */
+/**
+ * Mencatat rute sebelumnya (per tab) agar tombol "Kembali" bisa kembali ke halaman asal yang sebenarnya.
+ * Dibungkus Suspense: dengan cacheComponents, usePathname() di luar Suspense menggagalkan prerender build.
+ */
 export function RekamRute() {
+  return (
+    <React.Suspense fallback={null}>
+      <IsiRekamRute />
+    </React.Suspense>
+  );
+}
+
+function IsiRekamRute() {
   const pathname = usePathname();
   React.useEffect(() => {
     try {

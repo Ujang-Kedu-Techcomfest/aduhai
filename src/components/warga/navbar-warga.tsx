@@ -4,7 +4,6 @@ import { RekamRute } from "@/components/layout/rekam-rute";
 import { BrandAduhai } from "@/components/layout/brand-aduhai";
 
 import * as React from "react";
-import { usePathname } from "next/navigation";
 
 const abaikanLangganan = () => () => {};
 import { IsiHeaderMuncul } from "@/components/gerak/isi-header-muncul";
@@ -39,7 +38,6 @@ export function NavbarWarga({
 }: NavbarWargaProps) {
   const [menuHpTerbuka, setMenuHpTerbuka] = React.useState(false);
   const sorotDariHalaman = useSorotLaporanku();
-  const pathname = usePathname();
   // Detail aduan yang dibuka dari beranda/daftar/peta membawa `?dari=semua`: langsung tahu milik umum,
   // tanpa menunggu halaman detail selesai dimuat (mencegah garis meluncur ke Laporanku lalu hilang).
   const dariSemua = React.useSyncExternalStore(
@@ -47,7 +45,12 @@ export function NavbarWarga({
     () => new URLSearchParams(window.location.search).get("dari") === "semua",
     () => false,
   );
-  const diDetail = pathname?.startsWith("/warga/aduan/") ?? false;
+  // Dibaca dari alamat (bukan usePathname) agar navbar tidak perlu Suspense saat prerender (cacheComponents).
+  const diDetail = React.useSyncExternalStore(
+    abaikanLangganan,
+    () => window.location.pathname.startsWith("/warga/aduan/"),
+    () => false,
+  );
   const sorot = sorotDariHalaman ?? (diDetail ? !dariSemua : sorotLaporanku);
   const itemsNavigasi = React.useMemo(
     () =>
