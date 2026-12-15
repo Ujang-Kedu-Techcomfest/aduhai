@@ -128,38 +128,25 @@
 }
 
 /*
- * Tema petugas: satu keluarga warna navy. Semua token status (sukses, bahaya, menunggu, perhatian,
- * prioritas) dipetakan ulang selama halaman petugas terbuka, termasuk dialog dan toast yang dirender
- * di luar shell (:has pada <html>; jangan pakai :root:has, selektor itu dibuang compiler CSS). Arti status dibawa oleh ikon dan teks, bukan oleh hijau/merah/kuning.
+ * Tema petugas. Warna status (badge Dikerjakan, Selesai, Terlambat, dst.) tetap memakai token asli.
+ * Yang dipetakan ulang hanya: prioritas (skala kalem: hangat untuk mendesak, dingin untuk tenang)
+ * dan aksen kuning (perhatian, champagne) menjadi navy. Penanda ada di PetugasShell; html:has juga
+ * menjangkau dialog dan toast yang dirender di luar shell.
  */
 html:has([data-tema-petugas]) {
-  --color-status-sukses-bg: #e8eef7;
-  --color-status-sukses-fg: #0f2c59;
-  --color-status-dikerjakan-bg: #eaf1fb;
-  --color-status-dikerjakan-fg: #14386f;
-  --color-status-menunggu-bg: #f1f5f9;
-  --color-status-menunggu-fg: #334155;
-  --color-status-info-bg: #e8eef7;
-  --color-status-info-fg: #0f2c59;
-  --color-status-bahaya-bg: #e2e8f0;
-  --color-status-bahaya-fg: #0a1f40;
-  --color-status-eskalasi-bg: #0a1f40;
-  --color-status-eskalasi-fg: #ffffff;
-  --color-bahaya-hover: #14386f;
-  --color-bahaya-active: #0a1f40;
+  --color-prioritas-kritis-bg: #fbe9ea;
+  --color-prioritas-kritis-fg: #9b1c2c;
+  --color-prioritas-tinggi-bg: #fbefe6;
+  --color-prioritas-tinggi-fg: #8a4513;
+  --color-prioritas-sedang-bg: #e8eef7;
+  --color-prioritas-sedang-fg: #0f2c59;
+  --color-prioritas-rendah-bg: #f1f5f9;
+  --color-prioritas-rendah-fg: #475569;
   --color-attention-bg: #f1f5f9;
   --color-attention-border: #cbd5e1;
   --color-attention-fg: #1e293b;
   --color-accent-gold: #0f2c59;
   --color-accent-gold-strong: #0a1f40;
-  --color-prioritas-kritis-bg: #0f2c59;
-  --color-prioritas-kritis-fg: #ffffff;
-  --color-prioritas-tinggi-bg: #e8eef7;
-  --color-prioritas-tinggi-fg: #0f2c59;
-  --color-prioritas-sedang-bg: #f1f5f9;
-  --color-prioritas-sedang-fg: #334155;
-  --color-prioritas-rendah-bg: #f8fafc;
-  --color-prioritas-rendah-fg: #64748b;
   --color-badge-champagne-bg: #c7d7ee;
   --color-badge-champagne-fg: #0a1f40;
 }

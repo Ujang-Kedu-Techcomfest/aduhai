@@ -369,7 +369,7 @@ export function DetailTugasPetugasClient({
                       aria-hidden="true"
                       className={cn(
                         "absolute left-1/2 top-3.5 h-0.5 w-full",
-                        selesaiLangkah ? "bg-status-sukses-fg" : "bg-border",
+                        selesaiLangkah ? "bg-brand" : "bg-border",
                       )}
                     />
                   )}
@@ -377,7 +377,7 @@ export function DetailTugasPetugasClient({
                     className={cn(
                       "relative z-10 flex h-7 w-7 items-center justify-center rounded-full text-[12px] font-bold",
                       selesaiLangkah
-                        ? "bg-status-sukses-fg text-fg-inverse"
+                        ? "bg-brand text-fg-inverse"
                         : aktifLangkah
                           ? "bg-brand text-fg-inverse"
                           : "border border-border bg-card text-fg-muted",
@@ -611,7 +611,7 @@ export function DetailTugasPetugasClient({
                         aria-hidden="true"
                         className={cn(
                           "absolute left-3.5 top-7 -bottom-4 w-0.5 -translate-x-1/2",
-                          selesaiLangkah ? "bg-status-sukses-fg" : "bg-border",
+                          selesaiLangkah ? "bg-brand" : "bg-border",
                         )}
                       />
                     )}
@@ -619,7 +619,7 @@ export function DetailTugasPetugasClient({
                       className={cn(
                         "relative z-10 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[12px] font-bold",
                         selesaiLangkah
-                          ? "bg-status-sukses-fg text-fg-inverse"
+                          ? "bg-brand text-fg-inverse"
                           : aktifLangkah
                             ? "bg-brand text-fg-inverse"
                             : "border border-border bg-card text-fg-muted",
