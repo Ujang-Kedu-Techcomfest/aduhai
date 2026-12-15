@@ -321,7 +321,7 @@ input:-webkit-autofill:focus {
   to { opacity: 0; inset: -18px; }
 }
 .aduhai-penanda { transition: scale 160ms var(--ease-out, ease-out); }
-.aduhai-penanda:hover { scale: 1.12; }
+.aduhai-penanda-wadah:hover .aduhai-penanda { scale: 1.12; }
 .aduhai-penanda-pilih { animation: aduhai-penanda-pantul 380ms var(--ease-out, ease-out); z-index: 2; }
 .aduhai-penanda-pilih::after {
   content: "";

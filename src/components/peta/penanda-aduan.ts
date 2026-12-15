@@ -33,11 +33,18 @@ export function buatPenandaAduan(o: {
   const belum = adalahBelumTerverifikasi(o.status);
   const dasar = o.ukuran ?? 26;
   const sz = o.dipilih ? dasar + 6 : dasar;
+  // Wadah luar = elemen posisi MapLibre (transform-nya diatur MapLibre). Tampilan & efek hover/pantul ada di
+  // elemen dalam; bila diskalakan langsung di elemen luar, translasi ikut terskala dan titik "lari" dari kursor.
   const el = document.createElement("button");
   el.type = "button";
-  el.className = o.dipilih ? "aduhai-penanda aduhai-penanda-pilih" : "aduhai-penanda";
-  el.style.cssText = [
+  el.className = "aduhai-penanda-wadah";
+  el.style.cssText = `width:${sz}px;height:${sz}px;padding:0;border:0;background:none;cursor:pointer;${o.dipilih ? "z-index:2;" : ""}`;
+  const isi = document.createElement("span");
+  isi.className = o.dipilih ? "aduhai-penanda aduhai-penanda-pilih" : "aduhai-penanda";
+  isi.style.cssText = [
     `--warna:${warna}`,
+    "position:relative",
+    "box-sizing:border-box",
     `width:${sz}px`,
     `height:${sz}px`,
     "border-radius:999px",
@@ -46,13 +53,13 @@ export function buatPenandaAduan(o: {
     "font:700 12px/1 var(--font-inter),sans-serif",
     `border:${o.dipilih ? 3.5 : belum ? 3 : 2}px solid ${belum ? warna : "#FFFFFF"}`,
     "box-shadow:0 3px 8px rgba(15,23,42,.3)",
-    "cursor:pointer",
     "display:flex",
     "align-items:center",
     "justify-content:center",
   ].join(";");
-  if (o.nomor != null) el.textContent = String(o.nomor);
-  else el.innerHTML = svgIkon(o.status, belum ? warna : "#FFFFFF", Math.round(sz * 0.55));
+  if (o.nomor != null) isi.textContent = String(o.nomor);
+  else isi.innerHTML = svgIkon(o.status, belum ? warna : "#FFFFFF", Math.round(sz * 0.55));
+  el.appendChild(isi);
   el.setAttribute("aria-label", o.label);
   return el;
 }
