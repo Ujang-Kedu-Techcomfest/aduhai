@@ -20,6 +20,7 @@ import {
   formatTanggalPenuh,
   gabungAlamatKecamatan,
 } from "./halaman-petugas";
+import { JudulAduan } from "@/components/publik/judul-aduan";
 
 type EventInstallPwa = Event & {
   prompt: () => Promise<void>;
@@ -364,7 +365,6 @@ export function DaftarTugasPetugasClient({
             <ul className="divide-y divide-border">
               {halamanData.map((t) => {
                 const info = infoAduan[t.id];
-                const judul = formatJenisKerusakan(info?.jenisKerusakan, t.kategoriNama);
                 const bisaFoto = (tab === "aktif") && t.label !== "baru_diterima";
                 return (
                   <li key={t.id} className="flex items-center gap-3 p-4">
@@ -374,7 +374,7 @@ export function DaftarTugasPetugasClient({
                     >
                       <Thumbnail url={info?.fotoUrl ?? null} ukuran="sedang" />
                       <div className="min-w-0 flex-1">
-                        <p className="truncate text-[15px] font-bold text-fg">{judul}</p>
+                        <JudulAduan as="p" kategori={t.kategoriNama} jenis={info?.jenisKerusakan} kelasJudul="text-[15px]" />
                         <div className="mt-1">
                           <PilPrioritasPetugas skor={t.skorPrioritas} />
                         </div>
@@ -469,7 +469,6 @@ export function DaftarTugasPetugasClient({
                 <tbody className="divide-y divide-border">
                   {halamanData.map((t) => {
                     const info = infoAduan[t.id];
-                    const judul = formatJenisKerusakan(info?.jenisKerusakan, t.kategoriNama);
                     const lokasi = gabungAlamatKecamatan(t.alamat, info?.kecamatanNama);
                     const href = `/petugas/aduan/${t.id}?dari=tugas`;
                     return (
@@ -480,7 +479,7 @@ export function DaftarTugasPetugasClient({
                       >
                         <td className="whitespace-nowrap px-5 py-3.5 font-medium text-fg tabular-nums">{t.kode}</td>
                         <td className="max-w-xs px-4 py-3.5">
-                          <p className="truncate font-semibold text-fg">{judul}</p>
+                          <JudulAduan as="p" kategori={t.kategoriNama} jenis={info?.jenisKerusakan} kelasJudul="text-[14px] font-semibold" />
                           <p className="mt-0.5 truncate text-[12px] text-fg-muted">{lokasi || "Lokasi terpin di peta"}</p>
                         </td>
                         <td className="whitespace-nowrap px-4 py-3.5">

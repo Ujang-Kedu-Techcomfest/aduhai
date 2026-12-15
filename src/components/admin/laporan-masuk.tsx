@@ -1,13 +1,12 @@
 "use client";
 
 import * as React from "react";
-import { rapikanJenisPetugas } from "@/components/petugas/jenis-label";
+import { MenuUrutan } from "@/components/ui/menu-urutan";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import {
   AlertTriangle,
-  ArrowUpDown,
   CheckCircle2,
   Camera,
   GitMerge,
@@ -42,6 +41,7 @@ import { Thumbnail } from "./thumbnail";
 import { KELAS_HALAMAN_ADMIN } from "./halaman-admin";
 import { InputTanggal, formatTanggalPendek } from "@/components/ui/input-tanggal";
 import { Bagian, DetailLaporanPendukung, FORMAT_TANGGAL, RincianLaporan, bacaAi, waktuRelatif } from "./laporan-pendukung";
+import { JudulAduan } from "@/components/publik/judul-aduan";
 
 const PetaTitik = dynamic(() => import("./peta-titik").then((m) => m.PetaTitik), {
   ssr: false,
@@ -82,9 +82,13 @@ function KartuAntrean({ a, foto, terpilih, onPilih }: { a: AduanMasuk; foto: str
         <Thumbnail url={foto} ukuran="sedang" />
         <span className="min-w-0 flex-1">
         <div className="flex items-center justify-between gap-2">
-          <p className={cn("min-w-0 truncate text-[13.5px] font-semibold leading-snug", terpilih ? "text-brand" : "text-fg group-hover:text-brand")}>
-            {rapikanJenisPetugas(a.jenisKerusakan) ?? a.kategoriNama}
-          </p>
+          <JudulAduan
+            as="p"
+            className="flex-1"
+            kategori={a.kategoriNama}
+            jenis={a.jenisKerusakan}
+            kelasJudul={cn("text-[13.5px] font-semibold", terpilih ? "text-brand" : "group-hover:text-brand")}
+          />
           <PrioritasBadge skor={a.skorPrioritas} className="h-5 shrink-0 px-2 text-[11px]" />
         </div>
         <p className="mt-0.5 truncate text-[12.5px] text-fg-muted">
@@ -688,14 +692,13 @@ export function LaporanMasuk({
             </button>
           ))}
         </div>
-        <button
-          type="button"
-          onClick={() => setUrutTerbaru((v) => !v)}
-          className="ml-auto inline-flex h-10 cursor-pointer items-center gap-2 rounded-control border border-border bg-card px-4 text-[13.5px] font-medium text-fg transition-[background-color,transform] hover:bg-subtle active:scale-[0.97]"
-        >
-          <ArrowUpDown className="h-4 w-4 text-fg-muted" strokeWidth={2} aria-hidden="true" />
-          Urutkan: {urutTerbaru ? "Terbaru" : "Skor prioritas"}
-        </button>
+        <MenuUrutan
+          ukuran="sedang"
+          className="ml-auto"
+          nilai={urutTerbaru ? "terbaru" : "skor"}
+          onPilih={(v) => setUrutTerbaru(v === "terbaru")}
+          opsi={[{ value: "skor", label: "Skor prioritas", panjang: "Skor prioritas tertinggi" }, { value: "terbaru", label: "Terbaru", panjang: "Laporan terbaru" }]}
+        />
       </div>
 
       {antrean.length === 0 ? (

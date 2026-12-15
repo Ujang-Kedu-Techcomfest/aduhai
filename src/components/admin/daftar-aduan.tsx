@@ -19,6 +19,7 @@ import { PilihPeriode, dalamPeriode, labelPeriode, type Periode } from "./pilih-
 import { WARNA_VARIAN } from "./warna-peta";
 import { KELAS_HALAMAN_ADMIN, KELAS_KEPALA_TABEL, KELAS_TABEL, KepalaKolom, KepalaUrut, useUrutan, KELAS_WADAH_TABEL } from "./halaman-admin";
 import { useKlikBaris } from "./klik-baris";
+import { JudulAduan } from "@/components/publik/judul-aduan";
 
 const PetaAduan = dynamic(() => import("./peta-aduan").then((m) => m.PetaAduan), {
   ssr: false,
@@ -424,7 +425,7 @@ export function DaftarAduan({
                   >
                     <Thumbnail url={a.fotoUrl} ukuran="kecil" />
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[13.5px] font-semibold text-fg">{a.jenisKerusakan ?? a.kategoriNama}</span>
+                      <JudulAduan kategori={a.kategoriNama} jenis={a.jenisKerusakan} kelasJudul="text-[13.5px] font-semibold" />
                       <span className="block truncate text-[12px] text-fg-muted">
                         {a.alamat ?? "-"}
                         {a.kecamatanNama ? ` · Kec. ${a.kecamatanNama}` : ""}

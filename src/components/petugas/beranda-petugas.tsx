@@ -30,6 +30,7 @@ import {
   gabungAlamatKecamatan,
   namaDepan,
 } from "./halaman-petugas";
+import { JudulAduan } from "@/components/publik/judul-aduan";
 
 export function BerandaPetugasClient({
   sapaan,
@@ -264,7 +265,6 @@ export function BerandaPetugasClient({
                 <ul className="divide-y divide-border">
                   {ringkasan.kerjakanDulu.map((t, urutanIdx) => {
                     const info = infoAduan[t.id];
-                    const judul = formatJenisKerusakan(info?.jenisKerusakan, t.kategoriNama);
                     const lokasi = gabungAlamatKecamatan(t.alamat, info?.kecamatanNama);
                     return (
                       <li key={t.id}>
@@ -280,7 +280,7 @@ export function BerandaPetugasClient({
                           </span>
                           <div className="min-w-0 flex-1">
                             <div className="flex flex-col gap-1 lg:flex-row lg:items-center lg:gap-2">
-                              <p className="truncate text-[14.5px] font-semibold text-fg">{judul}</p>
+                              <JudulAduan as="p" kategori={t.kategoriNama} jenis={info?.jenisKerusakan} kelasJudul="text-[14.5px] font-semibold" />
                               <div>
                                 <PilPrioritasPetugas skor={t.skorPrioritas} />
                               </div>

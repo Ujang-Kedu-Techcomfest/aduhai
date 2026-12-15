@@ -1,9 +1,10 @@
 "use client";
 
 import * as React from "react";
+import { MenuUrutan } from "@/components/ui/menu-urutan";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowUpDown, Camera, Check, Inbox, Info, Search } from "lucide-react";
+import { Camera, Check, Inbox, Info, Search } from "lucide-react";
 import { kembalikan, terimaTugaskan } from "@/app/opd/actions";
 import { cn } from "@/lib/cn";
 import {
@@ -28,6 +29,7 @@ import {
   gayaBarisMasuk,
   waktuRelatif,
 } from "./halaman-opd";
+import { JudulAduan } from "@/components/publik/judul-aduan";
 
 const TGL_PENDEK = new Intl.DateTimeFormat("id-ID", {
   day: "numeric",
@@ -188,14 +190,13 @@ export function TugasMasukOpd({
           onValueChange={setKecamatan}
           options={[{ value: "", label: "Kecamatan: Semua" }, ...kecamatanAda.map((k) => ({ value: k, label: k }))]}
         />
-        <button
-          type="button"
-          onClick={() => setUrutTerbaru((v) => !v)}
-          className="inline-flex h-10 w-full cursor-pointer justify-center sm:ml-auto sm:w-auto items-center gap-2 rounded-control border border-border bg-card px-4 text-[13.5px] font-medium text-fg transition-[background-color,transform] duration-[var(--duration-cepat)] hover:bg-subtle active:scale-[0.97]"
-        >
-          <ArrowUpDown className="h-4 w-4 text-fg-muted" strokeWidth={2} aria-hidden="true" />
-          Urutkan: {urutTerbaru ? "Waktu terbaru" : "Skor prioritas"}
-        </button>
+        <MenuUrutan
+          ukuran="sedang"
+          className="w-full sm:ml-auto sm:w-auto"
+          nilai={urutTerbaru ? "terbaru" : "skor"}
+          onPilih={(v) => setUrutTerbaru(v === "terbaru")}
+          opsi={[{ value: "skor", label: "Skor prioritas", panjang: "Skor prioritas tertinggi" }, { value: "terbaru", label: "Waktu terbaru", panjang: "Waktu terbaru" }]}
+        />
       </div>
 
       {/* Daftar kartu tugas masuk */}
@@ -215,7 +216,6 @@ export function TugasMasukOpd({
         <ul className="flex flex-col gap-3.5">
           {tersaring.map((t, i) => {
             const info = infoAduan[t.id];
-            const judul = info?.jenisKerusakan ?? t.kategoriNama;
             const lokasi = [t.alamat, info?.kecamatanNama ? `Kec. ${info.kecamatanNama}` : null]
               .filter(Boolean)
               .join(", ");
@@ -241,7 +241,7 @@ export function TugasMasukOpd({
 
                     <div className="min-w-0 flex-1">
                       <div className="flex items-start justify-between gap-2">
-                        <h2 className="text-[16px] font-semibold leading-snug text-fg">{judul}</h2>
+                        <JudulAduan as="h2" kategori={t.kategoriNama} jenis={info?.jenisKerusakan} kelasJudul="text-[16px] font-semibold" />
                         <span className="shrink-0 pt-0.5 text-[12px] text-fg-muted lg:hidden">
                           {waktuRelatif(t.dibuatPada).replace(" yang lalu", " lalu")}
                         </span>
