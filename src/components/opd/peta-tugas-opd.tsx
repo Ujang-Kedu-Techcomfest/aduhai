@@ -9,12 +9,10 @@ import { AnimatePresence, motion } from "motion/react";
 import { GERAK_POPUP_PETA } from "@/components/gerak/gerak-popup-peta";
 import { buatElemenKantor } from "@/components/peta/marker-kantor";
 import { pasangKantorOpd, useKantorOpd } from "@/components/peta/kantor-opd";
-import Link from "next/link";
 import "maplibre-gl/dist/maplibre-gl.css";
 import type { GeoJSONSource, Map as PetaMapLibre } from "maplibre-gl";
-import { Building2, Camera, LocateFixed, MapPin, Navigation, Route, Search, UserRound, X } from "lucide-react";
-import { GAYA_LOKASI, TombolLokasiPenting, lokasiTerdekat, pasangLokasiPenting, useLokasiPenting } from "@/components/admin/lokasi-penting-peta";
-import type { TingkatPrioritas } from "@/domain/prioritas";
+import { Building2, LocateFixed, MapPin, Route, Search, UserRound } from "lucide-react";
+import { TombolLokasiPenting, lokasiTerdekat, pasangLokasiPenting, useLokasiPenting } from "@/components/admin/lokasi-penting-peta";
 import { useTingkatPrioritas } from "@/components/ambang-prioritas";
 import { cn } from "@/lib/cn";
 import { EmptyState, Select } from "@/components/ui";
@@ -28,17 +26,13 @@ import {
   PilPrioritasOpd,
   TeksSisaHari,
 } from "./halaman-opd";
+import { PopupAduanPublik } from "@/components/publik/popup-aduan-publik";
+import { JudulAduan } from "@/components/publik/judul-aduan";
 
 /** Titik acuan Balai Kota / Kantor Dinas Semarang (Jl. Pemuda). */
 /** Cadangan bila titik kantor OPD belum diisi admin (pusat kota). */
 const PUSAT_KOTA = { lat: -6.9825, lng: 110.4132 };
 
-const LABEL_PRIORITAS: Record<TingkatPrioritas, string> = {
-  kritis: "Kritis",
-  tinggi: "Tinggi",
-  sedang: "Sedang",
-  rendah: "Rendah",
-};
 
 /** Jarak haversine dalam kilometer antara dua koordinat. */
 function jarakKm(a: { lat: number; lng: number }, b: { lat: number; lng: number }): number {
@@ -193,7 +187,7 @@ export function PetaTugasOpd({
 
       {/* Daftar kiri + kanvas peta kanan */}
       <div className="flex flex-col gap-4 lg:flex-row lg:items-stretch">
-        <section className={cn(KELAS_KARTU, "flex w-full shrink-0 flex-col lg:w-[312px]")}>
+        <section className={cn(KELAS_KARTU, "flex w-full shrink-0 flex-col lg:w-[360px]")}>
           <header className="border-b border-border px-4 py-3.5">
             <h2 className="text-[14px] font-semibold text-fg">{tersaring.length} tugas ditampilkan</h2>
           </header>
@@ -207,11 +201,10 @@ export function PetaTugasOpd({
               />
             </div>
           ) : (
-            <ol className="max-h-[380px] flex-1 space-y-1.5 overflow-y-auto p-3">
+            <ol className="max-h-[520px] flex-1 space-y-1.5 overflow-x-hidden overflow-y-auto p-3">
               {daftarTampil.map((t) => {
                 const aktif = dipilihId === t.id;
                 const info = infoAduan[t.id];
-                const judul = info?.jenisKerusakan ?? t.kategoriNama;
                 const jrk = jarakKm(KANTOR_DINAS, t.titik) * 1.35;
                 const urutanRute = rute.urutan.findIndex((r) => r.id === t.id);
                 return (
@@ -221,27 +214,50 @@ export function PetaTugasOpd({
                       onClick={() => setDipilihId((v) => (v === t.id ? null : t.id))}
                       aria-pressed={aktif}
                       className={cn(
-                        "flex w-full cursor-pointer items-center gap-3 rounded-control border px-3 py-2.5 text-left transition-colors",
+                        "flex w-full cursor-pointer items-start gap-3 rounded-control border px-3 py-2.5 text-left transition-colors",
                         aktif
                           ? "border-selection-border bg-selection-bg"
                           : "border-transparent hover:bg-subtle",
                       )}
                     >
-                      <span
-                        className={cn(
-                          "flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[12px] font-bold tabular-nums",
-                          urutanRute >= 0
-                            ? "bg-brand text-fg-inverse"
-                            : "bg-subtle text-fg-muted-strong",
+                      {/* Kartu sama dengan daftar Peta & Aduan; nomor = urutan "Usulan rute hari ini" (maks. 5 titik). */}
+                      <span className="relative shrink-0">
+                        <span className="block h-14 w-14 overflow-hidden rounded-[8px] border border-border bg-subtle">
+                          {info?.fotoUrl ? (
+                            // eslint-disable-next-line @next/next/no-img-element -- signed URL Supabase
+                            <img src={info.fotoUrl} alt="" className="h-full w-full object-cover" loading="lazy" />
+                          ) : (
+                            <span className="grid h-full w-full place-items-center text-fg-muted">
+                              <MapPin className="h-5 w-5" aria-hidden="true" />
+                            </span>
+                          )}
+                        </span>
+                        {urutanRute >= 0 && (
+                          <span
+                            className="absolute -left-1.5 -top-1.5 grid h-5 w-5 place-items-center rounded-full bg-brand text-[11px] font-bold tabular-nums text-fg-inverse ring-2 ring-card"
+                            title={`Urutan ${urutanRute + 1} di usulan rute hari ini`}
+                          >
+                            {urutanRute + 1}
+                          </span>
                         )}
-                      >
-                        {urutanRute >= 0 ? urutanRute + 1 : <span className="h-1.5 w-1.5 rounded-full bg-fg-muted" aria-hidden="true" />}
                       </span>
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-[13.5px] font-semibold text-fg">{judul}</span>
-                        <span className="block truncate text-[12px] text-fg-muted">
-                          {LABEL_PRIORITAS[tingkatDari(t.skorPrioritas)]} · {t.skorPrioritas}/100 ·{" "}
-                          {jrk.toLocaleString("id-ID", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} km
+                        <span className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+                          <span className="whitespace-nowrap text-[11px] font-semibold tabular-nums text-fg-muted">
+                            {t.kode} · {jrk.toLocaleString("id-ID", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} km
+                          </span>
+                          <BadgeStatusTugasOpd status={t.status} mulaiDikerjakanPada={info?.mulaiDikerjakanPada} jenisUlang={info?.jenisUlang} />
+                        </span>
+                        <JudulAduan className="mt-0.5" kategori={t.kategoriNama} jenis={info?.jenisKerusakan} kelasJudul="text-[13.5px]" />
+                        <span className="mt-0.5 block truncate text-[12px] text-fg-muted-strong">
+                          {[t.alamat, info?.kecamatanNama ? `Kec. ${info.kecamatanNama}` : null].filter(Boolean).join(", ") || "Lokasi belum terisi"}
+                        </span>
+                        <span className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11.5px] text-fg-muted">
+                          <PilPrioritasOpd skor={t.skorPrioritas} />
+                          <TeksSisaHari sisaHari={t.sisaHari} status={t.status} />
+                          {urutanRute < 0 && rute.urutan.length > 0 && (
+                            <span className="w-full text-[11px] text-fg-muted">Di luar rute hari ini</span>
+                          )}
                         </span>
                       </span>
                     </button>
@@ -519,83 +535,46 @@ function KanvasPetaRute({
       <AnimatePresence>{dipilih && posisiPopup && (
         <motion.div key={dipilih.id} {...GERAK_POPUP_PETA}
           style={{
-            left: `clamp(12px, ${Math.round(posisiPopup.x + 18)}px, calc(100% - 312px))`,
+            left: `clamp(12px, ${Math.round(posisiPopup.x + 18)}px, calc(100% - 328px))`,
             top: `clamp(12px, ${Math.round(posisiPopup.y - 90)}px, calc(100% - 340px))`,
           }}
-          className="absolute z-20 w-[300px] overflow-hidden rounded-card border border-border bg-card shadow-[0_12px_28px_-8px_rgb(15_23_42/0.25)]"
+          className="absolute z-20 w-[316px] overflow-hidden rounded-card border border-border bg-card shadow-[0_12px_28px_-8px_rgb(15_23_42/0.25)]"
         >
-          <div className="relative h-[120px] w-full bg-subtle">
-            {info?.fotoUrl ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={info.fotoUrl} alt={`Foto aduan ${dipilih.kode}`} className="h-full w-full object-cover" />
-            ) : (
-              <span className="flex h-full w-full items-center justify-center text-fg-muted">
-                <Camera className="h-7 w-7" strokeWidth={1.75} aria-hidden="true" />
-              </span>
-            )}
-            <button
-              type="button"
-              onClick={onTutupPopup}
-              aria-label="Tutup ringkasan"
-              className="absolute right-2 top-2 grid h-7 w-7 cursor-pointer place-items-center rounded-full bg-card/90 text-fg-muted-strong shadow-sm transition-colors hover:bg-card hover:text-fg"
-            >
-              <X className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
-            </button>
-            <span className="absolute bottom-2 left-2 rounded-badge bg-card/90 px-2 py-0.5 text-[11.5px] font-semibold tabular-nums text-fg shadow-sm">
-              {dipilih.kode}
-            </span>
-          </div>
-          <div className="p-3.5">
-            <p className="text-[14.5px] font-semibold leading-snug text-fg">{info?.jenisKerusakan ?? dipilih.kategoriNama}</p>
-            <div className="mt-2 flex flex-wrap items-center gap-1.5">
-              <PilPrioritasOpd skor={dipilih.skorPrioritas} />
-              <BadgeStatusTugasOpd
-                status={dipilih.status}
-                mulaiDikerjakanPada={info?.mulaiDikerjakanPada}
-                jenisUlang={info?.jenisUlang}
-              />
-            </div>
-            <dl className="mt-3 space-y-1.5 text-[12.5px]">
-              <div className="flex items-start gap-2">
-                <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-fg-muted" strokeWidth={2} aria-hidden="true" />
-                <dd className="text-fg-muted-strong">
-                  {[dipilih.alamat, info?.kecamatanNama ? `Kec. ${info.kecamatanNama}` : null].filter(Boolean).join(", ") || "Lokasi belum terisi"}
-                </dd>
-              </div>
-              <div className="flex items-center gap-2">
-                <UserRound className="h-3.5 w-3.5 shrink-0 text-fg-muted" strokeWidth={2} aria-hidden="true" />
-                <dd className="text-fg-muted-strong">
-                  {dipilih.petugasNama ?? "Belum ada petugas"} · <TeksSisaHari sisaHari={dipilih.sisaHari} status={dipilih.status} />
-                </dd>
-              </div>
-              {terdekat && (
-                <div className="flex items-center gap-2">
-                  <Building2 className="h-3.5 w-3.5 shrink-0" style={{ color: GAYA_LOKASI[terdekat.l.jenis]?.warna }} strokeWidth={2} aria-hidden="true" />
-                  <dd className="truncate text-fg-muted-strong">
-                    {terdekat.dalamRadius ? "Dalam radius" : "Dekat"} {terdekat.l.nama} · {Math.round(terdekat.jarak)} m
-                  </dd>
-                </div>
-              )}
-            </dl>
-            <div className="mt-3.5 grid grid-cols-[auto_1fr] gap-2">
-              <a
-                href={`https://www.google.com/maps/dir/?api=1&destination=${dipilih.titik.lat},${dipilih.titik.lng}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label="Buka navigasi ke lokasi"
-                title="Navigasi"
-                className="grid h-9 w-9 place-items-center rounded-control border border-border text-brand transition-colors hover:border-border-control hover:bg-subtle"
-              >
-                <Navigation className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
-              </a>
-              <Link
-                href={`/opd/tugas/${dipilih.id}?dari=peta-tugas`}
-                className="inline-flex h-9 items-center justify-center rounded-control bg-brand px-3 text-[13px] font-semibold text-fg-inverse transition-colors hover:bg-brand-hover"
-              >
-                Buka Detail Tugas
-              </Link>
-            </div>
-          </div>
+          {/* Kerangka popup sama dengan peta admin/petugas/publik; badge & baris versi OPD. */}
+          <PopupAduanPublik
+            varian="ringkas"
+            className="w-full"
+            onTutup={onTutupPopup}
+            a={{
+              kode: dipilih.kode,
+              kategoriNama: dipilih.kategoriNama,
+              jenisKerusakan: info?.jenisKerusakan,
+              status: dipilih.status,
+              belumTerverifikasi: false,
+              alamat: [dipilih.alamat, info?.kecamatanNama ? `Kec. ${info.kecamatanNama}` : null].filter(Boolean).join(", ") || "Lokasi belum terisi",
+              fotoSrc: info?.fotoUrl ?? null,
+              hrefDetail: `/opd/tugas/${dipilih.id}?dari=peta-tugas`,
+              labelDetail: "Buka Detail Tugas",
+              hrefNavigasi: `https://www.google.com/maps/dir/?api=1&destination=${dipilih.titik.lat},${dipilih.titik.lng}`,
+            }}
+            slot={{
+              status: (
+                <BadgeStatusTugasOpd
+                  status={dipilih.status}
+                  mulaiDikerjakanPada={info?.mulaiDikerjakanPada}
+                  jenisUlang={info?.jenisUlang}
+                />
+              ),
+              prioritas: <PilPrioritasOpd skor={dipilih.skorPrioritas} />,
+              info: <TeksSisaHari sisaHari={dipilih.sisaHari} status={dipilih.status} />,
+              baris: [
+                { ikon: UserRound, isi: dipilih.petugasNama ?? "Belum ada petugas" },
+                ...(terdekat
+                  ? [{ ikon: Building2, isi: `${terdekat.dalamRadius ? "Dalam radius" : "Dekat"} ${terdekat.l.nama} · ${Math.round(terdekat.jarak)} m` }]
+                  : []),
+              ],
+            }}
+          />
         </motion.div>
       )}</AnimatePresence>
     </div>

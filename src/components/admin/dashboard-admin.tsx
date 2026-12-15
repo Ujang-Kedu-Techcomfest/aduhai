@@ -22,6 +22,7 @@ import {
   ShieldCheck,
   Wrench,
   type LucideIcon,
+  Building2,
 } from "lucide-react";
 import { Card, PrioritasBadge, StatusBadge, useToast } from "@/components/ui";
 import { PilihPeriode, dalamPeriode, labelPeriode, type Periode } from "./pilih-periode";
@@ -34,6 +35,7 @@ import type { AngkaKpi, DashboardAdmin as DataDashboard, TitikTren } from "@/ser
 import type { PeriodeDashboard } from "@/domain/periode-dashboard";
 import { fotoAduanAksi, muatDashboardAksi } from "@/app/admin/actions";
 import { KELAS_HALAMAN_ADMIN } from "./halaman-admin";
+import { PopupAduanPublik } from "@/components/publik/popup-aduan-publik";
 
 // MapLibre dimuat dinamis hanya saat dashboard dibuka (docs/performa.md).
 const PetaAduan = dynamic(() => import("./peta-aduan").then((m) => m.PetaAduan), {
@@ -332,9 +334,11 @@ function umurLaporan(d: Date | string): string {
 function PopupAduan({
   a,
   opdNama,
+  onTutup,
 }: {
   a: AduanAdmin;
   opdNama: string | null;
+  onTutup: () => void;
 }) {
   const menunggu = a.status === "menunggu_verifikasi";
   const dekat = lokasiTerdekat(a.titik, useLokasiPenting(), 500);
@@ -351,71 +355,30 @@ function PopupAduan({
     };
   }, [a.id, a.fotoUrl]);
   const fotoUrl = a.fotoUrl ?? (foto?.id === a.id ? foto.url : undefined);
-  const href = menunggu ? `/admin/laporan-masuk?id=${a.id}` : `/admin/aduan/${a.id}`;
+  // Kerangka popup sama dengan peta publik/OPD/petugas; badge & baris OPD versi admin.
   return (
-    <div className="w-[284px] p-3 text-left">
-      {/* Peta hanya ~310 px: foto sebagai thumbnail di samping judul agar popup selalu muat di dalam peta. */}
-      <div className="flex gap-3">
-        <div className="relative h-[76px] w-[76px] shrink-0 overflow-hidden rounded-[8px] bg-subtle">
-          {fotoUrl ? (
-            // eslint-disable-next-line @next/next/no-img-element -- signed URL Supabase, tidak lewat next/image
-            <img src={fotoUrl} alt={`Foto laporan ${a.kode}`} className="h-full w-full object-cover" />
-          ) : fotoUrl === undefined ? (
-            <div className="h-full w-full animate-pulse bg-border/60" aria-label="Memuat foto" />
-          ) : (
-            <div className="grid h-full place-items-center px-1 text-center text-[10.5px] leading-tight text-fg-muted">Belum ada foto</div>
-          )}
-        </div>
-        <div className="min-w-0 flex-1">
-          <p className="text-[11.5px] font-medium text-fg-muted">{a.kode}</p>
-          <p className="text-[14px] font-semibold leading-snug text-fg">{a.kategoriNama ?? "Aduan"}</p>
-          <p className="mt-0.5 line-clamp-2 text-[12px] leading-snug text-fg-muted-strong">
-            {a.alamat ?? "Lokasi tanpa alamat"}
-            {a.kecamatanNama ? `, Kec. ${a.kecamatanNama}` : ""}
-          </p>
-        </div>
-      </div>
-      <div className="mt-2.5 flex flex-wrap gap-1.5">
-        <PrioritasBadge skor={a.skorPrioritas} className="h-5 px-2 text-[11px]" />
-        <span className="rounded-full bg-subtle px-2 py-0.5 text-[11.5px] font-medium text-fg-muted-strong">
-          {a.jumlahLaporan} pelapor
-        </span>
-      </div>
-      <div>
-        <dl className="mt-2.5 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 border-t border-border pt-2.5 text-[12.5px]">
-          <dt className="text-fg-muted">Status</dt>
-          <dd>
-            <StatusBadge status={a.status} />
-          </dd>
-          <dt className="text-fg-muted">OPD</dt>
-          <dd className="truncate font-medium text-fg">{opdNama ?? "Belum didisposisikan"}</dd>
-          <dt className="text-fg-muted">Dilaporkan</dt>
-          <dd className="font-medium text-fg">{umurLaporan(a.dibuatPada)}</dd>
-          {dekat && (
-            <>
-              <dt className="text-fg-muted">Dekat</dt>
-              <dd className="min-w-0 font-medium text-fg">
-                <span className="block truncate">
-                  {dekat.l.nama} <span className="font-normal text-fg-muted">· {Math.round(dekat.jarak)} m</span>
-                </span>
-                {dekat.dalamRadius && (
-                  <span className="mt-0.5 inline-block rounded-full bg-status-info-bg px-1.5 py-px text-[11px] font-medium text-status-info-fg">
-                    Dalam radius · +skor prioritas
-                  </span>
-                )}
-              </dd>
-            </>
-          )}
-        </dl>
-        <Link
-          href={href}
-          className="mt-3 flex h-9 items-center justify-center gap-1.5 rounded-control bg-brand text-[13px] font-semibold text-fg-inverse transition-colors hover:bg-brand-hover"
-        >
-          {menunggu ? "Verifikasi laporan" : "Buka detail"}
-          <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-        </Link>
-      </div>
-    </div>
+    <PopupAduanPublik
+      varian="ringkas"
+      onTutup={onTutup}
+      a={{
+        kode: a.kode,
+        kategoriNama: a.kategoriNama ?? "Aduan",
+        jenisKerusakan: a.jenisKerusakan,
+        status: a.status,
+        belumTerverifikasi: menunggu,
+        alamat: [a.alamat, a.kecamatanNama ? `Kec. ${a.kecamatanNama}` : null].filter(Boolean).join(", ") || null,
+        fotoSrc: fotoUrl,
+        dekat: dekat ? { nama: dekat.l.nama, jarakM: dekat.jarak } : null,
+        hrefDetail: menunggu ? `/admin/laporan-masuk?id=${a.id}` : `/admin/aduan/${a.id}`,
+        labelDetail: menunggu ? "Verifikasi laporan" : "Lihat detail aduan",
+      }}
+      slot={{
+        status: <StatusBadge status={a.status} />,
+        prioritas: <PrioritasBadge skor={a.skorPrioritas} className="h-5 px-2 text-[11px]" />,
+        info: `${a.jumlahLaporan} pelapor · ${umurLaporan(a.dibuatPada)}`,
+        baris: [{ ikon: Building2, isi: opdNama ?? "Belum didisposisikan" }],
+      }}
+    />
   );
 }
 
@@ -811,7 +774,13 @@ export function DashboardAdmin({
               onAreaBerubah={abaikanArea}
               onTutupPopup={() => setDipilihPeta(null)}
               kelasTinggi="min-h-0"
-              renderPopup={(a) => <PopupAduan a={a} opdNama={a.opdId ? (namaOpd.get(a.opdId) ?? null) : null} />}
+              renderPopup={(a) => (
+                <PopupAduan
+                  a={a}
+                  opdNama={a.opdId ? (namaOpd.get(a.opdId) ?? null) : null}
+                  onTutup={() => setDipilihPeta(null)}
+                />
+              )}
             />
           </div>
 

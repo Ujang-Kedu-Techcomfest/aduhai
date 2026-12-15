@@ -12,7 +12,7 @@ import { pasangKantorOpd, useKantorOpd } from "@/components/peta/kantor-opd";
 import Link from "next/link";
 import "maplibre-gl/dist/maplibre-gl.css";
 import type { Map as PetaMapLibre } from "maplibre-gl";
-import { Building2, Camera, Play, ExternalLink, LocateFixed, MapPin, Navigation, Search, X } from "lucide-react";
+import { Building2, Camera, Play, ExternalLink, LocateFixed, MapPin, Navigation, Search } from "lucide-react";
 import {
   GAYA_LOKASI,
   TombolLokasiPenting,
@@ -36,6 +36,7 @@ import {
   hitungJarakMeter,
   urlNavigasiGoogleMaps,
 } from "./halaman-petugas";
+import { PopupAduanPublik } from "@/components/publik/popup-aduan-publik";
 
 /** Cadangan bila titik kantor OPD belum diisi admin (pusat kota). */
 const PUSAT_KOTA: { lat: number; lng: number } = { lat: -6.9847, lng: 110.4098 };
@@ -168,6 +169,8 @@ export function PetaTugasPetugasClient({
     () => daftarDesktop.find((t) => t.id === dipilihId) ?? null,
     [daftarDesktop, dipilihId],
   );
+  const lokasiPentingPeta = useLokasiPenting();
+  const terdekatDesktop = dipilihDesktop ? lokasiTerdekat(dipilihDesktop.titik, lokasiPentingPeta, 500) : null;
 
   const titikAwalRute = posisiSaya ?? kantor;
   const ruteDesktop = React.useMemo(
@@ -493,66 +496,36 @@ export function PetaTugasPetugasClient({
             />
 
             <AnimatePresence>{dipilihDesktop && (
-              <motion.div key={dipilihDesktop.id} {...GERAK_POPUP_PETA} className="absolute bottom-4 left-4 z-20 w-[320px] overflow-hidden rounded-card border border-border bg-card shadow-card">
-                <div className="relative h-[120px] w-full bg-subtle">
-                  {infoAduan[dipilihDesktop.id]?.fotoUrl ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={infoAduan[dipilihDesktop.id]!.fotoUrl!}
-                      alt={`Foto aduan ${dipilihDesktop.kode}`}
-                      className="h-full w-full object-cover"
-                    />
-                  ) : (
-                    <span className="flex h-full w-full items-center justify-center text-fg-muted">
-                      <Camera className="h-7 w-7" strokeWidth={1.75} aria-hidden="true" />
-                    </span>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => setDipilihId(null)}
-                    aria-label="Tutup ringkasan titik"
-                    className="absolute right-2 top-2 grid h-7 w-7 cursor-pointer place-items-center rounded-full bg-card/90 text-fg-muted-strong shadow-sm hover:bg-card hover:text-fg"
-                  >
-                    <X className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
-                  </button>
-                  <span className="absolute bottom-2 left-2 rounded-badge bg-card/90 px-2 py-0.5 text-[11.5px] font-semibold tabular-nums text-fg shadow-sm">
-                    {dipilihDesktop.kode}
-                  </span>
-                </div>
-                <div className="p-3.5">
-                  <p className="text-[14.5px] font-bold leading-snug text-fg">
-                    {formatJenisKerusakan(infoAduan[dipilihDesktop.id]?.jenisKerusakan, dipilihDesktop.kategoriNama)}
-                  </p>
-                  <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                    <PilPrioritasPetugas skor={dipilihDesktop.skorPrioritas} />
-                    <BadgeStatusPetugas status={dipilihDesktop.status} label={dipilihDesktop.label} />
-                    <TeksSisaPeta sisaHari={dipilihDesktop.sisaHari} />
-                  </div>
-                  <p className="mt-2 flex items-start gap-1.5 text-[12.5px] text-fg-muted-strong">
-                    <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-fg-muted" strokeWidth={2} aria-hidden="true" />
-                    {[dipilihDesktop.alamat, infoAduan[dipilihDesktop.id]?.kecamatanNama ? `Kec. ${infoAduan[dipilihDesktop.id]!.kecamatanNama}` : null]
-                      .filter(Boolean)
-                      .join(", ") || "Lokasi terpin"}
-                  </p>
-                  <BarisTerdekat titik={dipilihDesktop.titik} />
-                  <div className="mt-3 grid grid-cols-2 gap-2">
-                    <a
-                      href={urlNavigasiGoogleMaps(dipilihDesktop.titik.lat, dipilihDesktop.titik.lng)}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex h-9 items-center justify-center gap-1.5 rounded-control border border-border bg-card text-[12.5px] font-semibold text-fg hover:border-border-control hover:bg-subtle"
-                    >
-                      <Navigation className="h-3.5 w-3.5 text-brand" strokeWidth={2} aria-hidden="true" />
-                      Navigasi
-                    </a>
-                    <Link
-                      href={`/petugas/aduan/${dipilihDesktop.id}?dari=peta`}
-                      className="inline-flex h-9 items-center justify-center rounded-control bg-brand text-[12.5px] font-semibold text-fg-inverse hover:bg-brand/92"
-                    >
-                      Lihat Detail
-                    </Link>
-                  </div>
-                </div>
+              <motion.div key={dipilihDesktop.id} {...GERAK_POPUP_PETA} className="absolute bottom-4 left-4 z-20 w-[316px] overflow-hidden rounded-card border border-border bg-card shadow-card">
+                {/* Kerangka popup sama dengan peta admin/OPD/publik; badge & baris versi petugas. */}
+                <PopupAduanPublik
+                  varian="ringkas"
+                  className="w-full"
+                  onTutup={() => setDipilihId(null)}
+                  a={{
+                    kode: dipilihDesktop.kode,
+                    kategoriNama: dipilihDesktop.kategoriNama,
+                    jenisKerusakan: infoAduan[dipilihDesktop.id]?.jenisKerusakan,
+                    status: dipilihDesktop.status,
+                    belumTerverifikasi: false,
+                    alamat:
+                      [dipilihDesktop.alamat, infoAduan[dipilihDesktop.id]?.kecamatanNama ? `Kec. ${infoAduan[dipilihDesktop.id]!.kecamatanNama}` : null]
+                        .filter(Boolean)
+                        .join(", ") || "Lokasi terpin",
+                    fotoSrc: infoAduan[dipilihDesktop.id]?.fotoUrl ?? null,
+                    hrefDetail: `/petugas/aduan/${dipilihDesktop.id}?dari=peta`,
+                    labelDetail: "Lihat Detail",
+                    hrefNavigasi: urlNavigasiGoogleMaps(dipilihDesktop.titik.lat, dipilihDesktop.titik.lng),
+                  }}
+                  slot={{
+                    status: <BadgeStatusPetugas status={dipilihDesktop.status} label={dipilihDesktop.label} />,
+                    prioritas: <PilPrioritasPetugas skor={dipilihDesktop.skorPrioritas} />,
+                    info: <TeksSisaPeta sisaHari={dipilihDesktop.sisaHari} />,
+                    baris: terdekatDesktop
+                      ? [{ ikon: Building2, isi: `${terdekatDesktop.dalamRadius ? "Dalam radius" : "Dekat"} ${terdekatDesktop.l.nama} · ${Math.round(terdekatDesktop.jarak)} m` }]
+                      : [],
+                  }}
+                />
               </motion.div>
             )}</AnimatePresence>
           </div>
