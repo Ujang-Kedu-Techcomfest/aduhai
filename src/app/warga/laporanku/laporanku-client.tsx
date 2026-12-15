@@ -9,7 +9,6 @@ import {
   ArrowRight,
   Camera,
   Check,
-  Columns2,
   Construction,
   FileText,
   LampFloor,
@@ -27,13 +26,14 @@ import {
   StatusBadge,
 } from "@/components/ui";
 import { cn } from "@/lib/cn";
+import { PanelPenilaianPerbaikan } from "@/components/warga/panel-penilaian-perbaikan";
 import type { ItemLaporanku } from "@/components/warga/laporanku-helper";
 import { TimelineStatusPenanganan } from "@/components/warga/timeline-status-penanganan";
 import { muatDetailLaporankuAksi } from "./actions";
 
 const OPSI_FILTER_STATUS = [
   { value: "semua", label: "Semua" },
-  { value: "menunggu_verifikasi", label: "Menunggu Verifikasi" },
+  { value: "menunggu_verifikasi", label: "Belum Terverifikasi" },
   { value: "didisposisikan", label: "Didisposisikan" },
   { value: "dikerjakan", label: "Dalam Pengerjaan" },
   { value: "menunggu_cek_bukti", label: "Menunggu Hasil Cek" },
@@ -125,10 +125,14 @@ export function LaporankuClient({
   daftarLaporan,
   kueriAwal = "",
   gagalMuat = false,
+  tabAwal = "semua",
+  kodeAwal = "",
 }: {
   daftarLaporan: ItemLaporanku[];
   kueriAwal?: string;
   gagalMuat?: boolean;
+  tabAwal?: "semua" | "siap_nilai";
+  kodeAwal?: string;
 }) {
   const router = useRouter();
   const [detailTambahanById, setDetailTambahanById] = React.useState<
@@ -139,12 +143,22 @@ export function LaporankuClient({
   const [statusFilter, setStatusFilter] = React.useState("semua");
   const [chipCepat, setChipCepat] = React.useState<
     "semua" | "aktif" | "siap_nilai" | "tuntas"
-  >("semua");
+  >(tabAwal);
   const idPertama = daftarLaporan[0]?.id ?? "";
   const [pilihanState, setPilihanState] = React.useState<{
     topId: string;
     id: string;
-  } | null>(null);
+  } | null>(() => {
+    // Dari notifikasi / alamat lama /warga/verifikasi?kode=…: langsung pilih aduan itu.
+    const k = kodeAwal.trim().toLowerCase();
+    const cocok = k ? daftarLaporan.find((d) => d.aduanKode.toLowerCase() === k) : undefined;
+    if (cocok) return { topId: idPertama, id: cocok.id };
+    if (tabAwal === "siap_nilai") {
+      const nilai = daftarLaporan.find((d) => d.status === "selesai");
+      if (nilai) return { topId: idPertama, id: nilai.id };
+    }
+    return null;
+  });
   const [memuatDetailId, setMemuatDetailId] = React.useState<string | null>(null);
   const sudahRefreshAwal = React.useRef(false);
 
@@ -289,7 +303,7 @@ export function LaporankuClient({
           </h1>
           <p className="text-[15px] leading-relaxed sm:text-[16px] text-white/75">
             Pantau setiap tahap penanganan laporan Anda, dari pemeriksaan AI
-            hingga verifikasi hasil perbaikannya.
+            hingga Anda menilai hasil perbaikannya.
           </p>
         </div>
 
@@ -426,7 +440,7 @@ export function LaporankuClient({
                 },
                 {
                   id: "siap_nilai",
-                  label: `Siap Verifikasi (${ringkasanKpi.siapNilai})`,
+                  label: `Perlu Dinilai (${ringkasanKpi.siapNilai})`,
                 },
                 { id: "tuntas", label: `Tuntas (${ringkasanKpi.tuntas})` },
               ] as const
@@ -483,11 +497,15 @@ export function LaporankuClient({
             judul={
               daftarItem.length === 0
                 ? "Belum Ada Laporan"
-                : "Tidak Ada Laporan yang Cocok"
+                : chipCepat === "siap_nilai" && !kataKunci && statusFilter === "semua"
+                  ? "Belum ada perbaikan untuk dinilai"
+                  : "Tidak Ada Laporan yang Cocok"
             }
             deskripsi={
               daftarItem.length === 0
                 ? "Anda belum pernah membuat laporan kerusakan infrastruktur. Jika melihat jalan berlubang atau fasilitas rusak, laporkan sekarang."
+                : chipCepat === "siap_nilai" && !kataKunci && statusFilter === "semua"
+                  ? "Saat dinas menyelesaikan perbaikan laporan Anda, aduannya muncul di sini. Anda punya 14 hari untuk menilai hasilnya."
                 : "Tidak ditemukan laporan dengan kata kunci atau filter status tersebut."
             }
             aksi={
@@ -562,7 +580,7 @@ export function LaporankuClient({
                                 Menunggu Cek AI
                               </span>
                             ) : (
-                              <StatusBadge status={item.status} />
+                              <StatusBadge publik status={item.status} />
                             )}
                           </div>
 
@@ -627,7 +645,7 @@ export function LaporankuClient({
                           Menunggu Cek AI
                         </span>
                       ) : (
-                        <StatusBadge status={itemAktif.status} />
+                        <StatusBadge publik status={itemAktif.status} />
                       )}
                     </div>
                     {itemAktif.aduanId && (
@@ -684,18 +702,17 @@ export function LaporankuClient({
                     </div>
                   </dl>
 
-                  {itemAktif.status === "selesai" && (
-                    <div className="border-t border-border pt-3">
-                      <Link
-                        href={`/warga/verifikasi?kode=${encodeURIComponent(itemAktif.aduanKode)}`}
-                        className="inline-flex h-10 items-center gap-2 rounded-control bg-oranye px-4 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-oranye-strong"
-                      >
-                        <Columns2 className="h-4 w-4" aria-hidden="true" />
-                        <span>Verifikasi Before-After</span>
-                      </Link>
-                    </div>
-                  )}
                 </div>
+
+                {/* Penilaian hasil perbaikan (dulu halaman Verifikasi Perbaikan) */}
+                {itemAktif.aduanId &&
+                  (itemAktif.status === "selesai" || itemAktif.status === "selesai_terverifikasi") && (
+                    <PanelPenilaianPerbaikan
+                      key={itemAktif.aduanId}
+                      aduanId={itemAktif.aduanId}
+                      onTerkirim={() => router.refresh()}
+                    />
+                  )}
 
                 {/* Foto Bukti & Box Ringkasan Terisi Penuh */}
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-12">

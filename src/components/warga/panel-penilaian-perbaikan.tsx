@@ -1,39 +1,13 @@
 "use client";
 
 import * as React from "react";
-import { PitaKepala } from "@/components/publik/header-halaman";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import {
-  AlertCircle,
-  Camera,
-  Check,
-  CheckCircle2,
-  ClipboardCheck,
-  Loader2,
-  RotateCcw,
-  Search,
-  ShieldCheck,
-  Star,
-} from "lucide-react";
-import {
-  Button,
-  EmptyState,
-  PrioritasBadge,
-  Select,
-  StatusBadge,
-  Textarea,
-  useToast,
-} from "@/components/ui";
+import { AlertCircle, Check, CheckCircle2, Loader2, RotateCcw, ShieldCheck, Star } from "lucide-react";
+import { Skeleton, Textarea, useToast } from "@/components/ui";
 import { cn } from "@/lib/cn";
 import type { ItemVerifikasiUi } from "@/components/warga/verifikasi-helper";
-import { kirimTanggapanAksi, muatDetailVerifikasiAksi } from "./actions";
-
-const OPSI_FILTER_STATUS = [
-  { value: "semua", label: "Semua" },
-  { value: "selesai", label: "Selesai (Perlu Dinilai)" },
-  { value: "selesai_terverifikasi", label: "Selesai Terverifikasi" },
-];
+import { kirimTanggapanAksi, muatDetailVerifikasiAksi } from "@/app/warga/verifikasi/actions";
 
 const LABEL_BINTANG: Record<number, string> = {
   1: "Tidak Puas",
@@ -57,125 +31,62 @@ const ASPEK_KURANG = [
   "Tidak ada kabar",
 ];
 
-const UUID_REGEX =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export function VerifikasiClient({
-  daftarAwal,
-  kodeAwal = "",
+/**
+ * Penilaian hasil perbaikan oleh warga (dulu halaman Verifikasi Perbaikan), kini menempel di detail Laporanku.
+ * Memuat data verifikasi aduan sendiri; logika kirim & tiket ulang tidak berubah.
+ */
+export function PanelPenilaianPerbaikan({
+  aduanId,
+  onTerkirim,
 }: {
-  daftarAwal: ItemVerifikasiUi[];
-  kodeAwal?: string;
+  aduanId: string;
+  onTerkirim?: (status: ItemVerifikasiUi["status"]) => void;
 }) {
   const router = useRouter();
   const { tampilkanToast } = useToast();
-  const [daftarItem, setDaftarItem] =
-    React.useState<ItemVerifikasiUi[]>(daftarAwal);
-  const [inputCari, setInputCari] = React.useState("");
-  const [kataKunci, setKataKunci] = React.useState("");
-  const [statusFilter, setStatusFilter] = React.useState("semua");
-  const [terpilihId, setTerpilihId] = React.useState<string>(() => {
-    const q = kodeAwal.trim().toLowerCase();
-    if (q) {
-      const cocok = daftarAwal.find((d) => d.kode.toLowerCase() === q);
-      if (cocok) return cocok.aduanId;
-    }
-    return daftarAwal[0]?.aduanId ?? "";
-  });
-
-  // State formulir penilaian perbaikan ("Sudah beres")
+  const [itemAktif, setItem] = React.useState<ItemVerifikasiUi | null>(null);
+  const [gagal, setGagal] = React.useState(false);
   const [bintang, setBintang] = React.useState<number>(4);
   const [hoverBintang, setHoverBintang] = React.useState<number>(0);
-  const [aspekTerpilih, setAspekTerpilih] = React.useState<string[]>([
-    "Cepat ditangani",
-    "Hasil rapi & kuat",
-  ]);
+  const [aspekTerpilih, setAspekTerpilih] = React.useState<string[]>(["Cepat ditangani", "Hasil rapi & kuat"]);
   const [komentar, setKomentar] = React.useState("");
   const [sedangKirim, setSedangKirim] = React.useState(false);
-  const [memuatDetailId, setMemuatDetailId] = React.useState<string | null>(null);
+  const memuatDetailId: string | null = null;
 
-  const ringkasanVerifikasi = React.useMemo(() => {
-    let menunggu = 0;
-    let tuntas = 0;
-    let ulang = 0;
-    let totalSkorAi = 0;
-    for (const it of daftarItem) {
-      const sudahSelesai =
-        !it.bolehMenilai ||
-        it.status === "selesai_terverifikasi" ||
-        it.tanggapanSaya !== null;
-      if (!sudahSelesai) menunggu += 1;
-      if (
-        it.status === "selesai_terverifikasi" ||
-        it.tanggapanSaya?.nilai === "beres"
-      ) {
-        tuntas += 1;
-      }
-      if (it.tanggapanSaya?.nilai === "belum_beres" || it.laporanUlang) {
-        ulang += 1;
-      }
-      totalSkorAi += it.skorAi;
-    }
-    const rataSkorAi =
-      daftarItem.length > 0 ? Math.round(totalSkorAi / daftarItem.length) : 0;
-    return {
-      total: daftarItem.length,
-      menunggu,
-      tuntas,
-      ulang,
-      rataSkorAi,
+  React.useEffect(() => {
+    let batal = false;
+    if (!UUID_REGEX.test(aduanId)) return;
+    muatDetailVerifikasiAksi(aduanId)
+      .then((d) => {
+        if (batal) return;
+        if (d) setItem(d);
+        else setGagal(true);
+      })
+      .catch(() => !batal && setGagal(true));
+    return () => {
+      batal = true;
     };
-  }, [daftarItem]);
+  }, [aduanId]);
 
-  const itemTersaring = React.useMemo(() => {
-    const q = kataKunci.trim().toLowerCase();
-    return daftarItem.filter((item) => {
-      const cocokQ =
-        !q ||
-        item.kode.toLowerCase().includes(q) ||
-        item.jenisKerusakan.toLowerCase().includes(q) ||
-        item.kategori.toLowerCase().includes(q) ||
-        item.alamat.toLowerCase().includes(q);
-      const cocokStatus =
-        statusFilter === "semua" || item.status === statusFilter;
-      return cocokQ && cocokStatus;
+  // Pembaruan daftar lama (setDaftarItem) diterjemahkan ke satu item.
+  const setDaftarItem = (f: (prev: ItemVerifikasiUi[]) => ItemVerifikasiUi[]) =>
+    setItem((cur) => {
+      if (!cur) return cur;
+      const baru = f([cur])[0];
+      if (baru.status !== cur.status || baru.tanggapanSaya !== cur.tanggapanSaya) onTerkirim?.(baru.status);
+      return baru;
     });
-  }, [daftarItem, kataKunci, statusFilter]);
 
-  const itemAktif =
-    itemTersaring.find((i) => i.aduanId === terpilihId) ??
-    itemTersaring[0] ??
-    null;
-
-  async function pilihItem(id: string) {
-    setTerpilihId(id);
-    setBintang(4);
-    setHoverBintang(0);
-    setAspekTerpilih(["Cepat ditangani", "Hasil rapi & kuat"]);
-    setKomentar("");
-
-    const target = daftarItem.find((it) => it.aduanId === id);
-    if (target && !target.detailDimuat && UUID_REGEX.test(id)) {
-      setMemuatDetailId(id);
-      try {
-        const detail = await muatDetailVerifikasiAksi(id);
-        if (detail) {
-          setDaftarItem((prev) =>
-            prev.map((it) => (it.aduanId === id ? detail : it)),
-          );
-        }
-      } catch {
-        // Biarkan data ringkas tetap tampil bila detail foto gagal dimuat.
-      } finally {
-        setMemuatDetailId((cur) => (cur === id ? null : cur));
-      }
-    }
+  if (gagal) {
+    return (
+      <p className="rounded-card border border-border bg-card p-4 text-[13px] text-fg-muted-strong">
+        Data penilaian perbaikan belum bisa dimuat. Coba muat ulang halaman.
+      </p>
+    );
   }
-
-  function handleCariSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    setKataKunci(inputCari);
-  }
+  if (!itemAktif) return <Skeleton className="h-64 w-full rounded-card" />;
 
   function handleUbahBintang(nilaiBaru: number) {
     const sebelumnyaPositif = bintang >= 4;
@@ -295,402 +206,7 @@ export function VerifikasiClient({
       itemAktif.tanggapanSaya !== null);
 
   return (
-    <div className="text-fg">
-      {/* Header Halaman Verifikasi */}
-      <PitaKepala>
-        <div className="max-w-2xl space-y-2">
-          <p className="text-[12px] font-semibold uppercase tracking-[0.1em] text-[#BFDBFE]">Penilaian warga</p>
-          <h1 className="text-balance text-[28px] font-bold leading-tight tracking-tight text-white sm:text-[36px]">
-            Verifikasi Perbaikan
-          </h1>
-          <p className="text-[15px] leading-relaxed sm:text-[16px] text-white/75">
-            Bandingkan foto sebelum dan sesudah pengerjaan dinas, lalu konfirmasi
-            apakah perbaikan di lapangan benar-benar sudah beres.
-          </p>
-        </div>
-
-        <div className="flex shrink-0 flex-wrap items-center gap-2.5">
-          <Link
-            href="/warga/laporanku"
-            className="inline-flex h-10 items-center gap-1.5 rounded-control border border-white/35 bg-white/[0.06] px-4 text-sm font-semibold text-white transition-colors hover:border-white/60 hover:bg-white/15"
-          >
-            <span>Laporanku</span>
-          </Link>
-          <Link
-            href="/warga/lapor"
-            className="inline-flex h-10 items-center gap-2 rounded-control bg-oranye px-4 text-sm font-semibold text-white shadow-[0_10px_24px_-12px_rgb(234_88_12/0.7)] transition-colors hover:bg-oranye-strong"
-          >
-            <Camera className="h-4 w-4" aria-hidden="true" />
-            <span>Buat Laporan Baru</span>
-          </Link>
-        </div>
-      </PitaKepala>
-      <div className="wadah space-y-6 py-7 sm:py-9">
-
-      {/* 4 Kartu Ringkasan KPI Biru Navy (tanpa titik di pojok kanan atas) */}
-      <section
-        aria-label="Ringkasan verifikasi perbaikan"
-        className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4"
-      >
-        <article className="flex flex-col justify-between gap-2.5 rounded-large border border-brand bg-brand p-5 text-white shadow-card">
-          <span className="text-[13px] font-medium text-white/80">
-            Menunggu Penilaian Anda
-          </span>
-          <p className="text-[30px] font-bold leading-none tracking-tight text-white tabular-nums">
-            {ringkasanVerifikasi.menunggu}
-          </p>
-          <p className="truncate text-xs text-white/75">
-            Batas tanggapan 14 hari sejak selesai
-          </p>
-        </article>
-
-        <article className="flex flex-col justify-between gap-2.5 rounded-large border border-brand bg-brand p-5 text-white shadow-card">
-          <span className="text-[13px] font-medium text-white/80">
-            Sudah Diverifikasi Tuntas
-          </span>
-          <p className="text-[30px] font-bold leading-none tracking-tight text-white tabular-nums">
-            {ringkasanVerifikasi.tuntas}
-          </p>
-          <p className="truncate text-xs text-white/75">
-            Dikonfirmasi beres atau melewati 14 hari
-          </p>
-        </article>
-
-        <article className="flex flex-col justify-between gap-2.5 rounded-large border border-brand bg-brand p-5 text-white shadow-card">
-          <span className="text-[13px] font-medium text-white/80">
-            Tiket Laporan Ulang
-          </span>
-          <p className="text-[30px] font-bold leading-none tracking-tight text-white tabular-nums">
-            {ringkasanVerifikasi.ulang}
-          </p>
-          <p className="truncate text-xs text-white/75">
-            Aduan yang dibuka ulang karena belum beres
-          </p>
-        </article>
-
-        <article className="flex flex-col justify-between gap-2.5 rounded-large border border-brand bg-brand p-5 text-white shadow-card">
-          <span className="text-[13px] font-medium text-white/80">
-            Rata-rata Kecocokan AI
-          </span>
-          <p className="text-[30px] font-bold leading-none tracking-tight text-white tabular-nums">
-            {ringkasanVerifikasi.rataSkorAi}%
-          </p>
-          <p className="truncate text-xs text-white/75">
-            Skor kesesuaian bukti Before–After
-          </p>
-        </article>
-      </section>
-
-      {/* Panel Pencarian & Filter Terpadu */}
-      <form
-        onSubmit={handleCariSubmit}
-        className="rounded-large border border-border bg-card p-4 sm:p-5 shadow-card"
-      >
-        <div className="grid grid-cols-1 gap-3 lg:grid-cols-12">
-          <div className="lg:col-span-7">
-            <label htmlFor="verifikasi-cari" className="sr-only">
-              Cari aduan selesai untuk diverifikasi
-            </label>
-            <div className="relative">
-              <Search
-                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-fg-muted"
-                aria-hidden="true"
-              />
-              <input
-                id="verifikasi-cari"
-                type="search"
-                value={inputCari}
-                onChange={(e) => {
-                  setInputCari(e.target.value);
-                  setKataKunci(e.target.value);
-                }}
-                placeholder="Cari kode aduan (contoh: ADH-000018), kategori, atau alamat..."
-                className="h-10 w-full rounded-control border border-border-control bg-page/70 pl-9 pr-3 text-sm text-fg placeholder:text-fg-muted focus:border-brand focus:bg-card focus:outline-none focus:ring-2 focus:ring-brand/20"
-              />
-            </div>
-          </div>
-
-          <div className="lg:col-span-3">
-            <Select
-              value={statusFilter}
-              onValueChange={setStatusFilter}
-              options={OPSI_FILTER_STATUS}
-              placeholder="Semua Status"
-            />
-          </div>
-
-          <div className="lg:col-span-2">
-            <button
-              type="submit"
-              className="inline-flex h-10 w-full cursor-pointer items-center justify-center rounded-control bg-brand px-4 text-sm font-semibold text-fg-inverse transition-colors hover:bg-brand-hover"
-            >
-              Cari
-            </button>
-          </div>
-        </div>
-      </form>
-
-      {/* Panel Master-Detail */}
-      {itemTersaring.length === 0 ? (
-        <div className="rounded-large border border-border bg-card p-6 sm:p-10 shadow-card">
-          <EmptyState
-            ikon={<ShieldCheck className="h-5 w-5" aria-hidden="true" />}
-            judul={
-              daftarItem.length === 0
-                ? "Belum Ada Perbaikan untuk Diverifikasi"
-                : "Tidak Ada Aduan yang Cocok"
-            }
-            deskripsi={
-              daftarItem.length === 0
-                ? "Laporan Anda yang sudah selesai dikerjakan dinas akan muncul di sini agar Anda dapat memverifikasi bukti perbaikannya."
-                : "Tidak ditemukan aduan dengan kode atau filter status tersebut."
-            }
-            aksi={
-              daftarItem.length === 0 ? (
-                <Link
-                  href="/warga/laporanku"
-                  className="inline-flex h-10 items-center gap-2 rounded-control bg-brand px-4 text-sm font-semibold text-fg-inverse shadow-xs transition-colors hover:bg-brand-hover"
-                >
-                  <ClipboardCheck className="h-4 w-4" aria-hidden="true" />
-                  <span>Pantau di Laporanku</span>
-                </Link>
-              ) : (
-                <Button
-                  variant="sekunder"
-                  onClick={() => {
-                    setInputCari("");
-                    setKataKunci("");
-                    setStatusFilter("semua");
-                  }}
-                >
-                  Reset Pencarian &amp; Filter
-                </Button>
-              )
-            }
-          />
-        </div>
-      ) : (
-        <div className="rounded-large border border-border bg-card p-4 sm:p-6 shadow-card">
-          <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
-            {/* Kolom Kiri: Daftar Aduan Selesai + Ringkasan Panduan */}
-            <div className="space-y-4 lg:col-span-5">
-              <div className="flex items-center justify-between px-1 text-xs font-medium text-fg-muted-strong">
-                <span className="tabular-nums">
-                  {itemTersaring.length} dari {daftarItem.length} aduan selesai
-                </span>
-                <span>Klik untuk bandingkan foto</span>
-              </div>
-
-              <div className="space-y-3 lg:max-h-[820px] lg:overflow-y-auto lg:pr-1">
-                {itemTersaring.map((item) => {
-                  const terpilih = itemAktif?.aduanId === item.aduanId;
-                  return (
-                    <button
-                      key={item.aduanId}
-                      type="button"
-                      onClick={() => pilihItem(item.aduanId)}
-                      aria-pressed={terpilih}
-                      className={cn(
-                        "w-full cursor-pointer rounded-card border p-3.5 text-left transition-all",
-                        terpilih
-                          ? "border-brand bg-selection-bg shadow-2xs ring-1 ring-brand/15"
-                          : "border-border bg-page/65 hover:border-selection-border hover:bg-card",
-                      )}
-                    >
-                      <div className="flex items-start gap-3">
-                        <div className="h-20 w-20 shrink-0 overflow-hidden rounded-control border border-border bg-subtle">
-                          {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img
-                            src={item.fotoSesudahUrl || item.fotoSebelumUrl}
-                            alt={`Pratinjau ${item.kode}`}
-                            className="h-full w-full object-cover"
-                          />
-                        </div>
-
-                        <div className="min-w-0 flex-1 space-y-1">
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="text-xs font-semibold text-fg-muted-strong tabular-nums">
-                              #{item.kode}
-                            </span>
-                            <StatusBadge status={item.status} />
-                          </div>
-
-                          <div>
-                            <h2 className="text-[15.5px] font-bold text-fg line-clamp-1">
-                              {item.kategori}
-                            </h2>
-                            <p className="text-xs font-medium text-brand/90 line-clamp-1">
-                              {item.jenisKerusakan}
-                            </p>
-                          </div>
-
-                          <p className="text-xs text-fg-muted-strong line-clamp-1">
-                            {item.alamat}
-                          </p>
-                        </div>
-                      </div>
-
-                      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border/70 pt-2.5 text-[11.5px]">
-                        <div className="flex items-center gap-1.5">
-                          <span
-                            className={cn(
-                              "rounded px-2 py-0.5 font-semibold text-fg",
-                              terpilih ? "bg-card" : "bg-subtle",
-                            )}
-                          >
-                            {item.opdSingkatan}
-                          </span>
-                          <span
-                            className={cn(
-                              "rounded px-2 py-0.5 font-medium text-fg tabular-nums",
-                              terpilih ? "bg-card" : "bg-subtle",
-                            )}
-                          >
-                            Keparahan {item.keparahan}/5
-                          </span>
-                        </div>
-                        <span className="font-semibold text-brand tabular-nums">
-                          AI {item.skorAi}% · {item.jumlahPelapor} Pelapor
-                        </span>
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-
-              {/* Panduan Ringkas di Kolom Kiri agar area bawah tetap informatif */}
-              <div className="rounded-card border border-border bg-page/65 p-4 space-y-2.5 text-xs">
-                <h3 className="font-bold text-fg">
-                  Ketentuan Verifikasi Perbaikan (14 Hari)
-                </h3>
-                <ul className="space-y-1.5 leading-relaxed text-fg-muted-strong">
-                  <li>
-                    • Bandingkan foto kondisi awal (<strong>Before</strong>) dan
-                    bukti perbaikan petugas (<strong>After</strong>).
-                  </li>
-                  <li>
-                    • Pilih <strong>Sudah beres</strong> untuk memberi bintang
-                    kepuasan, atau <strong>Belum beres</strong> agar tiket
-                    laporan ulang otomatis terbuka ke dinas.
-                  </li>
-                </ul>
-              </div>
-            </div>
-
-            {/* Kolom Kanan: Detail Before-After & Penilaian Warga */}
-            {itemAktif && (
-              <div className="rounded-large border border-border bg-page/75 p-4 sm:p-5 space-y-5 lg:col-span-7">
-                {/* Header Aduan dalam Card Putih Terisi Penuh */}
-                <div className="rounded-card border border-border bg-card p-5 space-y-3.5 shadow-2xs">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="rounded bg-subtle px-2.5 py-0.5 text-xs font-semibold text-brand tabular-nums">
-                      #{itemAktif.kode} · {itemAktif.jenisKerusakan}
-                    </span>
-                    <StatusBadge status={itemAktif.status} />
-                  </div>
-
-                  <div>
-                    <h2 className="text-[20px] font-bold text-fg leading-snug">
-                      {itemAktif.kategori}
-                    </h2>
-                    <p className="mt-0.5 text-sm text-fg-muted-strong">
-                      {itemAktif.alamat}
-                    </p>
-                  </div>
-
-                  <dl className="grid grid-cols-1 gap-x-6 gap-y-3 border-t border-border pt-3.5 text-xs sm:grid-cols-2">
-                    <div>
-                      <dt className="text-fg-muted">OPD Pelaksana</dt>
-                      <dd className="mt-1 font-semibold text-fg">
-                        {itemAktif.opdNama}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt className="text-fg-muted">Prioritas</dt>
-                      <dd className="mt-1">
-                        <PrioritasBadge skor={itemAktif.skorPrioritas} awalan />
-                      </dd>
-                    </div>
-                    <div>
-                      <dt className="text-fg-muted">Keparahan &amp; Pelapor</dt>
-                      <dd className="mt-1 font-semibold text-fg tabular-nums">
-                        Skala {itemAktif.keparahan}/5 · {itemAktif.jumlahPelapor}{" "}
-                        warga
-                      </dd>
-                    </div>
-                    <div>
-                      <dt className="text-fg-muted">Kecocokan AI Before–After</dt>
-                      <dd className="mt-1 flex items-center gap-2.5">
-                        <span className="font-bold text-brand tabular-nums">
-                          {itemAktif.skorAi}%
-                        </span>
-                        <div
-                          className="h-1.5 flex-1 overflow-hidden rounded-full bg-subtle"
-                          aria-hidden="true"
-                        >
-                          <div
-                            className="h-full rounded-full bg-brand"
-                            style={{
-                              width: `${Math.min(100, Math.max(8, itemAktif.skorAi))}%`,
-                            }}
-                          />
-                        </div>
-                      </dd>
-                    </div>
-                  </dl>
-                </div>
-
-                {/* Perbandingan Foto Before vs After */}
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  <div className="flex flex-col justify-between gap-2.5 rounded-card border border-border bg-card p-3.5 shadow-2xs">
-                    <div className="space-y-2.5">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="inline-flex rounded-full bg-status-bahaya-bg px-3 py-0.5 text-xs font-semibold text-status-bahaya-fg">
-                          Before
-                        </span>
-                        <span className="text-[11px] font-medium text-fg-muted">
-                          Laporan awal warga
-                        </span>
-                      </div>
-                      <div className="aspect-[16/10] w-full overflow-hidden rounded-control border border-border bg-subtle">
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img
-                          src={itemAktif.fotoSebelumUrl}
-                          alt={`Foto sebelum perbaikan ${itemAktif.kode}`}
-                          className="h-full w-full object-cover"
-                        />
-                      </div>
-                      <p className="text-xs sm:text-[13px] leading-relaxed text-fg">
-                        {itemAktif.deskripsiSebelum}
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="flex flex-col justify-between gap-2.5 rounded-card border border-border bg-card p-3.5 shadow-2xs">
-                    <div className="space-y-2.5">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="inline-flex rounded-full bg-status-sukses-bg px-3 py-0.5 text-xs font-semibold text-status-sukses-fg">
-                          After
-                        </span>
-                        <span className="text-[11px] font-medium text-fg-muted tabular-nums">
-                          Jarak foto ≤ {itemAktif.jarakM} m
-                        </span>
-                      </div>
-                      <div className="aspect-[16/10] w-full overflow-hidden rounded-control border border-border bg-subtle">
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img
-                          src={itemAktif.fotoSesudahUrl}
-                          alt={`Foto sesudah perbaikan ${itemAktif.kode}`}
-                          className="h-full w-full object-cover"
-                        />
-                      </div>
-                      <p className="text-xs sm:text-[13px] leading-relaxed text-fg">
-                        {itemAktif.deskripsiSesudah}
-                      </p>
-                    </div>
-                  </div>
-                </div>
-
+    <div id="penilaian" className="scroll-mt-28 space-y-4">
                 {/* 3 Kartu Ringkasan Verifikasi AI */}
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                   <div className="rounded-card border border-border bg-card px-4 py-3.5 shadow-2xs">
@@ -1024,12 +540,6 @@ export function VerifikasiClient({
                   </>
                 )}
               </div>
-              </div>
-            )}
-          </div>
-        </div>
-      )}
-    </div>
     </div>
   );
 }

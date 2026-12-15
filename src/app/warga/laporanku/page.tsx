@@ -14,17 +14,19 @@ import { LaporankuClient } from "./laporanku-client";
 export const metadata = {
   title: "Laporanku — ADUHAI",
   description:
-    "Pantau setiap tahap penanganan laporan Anda, dari pemeriksaan AI sampai Anda menilai hasil perbaikannya.",
+    "Pantau setiap tahap penanganan laporan Anda dan nilai hasil perbaikannya.",
 };
 
 async function KontenLaporanku({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string }>;
+  searchParams: Promise<{ q?: string; tab?: string; kode?: string }>;
 }) {
   await connection();
   const [sesi, sp] = await Promise.all([requireRole("warga"), searchParams]);
   const kueriAwal = typeof sp.q === "string" ? sp.q : "";
+  const tabAwal = sp.tab === "nilai" ? ("siap_nilai" as const) : ("semua" as const);
+  const kodeAwal = typeof sp.kode === "string" ? sp.kode : "";
 
   let daftarLaporan: ItemLaporanku[] = [];
   let gagalMuat = false;
@@ -71,6 +73,8 @@ async function KontenLaporanku({
           daftarLaporan={daftarLaporan}
           kueriAwal={kueriAwal}
           gagalMuat={gagalMuat}
+          tabAwal={tabAwal}
+          kodeAwal={kodeAwal}
         />
       </main>
     </div>
@@ -80,7 +84,7 @@ async function KontenLaporanku({
 export default function HalamanLaporanku({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string }>;
+  searchParams: Promise<{ q?: string; tab?: string; kode?: string }>;
 }) {
   return (
     <Suspense

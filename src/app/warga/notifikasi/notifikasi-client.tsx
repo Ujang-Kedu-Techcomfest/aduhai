@@ -333,7 +333,7 @@ export function NotifikasiWargaClient({
                                 onClick={() => handleTandaiSatuDibaca(item.id)}
                                 className="inline-flex h-8 items-center rounded-control bg-oranye px-3 text-xs font-semibold text-white transition-colors hover:bg-oranye-strong"
                               >
-                                Verifikasi Perbaikan
+                                Nilai Perbaikan
                               </Link>
                             )}
                             {item.tautan && item.jenis !== "aduan_selesai" && (
@@ -375,7 +375,7 @@ export function NotifikasiWargaClient({
             </header>
             <div className="space-y-2.5 p-5 text-sm">
               <Link
-                href="/warga/verifikasi"
+                href="/warga/laporanku?tab=nilai"
                 className="flex items-center justify-between rounded-control border border-border bg-page px-3.5 py-2.5 transition-colors hover:border-brand/40"
               >
                 <span className="text-xs font-medium text-fg-muted-strong">

@@ -1,11 +1,11 @@
 "use client";
 
+import { TombolKembali } from "@/components/layout/tombol-kembali";
 import { SalinKode } from "@/components/ui/salin-kode";
 import * as React from "react";
 import Image from "next/image";
 import Link from "next/link";
 import {
-  ArrowLeft,
   ArrowRight,
   CheckCircle2,
   Construction,
@@ -197,13 +197,7 @@ export function DetailAduanClient({
       {/* Header Bersih dalam Card */}
       <header className="flex flex-wrap items-end justify-between gap-4 rounded-large border border-border bg-card px-6 py-5 shadow-card sm:px-7 sm:py-6">
         <div className="space-y-1.5">
-          <Link
-            href={kembaliHref}
-            className="inline-flex items-center gap-1.5 text-sm font-semibold text-brand hover:underline"
-          >
-            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-            <span>{kembaliLabel}</span>
-          </Link>
+          <TombolKembali cadangan={kembaliHref} labelCadangan={kembaliLabel} />
 
           <h1 className="pt-1 text-[24px] font-bold tracking-tight text-fg sm:text-[30px] leading-tight">
             {detail.judul}
@@ -217,10 +211,10 @@ export function DetailAduanClient({
         <div className="flex flex-wrap items-center gap-2.5">
           {milikSaya && detail.status === "selesai" && (
             <Link
-              href={`/warga/verifikasi?kode=${encodeURIComponent(detail.kode)}`}
+              href={`/warga/laporanku?tab=nilai&kode=${encodeURIComponent(detail.kode)}`}
               className="inline-flex h-10 items-center gap-1.5 rounded-control bg-oranye px-4 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-oranye-strong"
             >
-              <span>Verifikasi Perbaikan</span>
+              <span>Nilai Perbaikan</span>
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </Link>
           )}
@@ -484,7 +478,7 @@ export function DetailAduanClient({
               <div className="flex items-center justify-between gap-4 py-2.5">
                 <dt className="text-fg-muted-strong">Status</dt>
                 <dd>
-                  <StatusBadge status={detail.status} />
+                  <StatusBadge publik status={detail.status} />
                 </dd>
               </div>
               <div className="flex items-center justify-between gap-4 py-2.5">

@@ -807,10 +807,10 @@ export function BuatLaporanClient({
 
             <div className="mt-7 flex flex-col-reverse gap-3 sm:flex-row sm:justify-center">
               <Link
-                href={`/warga/verifikasi?kode=${encodeURIComponent(terkirim.laporanUlang.kodeAsal)}`}
+                href={`/warga/laporanku?tab=nilai&kode=${encodeURIComponent(terkirim.laporanUlang.kodeAsal)}`}
                 className="inline-flex h-10 items-center justify-center rounded-control border border-border bg-card px-5 text-sm font-semibold text-fg transition-colors hover:bg-subtle"
               >
-                Kembali ke Verifikasi Perbaikan
+                Kembali ke Laporanku
               </Link>
               <Link
                 href={
@@ -929,7 +929,7 @@ export function BuatLaporanClient({
         <Link
           href={
             ulangAwal
-              ? `/warga/verifikasi?kode=${encodeURIComponent(ulangAwal.kodeAsal)}`
+              ? `/warga/laporanku?tab=nilai&kode=${encodeURIComponent(ulangAwal.kodeAsal)}`
               : "/warga/laporanku"
           }
           prefetch={false}
@@ -938,7 +938,7 @@ export function BuatLaporanClient({
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />
           <span>
             {ulangAwal
-              ? "Kembali ke Verifikasi Perbaikan"
+              ? "Kembali ke Laporanku"
               : "Kembali ke Laporanku"}
           </span>
         </Link>
@@ -1767,11 +1767,11 @@ export function BuatLaporanClient({
 
                     <div className="pt-1">
                       <Link
-                        href={`/warga/verifikasi?kode=${encodeURIComponent(ulangAwal.kodeAsal)}`}
+                        href={`/warga/laporanku?tab=nilai&kode=${encodeURIComponent(ulangAwal.kodeAsal)}`}
                         className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand hover:underline"
                       >
                         <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>Kembali ke Verifikasi Perbaikan</span>
+                        <span>Kembali ke Laporanku</span>
                       </Link>
                     </div>
                   </div>

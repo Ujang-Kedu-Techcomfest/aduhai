@@ -51,13 +51,13 @@ const DAFTAR_FAQ: ItemFaq[] = [
     id: "tutup-tiket",
     pertanyaan: "Mengapa dinas tidak bisa menutup tiket laporan sendiri?",
     jawaban:
-      "Untuk mencegah perbaikan fiktif, petugas lapangan harus mengambil foto bukti dari kamera langsung dalam jarak ≤ 30 m dengan waktu tercatat di server. Hanya sistem (setelah perbandingan AI before–after lolos) atau admin yang dapat mengubah status menjadi Selesai, lalu dikonfirmasi warga di menu Verifikasi Perbaikan.",
+      "Untuk mencegah perbaikan fiktif, petugas lapangan harus mengambil foto bukti dari kamera langsung dalam jarak ≤ 30 m dengan waktu tercatat di server. Hanya sistem (setelah perbandingan AI before–after lolos) atau admin yang dapat mengubah status menjadi Selesai, lalu dikonfirmasi warga lewat Laporanku.",
   },
   {
     id: "belum-beres",
     pertanyaan: "Bagaimana jika hasil perbaikan belum beres?",
     jawaban:
-      "Masuk ke menu Verifikasi Perbaikan pada aduan berstatus Selesai, lalu pilih Belum beres. Sistem langsung mengarahkan Anda ke tahap pembuatan laporan ulang dengan data sebelumnya sehingga tercipta tiket baru yang tertaut ke aduan lama dan masuk ke evaluasi kinerja dinas.",
+      "Masuk ke Laporanku, filter Perlu Dinilai, pada aduan berstatus Selesai, lalu pilih Belum beres. Sistem langsung mengarahkan Anda ke tahap pembuatan laporan ulang dengan data sebelumnya sehingga tercipta tiket baru yang tertaut ke aduan lama dan masuk ke evaluasi kinerja dinas.",
   },
   {
     id: "privasi-identitas",

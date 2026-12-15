@@ -86,7 +86,7 @@ export async function perbaruiProfilWargaAksi(
     revalidatePath("/warga/profil");
     revalidatePath("/warga");
     revalidatePath("/warga/laporanku");
-    revalidatePath("/warga/verifikasi");
+    revalidatePath("/warga/laporanku");
     revalidatePath("/warga/notifikasi");
 
     return { ok: true, profil: terbaru };

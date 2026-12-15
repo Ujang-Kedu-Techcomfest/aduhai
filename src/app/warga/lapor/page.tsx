@@ -86,8 +86,8 @@ async function KontenBuatLaporan({
     if (!detail || !detail.bolehMenilai) {
       redirect(
         detail
-          ? `/warga/verifikasi?kode=${encodeURIComponent(detail.kode)}`
-          : "/warga/verifikasi",
+          ? `/warga/laporanku?tab=nilai&kode=${encodeURIComponent(detail.kode)}`
+          : "/warga/laporanku?tab=nilai",
       );
     }
 

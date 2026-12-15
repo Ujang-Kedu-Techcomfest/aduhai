@@ -504,10 +504,10 @@ export function ProfilWargaClient({ profil }: { profil: ProfilWarga }) {
               <h2 className="text-sm font-bold text-fg">Pintasan Cepat</h2>
               <div className="grid grid-cols-1 gap-2 text-xs sm:grid-cols-2">
                 <Link
-                  href="/warga/verifikasi"
+                  href="/warga/laporanku?tab=nilai"
                   className="inline-flex h-9 items-center justify-center rounded-control border border-border bg-page/70 px-3 font-semibold text-fg transition-colors hover:border-selection-border hover:bg-subtle"
                 >
-                  Verifikasi Perbaikan
+                  Nilai Perbaikan
                 </Link>
                 <Link
                   href="/warga/notifikasi"
