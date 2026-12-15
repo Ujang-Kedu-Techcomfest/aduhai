@@ -269,7 +269,10 @@ export async function laporanWargaDiAduanTx(
  */
 export async function tambahPendukungTx(
   tx: Transaksi,
-  data: Pick<DataLaporanAduan, "pelaporId" | "lokasi" | "alamat" | "deskripsi" | "fotoPath" | "hasilAi"> & { aduanId: string },
+  data: Pick<DataLaporanAduan, "pelaporId" | "lokasi" | "alamat" | "deskripsi" | "fotoPath" | "hasilAi"> & {
+    aduanId: string;
+    keparahan?: number | null;
+  },
 ): Promise<{ id: string; kode: string }> {
   const kode = await kodeLaporanBaru(tx);
   const [l] = await tx
@@ -314,7 +317,7 @@ export async function buatLaporanBaru(
 export async function dukungAduan(
   sesi: SesiPengguna,
   aduanId: string,
-  input: Omit<InputLaporan, "kategoriKode" | "keparahan">,
+  input: Omit<InputLaporan, "kategoriKode" | "keparahan"> & { keparahan?: 1 | 2 | 3 | 4 | 5 | null },
 ): Promise<
   | { ok: true; laporanKode: string; aduanKode: string }
   | { ok: false; pesan: string }
@@ -358,6 +361,7 @@ export async function dukungAduan(
       alamat: input.alamat,
       deskripsi: input.deskripsi,
       hasilAi: input.hasilAi,
+      keparahan: input.keparahan ?? null,
     });
     return { ok: true as const, laporanKode: l.kode, aduanKode: a.kode };
   });
