@@ -50,7 +50,11 @@ export async function prosesBuktiMenungguAi(limit: number, deps: DepsProsesBukti
     // tidak tersingkir limit karena urut terakhir).
     for (const b of await listBuktiMenungguAi(limit, { habis: true, batasPercobaan: BATAS_PERCOBAAN_AI_BUKTI })) {
       try {
-        const p = await putuskanBukti(b.id, { gagalAi: true });
+        // Percobaan habis → "gagal 3 kali"; selain itu bukti terpilih karena terlalu lama menunggu AI.
+        const p = await putuskanBukti(
+          b.id,
+          b.percobaanAi >= BATAS_PERCOBAAN_AI_BUKTI ? { gagalAi: true } : { terlaluLama: true },
+        );
         if (p.diputuskan) hitung(r, p);
       } catch (e) {
         console.error(`[proses-bukti] bukti ${b.id} gagal diputuskan: ${nama(e)}`);

@@ -1743,7 +1743,7 @@ const h = await kirimBuktiAksi(formData); // aduanId, foto, lat, lng, akurasiM, 
 
 ### `putuskanBukti(buktiId, keputusan)`
 
-Satu-satunya fungsi keputusan otomatis bukti (aktor `sistem`, riwayat `oleh = null`); dipakai `prosesKirimBukti` dan cron. `keputusan`: `{ hasil: HasilBukti }` | `{ tidakTersedia: true }` | `{ tanpaFotoSebelum: true }` | `{ gagalAi: true }` (cron, percobaan AI ke-3 gagal: bukti `perlu_tinjau`, aduan `→ perlu_tinjau_bukti`, sengketa `bukti_ragu` dengan alasan `Analisis AI gagal 3 kali; perlu ditinjau admin.`, `hasil_cek.ai` null; aduan tidak kembali ke `dikerjakan`). Ambang dari `pengaturan.ambang_keyakinan_ai`.
+Satu-satunya fungsi keputusan otomatis bukti (aktor `sistem`, riwayat `oleh = null`); dipakai `prosesKirimBukti` dan cron. `keputusan`: `{ hasil: HasilBukti }` | `{ tidakTersedia: true }` | `{ tanpaFotoSebelum: true }` | `{ terlaluLama: true }` (cron, bukti menunggu AI lebih dari 30 menit: sama seperti `gagalAi` tetapi alasan sengketa `Analisis AI belum tersedia setelah 30 menit; perlu ditinjau admin.`) | `{ gagalAi: true }` (cron, percobaan AI ke-3 gagal: bukti `perlu_tinjau`, aduan `→ perlu_tinjau_bukti`, sengketa `bukti_ragu` dengan alasan `Analisis AI gagal 3 kali; perlu ditinjau admin.`, `hasil_cek.ai` null; aduan tidak kembali ke `dikerjakan`). Ambang dari `pengaturan.ambang_keyakinan_ai`.
 
 | Masukan | Efek |
 |---|---|
@@ -1770,7 +1770,7 @@ await putuskanBukti(buktiId, { tidakTersedia: true }); // { diputuskan: false, k
 | `pathFotoSebelumAduan(aduanId)` | Path foto "sebelum" (bucket `laporan`) atau `null`. Satu query rekursif: foto laporan `utama` aduan itu (yang punya foto); bila tidak ada, foto laporan `pendukung` tertua; bila tidak ada, ulangi pada `aduan_asal_id` (maksimal 5 tingkat di atas aduan itu; siklus berhenti). Urutan deterministik: tingkat, utama dulu, `dibuat_pada`, `id`. Laporan dengan `foto_path` null dilewati. Untuk sistem |
 | `pathFotoSebelumBukti(buktiId)` | `pathFotoSebelumAduan` atas aduan bukti itu; `null` bila bukti atau foto tidak ada. Untuk sistem |
 | `buktiLolos(hasil, ambang)` | Aturan lolos murni |
-| `listBuktiMenungguAi(limit)` | Internal (cron). Bukti `keputusan` null, aduan `menunggu_cek_bukti`, `diambil_pada` lebih tua dari 2 menit (jam DB; menghindari tumpang tindih dengan kirim bukti yang AI-nya masih berjalan, maks. 20 dtk). Urut `percobaan_ai` menaik, `diambil_pada` menaik |
+| `listBuktiMenungguAi(limit, opsi?)` | Internal (cron). `opsi.habis = true` hanya mengembalikan bukti yang tinggal diputuskan: `percobaan_ai >= opsi.batasPercobaan` (bawaan 3) **atau** `diambil_pada` lebih tua dari `UMUR_MAKS_BUKTI_MENUNGGU_AI_MENIT` (30 menit). Bukti `keputusan` null, aduan `menunggu_cek_bukti`, `diambil_pada` lebih tua dari 2 menit (jam DB; menghindari tumpang tindih dengan kirim bukti yang AI-nya masih berjalan, maks. 20 dtk). Urut `percobaan_ai` menaik, `diambil_pada` menaik |
 | `catatPercobaanAiBuktiGagal(buktiId)` | Internal. `percobaan_ai + 1`; mengembalikan jumlah baru, `null` bila bukti sudah diputuskan |
 | `denganKunciCronBukti(fn)` | Internal. Kunci advisory transaksi `aduhai:cron:proses-ai-bukti` (terpisah dari laporan); `null` tanpa menjalankan `fn` bila run lain berjalan |
 
@@ -1786,7 +1786,7 @@ await putuskanBukti(buktiId, { tidakTersedia: true }); // { diputuskan: false, k
 | `masihSempat()` false (sebelum unduh atau sebelum bandingkan) | Loop berhenti, item tidak dihitung; diambil run berikutnya |
 | `format` / `error`, foto bukti hilang atau tak terbaca, error tak terduga (Storage/DB) | `percobaan_ai` +1, `gagal` +1, lanjut ke item berikut; percobaan ke-3 → `putuskanBukti({ gagalAi: true })` (dihitung `diproses` + `perluTinjau`) |
 | Foto sebelum tidak ada (tanpa laporan utama atau tak terbaca) | `putuskanBukti({ tanpaFotoSebelum: true })` tanpa memanggil AI |
-| `percobaan_ai` sudah ≥ 3 saat dibaca | Diputuskan dulu, sebelum loop AI: langsung `putuskanBukti({ gagalAi: true })` tanpa unduh foto atau panggil AI; terisolasi per item (gagal → `gagal` +1) dan tidak terhalang berhenti `kuota`/`tanpa_kunci` maupun batas `limit` |
+| `percobaan_ai` sudah ≥ 3, atau bukti sudah menunggu AI lebih dari 30 menit (apa pun penyebabnya: kuota, `waktu_habis`, Gemini sibuk) | Diputuskan dulu, sebelum loop AI: langsung `putuskanBukti({ gagalAi: true })` (percobaan habis) atau `putuskanBukti({ terlaluLama: true })` (terlalu lama), sehingga bukti pasti masuk antrean Verifikasi Bukti admin paling lambat sekitar 30–40 menit setelah dikirim; tanpa unduh foto atau panggil AI; terisolasi per item (gagal → `gagal` +1) dan tidak terhalang berhenti `kuota`/`tanpa_kunci` maupun batas `limit` |
 | Run lain berjalan | semua `0` |
 
 Mengembalikan `{ diproses, selesai, perluTinjau, tertunda, gagal }`. Bukti yang sudah diputuskan pihak lain tidak dihitung.

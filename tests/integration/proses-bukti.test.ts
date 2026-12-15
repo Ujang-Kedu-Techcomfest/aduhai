@@ -166,6 +166,28 @@ describe("prosesBuktiMenungguAi", () => {
     expect((await bukt(KODE[1])).keputusan).toBe("perlu_tinjau");
   });
 
+  it("menunggu AI lebih dari 30 menit: langsung ke admin walau AI terus kena kuota", async () => {
+    await buat(KODE[0], { umurMenit: 31 });
+    await buat(KODE[1], { umurMenit: 10 });
+    const d = deps(kuota);
+    const r = await prosesBuktiMenungguAi(50, d);
+    expect(r).toEqual({ diproses: 1, selesai: 0, perluTinjau: 1, tertunda: 1, gagal: 0 });
+    expect((await bukt(KODE[0])).keputusan).toBe("perlu_tinjau");
+    expect(await statusAduan(KODE[0])).toBe("perlu_tinjau_bukti");
+    expect((await sengketaAduan(KODE[0])).map((s) => [s.jenis, s.alasan])).toEqual([
+      ["bukti_ragu", "Analisis AI belum tersedia setelah 30 menit; perlu ditinjau admin."],
+    ]);
+    expect((await bukt(KODE[1])).keputusan).toBeNull();
+  });
+
+  it("waktu_habis terus-menerus: setelah 30 menit tetap sampai ke admin", async () => {
+    await buat(KODE[0], { umurMenit: 45 });
+    const d = deps(async () => ({ status: "tidak_tersedia", alasan: "waktu_habis" }));
+    await prosesBuktiMenungguAi(50, d);
+    expect(d.bandingkan).not.toHaveBeenCalled();
+    expect(await statusAduan(KODE[0])).toBe("perlu_tinjau_bukti");
+  });
+
   it("tanpa_kunci juga berhenti tanpa menaikkan percobaan", async () => {
     await buat(KODE[0]);
     const r = await prosesBuktiMenungguAi(50, deps(async () => ({ status: "tidak_tersedia", alasan: "tanpa_kunci" })));
@@ -207,7 +229,7 @@ describe("prosesBuktiMenungguAi", () => {
   });
 
   it("foto bukti hilang: dihitung gagal, item lain tetap diproses", async () => {
-    await buat(KODE[0], { umurMenit: 30 });
+    await buat(KODE[0], { umurMenit: 25 });
     await buat(KODE[1], { umurMenit: 20 });
     const d = deps(ok, {
       unduhFotoBukti: vi.fn(async (p: string) => {
@@ -222,7 +244,7 @@ describe("prosesBuktiMenungguAi", () => {
   });
 
   it("error tak terduga pada satu item tidak menahan item lain", async () => {
-    await buat(KODE[0], { umurMenit: 30 });
+    await buat(KODE[0], { umurMenit: 25 });
     await buat(KODE[1], { umurMenit: 20 });
     const d = deps(ok, {
       unduhFotoSebelum: vi.fn(async (p: string) => {
