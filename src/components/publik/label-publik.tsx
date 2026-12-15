@@ -1,5 +1,6 @@
 import {
   Bus,
+  Hourglass,
   Construction,
   Droplets,
   Footprints,
@@ -8,7 +9,6 @@ import {
   Sparkles,
   Trees,
 } from "lucide-react";
-import { IKON_STATUS } from "@/components/ui/ikon-status";
 import type { StatusAduan } from "@/domain/status";
 import type { TingkatPrioritas } from "@/domain/prioritas";
 import { cn } from "@/lib/cn";
@@ -93,7 +93,7 @@ export function StatusBadgePublik({
 }) {
   if (belumTerverifikasi) {
     return (
-      <Badge tone="menunggu" ikon={IKON_STATUS.menunggu_verifikasi}>
+      <Badge tone="menunggu" ikon={<Hourglass strokeWidth={2.2} />}>
         Belum Terverifikasi
       </Badge>
     );

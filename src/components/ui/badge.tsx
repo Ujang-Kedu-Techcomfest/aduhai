@@ -29,8 +29,11 @@ const TONE_CLASSES: Record<BadgeTone, string> = {
 
 export interface BadgeProps extends React.HTMLAttributes<HTMLSpanElement> {
   tone?: BadgeTone;
-  /** Ikon kecil di kiri label (mis. ikon status). */
-  ikon?: LucideIcon;
+  /**
+   * Ikon kecil di kiri label (mis. ikon status). Dari Server Component wajib berupa elemen
+   * (`<Hourglass />`), karena komponen ikon (fungsi) tidak bisa dioper ke Client Component.
+   */
+  ikon?: LucideIcon | React.ReactElement;
 }
 
 /** Pill badge dasar (±24px, teks 12px) sesuai DESIGN.md §3. */
@@ -50,7 +53,14 @@ export function Badge({
       )}
       {...props}
     >
-      {Ikon && <Ikon className="h-3.5 w-3.5 shrink-0" strokeWidth={2.2} aria-hidden="true" />}
+      {Ikon &&
+        (React.isValidElement(Ikon) ? (
+          <span className="inline-flex shrink-0 [&>svg]:h-3.5 [&>svg]:w-3.5" aria-hidden="true">
+            {Ikon}
+          </span>
+        ) : (
+          <Ikon className="h-3.5 w-3.5 shrink-0" strokeWidth={2.2} aria-hidden="true" />
+        ))}
       {children}
     </span>
   );
