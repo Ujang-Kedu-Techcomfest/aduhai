@@ -3,6 +3,7 @@ import { Badge, StatusBadge } from "@/components/ui";
 import type { StatusAduan } from "@/domain/status";
 import { cn } from "@/lib/cn";
 import type { Role } from "@/lib/role";
+import { getTampilanStatus } from "@/lib/status-tampilan";
 
 export interface ItemTimelineResmi {
   ke: StatusAduan;
@@ -117,42 +118,50 @@ export function TimelineStatusPenanganan({
             aria-current={sekarang ? "step" : undefined}
           >
             <div className="flex flex-col items-center" aria-hidden="true">
-              <span
-                className={cn(
-                  "mt-0.5 flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full",
-                  beres ? "bg-status-sukses-fg" : "bg-brand",
-                  sekarang &&
-                  (beres
-                    ? "ring-4 ring-status-sukses-fg/15"
-                    : "ring-4 ring-brand/15"),
-                )}
-              >
-                {sekarang && !beres ? (
-                  <span className="h-[7px] w-[7px] rounded-full bg-white" />
-                ) : (
-                  <Check className="h-3 w-3 text-white" strokeWidth={3.25} />
-                )}
-              </span>
+              {sekarang ? (
+                <span
+                  className={cn(
+                    "mt-0.5 flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full",
+                    beres
+                      ? "bg-status-sukses-fg ring-4 ring-status-sukses-fg/15"
+                      : "bg-brand ring-4 ring-brand/15",
+                  )}
+                >
+                  {beres ? (
+                    <Check className="h-3 w-3 text-white" strokeWidth={3.25} />
+                  ) : (
+                    <span className="h-[7px] w-[7px] rounded-full bg-white" />
+                  )}
+                </span>
+              ) : (
+                <span className="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full bg-border-control" />
+              )}
               {!terakhir && (
-                <span className="my-1.5 w-0.5 flex-1 rounded-full bg-border" />
+                <span className="my-1.5 w-px flex-1 bg-border" />
               )}
             </div>
 
-            <div className={cn("min-w-0", !terakhir && "pb-6")}>
-              <div className="flex min-h-[26px] flex-wrap items-center gap-x-2 gap-y-1">
-                {r.menungguAi ? (
-                  <Badge tone="menunggu" ikon={<ScanSearch strokeWidth={2.2} />}>
-                    Menunggu Analisis AI
-                  </Badge>
-                ) : (
-                  <StatusBadge status={r.ke} />
-                )}
-                {sekarang && (
+            <div className={cn("min-w-0", !terakhir && "pb-5")}>
+              {sekarang ? (
+                <div className="flex min-h-[26px] flex-wrap items-center gap-x-2 gap-y-1">
+                  {r.menungguAi ? (
+                    <Badge tone="menunggu" ikon={<ScanSearch strokeWidth={2.2} />}>
+                      Menunggu Analisis AI
+                    </Badge>
+                  ) : (
+                    <StatusBadge status={r.ke} />
+                  )}
                   <span className="text-[11.5px] font-semibold uppercase tracking-wide text-fg-muted">
                     Terkini
                   </span>
-                )}
-              </div>
+                </div>
+              ) : (
+                <p className="text-[13.5px] font-semibold leading-snug text-fg">
+                  {r.menungguAi
+                    ? "Menunggu Analisis AI"
+                    : getTampilanStatus(r.ke).label}
+                </p>
+              )}
 
               <p className="mt-1 text-[12.5px] text-fg-muted tabular-nums">
                 {tampilkanPeran && (

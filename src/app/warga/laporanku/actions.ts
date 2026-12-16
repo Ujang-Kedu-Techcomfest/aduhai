@@ -8,8 +8,9 @@ import {
   petakanLaporanSayaKeItem,
   type ItemLaporanku,
 } from "@/components/warga/laporanku-helper";
+import { muatLaporanPendukungUntukAduan } from "./muat-pendukung";
 
-/** Muat detail aduan, timeline asli, dan foto laporan untuk item Laporanku yang dipilih warga. */
+/** Muat detail aduan, timeline asli, foto, dan daftar pendukung untuk item Laporanku yang dipilih warga. */
 export async function muatDetailLaporankuAksi(
   laporanKode: string,
   aduanId: string,
@@ -20,11 +21,18 @@ export async function muatDetailLaporankuAksi(
   const lap = daftar.find((l) => l.kode === laporanKode);
   if (!lap) return null;
 
-  const [aduanRingkas, timeline, publik] = await Promise.all([
+  const [aduanRingkas, timeline, publik, pendukungList] = await Promise.all([
     getAduan(sesi, aduanId),
     getTimelineAduan(sesi, aduanId),
     getAduanPublikTanpaCache(aduanKode).catch(() => null),
+    muatLaporanPendukungUntukAduan(aduanId, sesi.id).catch(() => []),
   ]);
 
-  return petakanLaporanSayaKeItem(lap, aduanRingkas, timeline ?? [], publik);
+  return petakanLaporanSayaKeItem(
+    lap,
+    aduanRingkas,
+    timeline ?? [],
+    publik,
+    pendukungList,
+  );
 }

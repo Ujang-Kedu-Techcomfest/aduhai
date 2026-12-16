@@ -25,6 +25,18 @@ export interface LangkahTimelineLaporanku {
   state: "selesai" | "aktif" | "menunggu";
 }
 
+export interface ItemPendukungLaporanku {
+  kode: string;
+  peran: "utama" | "pendukung";
+  label: string;
+  tag: string;
+  waktu: string;
+  deskripsi: string | null;
+  alamat: string | null;
+  fotoUrl: string | null;
+  milikSaya: boolean;
+}
+
 export interface ItemLaporanku {
   id: string;
   kodeLaporan: string;
@@ -50,15 +62,21 @@ export interface ItemLaporanku {
   fotoSesudahUrl?: string | null;
   detailDimuat?: boolean;
   timelineRiwayat: ItemTimelineResmi[];
-  pendukungList: Array<{ label: string; waktu: string; tag: string }>;
+  pendukungList: ItemPendukungLaporanku[];
 }
 
-function buatPendukungContoh(jumlahPelapor: number): ItemLaporanku["pendukungList"] {
+function buatPendukungContoh(jumlahPelapor: number): ItemPendukungLaporanku[] {
   if (jumlahPelapor <= 1) return [];
   return Array.from({ length: Math.min(jumlahPelapor - 1, 3) }, (_, i) => ({
+    kode: `ADU-2026-${String(410 + i).padStart(4, "0")}`,
+    peran: "pendukung",
     label: `Warga Sekitar #${i + 2}`,
-    waktu: `17 Nov 2026, 08.${50 + i * 3} WIB`,
     tag: `Pendukung #${i + 2}`,
+    waktu: `17 Nov 2026, 08.${50 + i * 3} WIB`,
+    deskripsi: null,
+    alamat: null,
+    fotoUrl: null,
+    milikSaya: false,
   }));
 }
 
@@ -67,6 +85,7 @@ export function petakanLaporanSayaKeItem(
   aduanRingkas: AduanRingkas | null,
   timelineDb: LangkahTimeline[],
   publikDetail?: DetailAduanPublik | null,
+  pendukungList: ItemPendukungLaporanku[] = [],
 ): ItemLaporanku {
   const status: StatusAduan = lap.aduan?.status ?? (lap.statusLaporan === "ditolak" ? "ditolak" : "menunggu_verifikasi");
   const kategori = lap.aduan?.kategoriNama ?? "Jalan & Jembatan";
@@ -126,7 +145,7 @@ export function petakanLaporanSayaKeItem(
       timelineDb,
       lap.alasanTolak,
     ),
-    pendukungList: [],
+    pendukungList,
   };
 }
 

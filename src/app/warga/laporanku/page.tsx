@@ -8,7 +8,9 @@ import { Skeleton } from "@/components/ui";
 import {
   petakanLaporanSayaKeItem,
   type ItemLaporanku,
+  type ItemPendukungLaporanku,
 } from "@/components/warga/laporanku-helper";
+import { muatLaporanPendukungUntukAduan } from "./muat-pendukung";
 import { LaporankuClient } from "./laporanku-client";
 
 export const metadata = {
@@ -34,29 +36,41 @@ async function KontenLaporanku({
   try {
     const laporanSaya = await listLaporanSaya(sesi);
     if (laporanSaya.length > 0) {
-      const pertama = laporanSaya[0];
-      let aduanPertama: Awaited<ReturnType<typeof getAduan>> = null;
-      let timelinePertama: Awaited<ReturnType<typeof getTimelineAduan>> = null;
-      let publikPertama: Awaited<ReturnType<typeof getAduanPublikTanpaCache>> = null;
+      const k = kodeAwal.trim().toLowerCase();
+      const idxCocok = k
+        ? laporanSaya.findIndex((l) => l.aduan?.kode.toLowerCase() === k)
+        : -1;
+      const idxMuat = idxCocok >= 0 ? idxCocok : 0;
+      const target = laporanSaya[idxMuat];
+      let aduanTarget: Awaited<ReturnType<typeof getAduan>> = null;
+      let timelineTarget: Awaited<ReturnType<typeof getTimelineAduan>> = null;
+      let publikTarget: Awaited<ReturnType<typeof getAduanPublikTanpaCache>> = null;
+      let pendukungTarget: ItemPendukungLaporanku[] = [];
 
-      if (pertama.aduan?.id) {
+      if (target.aduan?.id) {
         try {
-          [aduanPertama, timelinePertama, publikPertama] = await Promise.all([
-            getAduan(sesi, pertama.aduan.id),
-            getTimelineAduan(sesi, pertama.aduan.id),
-            getAduanPublikTanpaCache(pertama.aduan.kode).catch(() => null),
-          ]);
+          [aduanTarget, timelineTarget, publikTarget, pendukungTarget] =
+            await Promise.all([
+              getAduan(sesi, target.aduan.id),
+              getTimelineAduan(sesi, target.aduan.id),
+              getAduanPublikTanpaCache(target.aduan.kode).catch(() => null),
+              muatLaporanPendukungUntukAduan(
+                target.aduan.id,
+                sesi.id,
+              ).catch(() => []),
+            ]);
         } catch (errDetail) {
-          console.warn("Gagal memuat detail tambahan laporan pertama", errDetail);
+          console.warn("Gagal memuat detail tambahan laporan awal", errDetail);
         }
       }
 
       daftarLaporan = laporanSaya.map((lap, idx) =>
         petakanLaporanSayaKeItem(
           lap,
-          idx === 0 ? aduanPertama : null,
-          idx === 0 ? (timelinePertama ?? []) : [],
-          idx === 0 ? publikPertama : null,
+          idx === idxMuat ? aduanTarget : null,
+          idx === idxMuat ? (timelineTarget ?? []) : [],
+          idx === idxMuat ? publikTarget : null,
+          idx === idxMuat ? pendukungTarget : [],
         ),
       );
     }

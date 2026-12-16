@@ -142,10 +142,10 @@ export default function HalamanBuatLaporan({
               </div>
             </PitaKepala>
             <div className="wadah space-y-6 py-7 sm:py-9">
-              <Skeleton className="h-[116px] w-full rounded-large" />
+              <Skeleton className="h-[72px] w-full rounded-large" />
               <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-                <Skeleton className="h-[420px] w-full rounded-large lg:col-span-6" />
-                <Skeleton className="h-[420px] w-full rounded-large lg:col-span-6" />
+                <Skeleton className="h-[430px] w-full rounded-large lg:col-span-6" />
+                <Skeleton className="h-[430px] w-full rounded-large lg:col-span-6" />
               </div>
             </div>
           </main>
