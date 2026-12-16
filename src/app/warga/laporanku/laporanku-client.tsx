@@ -13,12 +13,14 @@ import {
   FileText,
   LampFloor,
   Loader2,
+  ScanSearch,
   Search,
   ShieldAlert,
   Trees,
   Users,
 } from "lucide-react";
 import {
+  Badge,
   Button,
   EmptyState,
   PrioritasBadge,
@@ -36,13 +38,15 @@ import { rapikanJenisPetugas } from "@/components/petugas/jenis-label";
 
 const OPSI_FILTER_STATUS = [
   { value: "semua", label: "Semua" },
-  { value: "menunggu_verifikasi", label: "Belum Terverifikasi" },
+  { value: "menunggu_verifikasi", label: "Menunggu Verifikasi" },
   { value: "didisposisikan", label: "Didisposisikan" },
   { value: "dikerjakan", label: "Dalam Pengerjaan" },
   { value: "menunggu_cek_bukti", label: "Menunggu Hasil Cek" },
   { value: "perlu_tinjau_bukti", label: "Bukti Perlu Ditinjau" },
+  { value: "foto_ulang", label: "Foto Ulang" },
   { value: "selesai", label: "Selesai" },
   { value: "selesai_terverifikasi", label: "Selesai Terverifikasi" },
+  { value: "dibuka_kembali", label: "Dibuka Kembali" },
   { value: "ditolak", label: "Ditolak" },
 ];
 
@@ -165,12 +169,16 @@ export function LaporankuClient({
   const [memuatDetailId, setMemuatDetailId] = React.useState<string | null>(null);
   const [fotoTerbuka, setFotoTerbuka] = React.useState<number | null>(null);
   const tutupFoto = React.useCallback(() => setFotoTerbuka(null), []);
-  const sudahRefreshAwal = React.useRef(false);
+  const perluRefreshRef = React.useRef(true);
 
   React.useEffect(() => {
-    if (sudahRefreshAwal.current) return;
-    sudahRefreshAwal.current = true;
-    router.refresh();
+    if (perluRefreshRef.current) {
+      perluRefreshRef.current = false;
+      router.refresh();
+    }
+    return () => {
+      perluRefreshRef.current = true;
+    };
   }, [router]);
 
   const daftarItem = React.useMemo(() => {
@@ -581,11 +589,11 @@ export function LaporankuClient({
                               {item.aduanId ? `#${item.aduanKode}` : item.kodeLaporan}
                             </span>
                             {item.statusLaporan === "menunggu_ai" ? (
-                              <span className="rounded-full bg-attention-bg px-2 py-0.5 text-[11px] font-semibold text-attention-fg whitespace-nowrap">
+                              <Badge tone="menunggu" ikon={ScanSearch}>
                                 Menunggu Cek AI
-                              </span>
+                              </Badge>
                             ) : (
-                              <StatusBadge publik status={item.status} />
+                              <StatusBadge status={item.status} />
                             )}
                           </div>
 
@@ -639,11 +647,11 @@ export function LaporankuClient({
                           : itemAktif.kodeLaporan}
                       </span>
                       {itemAktif.statusLaporan === "menunggu_ai" ? (
-                        <span className="rounded-full bg-attention-bg px-2.5 py-0.5 text-xs font-semibold text-attention-fg">
+                        <Badge tone="menunggu" ikon={ScanSearch}>
                           Menunggu Cek AI
-                        </span>
+                        </Badge>
                       ) : (
-                        <StatusBadge publik status={itemAktif.status} />
+                        <StatusBadge status={itemAktif.status} />
                       )}
                     </div>
                     {itemAktif.aduanId && (

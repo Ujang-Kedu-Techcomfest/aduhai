@@ -1,9 +1,8 @@
-import { Check } from "lucide-react";
-import { Badge } from "@/components/ui";
+import { Check, ScanSearch } from "lucide-react";
+import { Badge, StatusBadge } from "@/components/ui";
 import type { StatusAduan } from "@/domain/status";
 import { cn } from "@/lib/cn";
 import type { Role } from "@/lib/role";
-import { getTampilanStatus } from "@/lib/status-tampilan";
 
 export interface ItemTimelineResmi {
   ke: StatusAduan;
@@ -104,9 +103,6 @@ export function TimelineStatusPenanganan({
   return (
     <ol className="mt-1">
       {riwayatTerbaru.map((r, i) => {
-        const st = r.menungguAi
-          ? { label: "Menunggu Analisis AI", varian: "menunggu" as const }
-          : getTampilanStatus(r.ke);
         const sekarang = i === 0;
         const terakhir = i === riwayatTerbaru.length - 1;
         const beres =
@@ -144,7 +140,13 @@ export function TimelineStatusPenanganan({
 
             <div className={cn("min-w-0", !terakhir && "pb-6")}>
               <div className="flex min-h-[26px] flex-wrap items-center gap-x-2 gap-y-1">
-                <Badge tone={st.varian}>{st.label}</Badge>
+                {r.menungguAi ? (
+                  <Badge tone="menunggu" ikon={<ScanSearch strokeWidth={2.2} />}>
+                    Menunggu Analisis AI
+                  </Badge>
+                ) : (
+                  <StatusBadge status={r.ke} />
+                )}
                 {sekarang && (
                   <span className="text-[11.5px] font-semibold uppercase tracking-wide text-fg-muted">
                     Terkini

@@ -19,13 +19,15 @@ import { HeaderHalaman, TombolHeader } from "@/components/publik/header-halaman"
 
 const UKURAN_HALAMAN = 12;
 
-const OPSI_STATUS = STATUS_ADUAN.filter((s) => s !== "ditolak").map((s) => ({
-  value: s,
-  label:
-    s === "menunggu_verifikasi"
-      ? "Belum Terverifikasi"
-      : STATUS_TAMPILAN[s as StatusAduan].label,
-}));
+function opsiStatusUntuk(mode: ModeDaftarAduan) {
+  return STATUS_ADUAN.filter((s) => s !== "ditolak").map((s) => ({
+    value: s,
+    label:
+      mode === "tamu" && s === "menunggu_verifikasi"
+        ? "Belum Terverifikasi"
+        : STATUS_TAMPILAN[s as StatusAduan].label,
+  }));
+}
 
 const OPSI_URUT = [
   { value: "terbaru", label: "Terbaru" },
@@ -192,7 +194,7 @@ export async function KontenDaftarAduan({
           <div className="lg:col-span-2">
             <PilihanFilter id="cari-status" name="status" label="Status" nilai={status}>
               <option value="">Semua Status</option>
-              {OPSI_STATUS.map((o) => (
+              {opsiStatusUntuk(mode).map((o) => (
                 <option key={o.value} value={o.value}>
                   {o.label}
                 </option>
@@ -277,7 +279,7 @@ export async function KontenDaftarAduan({
           <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {hasil.item.map((a) => (
               <li key={a.kode} className="h-full">
-                <KartuLaporanPublik aduan={a} href={hrefDetail(a.kode)} />
+                <KartuLaporanPublik aduan={a} href={hrefDetail(a.kode)} statusResmi={mode === "warga"} />
               </li>
             ))}
           </ul>

@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { connection } from "next/server";
 import { requireRole } from "@/server/auth";
 import { KerangkaDaftarAduan, KontenDaftarAduan } from "@/components/publik/daftar-aduan-publik";
 
@@ -11,6 +12,7 @@ type ParamCari = Promise<{ q?: string; status?: string; kategori?: string; kecam
 
 /** Sama persis dengan daftar aduan tamu (/aduan); bedanya tautan detail versi warga & tombol "Buat laporan". */
 async function KontenSemuaLaporan({ searchParams }: { searchParams: ParamCari }) {
+  await connection();
   await requireRole("warga");
   return <KontenDaftarAduan mode="warga" searchParams={searchParams} />;
 }

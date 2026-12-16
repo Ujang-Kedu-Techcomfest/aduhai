@@ -3,8 +3,8 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AlertCircle, Check, CheckCircle2, Loader2, RotateCcw, ShieldCheck, Star } from "lucide-react";
-import { Skeleton, Textarea, useToast } from "@/components/ui";
+import { AlertCircle, Check, CheckCircle2, CircleCheck, Hourglass, Loader2, RotateCcw, ShieldCheck, Star } from "lucide-react";
+import { Badge, Skeleton, StatusBadge, Textarea, useToast } from "@/components/ui";
 import { cn } from "@/lib/cn";
 import type { ItemVerifikasiUi } from "@/components/warga/verifikasi-helper";
 import { kirimTanggapanAksi, muatDetailVerifikasiAksi } from "@/app/warga/verifikasi/actions";
@@ -257,21 +257,19 @@ export function PanelPenilaianPerbaikan({
                             : "Nilai hasil perbaikan"}
                         </h3>
                         {itemAktif.status === "selesai_terverifikasi" ? (
-                          <span className="rounded-full bg-status-sukses-bg px-3 py-1 text-xs font-semibold text-status-sukses-fg">
-                            Selesai Terverifikasi
-                          </span>
+                          <StatusBadge status="selesai_terverifikasi" />
                         ) : itemAktif.tanggapanSaya ? (
-                          <span className="rounded-full bg-status-sukses-bg px-3 py-1 text-xs font-semibold text-status-sukses-fg">
+                          <Badge tone="sukses" ikon={CircleCheck}>
                             Sudah Dinilai
-                          </span>
+                          </Badge>
                         ) : itemAktif.sisaHari > 0 ? (
-                          <span className="rounded-full bg-status-peringatan-bg px-3 py-1 text-xs font-semibold text-status-peringatan-fg tabular-nums">
+                          <Badge tone="menunggu" ikon={Hourglass} className="tabular-nums">
                             Sisa {itemAktif.sisaHari} hari untuk menilai
-                          </span>
+                          </Badge>
                         ) : (
-                          <span className="rounded-full bg-status-peringatan-bg px-3 py-1 text-xs font-semibold text-status-peringatan-fg">
+                          <Badge tone="menunggu" ikon={Hourglass}>
                             Menunggu Verifikasi Warga
-                          </span>
+                          </Badge>
                         )}
                       </div>
 

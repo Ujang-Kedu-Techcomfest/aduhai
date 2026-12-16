@@ -6,6 +6,7 @@ import { ArrowRight, ImageOff, MapPin, Users } from "lucide-react";
 import type { AduanPublik } from "@/server/dal/publik";
 import { KETERANGAN_TAHAP_KINI, TAHAP_WARGA, tahapWarga } from "@/lib/tahap-warga";
 import { GarisTahap } from "@/components/gerak";
+import { StatusBadge } from "@/components/ui";
 import { BadgeTingkatPrioritas, StatusBadgePublik } from "./label-publik";
 import { JudulAduan } from "./judul-aduan";
 
@@ -59,7 +60,15 @@ function useSekarang(): number | null {
  * Kartu aduan publik untuk beranda: foto kerusakan, status berikon, urgensi, jumlah pelapor,
  * umur laporan, dan tahap penanganan. Seluruh kartu menjadi tautan ke detail publik.
  */
-export function KartuLaporanPublik({ aduan, href }: { aduan: AduanPublik; href: string }) {
+export function KartuLaporanPublik({
+  aduan,
+  href,
+  statusResmi = false,
+}: {
+  aduan: AduanPublik;
+  href: string;
+  statusResmi?: boolean;
+}) {
   const sekarang = useSekarang();
   const [fotoGagal, setFotoGagal] = React.useState(false);
   const tahap = tahapWarga(aduan.status);
@@ -90,10 +99,16 @@ export function KartuLaporanPublik({ aduan, href }: { aduan: AduanPublik; href: 
         )}
         <div className="absolute inset-x-3 top-3 flex items-start justify-between gap-2">
           <span className="rounded-full bg-white/95 shadow-sm">
-            <StatusBadgePublik status={aduan.status} belumTerverifikasi={aduan.belumTerverifikasi} />
+            {statusResmi ? (
+              <StatusBadge status={aduan.status} />
+            ) : (
+              <StatusBadgePublik status={aduan.status} belumTerverifikasi={aduan.belumTerverifikasi} />
+            )}
           </span>
           {baru && (
-            <span className="rounded-full bg-oranye px-2.5 py-1 text-[11.5px] font-semibold leading-none text-white shadow-sm">Baru</span>
+            <span className="inline-flex h-6 items-center rounded-full bg-white/90 px-2.5 text-[11.5px] font-semibold leading-none text-brand shadow-xs ring-1 ring-inset ring-black/10 backdrop-blur-xs">
+              Baru
+            </span>
           )}
         </div>
       </div>

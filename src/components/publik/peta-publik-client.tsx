@@ -21,8 +21,8 @@ import { EmptyState, Select } from "@/components/ui";
 import { MenuUrutan } from "@/components/ui/menu-urutan";
 import { lokasiTerdekat } from "@/components/admin/lokasi-penting-peta";
 import {
-  BadgeTingkatPrioritas,
   StatusBadgePublik,
+  labelTingkatPendek,
   umurLaporanPublik,
 } from "./label-publik";
 import {
@@ -648,14 +648,26 @@ export function PetaPublikClient({
                             <MapPin className="h-3.5 w-3.5 shrink-0 text-fg-muted" aria-hidden="true" />
                             <span className="truncate">{item.alamat ?? "Kota Semarang"}</span>
                           </span>
-                          {/* Urgensi + dukungan + umur: info cepat untuk memilih titik mana yang dibuka */}
-                          <span className="mt-2 flex flex-wrap items-center gap-x-2.5 gap-y-1">
-                            {!selesai && (
-                              <BadgeTingkatPrioritas tingkat={item.tingkat} skor={item.skorPrioritas} className="h-5 px-2 text-[11px]" />
-                            )}
-                            <span className="whitespace-nowrap text-[11.5px] text-fg-muted tabular-nums">
+                          {/* Urgensi + dukungan + umur: satu baris metadata tenang tanpa badge pil tambahan */}
+                          <span className="mt-2 flex items-center justify-between gap-2 text-[11.5px] tabular-nums text-fg-muted">
+                            <span className="truncate">
                               {item.jumlahPelapor} pelapor · {umurLaporanPublik(item.dibuatPada ?? null, waktuReferensiMs)}
                             </span>
+                            {!selesai && (
+                              <span
+                                className={cn(
+                                  "shrink-0",
+                                  item.tingkat === "kritis"
+                                    ? "font-semibold text-prioritas-kritis-fg"
+                                    : item.tingkat === "tinggi"
+                                      ? "font-semibold text-prioritas-tinggi-fg"
+                                      : "font-medium text-fg-muted-strong",
+                                )}
+                              >
+                                {labelTingkatPendek(item.tingkat)}
+                                {item.skorPrioritas != null ? ` · ${Math.round(item.skorPrioritas)}` : ""}
+                              </span>
+                            )}
                           </span>
                         </span>
                       </button>

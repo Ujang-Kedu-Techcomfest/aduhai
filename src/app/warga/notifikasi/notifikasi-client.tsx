@@ -6,41 +6,40 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion } from "motion/react";
 import {
-  AlertTriangle,
   Bell,
   Camera,
-  CheckCheck,
   ClipboardList,
-  Send,
-  ShieldCheck,
-  Wrench,
 } from "lucide-react";
 import { EmptyState, useToast } from "@/components/ui";
+import { IKON_STATUS } from "@/components/ui/ikon-status";
 import { cn } from "@/lib/cn";
+import { useNotifikasiRealtime } from "@/lib/notifikasi-realtime";
 import type { NotifWargaItem } from "@/server/dal/notifikasi-warga";
 import {
   formatRelatifWarga,
   kelompokWaktuWarga,
 } from "@/components/warga/notifikasi-helper";
-import {
-  tandaiSatuDibacaWargaAksi,
-  tandaiSemuaDibacaWargaAksi,
-} from "./actions";
+import { tandaiSemuaDibacaWargaAksi } from "./actions";
 
 type KelompokFilter = "verifikasi" | "penanganan" | "lain";
-type FilterNotifikasi = "semua" | "belum" | KelompokFilter;
-type NadaIkon = "hijau" | "kuning" | "biru" | "merah" | "abu";
+type FilterNotifikasi = "semua" | KelompokFilter;
+type NadaIkon = "menunggu" | "hijau" | "dikerjakan" | "info" | "merah" | "abu";
 
 const NADA_KELAS: Record<NadaIkon, string> = {
-  kuning: "bg-status-menunggu-bg text-status-menunggu-fg",
-  biru: "bg-brand-soft text-brand",
-  merah: "bg-status-bahaya-bg text-status-bahaya-fg",
+  menunggu: "bg-status-menunggu-bg text-status-menunggu-fg",
   hijau: "bg-status-sukses-bg text-status-sukses-fg",
+  dikerjakan: "bg-status-dikerjakan-bg text-status-dikerjakan-fg",
+  info: "bg-status-info-bg text-status-info-fg",
+  merah: "bg-status-bahaya-bg text-status-bahaya-fg",
   abu: "bg-subtle text-fg-muted-strong",
 };
 
 function kelompokDariJenis(jenis: string): KelompokFilter {
-  if (jenis === "aduan_selesai" || jenis === "selesai_terverifikasi") {
+  if (
+    jenis === "aduan_selesai" ||
+    jenis === "selesai_terverifikasi" ||
+    jenis === "masa_penilaian"
+  ) {
     return "verifikasi";
   }
   if (jenis === "aduan_dikerjakan" || jenis === "laporan_diteruskan") {
@@ -52,36 +51,45 @@ function kelompokDariJenis(jenis: string): KelompokFilter {
 function visualDariJenis(jenis: string): {
   ikon: React.ElementType;
   nada: NadaIkon;
-  tag: string;
 } {
   switch (jenis) {
+    case "laporan_diterima":
+    case "masa_penilaian":
+      return { ikon: IKON_STATUS.menunggu_verifikasi, nada: "menunggu" };
     case "aduan_selesai":
-      return { ikon: ShieldCheck, nada: "hijau", tag: "Verifikasi" };
+    case "akun_dipulihkan":
+      return { ikon: IKON_STATUS.selesai, nada: "hijau" };
     case "selesai_terverifikasi":
-      return { ikon: ShieldCheck, nada: "hijau", tag: "Tuntas" };
+      return { ikon: IKON_STATUS.selesai_terverifikasi, nada: "hijau" };
     case "aduan_dikerjakan":
-      return { ikon: Wrench, nada: "kuning", tag: "Dikerjakan" };
+      return { ikon: IKON_STATUS.dikerjakan, nada: "dikerjakan" };
     case "laporan_diteruskan":
-      return { ikon: Send, nada: "biru", tag: "Disposisi" };
+    case "laporan_digabung":
+      return { ikon: IKON_STATUS.didisposisikan, nada: "info" };
     case "laporan_ditolak":
-      return { ikon: AlertTriangle, nada: "merah", tag: "Perhatian" };
+    case "akun_ditangguhkan":
+      return { ikon: IKON_STATUS.ditolak, nada: "merah" };
     default:
-      return { ikon: Bell, nada: "abu", tag: "Info" };
+      return { ikon: Bell, nada: "abu" };
   }
 }
 
 export function NotifikasiWargaClient({
+  userId,
   daftarAwal,
+  kodePerluDinilai = [],
+  kodeSudahDinilai = [],
   sekarang,
 }: {
+  userId: string;
   daftarAwal: NotifWargaItem[];
+  kodePerluDinilai?: string[];
+  kodeSudahDinilai?: string[];
   sekarang: number;
 }) {
   const router = useRouter();
   const { tampilkanToast } = useToast();
-  const [items, setItems] = React.useState<NotifWargaItem[]>(daftarAwal);
   const [filter, setFilter] = React.useState<FilterNotifikasi>("semua");
-  const [memproses, mulai] = React.useTransition();
 
   // Preferensi saluran notifikasi warga (selaras dengan ringkasan admin & docs/arsitektur.md)
   const [prefSaluran, setPrefSaluran] = React.useState({
@@ -89,15 +97,67 @@ export function NotifikasiWargaClient({
     email: true,
   });
 
+  const setPerluDinilai = React.useMemo(
+    () => new Set(kodePerluDinilai.map((k) => k.toUpperCase())),
+    [kodePerluDinilai],
+  );
+  const setSudahDinilai = React.useMemo(
+    () => new Set(kodeSudahDinilai.map((k) => k.toUpperCase())),
+    [kodeSudahDinilai],
+  );
+
+  // Sinkronisasi realtime notifikasi baru/perubahan saat halaman sedang dibuka
+  useNotifikasiRealtime({
+    userId,
+    onBaru: () => router.refresh(),
+    onBerubah: () => router.refresh(),
+  });
+
+  // Segarkan otomatis setiap kembali ke halaman ini dari Activity cache Next.js (mis. setelah menilai di Laporanku)
+  const perluRefreshRef = React.useRef(false);
+  React.useEffect(() => {
+    if (perluRefreshRef.current) {
+      perluRefreshRef.current = false;
+      router.refresh();
+    }
+    return () => {
+      perluRefreshRef.current = true;
+    };
+  }, [router]);
+
+  // Tandai seluruh notifikasi belum dibaca secara otomatis ketika halaman dibuka
+  const idBelumDibaca = React.useMemo(
+    () =>
+      daftarAwal
+        .filter((i) => !i.dibaca)
+        .map((i) => i.id)
+        .sort()
+        .join(","),
+    [daftarAwal],
+  );
+  const terakhirDitandaiRef = React.useRef("");
+  React.useEffect(() => {
+    if (!idBelumDibaca || terakhirDitandaiRef.current === idBelumDibaca) return;
+    terakhirDitandaiRef.current = idBelumDibaca;
+    tandaiSemuaDibacaWargaAksi()
+      .then(() => {
+        router.refresh();
+      })
+      .catch(() => {
+        if (terakhirDitandaiRef.current === idBelumDibaca) {
+          terakhirDitandaiRef.current = "";
+        }
+      });
+  }, [idBelumDibaca, router]);
+
   const cocokFilter = (item: NotifWargaItem, f: FilterNotifikasi) => {
     if (f === "semua") return true;
-    if (f === "belum") return !item.dibaca;
     return kelompokDariJenis(item.jenis) === f;
   };
 
   const hitung = (f: FilterNotifikasi) =>
-    items.filter((i) => cocokFilter(i, f)).length;
-  const tampil = items.filter((i) => cocokFilter(i, filter));
+    daftarAwal.filter((i) => cocokFilter(i, f)).length;
+  const tampil = daftarAwal.filter((i) => cocokFilter(i, filter));
 
   const grup = (["Hari ini", "Kemarin", "Sebelumnya"] as const)
     .map((g) => ({
@@ -106,52 +166,17 @@ export function NotifikasiWargaClient({
     }))
     .filter((x) => x.isi.length > 0);
 
-  const jumlahBelumDibaca = items.filter((i) => !i.dibaca).length;
-  const jumlahPerluVerifikasi = items.filter(
-    (i) => i.jenis === "aduan_selesai",
-  ).length;
-  const jumlahPenanganan = items.filter(
+  const jumlahPerluVerifikasi = kodePerluDinilai.length;
+  const jumlahPenanganan = daftarAwal.filter(
     (i) => kelompokDariJenis(i.jenis) === "penanganan",
   ).length;
 
   const FILTER: { v: FilterNotifikasi; label: string }[] = [
     { v: "semua", label: "Semua" },
-    { v: "belum", label: "Belum dibaca" },
     { v: "verifikasi", label: "Verifikasi" },
     { v: "penanganan", label: "Penanganan OPD" },
     { v: "lain", label: "Status lain" },
   ];
-
-  function handleTandaiSemuaDibaca() {
-    if (jumlahBelumDibaca === 0) return;
-    setItems((prev) => prev.map((it) => ({ ...it, dibaca: true })));
-    mulai(async () => {
-      try {
-        await tandaiSemuaDibacaWargaAksi();
-        router.refresh();
-      } catch {
-        // Tetap aman saat pratinjau tanpa koneksi DB aktif
-      }
-      tampilkanToast({
-        jenis: "sukses",
-        pesan: "Semua notifikasi ditandai sudah dibaca.",
-      });
-    });
-  }
-
-  function handleTandaiSatuDibaca(id: string) {
-    setItems((prev) =>
-      prev.map((it) => (it.id === id ? { ...it, dibaca: true } : it)),
-    );
-    mulai(async () => {
-      try {
-        await tandaiSatuDibacaWargaAksi(id);
-        router.refresh();
-      } catch {
-        // Tetap aman saat pratinjau lokal
-      }
-    });
-  }
 
   function handleToggleSaluran(kunci: "whatsapp" | "email", label: string) {
     const next = !prefSaluran[kunci];
@@ -178,15 +203,6 @@ export function NotifikasiWargaClient({
         </div>
 
         <div className="flex shrink-0 flex-wrap items-center gap-2.5">
-          <button
-            type="button"
-            disabled={jumlahBelumDibaca === 0 || memproses}
-            onClick={handleTandaiSemuaDibaca}
-            className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-control border border-white/35 bg-white/[0.06] px-4 text-sm font-semibold text-white transition-colors hover:border-white/60 hover:bg-white/15 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            <CheckCheck className="h-4 w-4 text-white" aria-hidden="true" />
-            <span>Tandai Semua Dibaca</span>
-          </button>
           <Link
             href="/warga/laporanku"
             className="inline-flex h-10 items-center gap-2 rounded-control bg-oranye px-4 text-sm font-semibold text-white shadow-[0_10px_24px_-12px_rgb(234_88_12/0.7)] transition-colors hover:bg-oranye-strong"
@@ -266,15 +282,25 @@ export function NotifikasiWargaClient({
                   {isi.map((item, idx) => {
                     const visual = visualDariJenis(item.jenis);
                     const Ikon = visual.ikon;
-                    const belum = !item.dibaca;
+                    const kode = item.kodeAduan?.toUpperCase() ?? null;
+                    const adalahNotifNilai =
+                      item.jenis === "aduan_selesai" ||
+                      item.jenis === "masa_penilaian";
+                    const masihPerluNilai =
+                      adalahNotifNilai &&
+                      Boolean(kode && setPerluDinilai.has(kode));
+                    const sudahDitanggapi =
+                      adalahNotifNilai &&
+                      !masihPerluNilai &&
+                      Boolean(kode && setSudahDinilai.has(kode));
+                    const isiTampil = sudahDitanggapi
+                      ? "Perbaikan pada aduan ini sudah Anda nilai."
+                      : item.isi;
 
                     return (
                       <li
                         key={item.id}
-                        className={cn(
-                          "flex gap-3.5 px-5 py-4 transition-colors",
-                          belum ? "bg-brand-soft/35" : "hover:bg-subtle/40",
-                        )}
+                        className="flex gap-3 px-5 py-4 transition-colors hover:bg-subtle/40"
                         style={{
                           animationDelay: `${Math.min(idx, 10) * 25}ms`,
                         }}
@@ -289,72 +315,51 @@ export function NotifikasiWargaClient({
                         </span>
 
                         <div className="min-w-0 flex-1">
-                          <div className="flex flex-wrap items-start justify-between gap-2">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <span
-                                className={cn(
-                                  "rounded px-2 py-0.5 text-[11px] font-semibold",
-                                  NADA_KELAS[visual.nada],
-                                )}
-                              >
-                                {visual.tag}
-                              </span>
-                              <p
-                                className={cn(
-                                  "text-sm text-fg",
-                                  belum ? "font-semibold" : "font-medium",
-                                )}
-                              >
-                                {item.judul}
-                              </p>
-                            </div>
-                            <span className="flex shrink-0 items-center gap-2 text-xs tabular-nums text-fg-muted">
-                              <span>{formatRelatifWarga(item.waktu, sekarang)}</span>
-                              {belum && (
-                                <span
-                                  className="rounded-full bg-oranye/15 px-2 py-0.5 text-[10.5px] font-semibold text-oranye"
-                                >
-                                  Baru
-                                </span>
-                              )}
+                          <div className="flex items-start justify-between gap-3">
+                            <p className="text-[14px] font-medium leading-snug text-fg">
+                              {item.judul}
+                            </p>
+                            <span className="shrink-0 text-[12px] tabular-nums text-fg-muted">
+                              {formatRelatifWarga(item.waktu, sekarang)}
                             </span>
                           </div>
 
-                          {item.isi && (
-                            <p className="mt-1 text-[13px] leading-relaxed text-fg-muted-strong">
-                              {item.isi}
+                          {isiTampil && (
+                            <p className="mt-0.5 text-[12.5px] leading-relaxed text-fg-muted">
+                              {isiTampil}
                             </p>
                           )}
 
-                          <div className="mt-3 flex flex-wrap items-center gap-2">
-                            {item.jenis === "aduan_selesai" && item.tautan && (
-                              <Link
-                                href={item.tautan}
-                                onClick={() => handleTandaiSatuDibaca(item.id)}
-                                className="inline-flex h-8 items-center rounded-control bg-oranye px-3 text-xs font-semibold text-white transition-colors hover:bg-oranye-strong"
-                              >
-                                Nilai Perbaikan
-                              </Link>
-                            )}
-                            {item.tautan && item.jenis !== "aduan_selesai" && (
-                              <Link
-                                href={item.tautan}
-                                onClick={() => handleTandaiSatuDibaca(item.id)}
-                                className="inline-flex h-8 items-center rounded-control border border-border bg-card px-3 text-xs font-semibold text-fg transition-colors hover:bg-subtle"
-                              >
-                                Buka Detail
-                              </Link>
-                            )}
-                            {belum && (
-                              <button
-                                type="button"
-                                onClick={() => handleTandaiSatuDibaca(item.id)}
-                                className="cursor-pointer px-2 py-1 text-xs font-medium text-brand hover:underline"
-                              >
-                                Tandai dibaca
-                              </button>
-                            )}
-                          </div>
+                          {(masihPerluNilai || kode || item.tautan) && (
+                            <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                              {masihPerluNilai ? (
+                                <Link
+                                  href={
+                                    kode
+                                      ? `/warga/laporanku?tab=nilai&kode=${encodeURIComponent(kode)}`
+                                      : (item.tautan ?? "/warga/laporanku?tab=nilai")
+                                  }
+                                  className="inline-flex h-8 items-center rounded-control bg-brand px-3 text-xs font-semibold text-fg-inverse transition-colors hover:bg-brand-hover"
+                                >
+                                  Nilai Perbaikan
+                                </Link>
+                              ) : (
+                                (kode || item.tautan) && (
+                                  <Link
+                                    href={
+                                      kode && adalahNotifNilai
+                                        ? `/warga/aduan/${encodeURIComponent(kode)}`
+                                        : (item.tautan ??
+                                          `/warga/aduan/${encodeURIComponent(kode!)}`)
+                                    }
+                                    className="inline-flex h-8 items-center rounded-control border border-border bg-card px-3 text-xs font-semibold text-fg transition-colors hover:bg-subtle"
+                                  >
+                                    Buka Detail
+                                  </Link>
+                                )
+                              )}
+                            </div>
+                          )}
                         </div>
                       </li>
                     );
@@ -381,7 +386,7 @@ export function NotifikasiWargaClient({
                 <span className="text-xs font-medium text-fg-muted-strong">
                   Menunggu Verifikasi Anda
                 </span>
-                <span className="rounded-full bg-status-sukses-bg px-2.5 py-0.5 text-xs font-bold text-status-sukses-fg tabular-nums">
+                <span className="text-sm font-bold text-fg tabular-nums">
                   {jumlahPerluVerifikasi}
                 </span>
               </Link>
@@ -392,7 +397,7 @@ export function NotifikasiWargaClient({
                 <span className="text-xs font-medium text-fg-muted-strong">
                   Sedang Ditangani OPD
                 </span>
-                <span className="rounded-full bg-brand-soft px-2.5 py-0.5 text-xs font-bold text-brand tabular-nums">
+                <span className="text-sm font-bold text-fg tabular-nums">
                   {jumlahPenanganan}
                 </span>
               </Link>
@@ -414,7 +419,7 @@ export function NotifikasiWargaClient({
               <ul className="space-y-3">
                 <li className="flex items-center justify-between gap-3 text-[13.5px] text-fg">
                   <span>Notifikasi dalam aplikasi</span>
-                  <span className="rounded-full bg-subtle px-2.5 py-0.5 text-[11px] font-semibold text-fg-muted-strong">
+                  <span className="text-xs font-medium text-fg-muted">
                     Selalu aktif
                   </span>
                 </li>

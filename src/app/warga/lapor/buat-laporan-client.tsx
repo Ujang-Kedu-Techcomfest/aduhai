@@ -17,13 +17,16 @@ import {
   MapPin,
   Pencil,
   RotateCcw,
+  ScanSearch,
   Sparkles,
   ThumbsUp,
 } from "lucide-react";
 import {
+  Badge,
   Button,
   Input,
   Select,
+  StatusBadge,
   Textarea,
   useToast,
 } from "@/components/ui";
@@ -76,6 +79,28 @@ const LANGKAH_STEPPER: Array<{
   { nomor: 2, judul: "Isi Laporan", ringkas: "Kategori & rincian kondisi" },
   { nomor: 3, judul: "Analisis & Kirim", ringkas: "Cek laporan serupa & kirim" },
 ];
+
+interface DrafLaporSementara {
+  langkah: LangkahWizard;
+  foto: FotoTerlampir | null;
+  lat: number;
+  lng: number;
+  alamat: string;
+  alamatDieditManual: boolean;
+  sumberLokasi: "gps_kamera" | "lokasi_terkini" | "pin_peta";
+  kategoriKode: KodeKategori;
+  jenisKerusakan: string;
+  keparahan: 1 | 2 | 3 | 4 | 5;
+  deskripsi: string;
+  modeIsiAi: boolean;
+  kandidatServer: KandidatCek[];
+  indeksKandidat: number;
+  pesanCekAi: string | null;
+  modeStep3: ModePilihanStep3;
+  kirimAnonim: boolean;
+}
+
+let drafKembaliLapor: DrafLaporSementara | null = null;
 
 function PratinjauPetaKlik({
   lat,
@@ -131,9 +156,11 @@ export function BuatLaporanClient({
   const cariKategori = (kode: KodeKategori) =>
     daftarKategori.find((k) => k.kode === kode) ?? cariKategoriByKode(kode);
 
+  const drafAwal = !ulangAwal ? drafKembaliLapor : null;
+
   // Navigasi 3 langkah (bila datang dari "Belum beres", langsung ke Langkah 3 dengan data lama)
   const [langkah, setLangkah] = React.useState<LangkahWizard>(
-    ulangAwal ? 3 : 1,
+    ulangAwal ? 3 : (drafAwal?.langkah ?? 1),
   );
   const [modeLangkah1, setModeLangkah1] = React.useState<ModeLangkah1>("ringkas");
 
@@ -150,19 +177,27 @@ export function BuatLaporanClient({
     };
   }, [ulangAwal]);
 
-  const [foto, setFoto] = React.useState<FotoTerlampir | null>(fotoReferensiAwal);
-  const [lat, setLat] = React.useState<number>(ulangAwal?.lat ?? -7.0014);
-  const [lng, setLng] = React.useState<number>(ulangAwal?.lng ?? 110.4281);
+  const [foto, setFoto] = React.useState<FotoTerlampir | null>(
+    ulangAwal ? fotoReferensiAwal : (drafAwal?.foto ?? null),
+  );
+  const [lat, setLat] = React.useState<number>(
+    ulangAwal?.lat ?? drafAwal?.lat ?? -7.0014,
+  );
+  const [lng, setLng] = React.useState<number>(
+    ulangAwal?.lng ?? drafAwal?.lng ?? 110.4281,
+  );
   const [alamat, setAlamat] = React.useState<string>(
-    ulangAwal?.alamat ?? "Jl. Pandanaran No.45, Pekunden, Kec. Semarang Tengah",
+    ulangAwal?.alamat ??
+      drafAwal?.alamat ??
+      "Jl. Pandanaran No.45, Pekunden, Kec. Semarang Tengah",
   );
   const [alamatDieditManual, setAlamatDieditManual] = React.useState(
-    Boolean(ulangAwal),
+    ulangAwal ? true : (drafAwal?.alamatDieditManual ?? false),
   );
   const [sedangBacaGps, setSedangBacaGps] = React.useState(false);
   const [sumberLokasi, setSumberLokasi] = React.useState<
     "gps_kamera" | "lokasi_terkini" | "pin_peta"
-  >("gps_kamera");
+  >(drafAwal?.sumberLokasi ?? "gps_kamera");
   const [modalPetaTerbuka, setModalPetaTerbuka] = React.useState(false);
 
   // Sub-state Kamera & Input File Lokal
@@ -173,16 +208,20 @@ export function BuatLaporanClient({
 
   // Data Langkah 2 & 3 (Isi & Identifikasi Kerusakan)
   const [kategoriKode, setKategoriKode] = React.useState<KodeKategori>(
-    ulangAwal?.kategoriKode ?? "jalan_jembatan",
+    ulangAwal?.kategoriKode ?? drafAwal?.kategoriKode ?? "jalan_jembatan",
   );
   const [jenisKerusakan, setJenisKerusakan] = React.useState<string>(
-    ulangAwal?.jenisKerusakan ?? "Jalan Berlubang",
+    ulangAwal?.jenisKerusakan ?? drafAwal?.jenisKerusakan ?? "Jalan Berlubang",
   );
   const [keparahan, setKeparahan] = React.useState<1 | 2 | 3 | 4 | 5>(
-    ulangAwal?.keparahan ?? 4,
+    ulangAwal?.keparahan ?? drafAwal?.keparahan ?? 4,
   );
-  const [deskripsi, setDeskripsi] = React.useState<string>("");
-  const [modeIsiAi, setModeIsiAi] = React.useState<boolean>(false);
+  const [deskripsi, setDeskripsi] = React.useState<string>(
+    drafAwal?.deskripsi ?? "",
+  );
+  const [modeIsiAi, setModeIsiAi] = React.useState<boolean>(
+    drafAwal?.modeIsiAi ?? false,
+  );
   const [sedangIsiAi, setSedangIsiAi] = React.useState<boolean>(false);
 
   // State Langkah 3 (Analisis AI, Duplikat, Anonim, Kirim)
@@ -190,12 +229,22 @@ export function BuatLaporanClient({
     React.useState<boolean>(false);
   const [sedangKirim, setSedangKirim] = React.useState<boolean>(false);
   const [sedangSeretFoto, setSedangSeretFoto] = React.useState<boolean>(false);
-  const [kandidatServer, setKandidatServer] = React.useState<KandidatCek[]>([]);
-  const [pesanCekAi, setPesanCekAi] = React.useState<string | null>(null);
-  const [modeStep3, setModeStep3] = React.useState<ModePilihanStep3>(
-    ulangAwal ? "baru" : "duplikat",
+  const [kandidatServer, setKandidatServer] = React.useState<KandidatCek[]>(
+    drafAwal?.kandidatServer ?? [],
   );
-  const [kirimAnonim, setKirimAnonim] = React.useState<boolean>(false);
+  const [indeksKandidat, setIndeksKandidat] = React.useState<number>(
+    drafAwal?.indeksKandidat ?? 0,
+  );
+  const [pesanCekAi, setPesanCekAi] = React.useState<string | null>(
+    drafAwal?.pesanCekAi ?? null,
+  );
+  const [pesanGalatKirim, setPesanGalatKirim] = React.useState<string | null>(null);
+  const [modeStep3, setModeStep3] = React.useState<ModePilihanStep3>(
+    ulangAwal ? "baru" : (drafAwal?.modeStep3 ?? "duplikat"),
+  );
+  const [kirimAnonim, setKirimAnonim] = React.useState<boolean>(
+    drafAwal?.kirimAnonim ?? false,
+  );
   const [terkirim, setTerkirim] = React.useState<{
     aduanId?: string | null;
     aduanKode: string | null;
@@ -227,6 +276,14 @@ export function BuatLaporanClient({
       hentikanTracksKamera();
     };
   }, [hentikanTracksKamera]);
+
+  React.useEffect(() => {
+    if (!drafKembaliLapor) return;
+    const timer = setTimeout(() => {
+      drafKembaliLapor = null;
+    }, 0);
+    return () => clearTimeout(timer);
+  }, []);
 
   // Baca GPS perangkat: tunggu titik yang akurat. Bila gagal, titik lama TIDAK diganti dengan lokasi bawaan.
   const permintaanGpsRef = React.useRef(0);
@@ -554,7 +611,34 @@ export function BuatLaporanClient({
     setLangkah(2);
   }
 
-  const kandidatDuplikat = kandidatServer[0] ?? null;
+  const kandidatDuplikat =
+    kandidatServer[indeksKandidat] ?? kandidatServer[0] ?? null;
+  const hrefDetailKandidat = kandidatDuplikat
+    ? `/warga/aduan/${encodeURIComponent(kandidatDuplikat.kode)}?dari=lapor`
+    : null;
+
+  function simpanDrafSebelumLihatDetail() {
+    if (ulangAwal) return;
+    drafKembaliLapor = {
+      langkah,
+      foto,
+      lat,
+      lng,
+      alamat,
+      alamatDieditManual,
+      sumberLokasi,
+      kategoriKode,
+      jenisKerusakan,
+      keparahan,
+      deskripsi,
+      modeIsiAi,
+      kandidatServer,
+      indeksKandidat,
+      pesanCekAi,
+      modeStep3,
+      kirimAnonim,
+    };
+  }
 
   async function lanjutKeLangkah3() {
     const isi = deskripsi.trim();
@@ -584,17 +668,32 @@ export function BuatLaporanClient({
       fd.set("kategoriKode", kategoriKode);
       const res = await cekDuplikat(fd);
       if (res.ok) {
-        setKandidatServer(res.kandidat);
+        const terurut = [...res.kandidat].sort((a, b) => {
+          const samaA = a.ai?.sama ? 1 : 0;
+          const samaB = b.ai?.sama ? 1 : 0;
+          if (samaA !== samaB) return samaB - samaA;
+          const yakA = a.ai?.keyakinan ?? -1;
+          const yakB = b.ai?.keyakinan ?? -1;
+          if (yakA !== yakB) return yakB - yakA;
+          return a.jarakM - b.jarakM;
+        });
+        setKandidatServer(terurut);
+        setIndeksKandidat(0);
         setPesanCekAi(res.pesanAi);
-        setModeStep3(res.kandidat.length > 0 ? "duplikat" : "baru");
+        setPesanGalatKirim(null);
+        setModeStep3(terurut.length > 0 ? "duplikat" : "baru");
       } else {
         setKandidatServer([]);
+        setIndeksKandidat(0);
         setPesanCekAi(res.pesan);
+        setPesanGalatKirim(null);
         setModeStep3("baru");
       }
     } catch {
       setKandidatServer([]);
+      setIndeksKandidat(0);
       setPesanCekAi("Pemeriksaan laporan serupa gagal dijalankan. Anda tetap dapat mengirim sebagai laporan baru.");
+      setPesanGalatKirim(null);
       setModeStep3("baru");
     } finally {
       setSedangAnalisisStep3(false);
@@ -681,6 +780,7 @@ export function BuatLaporanClient({
     }
 
     const sebagaiPendukung = modeStep3 === "dukung" && kandidatDuplikat !== null;
+    setPesanGalatKirim(null);
     setSedangKirim(true);
     try {
       const fd = new FormData();
@@ -701,10 +801,12 @@ export function BuatLaporanClient({
 
       const res = await kirimLaporan(null, fd);
       if (!res.ok) {
+        setPesanGalatKirim(res.pesan);
         tampilkanToast({ jenis: "gagal", pesan: res.pesan });
         return;
       }
 
+      drafKembaliLapor = null;
       setTerkirim({
         aduanKode: res.aduanKode,
         laporanKode: res.laporanKode,
@@ -722,16 +824,19 @@ export function BuatLaporanClient({
               : `Laporan ${res.laporanKode} berhasil dikirim dan masuk antrean analisis AI.`,
       });
     } catch {
+      const pesan = "Terjadi kesalahan jaringan saat mengirim laporan. Coba lagi.";
+      setPesanGalatKirim(pesan);
       tampilkanToast({
         jenis: "gagal",
-        pesan: "Terjadi kesalahan jaringan saat mengirim laporan. Coba lagi.",
+        pesan,
       });
     } finally {
       setSedangKirim(false);
     }
   }
 
-  function handleResetFormulir() {
+  const handleResetFormulir = React.useCallback(() => {
+    drafKembaliLapor = null;
     setTerkirim(null);
     setLangkah(1);
     setModeLangkah1("ringkas");
@@ -746,10 +851,33 @@ export function BuatLaporanClient({
     setDeskripsi("");
     setModeIsiAi(false);
     setKandidatServer([]);
+    setIndeksKandidat(0);
     setPesanCekAi(null);
+    setPesanGalatKirim(null);
     setKirimAnonim(false);
     setModeStep3("duplikat");
-  }
+  }, []);
+
+  const terkirimRef = React.useRef(terkirim);
+  React.useEffect(() => {
+    terkirimRef.current = terkirim;
+  }, [terkirim]);
+
+  const perluResetSaatKembaliRef = React.useRef(false);
+  React.useEffect(() => {
+    if (perluResetSaatKembaliRef.current && terkirimRef.current) {
+      perluResetSaatKembaliRef.current = false;
+      queueMicrotask(() => {
+        handleResetFormulir();
+      });
+    }
+    return () => {
+      if (terkirimRef.current) {
+        perluResetSaatKembaliRef.current = true;
+        handleResetFormulir();
+      }
+    };
+  }, [handleResetFormulir]);
 
   const teksSumberLokasi =
     sumberLokasi === "gps_kamera"
@@ -840,9 +968,7 @@ export function BuatLaporanClient({
                 <div className="flex flex-wrap items-center justify-between gap-2 py-3.5">
                   <dt className="text-fg-muted-strong">Status Tiket Baru</dt>
                   <dd>
-                    <span className="rounded-full bg-attention-bg px-2.5 py-0.5 text-xs font-semibold text-attention-fg">
-                      Menunggu Verifikasi
-                    </span>
+                    <StatusBadge status="menunggu_verifikasi" />
                   </dd>
                 </div>
                 <div className="flex flex-wrap items-center justify-between gap-2 py-3.5">
@@ -953,9 +1079,9 @@ export function BuatLaporanClient({
                   {terkirim.aduanKode ? (
                     <SalinKode kode={terkirim.aduanKode} />
                   ) : (
-                    <span className="rounded-full bg-attention-bg px-2.5 py-0.5 text-xs font-semibold text-attention-fg">
+                    <Badge tone="menunggu" ikon={ScanSearch}>
                       Menunggu Analisis AI
-                    </span>
+                    </Badge>
                   )}
                 </dd>
               </div>
@@ -2102,88 +2228,190 @@ export function BuatLaporanClient({
                   {/* Kolom Kanan: Alert Kecocokan + 3. Hasil Identifikasi Kerusakan */}
                   <div className="space-y-6 lg:col-span-6">
                     {/* Alert 1: Kerusakan Serupa Telah Dilaporkan */}
-                    {kandidatDuplikat &&
-                      (modeStep3 === "duplikat" || modeStep3 === "dukung") && (
-                        <div className="rounded-large border border-attention-border bg-attention-bg/65 p-5 space-y-3.5 shadow-2xs">
-                          <div className="flex items-center gap-2 text-sm font-bold text-attention-fg sm:text-[15px]">
-                            <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
-                            <span>Kerusakan Serupa Telah Dilaporkan</span>
-                          </div>
+                    {kandidatDuplikat && modeStep3 === "duplikat" && (
+                      <div className="rounded-large border border-attention-border bg-attention-bg/65 p-5 space-y-4 shadow-2xs">
+                        <div className="flex items-center gap-2 text-sm font-bold text-attention-fg sm:text-[15px]">
+                          <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
+                          <span>Kerusakan Serupa Telah Dilaporkan</span>
+                        </div>
 
-                          <p className="text-xs leading-relaxed text-fg sm:text-[13px]">
-                            Aduan{" "}
-                            <strong className="tabular-nums">
-                              #{kandidatDuplikat.kode}
-                            </strong>{" "}
-                            berada sekitar{" "}
-                            <strong className="tabular-nums">
-                              {Math.round(kandidatDuplikat.jarakM)} meter
-                            </strong>{" "}
-                            dari lokasi yang Anda tandai dan telah didukung oleh{" "}
-                            <strong className="tabular-nums">
-                              {kandidatDuplikat.jumlahPelapor} warga
-                            </strong>
-                            . Apakah ini kerusakan yang sama?
-                          </p>
+                        <p className="text-xs leading-relaxed text-fg sm:text-[13px]">
+                          Aduan{" "}
+                          <Link
+                            href={hrefDetailKandidat!}
+                            prefetch={false}
+                            onClick={simpanDrafSebelumLihatDetail}
+                            className="font-bold tabular-nums text-brand underline-offset-2 hover:underline"
+                          >
+                            #{kandidatDuplikat.kode}
+                          </Link>{" "}
+                          berada sekitar{" "}
+                          <strong className="tabular-nums">
+                            {Math.round(kandidatDuplikat.jarakM)} meter
+                          </strong>{" "}
+                          dari lokasi yang Anda tandai dan telah didukung oleh{" "}
+                          <strong className="tabular-nums">
+                            {kandidatDuplikat.jumlahPelapor} warga
+                          </strong>
+                          . Periksa detail aduan di bawah sebelum memilih.
+                        </p>
 
-                          <div className="flex items-center gap-3 rounded-card border border-attention-border/70 bg-card p-3">
-                            {kandidatDuplikat.fotoUrl ? (
-                              // eslint-disable-next-line @next/next/no-img-element
-                              <img
-                                src={kandidatDuplikat.fotoUrl}
-                                alt={`Foto ${kandidatDuplikat.kode}`}
-                                className="h-14 w-20 shrink-0 rounded-control border border-border object-cover"
-                              />
-                            ) : (
-                              <div className="flex h-14 w-20 shrink-0 items-center justify-center rounded-control border border-border bg-subtle text-fg-muted">
-                                <Camera className="h-5 w-5" aria-hidden="true" />
+                        <Link
+                          href={hrefDetailKandidat!}
+                          prefetch={false}
+                          onClick={simpanDrafSebelumLihatDetail}
+                          className="group flex items-center gap-3 rounded-card border border-attention-border/70 bg-card p-3 transition-colors hover:border-brand hover:bg-brand-soft/30"
+                        >
+                          {kandidatDuplikat.fotoUrl ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img
+                              src={kandidatDuplikat.fotoUrl}
+                              alt={`Foto ${kandidatDuplikat.kode}`}
+                              className="h-14 w-20 shrink-0 rounded-control border border-border object-cover"
+                            />
+                          ) : (
+                            <div className="flex h-14 w-20 shrink-0 items-center justify-center rounded-control border border-border bg-subtle text-fg-muted">
+                              <Camera className="h-5 w-5" aria-hidden="true" />
+                            </div>
+                          )}
+                          <div className="min-w-0 flex-1 text-xs">
+                            <div className="font-bold text-fg group-hover:text-brand">
+                              Aduan #{kandidatDuplikat.kode}
+                            </div>
+                            <div className="truncate text-fg-muted-strong">
+                              {kandidatDuplikat.alamat ?? "Kota Semarang"}
+                            </div>
+                            {kandidatDuplikat.ai && (
+                              <div className="mt-0.5 text-[11px] text-fg-muted">
+                                AI ({Math.round(kandidatDuplikat.ai.keyakinan * 100)}%):{" "}
+                                {kandidatDuplikat.ai.alasan}
                               </div>
                             )}
-                            <div className="min-w-0 flex-1 text-xs">
-                              <div className="font-bold text-fg">
-                                Aduan #{kandidatDuplikat.kode}
-                              </div>
-                              <div className="truncate text-fg-muted-strong">
-                                {kandidatDuplikat.alamat ?? "Kota Semarang"}
-                              </div>
-                              {kandidatDuplikat.ai && (
-                                <div className="mt-0.5 text-[11px] text-fg-muted">
-                                  AI ({Math.round(kandidatDuplikat.ai.keyakinan * 100)}%):{" "}
-                                  {kandidatDuplikat.ai.alasan}
-                                </div>
-                              )}
+                          </div>
+                          <span className="inline-flex shrink-0 items-center gap-1 self-start text-[11px] font-semibold text-brand group-hover:underline">
+                            <span>Lihat detail</span>
+                            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                          </span>
+                        </Link>
+
+                        {kandidatServer.length > 1 && (
+                          <div className="space-y-1.5">
+                            <div className="text-[11px] font-medium text-fg-muted-strong">
+                              Kandidat lain di sekitar lokasi:
+                            </div>
+                            <div className="flex flex-wrap gap-2">
+                              {kandidatServer.map((k, idx) => {
+                                const aktif = idx === indeksKandidat;
+                                return (
+                                  <button
+                                    key={k.aduanId}
+                                    type="button"
+                                    onClick={() => setIndeksKandidat(idx)}
+                                    className={cn(
+                                      "cursor-pointer rounded-control border px-2.5 py-1 text-xs font-semibold tabular-nums transition-colors",
+                                      aktif
+                                        ? "border-brand bg-card text-brand"
+                                        : "border-border bg-card/70 text-fg-muted-strong hover:bg-card hover:text-fg",
+                                    )}
+                                  >
+                                    #{k.kode} · {Math.round(k.jarakM)} m
+                                  </button>
+                                );
+                              })}
                             </div>
                           </div>
+                        )}
 
-                          <div className="space-y-2">
-                            <button
-                              type="button"
-                              onClick={() => setModeStep3("dukung")}
-                              aria-pressed={modeStep3 === "dukung"}
-                              className={cn(
-                                "inline-flex h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-control px-4 text-xs font-semibold text-white transition-colors sm:text-sm",
-                                modeStep3 === "dukung"
-                                  ? "bg-oranye-strong ring-2 ring-oranye/30"
-                                  : "bg-oranye hover:bg-oranye-strong",
-                              )}
-                            >
-                              <ThumbsUp className="h-4 w-4" aria-hidden="true" />
-                              <span>
-                                Ya, Kerusakan yang Sama — Dukung Laporan (
-                                {kandidatDuplikat.jumlahPelapor})
-                              </span>
-                            </button>
+                        <div className="space-y-2">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setPesanGalatKirim(null);
+                              setModeStep3("dukung");
+                            }}
+                            className="inline-flex h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-control bg-oranye px-4 text-xs font-semibold text-white transition-colors hover:bg-oranye-strong sm:text-sm"
+                          >
+                            <ThumbsUp className="h-4 w-4" aria-hidden="true" />
+                            <span>
+                              Ya, Kerusakan yang Sama — Dukung Laporan (
+                              {kandidatDuplikat.jumlahPelapor})
+                            </span>
+                          </button>
 
-                            <button
-                              type="button"
-                              onClick={() => setModeStep3("baru")}
-                              className="inline-flex h-10 w-full cursor-pointer items-center justify-center rounded-control border border-border bg-card px-4 text-xs font-semibold text-fg transition-colors hover:bg-subtle sm:text-sm"
-                            >
-                              Bukan, Kerusakan Berbeda — Buat Laporan Baru
-                            </button>
-                          </div>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setPesanGalatKirim(null);
+                              setModeStep3("baru");
+                            }}
+                            className="inline-flex h-10 w-full cursor-pointer items-center justify-center rounded-control border border-border bg-card px-4 text-xs font-semibold text-fg transition-colors hover:bg-subtle sm:text-sm"
+                          >
+                            Bukan, Kerusakan Berbeda — Buat Laporan Baru
+                          </button>
                         </div>
-                      )}
+
+                        <p className="text-xs leading-relaxed text-fg-muted-strong">
+                          Pilih salah satu opsi di atas untuk melanjutkan sebagai pelapor pendukung atau mengisi laporan baru.
+                        </p>
+
+                        <div className="border-t border-attention-border/50 pt-3">
+                          <button
+                            type="button"
+                            onClick={() => setLangkah(2)}
+                            className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-semibold text-brand hover:underline"
+                          >
+                            <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span>Kembali ke Isi Laporan</span>
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Status Mode Pelapor Pendukung */}
+                    {kandidatDuplikat && modeStep3 === "dukung" && (
+                      <div className="rounded-large border border-brand/25 bg-brand-soft/45 p-5 space-y-3">
+                        <div className="text-sm font-bold text-brand sm:text-[15px]">
+                          Dukung Aduan #{kandidatDuplikat.kode} sebagai Pelapor Pendukung
+                        </div>
+                        <p className="text-xs leading-relaxed text-fg sm:text-[13px]">
+                          Laporan Anda akan digabungkan sebagai pelapor pendukung pada aduan{" "}
+                          <strong className="tabular-nums">#{kandidatDuplikat.kode}</strong> (
+                          <strong className="tabular-nums">{kandidatDuplikat.jumlahPelapor} pelapor</strong>{" "}
+                          saat ini). Kategori dan titik aduan mengikuti laporan induk tersebut.
+                        </p>
+                        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-brand/15 pt-2.5 text-xs">
+                          <Link
+                            href={hrefDetailKandidat!}
+                            prefetch={false}
+                            onClick={simpanDrafSebelumLihatDetail}
+                            className="inline-flex items-center gap-1 font-semibold text-brand hover:underline"
+                          >
+                            <span>Lihat detail #{kandidatDuplikat.kode}</span>
+                            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                          </Link>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setPesanGalatKirim(null);
+                              setModeStep3("baru");
+                            }}
+                            className="cursor-pointer font-semibold text-fg-muted-strong hover:text-fg hover:underline"
+                          >
+                            Bukan kerusakan yang sama
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setPesanGalatKirim(null);
+                              setModeStep3("duplikat");
+                            }}
+                            className="cursor-pointer font-semibold text-fg-muted-strong hover:text-fg hover:underline"
+                          >
+                            Tinjau ulang
+                          </button>
+                        </div>
+                      </div>
+                    )}
 
                     {pesanCekAi && (
                       <div className="rounded-card border border-border bg-card px-4 py-3 text-xs text-fg-muted-strong shadow-2xs">
@@ -2191,8 +2419,8 @@ export function BuatLaporanClient({
                       </div>
                     )}
 
-                    {/* Alert 2: Belum Ada Laporan Serupa */}
-                    {(modeStep3 === "baru" || !kandidatDuplikat) && (
+                    {/* Alert 2: Belum Ada Laporan Serupa (hanya bila memang tidak ada kandidat) */}
+                    {!kandidatDuplikat && (
                       <div className="rounded-large border border-status-sukses-fg/25 bg-status-sukses-bg/55 p-5 space-y-3">
                         <div className="flex items-center justify-between gap-2">
                           <div className="flex items-center gap-2 text-sm font-bold text-status-sukses-fg sm:text-[15px]">
@@ -2207,186 +2435,230 @@ export function BuatLaporanClient({
                           <strong>Laporan Induk</strong> pertama di peta publik dan
                           diproses untuk diteruskan ke dinas terkait.
                         </p>
-
-                        {kandidatDuplikat && (
-                          <button
-                            type="button"
-                            onClick={() => setModeStep3("duplikat")}
-                            className="cursor-pointer text-xs font-semibold text-status-sukses-fg hover:underline"
-                          >
-                            ← Tinjau ulang laporan serupa di sekitar lokasi
-                          </button>
-                        )}
                       </div>
                     )}
 
-                    {/* 3. Hasil Identifikasi Kerusakan (tanpa overflow-hidden agar Select leluasa tampil) */}
-                    <div className="rounded-large border border-border bg-card shadow-card">
-                      <div className="flex items-center justify-between gap-2 border-b border-border px-5 py-4">
-                        <div className="flex items-center gap-2 text-sm font-bold text-fg sm:text-[15px]">
-                          <span>3. Hasil Identifikasi Kerusakan</span>
-                        </div>
-                        <span
-                          className={cn(
-                            "text-xs font-medium",
-                            modeIsiAi ? "text-brand" : "text-fg-muted",
-                          )}
-                        >
-                          {modeIsiAi ? "Terisi Otomatis AI" : "Isian Manual"}
+                    {/* Konfirmasi Lanjut sebagai Laporan Baru saat ada kandidat serupa */}
+                    {kandidatDuplikat && modeStep3 === "baru" && (
+                      <div className="flex flex-wrap items-center justify-between gap-2 rounded-large border border-border bg-card px-5 py-3.5 text-xs shadow-2xs sm:text-[13px]">
+                        <span className="text-fg">
+                          Dilanjutkan sebagai <strong>laporan baru</strong>, terpisah dari aduan{" "}
+                          <strong className="tabular-nums">#{kandidatDuplikat.kode}</strong>.
                         </span>
-                      </div>
-
-                      <div className="space-y-4 p-5">
-                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                          <div className="space-y-1.5">
-                            <label className="text-xs font-semibold text-fg">
-                              Kategori Infrastruktur
-                            </label>
-                            <Select
-                              value={kategoriKode}
-                              onValueChange={handleUbahKategori}
-                              options={daftarKategori.map((k) => ({
-                                value: k.kode,
-                                label: k.nama,
-                              }))}
-                            />
-                          </div>
-
-                          <div className="space-y-1.5">
-                            <label className="text-xs font-semibold text-fg">
-                              Jenis Kerusakan
-                            </label>
-                            <Select
-                              value={
-                                opsiJenisKerusakan.includes(jenisKerusakan)
-                                  ? jenisKerusakan
-                                  : opsiJenisKerusakan[0]
-                              }
-                              onValueChange={setJenisKerusakan}
-                              options={opsiJenisKerusakan.map((j) => ({
-                                value: j,
-                                label: j,
-                              }))}
-                            />
-                          </div>
-                        </div>
-
-                        <div className="space-y-2">
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="text-xs font-semibold text-fg">
-                              Tingkat Keparahan
-                            </span>
-                            <span
-                              className={cn(
-                                "text-xs font-semibold tabular-nums",
-                                keparahan >= 4
-                                  ? "text-status-bahaya-fg"
-                                  : keparahan === 3
-                                    ? "text-status-peringatan-fg"
-                                    : "text-status-sukses-fg",
-                              )}
-                            >
-                              {keparahan}/5 · {labelTingkatKeparahan(keparahan)}
-                            </span>
-                          </div>
-
-                          <div className="grid grid-cols-5 gap-2">
-                            {([1, 2, 3, 4, 5] as const).map((n) => {
-                              const aktif = keparahan === n;
-                              return (
-                                <button
-                                  key={n}
-                                  type="button"
-                                  onClick={() => setKeparahan(n)}
-                                  aria-pressed={aktif}
-                                  className={cn(
-                                    "h-10 cursor-pointer rounded-control border text-sm font-bold tabular-nums transition-colors",
-                                    aktif
-                                      ? "border-brand bg-brand text-fg-inverse"
-                                      : "border-border bg-page text-fg hover:bg-subtle",
-                                  )}
-                                >
-                                  {n}
-                                </button>
-                              );
-                            })}
-                          </div>
-                        </div>
-
-                        <div className="space-y-1.5">
-                          <div className="flex items-center justify-between gap-2">
-                            <label
-                              htmlFor="deskripsi-step3"
-                              className="text-xs font-semibold text-fg"
-                            >
-                              Deskripsi Laporan
-                            </label>
-                            <span className="text-[11px] text-fg-muted tabular-nums">
-                              {deskripsi.trim().length}/500
-                            </span>
-                          </div>
-                          <Textarea
-                            id="deskripsi-step3"
-                            value={deskripsi}
-                            maxLength={500}
-                            onChange={(e) => setDeskripsi(e.target.value)}
-                            rows={4}
-                          />
-                        </div>
-
-                        <label className="flex cursor-pointer items-start gap-3 rounded-card border border-border bg-page px-4 py-3 transition-colors hover:bg-subtle/60">
-                          <input
-                            type="checkbox"
-                            checked={kirimAnonim}
-                            onChange={(e) => setKirimAnonim(e.target.checked)}
-                            className="mt-0.5 h-4 w-4 rounded border-border-control text-brand accent-brand"
-                          />
-                          <span className="min-w-0 text-xs">
-                            <span className="block font-semibold text-fg">
-                              Kirim sebagai pelapor anonim
-                            </span>
-                            <span className="mt-0.5 block leading-relaxed text-fg-muted-strong">
-                              Nama Anda disembunyikan pada halaman publik, namun laporan tetap tercatat di Laporanku.
-                            </span>
-                          </span>
-                        </label>
-
-                        <button
-                          type="button"
-                          disabled={sedangKirim}
-                          onClick={handleKirimLaporan}
-                          className="inline-flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-control bg-brand text-sm font-semibold text-fg-inverse transition-colors hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-60"
-                        >
-                          {sedangKirim && (
-                            <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                          )}
-                          <span>
-                            {sedangKirim
-                              ? "Mengirim Laporan..."
-                              : modeStep3 === "dukung" && kandidatDuplikat
-                                ? `Kirim Dukungan Laporan (#${kandidatDuplikat.kode})`
-                                : "Kirim Laporan Kerusakan"}
-                          </span>
-                        </button>
-
-                        <p className="text-xs leading-relaxed text-fg-muted-strong">
-                          Jika kerusakan yang Anda temukan sama dengan laporan
-                          sebelumnya, pilih <strong>Dukung Laporan</strong> agar
-                          prioritas penanganannya meningkat dan dapat dipantau bersama.
-                        </p>
-
-                        <div className="border-t border-border pt-3">
+                        <div className="flex flex-wrap items-center gap-3">
+                          <Link
+                            href={hrefDetailKandidat!}
+                            prefetch={false}
+                            onClick={simpanDrafSebelumLihatDetail}
+                            className="inline-flex items-center gap-1 font-semibold text-brand hover:underline"
+                          >
+                            <span>Lihat detail</span>
+                            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                          </Link>
                           <button
                             type="button"
-                            onClick={() => setLangkah(2)}
-                            className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-semibold text-brand hover:underline"
+                            onClick={() => {
+                              setPesanGalatKirim(null);
+                              setModeStep3("duplikat");
+                            }}
+                            className="cursor-pointer font-semibold text-brand hover:underline"
                           >
-                            <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-                            <span>Kembali ke Isi Laporan</span>
+                            Tinjau ulang aduan serupa
                           </button>
                         </div>
                       </div>
-                    </div>
+                    )}
+
+                    {/* 3. Hasil Identifikasi Kerusakan / Kirim sebagai Pelapor Pendukung (disembunyikan saat modeStep3 === "duplikat") */}
+                    {(!kandidatDuplikat || modeStep3 !== "duplikat") && (
+                      <div className="rounded-large border border-border bg-card shadow-card">
+                        <div className="flex items-center justify-between gap-2 border-b border-border px-5 py-4">
+                          <div className="flex items-center gap-2 text-sm font-bold text-fg sm:text-[15px]">
+                            <span>
+                              {modeStep3 === "dukung" && kandidatDuplikat
+                                ? "3. Kirim sebagai Pelapor Pendukung"
+                                : "3. Hasil Identifikasi Kerusakan"}
+                            </span>
+                          </div>
+                          {!(modeStep3 === "dukung" && kandidatDuplikat) && (
+                            <span
+                              className={cn(
+                                "text-xs font-medium",
+                                modeIsiAi ? "text-brand" : "text-fg-muted",
+                              )}
+                            >
+                              {modeIsiAi ? "Terisi Otomatis AI" : "Isian Manual"}
+                            </span>
+                          )}
+                        </div>
+
+                        <div className="space-y-4 p-5">
+                          {!(modeStep3 === "dukung" && kandidatDuplikat) && (
+                            <>
+                              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                                <div className="space-y-1.5">
+                                  <label className="text-xs font-semibold text-fg">
+                                    Kategori Infrastruktur
+                                  </label>
+                                  <Select
+                                    value={kategoriKode}
+                                    onValueChange={handleUbahKategori}
+                                    options={daftarKategori.map((k) => ({
+                                      value: k.kode,
+                                      label: k.nama,
+                                    }))}
+                                  />
+                                </div>
+
+                                <div className="space-y-1.5">
+                                  <label className="text-xs font-semibold text-fg">
+                                    Jenis Kerusakan
+                                  </label>
+                                  <Select
+                                    value={
+                                      opsiJenisKerusakan.includes(jenisKerusakan)
+                                        ? jenisKerusakan
+                                        : opsiJenisKerusakan[0]
+                                    }
+                                    onValueChange={setJenisKerusakan}
+                                    options={opsiJenisKerusakan.map((j) => ({
+                                      value: j,
+                                      label: j,
+                                    }))}
+                                  />
+                                </div>
+                              </div>
+
+                              <div className="space-y-2">
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="text-xs font-semibold text-fg">
+                                    Tingkat Keparahan
+                                  </span>
+                                  <span
+                                    className={cn(
+                                      "text-xs font-semibold tabular-nums",
+                                      keparahan >= 4
+                                        ? "text-status-bahaya-fg"
+                                        : keparahan === 3
+                                          ? "text-status-menunggu-fg"
+                                          : "text-status-sukses-fg",
+                                    )}
+                                  >
+                                    {keparahan}/5 · {labelTingkatKeparahan(keparahan)}
+                                  </span>
+                                </div>
+
+                                <div className="grid grid-cols-5 gap-2">
+                                  {([1, 2, 3, 4, 5] as const).map((n) => {
+                                    const aktif = keparahan === n;
+                                    return (
+                                      <button
+                                        key={n}
+                                        type="button"
+                                        onClick={() => setKeparahan(n)}
+                                        aria-pressed={aktif}
+                                        className={cn(
+                                          "h-10 cursor-pointer rounded-control border text-sm font-bold tabular-nums transition-colors",
+                                          aktif
+                                            ? "border-brand bg-brand text-fg-inverse"
+                                            : "border-border bg-page text-fg hover:bg-subtle",
+                                        )}
+                                      >
+                                        {n}
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              </div>
+                            </>
+                          )}
+
+                          <div className="space-y-1.5">
+                            <div className="flex items-center justify-between gap-2">
+                              <label
+                                htmlFor="deskripsi-step3"
+                                className="text-xs font-semibold text-fg"
+                              >
+                                {modeStep3 === "dukung" && kandidatDuplikat
+                                  ? "Keterangan Tambahan"
+                                  : "Deskripsi Laporan"}
+                              </label>
+                              <span className="text-[11px] text-fg-muted tabular-nums">
+                                {deskripsi.trim().length}/500
+                              </span>
+                            </div>
+                            <Textarea
+                              id="deskripsi-step3"
+                              value={deskripsi}
+                              maxLength={500}
+                              onChange={(e) => setDeskripsi(e.target.value)}
+                              rows={4}
+                            />
+                          </div>
+
+                          <label className="flex cursor-pointer items-start gap-3 rounded-card border border-border bg-page px-4 py-3 transition-colors hover:bg-subtle/60">
+                            <input
+                              type="checkbox"
+                              checked={kirimAnonim}
+                              onChange={(e) => setKirimAnonim(e.target.checked)}
+                              className="mt-0.5 h-4 w-4 rounded border-border-control text-brand accent-brand"
+                            />
+                            <span className="min-w-0 text-xs">
+                              <span className="block font-semibold text-fg">
+                                Kirim sebagai pelapor anonim
+                              </span>
+                              <span className="mt-0.5 block leading-relaxed text-fg-muted-strong">
+                                Nama Anda disembunyikan pada halaman publik, namun laporan tetap tercatat di Laporanku.
+                              </span>
+                            </span>
+                          </label>
+
+                          {pesanGalatKirim && (
+                            <div
+                              role="alert"
+                              className="rounded-card border border-status-bahaya-fg/30 bg-status-bahaya-bg/25 px-4 py-3 text-xs font-medium text-status-bahaya-fg"
+                            >
+                              {pesanGalatKirim}
+                            </div>
+                          )}
+
+                          <button
+                            type="button"
+                            disabled={sedangKirim}
+                            onClick={handleKirimLaporan}
+                            className="inline-flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-control bg-brand text-sm font-semibold text-fg-inverse transition-colors hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-60"
+                          >
+                            {sedangKirim && (
+                              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                            )}
+                            <span>
+                              {sedangKirim
+                                ? "Mengirim Laporan..."
+                                : modeStep3 === "dukung" && kandidatDuplikat
+                                  ? `Kirim Dukungan Laporan (#${kandidatDuplikat.kode})`
+                                  : "Kirim Laporan Kerusakan"}
+                            </span>
+                          </button>
+
+                          <p className="text-xs leading-relaxed text-fg-muted-strong">
+                            {modeStep3 === "dukung" && kandidatDuplikat
+                              ? "Dukungan Anda menambah jumlah pelapor pada aduan ini agar prioritas penanganannya meningkat dan mudah dipantau bersama."
+                              : "Jika kerusakan yang Anda temukan sama dengan laporan sebelumnya, pilih Dukung Laporan agar prioritas penanganannya meningkat dan dapat dipantau bersama."}
+                          </p>
+
+                          <div className="border-t border-border pt-3">
+                            <button
+                              type="button"
+                              onClick={() => setLangkah(2)}
+                              className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-semibold text-brand hover:underline"
+                            >
+                              <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                              <span>Kembali ke Isi Laporan</span>
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    )}
                   </div>
                 </div>
               )}

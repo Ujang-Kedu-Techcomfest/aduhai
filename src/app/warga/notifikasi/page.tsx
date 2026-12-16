@@ -5,6 +5,7 @@ import {
   muatNotifikasiWarga,
   type NotifWargaItem,
 } from "@/server/dal/notifikasi-warga";
+import { listVerifikasiPerbaikan } from "@/server/dal/tanggapan";
 import { Skeleton } from "@/components/ui";
 import { NotifikasiWargaClient } from "./notifikasi-client";
 
@@ -19,18 +20,32 @@ async function KontenNotifikasiWarga() {
   const sesi = await requireRole("warga");
   const sekarang = new Date().getTime();
 
-  let daftarNotif: NotifWargaItem[] = [];
-  try {
-    daftarNotif = await muatNotifikasiWarga(sesi);
-  } catch (e) {
-    console.error("Gagal memuat notifikasi warga", e);
-  }
+  const [daftarNotif, verifikasi] = await Promise.all([
+    muatNotifikasiWarga(sesi).catch((e): NotifWargaItem[] => {
+      console.error("Gagal memuat notifikasi warga", e);
+      return [];
+    }),
+    listVerifikasiPerbaikan(sesi, { tab: "semua" }).catch(() => []),
+  ]);
+
+  const kodePerluDinilai = verifikasi
+    .filter((v) => v.bolehMenilai)
+    .map((v) => v.kode.toUpperCase());
+  const kodeSudahDinilai = verifikasi
+    .filter((v) => v.tanggapanSaya !== null || !v.bolehMenilai)
+    .map((v) => v.kode.toUpperCase());
 
   return (
     <div className="flex flex-1 flex-col">
 
       <main className="flex-1 pb-12">
-        <NotifikasiWargaClient daftarAwal={daftarNotif} sekarang={sekarang} />
+        <NotifikasiWargaClient
+          userId={sesi.id}
+          daftarAwal={daftarNotif}
+          kodePerluDinilai={kodePerluDinilai}
+          kodeSudahDinilai={kodeSudahDinilai}
+          sekarang={sekarang}
+        />
       </main>
     </div>
   );

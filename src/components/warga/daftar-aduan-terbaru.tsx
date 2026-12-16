@@ -45,6 +45,7 @@ export function DaftarAduanTerbaru({
                 <KartuLaporanPublik
                   aduan={a}
                   href={`${awalanDetail}/${encodeURIComponent(a.kode)}${awalanDetail === "/warga/aduan" ? "?dari=semua" : ""}`}
+                  statusResmi={awalanDetail === "/warga/aduan"}
                 />
               </Muncul>
             ))}

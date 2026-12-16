@@ -41,6 +41,7 @@ async function KontenDetailAduan({
   ]);
   const bersih = decodeURIComponent(id).trim();
   const dariSemua = sp.dari === "semua";
+  const dariLapor = sp.dari === "lapor";
   const [{ ambang }, barisLokasi] = await Promise.all([
     bacaPengaturan(),
     db
@@ -108,7 +109,7 @@ async function KontenDetailAduan({
   }
 
   const milikSaya = Boolean(milik);
-  const dariLaporanku = milikSaya && !dariSemua;
+  const dariLaporanku = milikSaya && !dariSemua && !dariLapor;
 
   return (
     <div className="flex flex-1 flex-col">
@@ -118,11 +119,19 @@ async function KontenDetailAduan({
           detail={detail}
           milikSaya={milikSaya}
           lokasiPenting={lokasiPeta}
-          kembaliHref={dariLaporanku ? "/warga/laporanku" : "/warga/semua-laporan"}
+          kembaliHref={
+            dariLapor
+              ? "/warga/lapor"
+              : dariLaporanku
+                ? "/warga/laporanku"
+                : "/warga/semua-laporan"
+          }
           kembaliLabel={
-            dariLaporanku
-              ? "Kembali ke Laporanku"
-              : "Kembali ke Semua Aduan"
+            dariLapor
+              ? "Kembali ke Buat Laporan"
+              : dariLaporanku
+                ? "Kembali ke Laporanku"
+                : "Kembali ke Semua Aduan"
           }
         />
       </main>

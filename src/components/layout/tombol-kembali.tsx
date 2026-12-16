@@ -12,6 +12,7 @@ function labelDari(rute: string): string | null {
   if (rute === "/aduan" || rute === "/warga/semua-laporan") return "Kembali ke Daftar Aduan";
   if (rute === "/peta" || rute === "/warga/peta") return "Kembali ke Peta";
   if (rute.startsWith("/warga/laporanku")) return "Kembali ke Laporanku";
+  if (rute === "/warga/lapor") return "Kembali ke Buat Laporan";
   
   if (rute.startsWith("/warga/notifikasi")) return "Kembali ke Notifikasi";
   if (rute === "/statistik") return "Kembali ke Statistik";

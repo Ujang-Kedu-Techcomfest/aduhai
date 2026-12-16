@@ -484,7 +484,7 @@ export function DetailAduanClient({
               <div className="flex items-center justify-between gap-4 py-2.5">
                 <dt className="text-fg-muted-strong">Status</dt>
                 <dd>
-                  <StatusBadge publik status={detail.status} />
+                  <StatusBadge status={detail.status} />
                 </dd>
               </div>
               <div className="flex items-center justify-between gap-4 py-2.5">
