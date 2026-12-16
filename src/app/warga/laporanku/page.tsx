@@ -10,7 +10,11 @@ import {
   type ItemLaporanku,
   type ItemPendukungLaporanku,
 } from "@/components/warga/laporanku-helper";
-import { muatLaporanPendukungUntukAduan } from "./muat-pendukung";
+import {
+  muatLaporanPendukungUntukAduan,
+  muatRingkasanAduanWarga,
+  type RingkasanAduanItem,
+} from "./muat-pendukung";
 import { LaporankuClient } from "./laporanku-client";
 
 export const metadata = {
@@ -25,6 +29,7 @@ async function KontenLaporanku({
   searchParams: Promise<{ q?: string; tab?: string; kode?: string }>;
 }) {
   await connection();
+  const waktuReferensiMs = Date.now();
   const [sesi, sp] = await Promise.all([requireRole("warga"), searchParams]);
   const kueriAwal = typeof sp.q === "string" ? sp.q : "";
   const tabAwal = sp.tab === "nilai" ? ("siap_nilai" as const) : ("semua" as const);
@@ -42,26 +47,38 @@ async function KontenLaporanku({
         : -1;
       const idxMuat = idxCocok >= 0 ? idxCocok : 0;
       const target = laporanSaya[idxMuat];
+      const aduanIds = laporanSaya
+        .map((l) => l.aduan?.id)
+        .filter((id): id is string => Boolean(id));
       let aduanTarget: Awaited<ReturnType<typeof getAduan>> = null;
       let timelineTarget: Awaited<ReturnType<typeof getTimelineAduan>> = null;
       let publikTarget: Awaited<ReturnType<typeof getAduanPublikTanpaCache>> = null;
       let pendukungTarget: ItemPendukungLaporanku[] = [];
+      let ringkasanById: Record<string, RingkasanAduanItem> = {};
 
       if (target.aduan?.id) {
         try {
-          [aduanTarget, timelineTarget, publikTarget, pendukungTarget] =
-            await Promise.all([
-              getAduan(sesi, target.aduan.id),
-              getTimelineAduan(sesi, target.aduan.id),
-              getAduanPublikTanpaCache(target.aduan.kode).catch(() => null),
-              muatLaporanPendukungUntukAduan(
-                target.aduan.id,
-                sesi.id,
-              ).catch(() => []),
-            ]);
+          [
+            aduanTarget,
+            timelineTarget,
+            publikTarget,
+            pendukungTarget,
+            ringkasanById,
+          ] = await Promise.all([
+            getAduan(sesi, target.aduan.id),
+            getTimelineAduan(sesi, target.aduan.id),
+            getAduanPublikTanpaCache(target.aduan.kode).catch(() => null),
+            muatLaporanPendukungUntukAduan(
+              target.aduan.id,
+              sesi.id,
+            ).catch(() => []),
+            muatRingkasanAduanWarga(aduanIds).catch(() => ({})),
+          ]);
         } catch (errDetail) {
           console.warn("Gagal memuat detail tambahan laporan awal", errDetail);
         }
+      } else if (aduanIds.length > 0) {
+        ringkasanById = await muatRingkasanAduanWarga(aduanIds).catch(() => ({}));
       }
 
       daftarLaporan = laporanSaya.map((lap, idx) =>
@@ -71,6 +88,7 @@ async function KontenLaporanku({
           idx === idxMuat ? (timelineTarget ?? []) : [],
           idx === idxMuat ? publikTarget : null,
           idx === idxMuat ? pendukungTarget : [],
+          lap.aduan?.id ? (ringkasanById[lap.aduan.id] ?? null) : null,
         ),
       );
     }
@@ -89,6 +107,7 @@ async function KontenLaporanku({
           gagalMuat={gagalMuat}
           tabAwal={tabAwal}
           kodeAwal={kodeAwal}
+          waktuReferensiMs={waktuReferensiMs}
         />
       </main>
     </div>

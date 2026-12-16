@@ -57,6 +57,7 @@ export interface ItemLaporanku {
   koordinat: { lat: number; lng: number };
   ringkasan: string;
   tanggalMasuk: string;
+  dibuatPadaIso: string;
   alasanTolak: string | null;
   fotoSebelumUrl?: string | null;
   fotoSesudahUrl?: string | null;
@@ -80,12 +81,21 @@ function buatPendukungContoh(jumlahPelapor: number): ItemPendukungLaporanku[] {
   }));
 }
 
+export interface RingkasanBatchLaporanku {
+  skorPrioritas: number;
+  keparahan: 1 | 2 | 3 | 4 | 5;
+  jumlahPelapor: number;
+  jenisKerusakan: string | null;
+  adaFoto: boolean;
+}
+
 export function petakanLaporanSayaKeItem(
   lap: LaporanSaya,
   aduanRingkas: AduanRingkas | null,
   timelineDb: LangkahTimeline[],
   publikDetail?: DetailAduanPublik | null,
   pendukungList: ItemPendukungLaporanku[] = [],
+  ringkasanBatch?: RingkasanBatchLaporanku | null,
 ): ItemLaporanku {
   const status: StatusAduan = lap.aduan?.status ?? (lap.statusLaporan === "ditolak" ? "ditolak" : "menunggu_verifikasi");
   const kategori = lap.aduan?.kategoriNama ?? "Jalan & Jembatan";
@@ -99,20 +109,37 @@ export function petakanLaporanSayaKeItem(
   const deskripsiAsli =
     publikDetail?.deskripsi ??
     `Laporan ${kategori.toLowerCase()} di ${alamat}. Tercatat di sistem ADUHAI untuk ditangani oleh ${opdNama}.`;
-  const jenisKerusakan = petakanJenisKerusakan(kategori, deskripsiAsli);
+  const jenisKerusakan =
+    publikDetail?.jenisKerusakan ??
+    ringkasanBatch?.jenisKerusakan ??
+    petakanJenisKerusakan(kategori, deskripsiAsli);
   const koordinat = publikDetail?.titik ?? koordinatUntukId(lap.aduan?.id ?? aduanKode, kecamatan);
-  const skorPrioritas = publikDetail?.skorPrioritas ?? aduanRingkas?.skorPrioritas ?? 50;
+  const skorPrioritas =
+    publikDetail?.skorPrioritas ??
+    aduanRingkas?.skorPrioritas ??
+    ringkasanBatch?.skorPrioritas ??
+    50;
   const keparahan = (
     publikDetail?.keparahan
       ? Math.min(5, Math.max(1, Math.round(publikDetail.keparahan)))
-      : skorPrioritas >= 80
-        ? 5
-        : skorPrioritas >= 60
-          ? 4
-          : 3
+      : ringkasanBatch?.keparahan
+        ? ringkasanBatch.keparahan
+        : skorPrioritas >= 80
+          ? 5
+          : skorPrioritas >= 60
+            ? 4
+            : 3
   ) as 1 | 2 | 3 | 4 | 5;
-  const jumlahPelapor = publikDetail?.jumlahPelapor ?? 1;
-  const tanggalMasuk = formatWaktuIndonesia(new Date(lap.dibuatPada));
+  const jumlahPelapor =
+    publikDetail?.jumlahPelapor ?? ringkasanBatch?.jumlahPelapor ?? 1;
+  const dibuatDate = new Date(lap.dibuatPada);
+  const tanggalMasuk = formatWaktuIndonesia(dibuatDate);
+  const dibuatPadaIso = dibuatDate.toISOString();
+  const fotoSebelumUrl =
+    publikDetail?.fotoSebelumUrl ??
+    (lap.aduan?.kode && ringkasanBatch?.adaFoto && status !== "ditolak"
+      ? `/api/foto-publik/${encodeURIComponent(lap.aduan.kode)}/sebelum`
+      : null);
 
   return {
     id: lap.kode,
@@ -134,8 +161,9 @@ export function petakanLaporanSayaKeItem(
     koordinat,
     ringkasan: deskripsiAsli,
     tanggalMasuk,
+    dibuatPadaIso,
     alasanTolak: lap.alasanTolak,
-    fotoSebelumUrl: publikDetail?.fotoSebelumUrl ?? null,
+    fotoSebelumUrl,
     fotoSesudahUrl: publikDetail?.fotoSesudahUrl ?? null,
     detailDimuat: Boolean(aduanRingkas || publikDetail || timelineDb.length > 0 || !lap.aduan),
     timelineRiwayat: susunRiwayatWarga(
@@ -189,6 +217,7 @@ export function buatContohLaporanku(): ItemLaporanku[] {
       koordinat,
       ringkasan: `${c.deskripsi} Digabung dari ${jumlahPelapor} pelapor warga dalam radius 20 m. GPS: ${koordinat.lat}, ${koordinat.lng}.`,
       tanggalMasuk,
+      dibuatPadaIso: tanggalContoh.toISOString(),
       alasanTolak: null,
       timelineRiwayat: susunRiwayatWarga(
         status,

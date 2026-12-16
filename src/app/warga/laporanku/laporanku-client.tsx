@@ -31,6 +31,8 @@ import {
 import { useTingkatPrioritas } from "@/components/ambang-prioritas";
 import { cn } from "@/lib/cn";
 import { LihatFoto } from "@/components/ui/lihat-foto";
+import { MenuUrutan, type OpsiUrutan } from "@/components/ui/menu-urutan";
+import { umurLaporanPublik } from "@/components/publik/label-publik";
 import { PanelPenilaianPerbaikan } from "@/components/warga/panel-penilaian-perbaikan";
 import type {
   ItemLaporanku,
@@ -47,6 +49,12 @@ const LABEL_PRIORITAS = {
   sedang: "Sedang",
   rendah: "Rendah",
 } as const;
+
+const OPSI_URUTAN: OpsiUrutan<"terbaru" | "urgensi" | "pelapor">[] = [
+  { value: "terbaru", label: "Terbaru", panjang: "Terbaru" },
+  { value: "urgensi", label: "Urgensi", panjang: "Urgensi tertinggi" },
+  { value: "pelapor", label: "Pelapor", panjang: "Pelapor terbanyak" },
+];
 
 const OPSI_FILTER_STATUS = [
   { value: "semua", label: "Semua" },
@@ -138,6 +146,28 @@ function FotoLaporanLaporanku({
     );
   }
   return <ThumbnailLaporan kategori={kategori} mode="sebelum" ringkas={ringkas} />;
+}
+
+/** Foto kecil di daftar laporan (seragam dengan Peta & Aduan). */
+function FotoMiniLaporanku({ src }: { src: string | null }) {
+  const [gagalSrc, setGagalSrc] = React.useState<string | null>(null);
+  const tampilFallback = !src || gagalSrc === src;
+  return (
+    <span className="relative grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-[8px] bg-subtle text-fg-muted">
+      {tampilFallback ? (
+        <MapPin className="h-5 w-5 opacity-60" aria-hidden="true" />
+      ) : (
+        // eslint-disable-next-line @next/next/no-img-element -- thumbnail daftar ringkas
+        <img
+          src={src}
+          alt=""
+          loading="lazy"
+          className="h-full w-full object-cover"
+          onError={() => setGagalSrc(src)}
+        />
+      )}
+    </span>
+  );
 }
 
 function RingkasanIdentifikasiAduan({
@@ -245,12 +275,14 @@ export function LaporankuClient({
   gagalMuat = false,
   tabAwal = "semua",
   kodeAwal = "",
+  waktuReferensiMs = 0,
 }: {
   daftarLaporan: ItemLaporanku[];
   kueriAwal?: string;
   gagalMuat?: boolean;
   tabAwal?: "semua" | "siap_nilai";
   kodeAwal?: string;
+  waktuReferensiMs?: number;
 }) {
   const router = useRouter();
   const tingkatDari = useTingkatPrioritas();
@@ -260,6 +292,7 @@ export function LaporankuClient({
   const [inputCari, setInputCari] = React.useState(kueriAwal);
   const [kataKunci, setKataKunci] = React.useState(kueriAwal);
   const [statusFilter, setStatusFilter] = React.useState("semua");
+  const [urutan, setUrutan] = React.useState<"terbaru" | "urgensi" | "pelapor">("terbaru");
   const [chipCepat, setChipCepat] = React.useState<
     "semua" | "aktif" | "siap_nilai" | "tuntas"
   >(tabAwal);
@@ -361,7 +394,7 @@ export function LaporankuClient({
 
   const laporanTersaring = React.useMemo(() => {
     const q = kataKunci.trim().toLowerCase();
-    return daftarItem.filter((item) => {
+    const tersaring = daftarItem.filter((item) => {
       const cocokQ =
         !q ||
         item.aduanKode.toLowerCase().includes(q) ||
@@ -383,7 +416,25 @@ export function LaporankuClient({
               : item.status === "selesai_terverifikasi";
       return cocokQ && cocokStatus && cocokChip;
     });
-  }, [daftarItem, kataKunci, statusFilter, chipCepat]);
+
+    if (urutan === "urgensi") {
+      return [...tersaring].sort(
+        (a, b) =>
+          b.skorPrioritas - a.skorPrioritas ||
+          Date.parse(b.dibuatPadaIso) - Date.parse(a.dibuatPadaIso),
+      );
+    }
+    if (urutan === "pelapor") {
+      return [...tersaring].sort(
+        (a, b) =>
+          b.jumlahPelapor - a.jumlahPelapor ||
+          Date.parse(b.dibuatPadaIso) - Date.parse(a.dibuatPadaIso),
+      );
+    }
+    return [...tersaring].sort(
+      (a, b) => Date.parse(b.dibuatPadaIso) - Date.parse(a.dibuatPadaIso),
+    );
+  }, [daftarItem, kataKunci, statusFilter, chipCepat, urutan]);
 
   const itemAktif =
     laporanTersaring.find((i) => i.id === terpilihId) ??
@@ -687,16 +738,34 @@ export function LaporankuClient({
           />
         </div>
       ) : (
-        <div className="grid grid-cols-1 items-start gap-6 [&>*]:min-w-0 lg:grid-cols-[minmax(330px,400px)_1fr]">
-          {/* Kartu Kiri: Antrean Laporan Saya (Sticky) */}
-          <div className="rounded-large border border-border bg-card p-2.5 shadow-card lg:sticky lg:top-[88px] lg:max-h-[calc(100dvh-112px)] lg:overflow-y-auto">
-            <div className="px-2.5 pt-1 pb-2 text-xs font-medium text-fg-muted tabular-nums">
-              Menampilkan {laporanTersaring.length} dari {daftarItem.length} laporan
+        <div className="grid grid-cols-1 items-start gap-4 [&>*]:min-w-0 lg:grid-cols-[minmax(320px,380px)_1fr] lg:gap-5">
+          {/* Kartu Kiri: Daftar Laporan Saya (identik dengan Peta & Aduan) */}
+          <div className="flex flex-col overflow-hidden rounded-large border border-border bg-card shadow-card lg:sticky lg:top-[88px] lg:max-h-[calc(100dvh-112px)]">
+            <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
+              <div>
+                <h2 className="text-[15px] font-semibold text-fg">
+                  Daftar laporan
+                </h2>
+                <p className="text-xs text-fg-muted tabular-nums">
+                  {laporanTersaring.length} dari {daftarItem.length} laporan
+                </p>
+              </div>
+              <MenuUrutan
+                id="urutan-daftar-laporanku"
+                nilai={urutan}
+                onPilih={setUrutan}
+                opsi={OPSI_URUTAN}
+              />
             </div>
 
-            <ul className="flex flex-col gap-1">
+            <ul className="divide-y divide-border overflow-y-auto overscroll-contain">
               {laporanTersaring.map((item) => {
                 const terpilih = itemAktif?.id === item.id;
+                const selesai =
+                  item.status === "selesai" ||
+                  item.status === "selesai_terverifikasi" ||
+                  item.status === "ditolak";
+                const tingkat = tingkatDari(item.skorPrioritas);
                 return (
                   <li key={item.id}>
                     <button
@@ -704,24 +773,16 @@ export function LaporankuClient({
                       onClick={() => pilihLaporan(item)}
                       aria-pressed={terpilih}
                       className={cn(
-                        "group flex w-full cursor-pointer items-start gap-3 rounded-card border p-3 text-left transition-[background-color,border-color,box-shadow,transform] duration-[var(--duration-cepat)]",
-                        terpilih
-                          ? "border-selection-border bg-selection-bg shadow-[inset_0_0_0_0.5px_var(--color-selection-border)]"
-                          : "border-transparent hover:border-border hover:bg-subtle/70 active:scale-[0.99]",
+                        "group relative flex w-full cursor-pointer gap-3 px-4 py-3 text-left transition-colors duration-200",
+                        terpilih ? "bg-selection-bg" : "hover:bg-subtle/70",
                       )}
                     >
-                      <div className="h-[68px] w-[68px] shrink-0 overflow-hidden rounded-control bg-subtle ring-1 ring-inset ring-border/70">
-                        <FotoLaporanLaporanku
-                          src={item.fotoSebelumUrl}
-                          kategori={item.kategori}
-                          ringkas
-                        />
-                      </div>
+                      <FotoMiniLaporanku src={item.fotoSebelumUrl ?? null} />
 
-                      <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-                          <span className="whitespace-nowrap text-[11.5px] font-semibold text-fg-muted tabular-nums">
-                            {item.aduanId ? `#${item.aduanKode}` : item.kodeLaporan}
+                      <span className="min-w-0 flex-1">
+                        <span className="flex items-center justify-between gap-2">
+                          <span className="text-[11.5px] font-semibold tabular-nums text-fg-muted">
+                            {item.aduanId ? item.aduanKode : item.kodeLaporan}
                           </span>
                           {item.statusLaporan === "menunggu_ai" ? (
                             <Badge tone="menunggu" ikon={ScanSearch}>
@@ -730,34 +791,50 @@ export function LaporankuClient({
                           ) : (
                             <StatusBadge status={item.status} />
                           )}
-                        </div>
+                        </span>
 
                         <JudulAduan
                           as="h2"
+                          className="mt-1"
                           kategori={item.kategori}
                           jenis={item.jenisKerusakan}
-                          kelasJudul={cn(
-                            "mt-1 text-[14.5px]",
-                            terpilih ? "text-brand" : "group-hover:text-brand",
-                          )}
+                          kelasJudul="text-[14.5px] transition-colors group-hover:text-brand"
                         />
 
-                        <p className="mt-0.5 truncate text-[12.5px] text-fg-muted">
-                          {item.alamat}
-                        </p>
+                        <span className="mt-0.5 flex min-w-0 items-center gap-1 text-[12.5px] text-fg-muted-strong">
+                          <MapPin
+                            className="h-3.5 w-3.5 shrink-0 text-fg-muted"
+                            aria-hidden="true"
+                          />
+                          <span className="truncate">{item.alamat}</span>
+                        </span>
 
-                        <div className="mt-1.5 flex items-center justify-between gap-2 text-[11.5px] text-fg-muted tabular-nums">
+                        <span className="mt-2 flex items-center justify-between gap-2 text-[11.5px] tabular-nums text-fg-muted">
                           <span className="truncate">
-                            <strong className="font-semibold text-fg-muted-strong">
-                              {item.opdSingkatan}
-                            </strong>{" "}
-                            · Keparahan {item.keparahan}/5 · {item.jumlahPelapor} pelapor
+                            {item.jumlahPelapor} pelapor ·{" "}
+                            {waktuReferensiMs
+                              ? umurLaporanPublik(
+                                  item.dibuatPadaIso,
+                                  waktuReferensiMs,
+                                )
+                              : item.tanggalMasuk.split(",")[0]}
                           </span>
-                          <span className="shrink-0">
-                            {item.tanggalMasuk.split(",")[0]}
-                          </span>
-                        </div>
-                      </div>
+                          {!selesai && (
+                            <span
+                              className={cn(
+                                "shrink-0",
+                                tingkat === "kritis"
+                                  ? "font-semibold text-prioritas-kritis-fg"
+                                  : tingkat === "tinggi"
+                                    ? "font-semibold text-prioritas-tinggi-fg"
+                                    : "font-medium text-fg-muted-strong",
+                              )}
+                            >
+                              {LABEL_PRIORITAS[tingkat]} · {item.skorPrioritas}
+                            </span>
+                          )}
+                        </span>
+                      </span>
                     </button>
                   </li>
                 );

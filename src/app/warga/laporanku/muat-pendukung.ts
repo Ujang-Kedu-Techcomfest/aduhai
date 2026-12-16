@@ -1,7 +1,7 @@
 import "server-only";
-import { and, asc, eq, ne } from "drizzle-orm";
+import { and, asc, eq, inArray, ne, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { laporan } from "@/db/schema";
+import { aduan, laporan } from "@/db/schema";
 import { urlFotoLaporan } from "@/server/foto";
 import { formatWaktuIndonesia } from "@/components/warga/detail-aduan-helper";
 import type { ItemPendukungLaporanku } from "@/components/warga/laporanku-helper";
@@ -63,4 +63,68 @@ export async function muatLaporanPendukungUntukAduan(
       milikSaya: row.pelaporId === pelaporIdSaatIni,
     };
   });
+}
+
+export interface RingkasanAduanItem {
+  skorPrioritas: number;
+  keparahan: 1 | 2 | 3 | 4 | 5;
+  jumlahPelapor: number;
+  jenisKerusakan: string | null;
+  adaFoto: boolean;
+}
+
+/**
+ * Memuat ringkasan skor, keparahan, jumlah pelapor, jenis kerusakan utama,
+ * dan ketersediaan foto untuk seluruh aduan di daftar Laporanku dalam satu query.
+ */
+export async function muatRingkasanAduanWarga(
+  aduanIds: string[],
+): Promise<Record<string, RingkasanAduanItem>> {
+  const ids = Array.from(new Set(aduanIds.filter(Boolean)));
+  if (ids.length === 0) return {};
+
+  const baris = await db
+    .select({
+      id: aduan.id,
+      skorPrioritas: aduan.skorPrioritas,
+      keparahan: aduan.keparahan,
+      jumlahPelapor: sql<number>`(
+        select count(distinct l.pelapor_id)::int
+        from laporan l
+        where l.aduan_id = ${aduan.id}
+      )`,
+      jenisKerusakan: sql<string | null>`(
+        select l.hasil_ai->>'jenisKerusakan'
+        from laporan l
+        where l.aduan_id = ${aduan.id} and l.peran = 'utama'
+        order by l.dibuat_pada asc
+        limit 1
+      )`,
+      adaFoto: sql<boolean>`exists (
+        select 1
+        from laporan l
+        where l.aduan_id = ${aduan.id}
+          and l.foto_path is not null
+          and l.status_laporan <> 'ditolak'
+      )`,
+    })
+    .from(aduan)
+    .where(inArray(aduan.id, ids));
+
+  const hasil: Record<string, RingkasanAduanItem> = {};
+  for (const r of baris) {
+    hasil[r.id] = {
+      skorPrioritas: Number(r.skorPrioritas ?? 0),
+      keparahan: Math.min(5, Math.max(1, Math.round(Number(r.keparahan ?? 3)))) as
+        | 1
+        | 2
+        | 3
+        | 4
+        | 5,
+      jumlahPelapor: Math.max(1, Number(r.jumlahPelapor ?? 1)),
+      jenisKerusakan: r.jenisKerusakan ?? null,
+      adaFoto: Boolean(r.adaFoto),
+    };
+  }
+  return hasil;
 }
