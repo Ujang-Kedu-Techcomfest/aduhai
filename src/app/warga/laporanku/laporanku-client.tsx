@@ -269,6 +269,8 @@ function RingkasanIdentifikasiAduan({
   );
 }
 
+const BATAS_DAFTAR_RINGKAS = 5;
+
 export function LaporankuClient({
   daftarLaporan,
   kueriAwal = "",
@@ -315,8 +317,11 @@ export function LaporankuClient({
   const [pendukungTerbuka, setPendukungTerbuka] =
     React.useState<ItemPendukungLaporanku | null>(null);
   const [fotoTerbuka, setFotoTerbuka] = React.useState<number | null>(null);
+  const [daftarDiperluas, setDaftarDiperluas] = React.useState(false);
   const tutupFoto = React.useCallback(() => setFotoTerbuka(null), []);
   const perluRefreshRef = React.useRef(true);
+  const daftarRef = React.useRef<HTMLDivElement>(null);
+  const detailRef = React.useRef<HTMLDivElement>(null);
 
   React.useEffect(() => {
     if (perluRefreshRef.current) {
@@ -479,6 +484,11 @@ export function LaporankuClient({
   async function pilihLaporan(item: ItemLaporanku) {
     setPendukungTerbuka(null);
     setPilihanState({ topId: idPertama, id: item.id });
+    if (typeof window !== "undefined" && window.innerWidth < 1024) {
+      requestAnimationFrame(() =>
+        detailRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }),
+      );
+    }
     if (item.aduanId && !item.detailDimuat) {
       setMemuatDetailId(item.id);
       try {
@@ -740,7 +750,10 @@ export function LaporankuClient({
       ) : (
         <div className="grid grid-cols-1 items-start gap-4 [&>*]:min-w-0 lg:grid-cols-[minmax(320px,380px)_1fr] lg:gap-5">
           {/* Kartu Kiri: Daftar Laporan Saya (identik dengan Peta & Aduan) */}
-          <div className="flex flex-col overflow-hidden rounded-large border border-border bg-card shadow-card lg:sticky lg:top-[88px] lg:max-h-[calc(100dvh-112px)]">
+          <div
+            ref={daftarRef}
+            className="flex scroll-mt-24 flex-col rounded-large border border-border bg-card shadow-card lg:sticky lg:top-[88px] lg:max-h-[calc(100dvh-112px)] lg:overflow-hidden"
+          >
             <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
               <div>
                 <h2 className="text-[15px] font-semibold text-fg">
@@ -758,8 +771,8 @@ export function LaporankuClient({
               />
             </div>
 
-            <ul className="divide-y divide-border overflow-y-auto overscroll-contain">
-              {laporanTersaring.map((item) => {
+            <ul className="divide-y divide-border lg:overflow-y-auto">
+              {laporanTersaring.map((item, idx) => {
                 const terpilih = itemAktif?.id === item.id;
                 const selesai =
                   item.status === "selesai" ||
@@ -767,7 +780,14 @@ export function LaporankuClient({
                   item.status === "ditolak";
                 const tingkat = tingkatDari(item.skorPrioritas);
                 return (
-                  <li key={item.id}>
+                  <li
+                    key={item.id}
+                    className={cn(
+                      !daftarDiperluas &&
+                        idx >= BATAS_DAFTAR_RINGKAS &&
+                        "hidden lg:block",
+                    )}
+                  >
                     <button
                       type="button"
                       onClick={() => pilihLaporan(item)}
@@ -840,12 +860,42 @@ export function LaporankuClient({
                 );
               })}
             </ul>
+            {laporanTersaring.length > BATAS_DAFTAR_RINGKAS && (
+              <div className="border-t border-border p-2.5 lg:hidden">
+                <button
+                  type="button"
+                  onClick={() => setDaftarDiperluas((v) => !v)}
+                  className="flex h-10 w-full cursor-pointer items-center justify-center rounded-control text-[13px] font-semibold text-brand transition-colors hover:bg-subtle"
+                >
+                  {daftarDiperluas
+                    ? "Ringkas daftar laporan"
+                    : `Lihat semua laporan (${laporanTersaring.length})`}
+                </button>
+              </div>
+            )}
           </div>
 
           {/* Kartu Kanan: Detail Laporan Terpilih */}
           {itemAktif && (
-            <div className="rounded-large border border-border bg-card p-5 shadow-card sm:p-6">
+            <div
+              ref={detailRef}
+              className="scroll-mt-24 rounded-large border border-border bg-card p-5 shadow-card sm:p-6"
+            >
               <article className="flex flex-col gap-5">
+                <div className="lg:hidden">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      daftarRef.current?.scrollIntoView({
+                        behavior: "smooth",
+                        block: "start",
+                      })
+                    }
+                    className="inline-flex cursor-pointer items-center gap-1 text-xs font-semibold text-brand hover:underline"
+                  >
+                    ↑ Kembali ke daftar
+                  </button>
+                </div>
                 {/* Header */}
                 <header className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0">
