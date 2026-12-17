@@ -351,9 +351,14 @@ export async function notifikasiPenilaian(
     const a = await infoAduan(t, aduanId);
     if (!a) return;
     const judul = `Warga menilai perbaikan ${nilai === "beres" ? "sudah beres" : "belum beres"}: ${a.kategori} (${a.kode})`;
+    // Penilaian "belum beres" selalu membuka laporan ulang; jelaskan agar tidak terbaca sebagai tugas tuntas.
+    const isi =
+      nilai === "belum_beres"
+        ? "Warga mengirim laporan ulang. Admin akan memverifikasinya sebelum menjadi tugas baru."
+        : null;
     if (a.opd_id && !tanpaOperator)
-      await kirim(t, "operator", operator(a.opd_id), { jenis: "tanggapan", judul, tautan: `/opd/tugas/${aduanId}` });
-    if (a.petugas_id) await kirim(t, "petugas", satu(a.petugas_id), { jenis: "tanggapan", judul, tautan: kePetugas(aduanId) });
+      await kirim(t, "operator", operator(a.opd_id), { jenis: "tanggapan", judul, isi, tautan: `/opd/tugas/${aduanId}` });
+    if (a.petugas_id) await kirim(t, "petugas", satu(a.petugas_id), { jenis: "tanggapan", judul, isi, tautan: kePetugas(aduanId) });
   });
 }
 

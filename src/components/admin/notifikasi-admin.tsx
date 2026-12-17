@@ -184,7 +184,7 @@ export function NotifikasiAdmin({ data, pref: prefAwal, sekarang }: { data: Data
       belum: false,
     })),
     ...data.tersimpan.map<Item>((n) => {
-      const gaya = gayaIkonNotif(n.jenis);
+      const gaya = gayaIkonNotif(n.jenis, n.judul);
       return {
       id: `n-${n.id}`,
       kelompok: KELOMPOK_TERSIMPAN[n.kategori] ?? "lain",

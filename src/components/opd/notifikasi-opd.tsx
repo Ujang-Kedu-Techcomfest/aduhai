@@ -98,7 +98,7 @@ export function NotifikasiOpd({
         </div>
         <ul className="divide-y divide-border">
           {list.map((n) => {
-            const { Ikon, kelas } = gayaIkonNotif(n.jenis);
+            const { Ikon, kelas } = gayaIkonNotif(n.jenis, n.judul);
             return (
               <li key={n.id}>
                 <Link

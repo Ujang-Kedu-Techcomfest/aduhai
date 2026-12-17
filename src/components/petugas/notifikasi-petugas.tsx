@@ -1,5 +1,6 @@
 "use client";
 
+import { penilaianBelumBeres } from "@/components/ui/ikon-notif";
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -14,6 +15,7 @@ import {
   Scale,
   SlidersHorizontal,
   Star,
+  TriangleAlert,
 } from "lucide-react";
 import {
   muatNotifikasiPetugasAksi,
@@ -37,7 +39,13 @@ type TabNotif = "semua" | "belum_dibaca" | KategoriNotifPetugas;
 
 const UKURAN = 15;
 
-function ikonJenisNotif(jenis: string): { ikon: React.ReactNode; kelas: string } {
+function ikonJenisNotif(jenis: string, judul?: string | null): { ikon: React.ReactNode; kelas: string } {
+  if (penilaianBelumBeres(jenis, judul)) {
+    return {
+      ikon: <TriangleAlert className="h-[18px] w-[18px]" strokeWidth={2} aria-hidden="true" />,
+      kelas: "bg-attention-bg text-attention-fg",
+    };
+  }
   if (jenis === "foto_ulang") {
     return {
       ikon: <Camera className="h-[18px] w-[18px]" strokeWidth={2} aria-hidden="true" />,
@@ -319,7 +327,7 @@ export function NotifikasiPetugasClient({
                   </div>
                   <ul className="divide-y divide-border">
                     {grup.items.map((n) => {
-                      const g = ikonJenisNotif(n.jenis);
+                      const g = ikonJenisNotif(n.jenis, n.judul);
                       return (
                         <li key={n.id}>
                           <button
