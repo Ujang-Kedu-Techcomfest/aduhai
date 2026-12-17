@@ -1,5 +1,7 @@
 "use client";
 
+import { BadgeLaporanUlang } from "@/components/ui/badge-laporan-ulang";
+import { RincianSkorPrioritas } from "@/components/ui/rincian-skor-prioritas";
 import { BadgeSumberData, dianalisisAi } from "@/components/ui/badge-sumber-data";
 import * as React from "react";
 import dynamic from "next/dynamic";
@@ -351,6 +353,7 @@ export function DetailTugasPetugasClient({
           <div className="mt-2.5 flex flex-wrap items-center gap-2">
             <PilPrioritasPetugas skor={d.skorPrioritas} />
             <BadgeStatusPetugas status={d.status} label={labelTugas} />
+            {d.aduanAsal && <BadgeLaporanUlang kodeAsal={d.aduanAsal.kode} />}
             <span className="inline-flex items-center rounded-full bg-subtle px-2.5 py-0.5">
               <TeksSisaHariPetugas sisaHari={d.progres.sisaHari} />
             </span>
@@ -359,7 +362,7 @@ export function DetailTugasPetugasClient({
 
         {/* Banner catatan Foto Ulang dari Admin */}
         {catatanFotoUlang && (
-          <div className="rounded-card border border-border bg-attention-bg px-4 py-3 text-[13px] text-attention-fg">
+          <div className="rounded-card border border-[#FCD34D] bg-attention-bg px-4 py-3 text-[13px] text-attention-fg">
             <p className="font-semibold">Admin meminta foto ulang</p>
             <p className="mt-0.5 leading-relaxed">“{catatanFotoUlang}”</p>
           </div>
@@ -419,7 +422,7 @@ export function DetailTugasPetugasClient({
         <div className="min-w-0 flex-1 space-y-5">
           {/* Banner Foto Ulang di Desktop */}
           {catatanFotoUlang && (
-            <div className="hidden rounded-card border border-border bg-attention-bg px-5 py-3.5 text-[13.5px] text-attention-fg lg:block">
+            <div className="hidden rounded-card border border-[#FCD34D] bg-attention-bg px-5 py-3.5 text-[13.5px] text-attention-fg lg:block">
               <p className="font-semibold">Admin meminta foto ulang</p>
               <p className="mt-0.5">“{catatanFotoUlang}”</p>
             </div>
@@ -490,6 +493,7 @@ export function DetailTugasPetugasClient({
                     <dd className="mt-0.5 font-semibold text-fg">{formatTanggalJamWib(d.dibuatPada)}</dd>
                   </div>
                 </dl>
+                {d.faktorSkor && <RincianSkorPrioritas faktor={d.faktorSkor} skor={d.skorPrioritas} className="mt-3" />}
 
                 <p className="mt-3.5 border-t border-border pt-3 text-[13px] leading-relaxed text-fg-muted-strong">
                   <span className="font-medium text-fg-muted">Deskripsi pelapor: </span>

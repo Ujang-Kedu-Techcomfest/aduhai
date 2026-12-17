@@ -16,7 +16,7 @@ export function BadgeSumberData({ dariAi, className }: { dariAi: boolean; classN
     <span
       className={cn(
         "inline-flex h-6 shrink-0 items-center gap-1 whitespace-nowrap rounded-full border px-2 text-[12px] font-semibold",
-        dariAi ? "border-brand/20 bg-selection-bg text-brand" : "border-border bg-card text-fg-muted-strong",
+        dariAi ? "border-brand/20 bg-selection-bg text-brand" : "border-border bg-subtle text-fg-muted-strong",
         className,
       )}
       title={dariAi ? "Kategori, jenis, dan keparahan diisi dari analisis AI atas foto" : "Diisi pelapor tanpa analisis AI"}

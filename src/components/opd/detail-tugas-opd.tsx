@@ -1,5 +1,7 @@
 "use client";
 
+import { BadgeLaporanUlang } from "@/components/ui/badge-laporan-ulang";
+import { RincianSkorPrioritas } from "@/components/ui/rincian-skor-prioritas";
 import { BadgeSumberData, dianalisisAi } from "@/components/ui/badge-sumber-data";
 import * as React from "react";
 import dynamic from "next/dynamic";
@@ -88,6 +90,13 @@ function bacaAiLaporan(x: unknown): { jenis: string | null; deskripsi: string | 
     jenis: j?.trim() || null,
     deskripsi: typeof o.deskripsi === "string" ? o.deskripsi : null,
   };
+}
+
+/** Jarak (meter) dua titik, rumus haversine. */
+function jarakMeter(a: { lat: number; lng: number }, b: { lat: number; lng: number }): number {
+  const r = (x: number) => (x * Math.PI) / 180;
+  const h = Math.sin(r(b.lat - a.lat) / 2) ** 2 + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.sin(r(b.lng - a.lng) / 2) ** 2;
+  return 2 * 6_371_000 * Math.asin(Math.sqrt(h));
 }
 
 function Kartu({
@@ -258,6 +267,7 @@ export function DetailTugasOpd({
         deskripsi={subjudul || "Detail penanganan tugas lapangan."}
         aksi={
           <>
+            {d.aduanAsal && <BadgeLaporanUlang kodeAsal={d.aduanAsal.kode} />}
             <PilPrioritasOpd skor={d.skorPrioritas} />
             <BadgeStatusTugasOpd
               status={d.status}
@@ -342,6 +352,7 @@ export function DetailTugasOpd({
                     <dd className="mt-0.5 text-[14px] font-semibold tabular-nums text-fg">{d.skorPrioritas} / 100</dd>
                   </div>
                 </dl>
+                {d.faktorSkor && <RincianSkorPrioritas faktor={d.faktorSkor} skor={d.skorPrioritas} />}
 
                 <p className="rounded-control bg-subtle/70 px-3.5 py-2.5 text-[13.5px] leading-relaxed text-fg-muted-strong">
                   <span className="font-medium text-fg">Deskripsi pelapor: </span>
@@ -785,7 +796,25 @@ export function DetailTugasOpd({
                 </TombolFotoZoom>
               </div>
             )}
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[12.5px] text-fg-muted">Identitas pelapor disamarkan</span>
+              <BadgeSumberData dariAi={dianalisisAi(pendukungDilihat.hasilAi)} />
+            </div>
+            <dl className="divide-y divide-border rounded-control border border-border text-[13.5px]">
+              {[
+                ["Jenis kerusakan", bacaAiLaporan(pendukungDilihat.hasilAi).jenis ?? pendukungDilihat.kategoriNama ?? d.kategori.nama],
+                ["Keparahan", pendukungDilihat.keparahan ? `${pendukungDilihat.keparahan} dari 5` : "Tidak diisi"],
+                ["Jarak", `${Math.round(jarakMeter(d.titik, pendukungDilihat.titik))} m dari titik aduan`],
+                ["Alamat", pendukungDilihat.alamat ?? "Tidak diisi"],
+              ].map(([k, v]) => (
+                <div key={k} className="flex items-start justify-between gap-4 px-3.5 py-2.5">
+                  <dt className="shrink-0 text-fg-muted">{k}</dt>
+                  <dd className="text-right font-semibold text-fg">{v}</dd>
+                </div>
+              ))}
+            </dl>
             <p className="rounded-control bg-subtle px-3.5 py-2.5 text-[14px] text-fg">
+              <span className="font-medium">Deskripsi pelapor: </span>
               {pendukungDilihat.deskripsi ?? "Tidak ada catatan tambahan dari pelapor."}
             </p>
           </div>

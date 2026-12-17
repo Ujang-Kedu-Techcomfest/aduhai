@@ -1,5 +1,7 @@
 "use client";
 
+import { BadgeLaporanUlang } from "@/components/ui/badge-laporan-ulang";
+import { RincianSkorPrioritas } from "@/components/ui/rincian-skor-prioritas";
 import * as React from "react";
 import { MenuUrutan } from "@/components/ui/menu-urutan";
 import Link from "next/link";
@@ -17,6 +19,7 @@ import {
   ClipboardList,
   Users,
   XCircle,
+  RotateCcw,
   Undo2,
   ChevronRight,
 } from "lucide-react";
@@ -104,6 +107,12 @@ function KartuAntrean({ a, foto, terpilih, onPilih }: { a: AduanMasuk; foto: str
           <span className="shrink-0 rounded-full border border-border bg-card px-1.5 py-px font-medium text-fg-muted-strong">
             {a.jumlahPelapor} pelapor
           </span>
+          {a.laporanUlang && (
+            <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-attention-bg px-1.5 py-px font-medium text-attention-fg" title="Laporan ulang dari aduan yang sudah pernah selesai">
+              <RotateCcw className="h-3 w-3" strokeWidth={2.25} aria-hidden="true" />
+              Dilaporkan ulang
+            </span>
+          )}
           {a.dikembalikanOpd && (
             <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-status-bahaya-bg px-1.5 py-px font-medium text-status-bahaya-fg" title="Dikembalikan oleh OPD">
               <Undo2 className="h-3 w-3" strokeWidth={2.25} aria-hidden="true" />
@@ -122,21 +131,6 @@ function KartuAntrean({ a, foto, terpilih, onPilih }: { a: AduanMasuk; foto: str
 }
 
 /* ───────────────────────── Detail ───────────────────────── */
-
-function BarSkor({ label, nilai, keterangan }: { label: string; nilai: number; keterangan: string }) {
-  return (
-    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 text-[13.5px] sm:grid-cols-[150px_1fr_auto] sm:gap-y-0">
-      <span className="text-fg">{label}</span>
-      <span className="col-span-2 row-start-2 h-1.5 overflow-hidden rounded-full bg-subtle sm:col-span-1 sm:col-start-2 sm:row-start-1">
-        <span
-          className="block h-full origin-left rounded-full bg-brand animate-[aduhai-isi_700ms_var(--ease-out)_both]"
-          style={{ width: `${Math.round(nilai * 100)}%` }}
-        />
-      </span>
-      <span className="col-start-2 row-start-1 max-w-[190px] truncate text-right text-[12.5px] text-fg-muted sm:col-start-3 sm:max-w-[300px]" title={keterangan}>{keterangan}</span>
-    </div>
-  );
-}
 
 function DetailLaporan({
   d,
@@ -205,8 +199,6 @@ function DetailLaporan({
   const [gabungKe, setGabungKe] = React.useState<DetailAduan["kandidatDuplikat"][number] | null>(null);
 
   const hariIni = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" });
-  const [sekarang] = React.useState(() => Date.now());
-  const umurHari = Math.max(0, (sekarang - new Date(d.dibuatPada).getTime()) / 86_400_000);
   const tingkat = useTingkatPrioritas()(d.skorPrioritas);
 
   function jalankan(fn: () => Promise<{ ok: true } | { ok: false; pesan: string }>, sukses: string, pindah = true) {
@@ -240,7 +232,10 @@ function DetailLaporan({
           </p>
           <h2 className="mt-0.5 text-[22px] font-bold tracking-tight text-fg">{ai.jenis ?? d.kategori.nama}</h2>
         </div>
-        <StatusBadge status={d.status} />
+        <span className="flex flex-wrap items-center justify-end gap-2">
+          {d.aduanAsal && <BadgeLaporanUlang kodeAsal={d.aduanAsal.kode} href={`/admin/aduan/${d.aduanAsal.id}`} />}
+          <StatusBadge status={d.status} />
+        </span>
       </header>
 
       {d.dikembalikan && (
@@ -475,17 +470,7 @@ function DetailLaporan({
           </span>
         }
       >
-        <p className="mb-3 text-[12.5px] text-fg-muted">Kritis ≥ 80 · Tinggi 60–79 · Sedang 40–59 · Rendah &lt; 40</p>
-        <div className="space-y-2.5">
-          <BarSkor label="Tingkat keparahan" nilai={(d.keparahan - 1) / 4} keterangan={`${d.keparahan} dari 5`} />
-          <BarSkor
-            label="Dekat fasilitas penting"
-            nilai={d.lokasiPenting?.faktor ?? 0}
-            keterangan={d.lokasiPenting ? `${d.lokasiPenting.nama} · ${d.lokasiPenting.jarakM} m` : "Tidak ada dalam radius"}
-          />
-          <BarSkor label="Jumlah pelapor" nilai={Math.min((d.laporan.length - 1) / 4, 1)} keterangan={`${d.laporan.length} warga`} />
-          <BarSkor label="Umur laporan" nilai={Math.min(umurHari / 14, 1)} keterangan={waktuRelatif(d.dibuatPada).replace(" yang lalu", "")} />
-        </div>
+        {d.faktorSkor && <RincianSkorPrioritas faktor={d.faktorSkor} skor={d.skorPrioritas} terbuka />}
         <span className="sr-only">Tingkat {tingkat}</span>
       </Bagian>
 

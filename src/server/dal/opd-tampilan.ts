@@ -115,10 +115,13 @@ export async function infoTampilanAduan(
       fotoPath: sql<string | null>`(
         select l.foto_path from laporan l where l.aduan_id = "aduan"."id"
         order by (l.peran = 'utama') desc, l.dibuat_pada asc limit 1)`,
-      jenisKerusakan: sql<string | null>`(
+      jenisKerusakan: sql<string | null>`coalesce((
         select coalesce(l.hasil_ai ->> 'jenisKerusakan', l.hasil_ai ->> 'jenis_kerusakan')
         from laporan l where l.aduan_id = "aduan"."id"
-        order by (l.peran = 'utama') desc, l.dibuat_pada asc limit 1)`,
+        order by (l.peran = 'utama') desc, l.dibuat_pada asc limit 1), (
+        select coalesce(l2.hasil_ai ->> 'jenisKerusakan', l2.hasil_ai ->> 'jenis_kerusakan') from laporan l2
+        where l2.aduan_id = "aduan".aduan_asal_id
+        order by (l2.peran = 'utama') desc, l2.dibuat_pada asc limit 1))`,
     })
     .from(aduan)
     .leftJoin(kecamatan, eq(kecamatan.id, aduan.kecamatanId))

@@ -1,5 +1,9 @@
 "use client";
 
+import { BadgeLaporanUlang } from "@/components/ui/badge-laporan-ulang";
+import { BadgeSumberData } from "@/components/ui/badge-sumber-data";
+import { RincianSkorPrioritas } from "@/components/ui/rincian-skor-prioritas";
+import type { FaktorSkor } from "@/domain/prioritas";
 import { TombolKembali } from "@/components/layout/tombol-kembali";
 import { SalinKode } from "@/components/ui/salin-kode";
 import * as React from "react";
@@ -95,12 +99,19 @@ function VisualFotoAduan({
 
 export function DetailAduanClient({
   detail,
+  faktorSkor = null,
+  dianalisisAi = false,
+  kodeAsal = null,
   milikSaya = false,
   lokasiPenting = [],
   kembaliHref = "/warga/semua-laporan",
   kembaliLabel = "Kembali ke Semua Aduan",
 }: {
   detail: DetailAduanData;
+  faktorSkor?: FaktorSkor | null;
+  dianalisisAi?: boolean;
+  /** Kode aduan asal bila aduan ini laporan ulang. */
+  kodeAsal?: string | null;
   milikSaya?: boolean;
   lokasiPenting?: LokasiPeta[];
   kembaliHref?: string;
@@ -383,14 +394,6 @@ export function DetailAduanClient({
                 />
               )}
 
-              <div className="pointer-events-none absolute right-3 bottom-3 left-3 flex flex-wrap items-center justify-between gap-2 rounded-control bg-[#1E293B]/85 px-4 py-2 text-[#F8FAFC]">
-                <span className="text-[13px] font-medium">
-                  {detail.analisisAi.namaFileFoto}
-                </span>
-                <span className="text-xs font-semibold text-[#FACC15]">
-                  Terverifikasi Vision AI • {detail.analisisAi.keyakinanPersen}% Akurasi
-                </span>
-              </div>
             </div>
 
             <div className="flex flex-col gap-1.5 border-t border-border p-5 sm:p-6">
@@ -403,33 +406,17 @@ export function DetailAduanClient({
             </div>
           </section>
 
-          {/* Ringkasan Analisis AI & Tindak Lanjut */}
+          {/* Rincian laporan: sumber isian + faktor skor prioritas (sama dengan peran lain) */}
           <section className="rounded-large border border-border bg-card p-5 sm:p-6 shadow-card space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-base font-bold text-fg">
-                Ringkasan Analisis Sistem
-              </h2>
-              <span className="rounded-control bg-brand-soft px-2.5 py-0.5 text-xs font-semibold text-brand tabular-nums">
-                Keyakinan Vision AI {detail.analisisAi.keyakinanPersen}%
-              </span>
+              <h2 className="text-base font-bold text-fg">Rincian laporan</h2>
+              <BadgeSumberData dariAi={dianalisisAi} />
             </div>
             <p className="text-sm leading-relaxed text-fg-muted-strong">
-              {detail.analisisAi.ringkasan}
+              Skor prioritas <span className="font-semibold tabular-nums text-fg">{detail.skorPrioritas}/100</span> dihitung
+              otomatis dari tingkat keparahan, kedekatan dengan fasilitas penting, jumlah pelapor, dan umur laporan.
             </p>
-            <div className="grid grid-cols-1 gap-3 border-t border-border pt-3 text-xs sm:grid-cols-2">
-              <div className="rounded-control border border-border bg-page/60 p-3 space-y-1">
-                <span className="font-semibold text-fg">Estimasi Dampak</span>
-                <p className="text-fg-muted-strong leading-relaxed">
-                  {detail.analisisAi.dampak}
-                </p>
-              </div>
-              <div className="rounded-control border border-border bg-page/60 p-3 space-y-1">
-                <span className="font-semibold text-fg">Rekomendasi Penanganan</span>
-                <p className="text-fg-muted-strong leading-relaxed">
-                  {detail.analisisAi.rekomendasi}
-                </p>
-              </div>
-            </div>
+            {faktorSkor && <RincianSkorPrioritas faktor={faktorSkor} skor={detail.skorPrioritas} />}
           </section>
 
           {/* Kartu Bukti Sebelum–Sesudah (tampil saat bukti petugas tersedia) */}
@@ -541,6 +528,7 @@ export function DetailAduanClient({
                 <dt className="text-fg-muted-strong">Status</dt>
                 <dd>
                   <StatusBadge status={detail.status} />
+                  {kodeAsal && <BadgeLaporanUlang kodeAsal={kodeAsal} />}
                 </dd>
               </div>
               <div className="flex items-center justify-between gap-4 py-2.5">

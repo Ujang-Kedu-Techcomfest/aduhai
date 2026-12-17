@@ -1,4 +1,5 @@
 import { AturSorotLaporanku } from "@/components/warga/sorot-laporanku";
+import type { FaktorSkor } from "@/domain/prioritas";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
@@ -70,11 +71,13 @@ async function KontenDetailAduan({
   // yang terbuka di peta publik (tautan dari "Semua laporan") dimuat lewat `getAduanPublikTanpaCache`.
   const milik = isUuid(bersih) ? await getAduan(sesi, bersih) : await getAduanWargaByKode(sesi, bersih);
   let detail: DetailAduanData;
+  let sumberPublik: { faktorSkor: FaktorSkor | null; dianalisisAi: boolean; aduanAsal: { kode: string } | null } | null = null;
   if (milik) {
     const [timelineMilik, publikMilik] = await Promise.all([
       getTimelineAduan(sesi, milik.id),
       getAduanPublikTanpaCache(milik.kode).catch(() => null),
     ]);
+    if (publikMilik) sumberPublik = publikMilik;
     detail = petakanDetailDariDb(
       {
         ...milik,
@@ -105,6 +108,7 @@ async function KontenDetailAduan({
       olehRole: null,
       dibuatPada: t.dibuatPada,
     }));
+    sumberPublik = publik;
     detail = petakanDetailDariDb(publik, timelinePublik, ambang);
   }
 
@@ -117,6 +121,9 @@ async function KontenDetailAduan({
       <main className="flex-1 pb-12">
         <DetailAduanClient
           detail={detail}
+          faktorSkor={sumberPublik?.faktorSkor ?? null}
+          dianalisisAi={sumberPublik?.dianalisisAi ?? false}
+          kodeAsal={sumberPublik?.aduanAsal?.kode ?? null}
           milikSaya={milikSaya}
           lokasiPenting={lokasiPeta}
           kembaliHref={
