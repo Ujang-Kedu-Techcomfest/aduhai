@@ -233,7 +233,7 @@ export const MENU_WARGA: ItemNavigasi[] = [
     label: "Laporanku",
     href: "/warga/laporanku",
     // Penilaian hasil perbaikan kini di Laporanku; alamat lama /warga/verifikasi dialihkan ke sini.
-    aktifAwalan: ["/warga/aduan/", "/warga/verifikasi"],
+    aktifAwalan: ["/warga/aduan/", "/warga/verifikasi", "/warga/lapor"],
     ikon: ClipboardCheck,
   },
   { id: "statistik", label: "Tentang & Statistik", href: "/warga/statistik", ikon: BarChart3 },
