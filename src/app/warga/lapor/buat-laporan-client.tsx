@@ -1655,9 +1655,9 @@ export function BuatLaporanClient({
 
           {/* ==================== LANGKAH 2: ISI LAPORAN ==================== */}
           {langkah === 2 && (
-            <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
-              {/* Kartu Ringkasan Foto & Lokasi Kiri (Sticky) */}
-              <aside className="space-y-4 rounded-large border border-border bg-card p-5 shadow-card sm:p-6 lg:sticky lg:top-[88px] lg:col-span-5">
+            <div className="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-12">
+              {/* Kartu Ringkasan Foto & Lokasi Kiri: tinggi disamakan dengan kartu form */}
+              <aside className="flex flex-col gap-4 rounded-large border border-border bg-card p-5 shadow-card sm:p-6 lg:col-span-5">
                 <div className="flex items-center justify-between gap-2">
                   <h2 className="text-[16px] font-bold text-fg">Bukti &amp; Lokasi</h2>
                   <button
