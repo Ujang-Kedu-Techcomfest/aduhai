@@ -230,7 +230,7 @@ export function PetaAduan({
     const a = aduan.find((x) => x.id === dipilih);
     if (!a) return;
     const el = document.createElement("div");
-    const pp = new ml.Popup({ offset: 14, closeButton: false, maxWidth: "300px", className: "aduhai-popup", anchor: "bottom" })
+    const pp = new ml.Popup({ offset: 14, closeButton: false, maxWidth: "none", className: "aduhai-popup", anchor: "bottom" })
       .setLngLat([a.titik.lng, a.titik.lat])
       .setDOMContent(el);
     pp.on("open", () => setWadahPopup(el));

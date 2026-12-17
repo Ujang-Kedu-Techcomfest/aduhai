@@ -73,16 +73,16 @@ export function PopupAduanPublik({
         {/* Baris kode + status (+ tutup) selebar kartu; di varian ringkas berada di atas foto agar badge tidak terpotong. */}
         <div className="flex items-center justify-between gap-2">
           <span className="whitespace-nowrap text-[11.5px] font-semibold tabular-nums tracking-wide text-fg-muted">{a.kode}</span>
-          <span className="flex items-center gap-1">
+          <span className="flex min-w-0 items-center gap-1.5">
             {slot.status ?? <StatusBadgePublik status={a.status} belumTerverifikasi={a.belumTerverifikasi} />}
             {onTutup && (
               <button
                 type="button"
                 onClick={onTutup}
                 aria-label="Tutup popup aduan"
-                className="-mr-1 grid h-6 w-6 cursor-pointer place-items-center rounded-full text-fg-muted transition-colors hover:bg-subtle hover:text-fg"
+                className="grid h-7 w-7 shrink-0 cursor-pointer place-items-center rounded-full text-fg-muted transition-colors hover:bg-subtle hover:text-fg"
               >
-                <X className="h-3.5 w-3.5" aria-hidden="true" />
+                <X className="h-4 w-4" aria-hidden="true" />
               </button>
             )}
           </span>
