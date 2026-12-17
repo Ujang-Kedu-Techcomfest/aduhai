@@ -127,30 +127,6 @@
   --duration-lambat: 300ms;
 }
 
-/*
- * Tema petugas. Warna status (badge Dikerjakan, Selesai, Terlambat, dst.) tetap memakai token asli.
- * Yang dipetakan ulang hanya: prioritas (skala kalem: hangat untuk mendesak, dingin untuk tenang)
- * dan aksen kuning (perhatian, champagne) menjadi navy. Penanda ada di PetugasShell; html:has juga
- * menjangkau dialog dan toast yang dirender di luar shell.
- */
-html:has([data-tema-petugas]) {
-  --color-prioritas-kritis-bg: #fbe9ea;
-  --color-prioritas-kritis-fg: #9b1c2c;
-  --color-prioritas-tinggi-bg: #fbefe6;
-  --color-prioritas-tinggi-fg: #8a4513;
-  --color-prioritas-sedang-bg: #e8eef7;
-  --color-prioritas-sedang-fg: #0f2c59;
-  --color-prioritas-rendah-bg: #f1f5f9;
-  --color-prioritas-rendah-fg: #475569;
-  --color-attention-bg: #f1f5f9;
-  --color-attention-border: #cbd5e1;
-  --color-attention-fg: #1e293b;
-  --color-accent-gold: #0f2c59;
-  --color-accent-gold-strong: #0a1f40;
-  --color-badge-champagne-bg: #c7d7ee;
-  --color-badge-champagne-fg: #0a1f40;
-}
-
 /* Wadah konten halaman: selebar 1440px, padding mengikuti layar (RESPONSIF.md). */
 @layer components {
   .wadah {

@@ -102,8 +102,6 @@ export function PetugasShell({
 
   return (
     <KonteksShellPetugas.Provider value={data}>
-      {/* Penanda tema: globals.css memetakan semua warna status ke keluarga navy selama penanda ini ada. */}
-      <span data-tema-petugas hidden />
       <ShellPanel
         tema="gelap"
         grupMenu={grupMenu}

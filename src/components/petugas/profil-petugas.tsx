@@ -242,7 +242,7 @@ export function ProfilPetugasClient({
                   <form action={keluarSemuaPetugasAksi}>
                     <button
                       type="submit"
-                      className="inline-flex h-9 shrink-0 cursor-pointer items-center justify-center rounded-control border border-border bg-card px-3.5 text-[12.5px] font-semibold text-status-bahaya-fg transition-colors hover:bg-status-bahaya-bg"
+                      className="inline-flex h-9 shrink-0 cursor-pointer items-center justify-center rounded-control border border-[#FECACA] bg-card px-3.5 text-[12.5px] font-semibold text-status-bahaya-fg transition-colors hover:bg-status-bahaya-bg"
                     >
                       Keluar dari semua
                     </button>
@@ -276,7 +276,7 @@ export function ProfilPetugasClient({
           <FormKeluar>
             <button
               type="submit"
-              className="inline-flex h-10 cursor-pointer items-center justify-center rounded-control border border-border bg-status-bahaya-bg/45 px-4 text-[13.5px] font-semibold text-status-bahaya-fg transition-colors hover:bg-status-bahaya-bg"
+              className="inline-flex h-10 cursor-pointer items-center justify-center rounded-control border border-[#FECACA] bg-status-bahaya-bg/45 px-4 text-[13.5px] font-semibold text-status-bahaya-fg transition-colors hover:bg-status-bahaya-bg"
             >
               Keluar dari akun
             </button>
