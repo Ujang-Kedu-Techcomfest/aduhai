@@ -19,7 +19,6 @@ import {
   ClipboardList,
   Users,
   XCircle,
-  RotateCcw,
   Undo2,
   ChevronRight,
 } from "lucide-react";
@@ -72,13 +71,13 @@ const JENIS_PER_KATEGORI: Record<string, string[]> = {
 
 function KartuAntrean({ a, foto, terpilih, onPilih }: { a: AduanMasuk; foto: string | null; terpilih: boolean; onPilih: () => void }) {
   return (
-    <li>
+    <li data-aduan-id={a.id}>
       <button
         type="button"
         onClick={onPilih}
         aria-current={terpilih ? "true" : undefined}
         className={cn(
-          "group flex w-full cursor-pointer items-center gap-3 rounded-card border p-2.5 text-left transition-[background-color,border-color,box-shadow,transform] duration-[var(--duration-cepat)]",
+          "group flex w-full cursor-pointer items-start gap-3 rounded-card border p-2.5 text-left transition-[background-color,border-color,box-shadow,transform] duration-[var(--duration-cepat)]",
           terpilih
             ? "border-selection-border bg-selection-bg shadow-[inset_0_0_0_0.5px_var(--color-selection-border)]"
             : "border-transparent hover:border-border hover:bg-subtle active:scale-[0.99]",
@@ -92,6 +91,7 @@ function KartuAntrean({ a, foto, terpilih, onPilih }: { a: AduanMasuk; foto: str
             className="flex-1"
             kategori={a.kategoriNama}
             jenis={a.jenisKerusakan}
+            laporanUlang={a.laporanUlang}
             kelasJudul={cn("text-[13.5px] font-semibold", terpilih ? "text-brand" : "group-hover:text-brand")}
           />
           <PrioritasBadge skor={a.skorPrioritas} className="h-5 shrink-0 px-2 text-[11px]" />
@@ -107,12 +107,6 @@ function KartuAntrean({ a, foto, terpilih, onPilih }: { a: AduanMasuk; foto: str
           <span className="shrink-0 rounded-full border border-border bg-card px-1.5 py-px font-medium text-fg-muted-strong">
             {a.jumlahPelapor} pelapor
           </span>
-          {a.laporanUlang && (
-            <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-attention-bg px-1.5 py-px font-medium text-attention-fg" title="Laporan ulang dari aduan yang sudah pernah selesai">
-              <RotateCcw className="h-3 w-3" strokeWidth={2.25} aria-hidden="true" />
-              Dilaporkan ulang
-            </span>
-          )}
           {a.dikembalikanOpd && (
             <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-status-bahaya-bg px-1.5 py-px font-medium text-status-bahaya-fg" title="Dikembalikan oleh OPD">
               <Undo2 className="h-3 w-3" strokeWidth={2.25} aria-hidden="true" />
@@ -633,6 +627,25 @@ export function LaporanMasuk({
   const [tab, setTab] = React.useState<Tab>(tabAwal);
   const [urutTerbaru, setUrutTerbaru] = React.useState(false);
   const [dipilih, setDipilih] = React.useState(detail?.id ?? null);
+  // State halaman disimpan Next saat berpindah rute: bila datang lagi dengan ?id lain (mis. dari Daftar Aduan),
+  // sorotan di daftar kiri harus ikut aduan yang dibuka di kanan.
+  const [detailIdTerakhir, setDetailIdTerakhir] = React.useState(detail?.id ?? null);
+  if ((detail?.id ?? null) !== detailIdTerakhir) {
+    setDetailIdTerakhir(detail?.id ?? null);
+    setDipilih(detail?.id ?? null);
+  }
+  const refDaftar = React.useRef<HTMLDivElement>(null);
+  React.useEffect(() => {
+    if (!detail?.id) return;
+    // Gulir hanya di dalam daftar (bukan halaman) agar kartu terpilih terlihat.
+    const wadah = refDaftar.current;
+    const el = wadah?.querySelector<HTMLElement>(`[data-aduan-id="${detail.id}"]`);
+    if (!wadah || !el || wadah.scrollHeight <= wadah.clientHeight) return;
+    const atas = el.getBoundingClientRect().top - wadah.getBoundingClientRect().top + wadah.scrollTop;
+    if (atas < wadah.scrollTop || atas + el.offsetHeight > wadah.scrollTop + wadah.clientHeight) {
+      wadah.scrollTo({ top: Math.max(0, atas - wadah.clientHeight / 3) });
+    }
+  }, [detail?.id]);
   const [memuat, mulai] = React.useTransition();
 
   const jumlah = {
@@ -725,7 +738,7 @@ export function LaporanMasuk({
         />
       ) : (
         <div className="grid grid-cols-1 items-start gap-6 [&>*]:min-w-0 lg:grid-cols-[minmax(320px,380px)_1fr]">
-          <div className="rounded-large border border-border bg-card p-2 shadow-card lg:sticky lg:top-[88px] lg:max-h-[calc(100dvh-112px)] lg:overflow-y-auto">
+          <div ref={refDaftar} className="rounded-large border border-border bg-card p-2 shadow-card lg:sticky lg:top-[88px] lg:max-h-[calc(100dvh-112px)] lg:overflow-y-auto">
             {daftar.length === 0 ? (
               <p className="px-3 py-8 text-center text-[14px] text-fg-muted">Tidak ada laporan yang cocok.</p>
             ) : (
