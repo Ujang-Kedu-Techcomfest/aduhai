@@ -7,6 +7,7 @@ import {
   ArrowLeft,
   ArrowRight,
   Camera,
+  Check,
   CheckCircle2,
   ClipboardCheck,
   HelpCircle,
@@ -120,7 +121,7 @@ function PratinjauPetaKlik({
         lng={lng}
         lokasiPenting={lokasiPenting}
         interaktif={false}
-        tinggiClass="h-[220px]"
+        tinggiClass="h-[260px]"
       />
       <button
         type="button"
@@ -131,10 +132,10 @@ function PratinjauPetaKlik({
       <button
         type="button"
         onClick={onBukaModal}
-        className="absolute bottom-3 right-3 inline-flex cursor-pointer items-center gap-1.5 rounded-control border border-border bg-card/95 px-3 py-1.5 text-xs font-semibold text-brand shadow-md transition-colors hover:bg-card"
+        className="absolute left-3 top-3 inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-border bg-card/95 px-3 py-1.5 text-xs font-semibold text-brand shadow-md transition-[background-color,transform] hover:bg-card active:scale-[0.97]"
       >
         <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
-        <span>Cari Alamat &amp; Pin</span>
+        <span>Ubah titik di peta</span>
       </button>
     </div>
   );
@@ -159,6 +160,9 @@ export function BuatLaporanClient({
   const drafAwal = !ulangAwal ? drafKembaliLapor : null;
 
   // Navigasi 3 langkah (bila datang dari "Belum beres", langsung ke Langkah 3 dengan data lama)
+  // Preview dicerminkan bila kamera menghadap pengguna (webcam laptop), seperti aplikasi kamera; foto hasil tetap normal.
+  const [cerminkan, setCerminkan] = React.useState(false);
+  const [kilat, setKilat] = React.useState(false);
   const [langkah, setLangkah] = React.useState<LangkahWizard>(
     ulangAwal ? 3 : (drafAwal?.langkah ?? 1),
   );
@@ -346,6 +350,8 @@ export function BuatLaporanClient({
           if (videoRef.current) {
             videoRef.current.srcObject = stream;
           }
+          const arah = stream.getVideoTracks()[0]?.getSettings().facingMode;
+          setCerminkan(arah !== "environment");
           setKameraSiap(true);
         })
         .catch(() => {
@@ -398,6 +404,10 @@ export function BuatLaporanClient({
 
     try {
       const file = await tangkapKameraSebagaiFile(videoRef.current);
+      // Kilat singkat sebagai umpan balik "jepret" sebelum berpindah ke ringkasan.
+      setKilat(true);
+      await new Promise((r) => setTimeout(r, 220));
+      setKilat(false);
       const urlHasil = URL.createObjectURL(file);
       const waktu = formatTimestampSekarang();
       setFoto({
@@ -1276,92 +1286,124 @@ export function BuatLaporanClient({
           {langkah === 1 && (
             <>
               {modeLangkah1 === "kamera" && (
-                <div className="overflow-hidden rounded-large border border-border bg-card shadow-card">
-                  <div className="flex items-center justify-between bg-brand px-5 py-3.5 text-fg-inverse">
-                    <div className="flex items-center gap-2 text-sm font-semibold">
-                      <Camera className="h-4 w-4" aria-hidden="true" />
-                      <span>Kamera Langsung</span>
+                // Layar penuh ala aplikasi kamera: viewfinder memenuhi layar, kontrol di atas & bawah.
+                <div
+                  role="dialog"
+                  aria-modal="true"
+                  aria-label="Ambil foto kerusakan"
+                  className="fixed inset-0 z-[60] flex flex-col bg-black text-white"
+                  onKeyDown={(e) => {
+                    if (e.key === "Escape") {
+                      hentikanStreamKamera();
+                      setModeLangkah1("ringkas");
+                      if (ulangAwal) setLangkah(3);
+                    }
+                  }}
+                >
+                  {/* Bilah atas: lokasi + status GPS */}
+                  <div className="flex items-center justify-between gap-3 px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] sm:px-6">
+                    <div className="flex min-w-0 items-center gap-1.5 text-[12.5px] font-medium text-white/90">
+                      <MapPin className="h-4 w-4 shrink-0" aria-hidden="true" />
+                      <span className="truncate">{alamat}</span>
+                      <span className="hidden shrink-0 tabular-nums text-white/55 sm:inline">
+                        · {lat.toFixed(4)}, {lng.toFixed(4)}
+                      </span>
                     </div>
-                    <span className="rounded-full bg-white/15 px-3 py-0.5 text-xs font-semibold text-white">
-                      {sedangBacaGps ? "Membaca GPS..." : "GPS Aktif"}
+                    <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-1 text-xs font-medium">
+                      <span className="relative flex h-2 w-2" aria-hidden="true">
+                        {!sedangBacaGps && (
+                          <span className="absolute inset-0 animate-ping rounded-full bg-[#22C55E]/70 motion-reduce:hidden" />
+                        )}
+                        <span className={cn("relative h-2 w-2 rounded-full", sedangBacaGps ? "bg-[#F59E0B]" : "bg-[#22C55E]")} />
+                      </span>
+                      {sedangBacaGps ? "Membaca GPS…" : "GPS aktif"}
                     </span>
                   </div>
 
-                  <div className="space-y-4 p-5 sm:p-6">
-                    <div className="relative aspect-[16/9] max-h-[400px] w-full overflow-hidden rounded-card border border-border bg-slate-900">
-                      <video
-                        ref={videoRef}
-                        autoPlay
-                        playsInline
-                        muted
-                        className={cn(
-                          "h-full w-full object-cover",
-                          kameraSiap ? "block" : "hidden",
-                        )}
-                      />
-                      {!kameraSiap && (
-                        <div className="flex h-full w-full flex-col items-center justify-center gap-2 p-6 text-center text-white">
-                          <Camera className="h-9 w-9 text-white/75" aria-hidden="true" />
-                          <p className="text-sm font-semibold">
-                            Kamera tidak aktif atau tidak terdeteksi
-                          </p>
-                          <p className="max-w-sm text-xs leading-relaxed text-white/75">
-                            {izinGaleri
-                              ? "Izinkan akses kamera pada peramban Anda atau pilih Unggah Galeri untuk melampirkan foto kerusakan (JPEG/PNG/WebP)."
-                              : "Izinkan akses kamera pada peramban Anda untuk memotret kerusakan langsung di lokasi."}
-                          </p>
-                        </div>
+                  {/* Viewfinder: HP memenuhi layar (cover), layar lebar utuh tanpa terpotong (contain) */}
+                  <div className="relative min-h-0 flex-1">
+                    <video
+                      ref={videoRef}
+                      autoPlay
+                      playsInline
+                      muted
+                      className={cn(
+                        "absolute inset-0 h-full w-full object-cover sm:object-contain",
+                        kameraSiap ? "block" : "hidden",
+                        cerminkan && "-scale-x-100",
                       )}
-
-                      {/* Overlay koordinat GPS di viewfinder */}
-                      <div className="absolute inset-x-3 bottom-3 flex flex-wrap items-center justify-between gap-2 rounded-control bg-brand/85 px-3.5 py-2 text-xs text-fg-inverse backdrop-blur-xs">
-                        <span className="flex items-center gap-1.5 font-medium tabular-nums">
-                          <MapPin className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                          <span>
-                            {lat.toFixed(4)}, {lng.toFixed(4)} · {alamat}
-                          </span>
-                        </span>
-                        <span className="font-semibold text-white/90">
-                          {kameraSiap ? "Kamera Perangkat" : "Jarak 1–2 meter"}
-                        </span>
+                    />
+                    {!kameraSiap && (
+                      <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 p-6 text-center">
+                        <Loader2 className="h-7 w-7 animate-spin text-white/60" aria-hidden="true" />
+                        <p className="text-sm font-semibold">Menyiapkan kamera…</p>
+                        <p className="max-w-sm text-xs leading-relaxed text-white/65">
+                          {izinGaleri
+                            ? "Izinkan akses kamera pada peramban, atau pilih Galeri untuk melampirkan foto (JPEG/PNG/WebP)."
+                            : "Izinkan akses kamera pada peramban untuk memotret kerusakan langsung di lokasi."}
+                        </p>
                       </div>
-                    </div>
+                    )}
+                    {kameraSiap && (
+                      <div className="pointer-events-none absolute inset-[8%] sm:hidden" aria-hidden="true">
+                        <span className="absolute left-0 top-0 h-7 w-7 rounded-tl-lg border-l-2 border-t-2 border-white/75" />
+                        <span className="absolute right-0 top-0 h-7 w-7 rounded-tr-lg border-r-2 border-t-2 border-white/75" />
+                        <span className="absolute bottom-0 left-0 h-7 w-7 rounded-bl-lg border-b-2 border-l-2 border-white/75" />
+                        <span className="absolute bottom-0 right-0 h-7 w-7 rounded-br-lg border-b-2 border-r-2 border-white/75" />
+                      </div>
+                    )}
+                    <div
+                      aria-hidden="true"
+                      className={cn(
+                        "pointer-events-none absolute inset-0 bg-white transition-opacity",
+                        kilat ? "opacity-80 duration-75" : "opacity-0 duration-300",
+                      )}
+                    />
+                  </div>
 
-                    <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-                      <p className="text-xs text-fg-muted-strong">
-                        Arahkan kamera agar objek kerusakan dan area sekitarnya terlihat jelas.
-                      </p>
-                      <div className="flex flex-wrap items-center gap-2.5">
-                        <Button
-                          variant="sekunder"
-                          onClick={() => {
-                            hentikanStreamKamera();
-                            setModeLangkah1("ringkas");
-                            if (ulangAwal) {
-                              setLangkah(3);
-                            }
-                          }}
-                        >
-                          Batal
-                        </Button>
+                  {/* Bilah bawah: Batal · Rana · Galeri */}
+                  <div className="px-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-4 sm:px-6">
+                    <p className="mb-4 text-center text-xs text-white/65">
+                      Arahkan kamera ke kerusakan dari jarak 1–2 meter, lalu tekan tombol bulat.
+                    </p>
+                    <div className="mx-auto grid max-w-md grid-cols-[1fr_auto_1fr] items-center gap-4">
+                      <button
+                        type="button"
+                        autoFocus
+                        onClick={() => {
+                          hentikanStreamKamera();
+                          setModeLangkah1("ringkas");
+                          if (ulangAwal) setLangkah(3);
+                        }}
+                        className="justify-self-start cursor-pointer rounded-control px-3 py-2 text-sm font-semibold text-white/90 transition-colors hover:bg-white/10"
+                      >
+                        Batal
+                      </button>
+                      <button
+                        type="button"
+                        disabled={!kameraSiap}
+                        onClick={handleAmbilFotoKamera}
+                        aria-label="Ambil foto"
+                        title="Ambil foto"
+                        className="grid h-[74px] w-[74px] cursor-pointer place-items-center rounded-full border-4 border-white transition-transform duration-150 active:scale-90 disabled:cursor-not-allowed disabled:opacity-40"
+                      >
+                        <span className="h-[58px] w-[58px] rounded-full bg-white transition-transform duration-150 hover:scale-95" />
+                      </button>
+                      <div className="justify-self-end">
                         {izinGaleri && (
-                          <Button
-                            variant="sekunder"
-                            onClick={bukaGaleriLokal}
+                          <button
+                            type="button"
+                            onClick={() => {
+                              hentikanStreamKamera();
+                              setModeLangkah1("ringkas");
+                              bukaGaleriLokal();
+                            }}
+                            className="inline-flex cursor-pointer items-center gap-1.5 rounded-control px-3 py-2 text-sm font-semibold text-white/90 transition-colors hover:bg-white/10"
                           >
                             <ImagePlus className="h-4 w-4" aria-hidden="true" />
-                            <span>Unggah Galeri</span>
-                          </Button>
+                            Galeri
+                          </button>
                         )}
-                        <button
-                          type="button"
-                          disabled={!kameraSiap}
-                          onClick={handleAmbilFotoKamera}
-                          className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-control bg-brand px-4 text-sm font-semibold text-fg-inverse transition-colors hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-50"
-                        >
-                          <Camera className="h-4 w-4" aria-hidden="true" />
-                          <span>Ambil Foto &amp; Gunakan</span>
-                        </button>
                       </div>
                     </div>
                   </div>
@@ -1517,13 +1559,10 @@ export function BuatLaporanClient({
                           </p>
                         </div>
                         {foto ? (
-                          <button
-                            type="button"
-                            onClick={() => setModalPetaTerbuka(true)}
-                            className="shrink-0 cursor-pointer text-xs font-semibold text-brand hover:underline"
-                          >
-                            Cari alamat / Ubah pin
-                          </button>
+                          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-status-sukses-bg px-2.5 py-1 text-xs font-semibold text-status-sukses-fg">
+                            <Check className="h-3.5 w-3.5" strokeWidth={2.6} aria-hidden="true" />
+                            {teksSumberLokasi}
+                          </span>
                         ) : (
                           <span className="shrink-0 text-xs font-medium text-fg-muted">
                             Menunggu foto
@@ -1620,55 +1659,37 @@ export function BuatLaporanClient({
               {/* Kartu Ringkasan Foto & Lokasi Kiri (Sticky) */}
               <aside className="space-y-4 rounded-large border border-border bg-card p-5 shadow-card sm:p-6 lg:sticky lg:top-[88px] lg:col-span-5">
                 <div className="flex items-center justify-between gap-2">
-                  <h2 className="text-[16px] font-bold text-fg">
-                    Bukti &amp; Titik Lokasi
-                  </h2>
+                  <h2 className="text-[16px] font-bold text-fg">Bukti &amp; Lokasi</h2>
                   <button
                     type="button"
                     onClick={() => setLangkah(1)}
-                    className="cursor-pointer text-xs font-semibold text-brand hover:underline"
+                    className="inline-flex cursor-pointer items-center gap-1 rounded-control px-2 py-1 text-xs font-semibold text-brand transition-colors hover:bg-selection-bg"
                   >
-                    Ubah foto / pin
+                    <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                    Ubah
                   </button>
                 </div>
 
                 {foto && (
                   <div className="relative aspect-[16/10] w-full overflow-hidden rounded-card border border-border bg-subtle">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={foto.url}
-                      alt={foto.nama}
-                      className="h-full w-full object-cover"
-                    />
+                    <img src={foto.url} alt={foto.nama} className="h-full w-full object-cover" />
+                    <span className="absolute bottom-2.5 left-2.5 inline-flex items-center gap-1.5 rounded-control bg-card/95 px-2.5 py-1 text-[11px] font-semibold text-fg shadow-xs tabular-nums">
+                      <Camera className="h-3 w-3 text-brand" aria-hidden="true" />
+                      {foto.waktu}
+                    </span>
                   </div>
                 )}
 
-                <dl className="space-y-2.5 rounded-control bg-page px-4 py-3 text-xs sm:text-[13px]">
-                  <div>
-                    <dt className="font-medium text-fg-muted">
-                      Alamat Lokasi Kerusakan
-                    </dt>
-                    <dd className="mt-0.5 font-semibold leading-snug text-fg">
-                      {alamat}
-                    </dd>
+                <div className="flex items-start gap-2.5">
+                  <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-fg-muted" aria-hidden="true" />
+                  <div className="min-w-0">
+                    <p className="text-[13.5px] font-semibold leading-snug text-fg">{alamat}</p>
+                    <p className="mt-0.5 text-xs text-fg-muted tabular-nums">
+                      {lat.toFixed(4)}, {lng.toFixed(4)} · {teksSumberLokasi}
+                    </p>
                   </div>
-                  <div className="flex items-center justify-between gap-2">
-                    <dt className="font-medium text-fg-muted">
-                      Koordinat GPS
-                    </dt>
-                    <dd className="font-semibold text-fg tabular-nums">
-                      {lat.toFixed(4)}, {lng.toFixed(4)}
-                    </dd>
-                  </div>
-                  <div className="flex items-center justify-between gap-2">
-                    <dt className="font-medium text-fg-muted">
-                      Sumber Titik
-                    </dt>
-                    <dd className="font-semibold text-brand">
-                      {teksSumberLokasi}
-                    </dd>
-                  </div>
-                </dl>
+                </div>
               </aside>
 
               {/* Kartu Form Informasi Kerusakan Kanan (tanpa overflow-hidden agar menu Select tidak terpotong) */}
@@ -2172,48 +2193,26 @@ export function BuatLaporanClient({
                       </div>
                     </div>
 
-                    {/* 2. Titik Lokasi di Peta */}
-                    <div className="space-y-3.5 border-t border-border pt-5">
+                    {/* 2. Titik Lokasi: ringkas, diubah lewat jendela peta (tanpa form alamat berulang) */}
+                    <div className="space-y-3 border-t border-border pt-5">
                       <div className="flex items-center justify-between gap-2">
-                        <h2 className="text-[16px] font-bold text-fg">
-                          2. Titik Lokasi di Peta
-                        </h2>
-                        <button
-                          type="button"
-                          onClick={() => setModalPetaTerbuka(true)}
-                          className="cursor-pointer text-xs font-semibold text-brand hover:underline"
-                        >
-                          Cari alamat / Ubah pin
-                        </button>
+                        <h2 className="text-[16px] font-bold text-fg">2. Titik Lokasi</h2>
                       </div>
-
                       <PratinjauPetaKlik
                         lat={lat}
                         lng={lng}
                         lokasiPenting={lokasiPenting}
                         onBukaModal={() => setModalPetaTerbuka(true)}
                       />
-
-                      <div className="space-y-1.5">
-                        <label
-                          htmlFor="alamat-step3"
-                          className="text-xs font-semibold text-fg"
-                        >
-                          Alamat Lokasi Kerusakan
-                        </label>
-                        <Input
-                          id="alamat-step3"
-                          value={alamat}
-                          onChange={(e) => {
-                            setAlamatDieditManual(true);
-                            setAlamat(e.target.value);
-                          }}
-                        />
-                        <p className="text-xs text-fg-muted-strong">
-                          Wilayah sekitar{" "}
-                          {perkirakanAlamatDariKoordinat(lat, lng).kecamatan},
-                          Kota Semarang.
-                        </p>
+                      <div className="flex items-start gap-2.5">
+                        <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-fg-muted" aria-hidden="true" />
+                        <div className="min-w-0">
+                          <p className="text-[13.5px] font-semibold leading-snug text-fg">{alamat}</p>
+                          <p className="mt-0.5 text-xs text-fg-muted tabular-nums">
+                            {lat.toFixed(4)}, {lng.toFixed(4)} · Kec.{" "}
+                            {perkirakanAlamatDariKoordinat(lat, lng).kecamatan}, Kota Semarang
+                          </p>
+                        </div>
                       </div>
                     </div>
                   </aside>
