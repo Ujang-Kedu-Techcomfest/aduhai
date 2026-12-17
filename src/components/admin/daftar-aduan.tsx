@@ -1,11 +1,10 @@
 "use client";
 
+import { PopupAduan } from "@/components/admin/dashboard-admin";
 import * as React from "react";
-import { AnimatePresence, motion } from "motion/react";
-import { GERAK_POPUP_PETA } from "@/components/gerak/gerak-popup-peta";
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { ChevronRight, Download, MapPin, Search, SearchX } from "lucide-react";
+import { ChevronRight, Download, Search, SearchX } from "lucide-react";
 import type { AduanAdmin, LaporanAdmin } from "@/server/dal/admin-daftar";
 import type { StatusLaporan } from "@/server/dal/laporan";
 import { STATUS_ADUAN, type StatusAduan } from "@/domain/status";
@@ -283,7 +282,6 @@ export function DaftarAduan({
 
   const kelasFilter = "!w-[192px] [&>button]:h-10";
   const aduanDiArea = idTerlihat ? aduanTersaring.filter((a) => idTerlihat.includes(a.id)) : aduanTersaring;
-  const aduanDipilih = aduanTersaring.find((a) => a.id === dipilih) ?? null;
 
   return (
     <div className={KELAS_HALAMAN_ADMIN}>
@@ -448,38 +446,15 @@ export function DaftarAduan({
               dipilih={dipilih}
               onPilih={setDipilih}
               onAreaBerubah={setIdTerlihat}
+              onTutupPopup={() => setDipilih(null)}
+              renderPopup={(a) => (
+                <PopupAduan
+                  a={a}
+                  opdNama={a.opdId ? (namaOpd.get(a.opdId) ?? null) : null}
+                  onTutup={() => setDipilih(null)}
+                />
+              )}
             />
-            <AnimatePresence>{aduanDipilih && (
-              <motion.div key={aduanDipilih.id} {...GERAK_POPUP_PETA} className="absolute bottom-4 right-4 z-10 w-[280px] rounded-card border border-border bg-card p-3 shadow-[0_16px_32px_-12px_rgb(15_44_89/0.35)]">
-                <div className="aspect-[16/9] overflow-hidden rounded-control bg-subtle">
-                  {aduanDipilih.fotoUrl ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={aduanDipilih.fotoUrl} alt="" className="h-full w-full object-cover" />
-                  ) : (
-                    <span className="flex h-full items-center justify-center text-[12.5px] text-fg-muted">Foto belum tersedia</span>
-                  )}
-                </div>
-                <p className="mt-2.5 text-[14.5px] font-semibold text-fg">{aduanDipilih.kategoriNama}</p>
-                <p className="flex items-start gap-1 text-[12.5px] text-fg-muted">
-                  <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
-                  {aduanDipilih.alamat ?? "-"}
-                  {aduanDipilih.kecamatanNama ? ` · Kec. ${aduanDipilih.kecamatanNama}` : ""}
-                </p>
-                <div className="mt-2 flex flex-wrap gap-1">
-                  <PrioritasBadge skor={aduanDipilih.skorPrioritas} className="h-5 px-2 text-[11px]" />
-                  <StatusBadge status={aduanDipilih.status} className="h-5 px-2 text-[11px]" />
-                </div>
-                <p className="mt-2 text-[12.5px] text-fg-muted-strong">
-                  {aduanDipilih.kode} · {aduanDipilih.opdId ? (namaOpd.get(aduanDipilih.opdId) ?? "-") : "Belum didisposisikan"} · umur {umurHari(aduanDipilih.dibuatPada, sekarang)} hari
-                </p>
-                <Link
-                  href={hrefAduan(aduanDipilih.id, aduanDipilih.status)}
-                  className="mt-3 flex h-9 items-center justify-center rounded-control bg-brand text-[13.5px] font-semibold text-fg-inverse transition-[background-color,transform] hover:bg-brand-hover active:scale-[0.98]"
-                >
-                  {aduanDipilih.status === "menunggu_verifikasi" ? "Verifikasi sekarang" : "Buka detail"}
-                </Link>
-              </motion.div>
-            )}</AnimatePresence>
           </div>
           <div className="flex flex-wrap gap-x-4 gap-y-1.5 text-[12.5px] text-fg-muted-strong lg:col-start-2">
             {(["menunggu", "info", "dikerjakan", "sukses", "bahaya"] as VarianStatus[]).map((v) => (

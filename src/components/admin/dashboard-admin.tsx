@@ -331,7 +331,8 @@ function umurLaporan(d: Date | string): string {
 }
 
 /** Ringkasan aduan di popup peta: foto laporan, prioritas, status, pelapor, OPD, umur. */
-function PopupAduan({
+/** Popup titik aduan admin (popup bersama); dipakai Dashboard dan Daftar Aduan › Peta. */
+export function PopupAduan({
   a,
   opdNama,
   onTutup,
