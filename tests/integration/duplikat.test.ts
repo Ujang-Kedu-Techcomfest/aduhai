@@ -22,7 +22,7 @@ import { buatProfilWarga } from "@/server/dal/profil";
 import { hapusFotoLaporan, simpanFotoLaporan, unduhFotoLaporan, urlFotoLaporan } from "@/server/foto";
 import { prosesCekDuplikat, sha256Foto } from "@/server/lapor/cek-duplikat";
 import { prosesKirimLaporan } from "@/server/lapor/kirim";
-import { AKUN_DEMO } from "@/lib/akun-demo";
+import { AKUN_DEMO } from "../../scripts/akun-demo";
 import { seed } from "../../scripts/seed";
 import { adminAuthClient, closeTestDb, hapusAduanUji, testDb } from "./helpers";
 

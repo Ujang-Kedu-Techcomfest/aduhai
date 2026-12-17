@@ -20,13 +20,6 @@ const schema = z.object({
   VERCEL_ANALYTICS_TOKEN: z.preprocess(kosongJadiUndefined, z.string().optional()),
   VERCEL_PROJECT_ID: z.preprocess(kosongJadiUndefined, z.string().optional()),
   VERCEL_TEAM_ID: z.preprocess(kosongJadiUndefined, z.string().optional()),
-  DEMO_LOGIN_ENABLED: z.preprocess(
-    kosongJadiUndefined,
-    z
-      .enum(["true", "false"])
-      .optional()
-      .transform((v) => v === "true"),
-  ),
 });
 
 export type ServerEnv = z.infer<typeof schema>;

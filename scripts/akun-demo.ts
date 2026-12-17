@@ -1,4 +1,4 @@
-import type { Role } from "./role";
+import type { Role } from "../src/lib/role";
 
 /** Password bawaan akun demo. Jangan dipakai di database cloud. */
 export const PASSWORD_DEMO_BAWAAN = "aduhai-demo-2026";

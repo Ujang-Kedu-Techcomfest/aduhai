@@ -23,9 +23,7 @@ Variabel `.env.local` dijelaskan di [panduan-setup.md](docs/panduan-setup.md).
 
 ## Akun demo
 
-Password dari env `DEMO_PASSWORD`, bawaan `aduhai-demo-2026`. Login cepat aktif jika `DEMO_LOGIN_ENABLED=true`.
-
-`DEMO_LOGIN_ENABLED=false` hanya menyembunyikan tombol login cepat. Akun tetap ada dan bisa dipakai lewat login email/password biasa. Set `DEMO_PASSWORD` yang kuat sebelum seed ke database cloud (seed menolak berjalan ke Supabase non-lokal dengan password bawaan).
+Akun demo hanya untuk seed dan tes **lokal** (`scripts/akun-demo.ts`). Login cepat sudah dihapus: semua akun masuk dengan email dan sandi. Password dari env `DEMO_PASSWORD`, bawaan hanya untuk lokal; seed menolak berjalan ke Supabase non-lokal dengan password bawaan.
 
 | Role | Email |
 |---|---|

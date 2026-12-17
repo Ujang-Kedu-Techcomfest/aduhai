@@ -176,6 +176,13 @@
       "when": 1796829576821,
       "tag": "20261209151936_opd_lokasi_kantor",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1797489298004,
+      "tag": "20261217063458_keamanan_kuota_ai_batas_masuk",
+      "breakpoints": true
     }
   ]
 }

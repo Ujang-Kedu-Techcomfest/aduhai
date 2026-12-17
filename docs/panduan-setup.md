@@ -29,7 +29,6 @@ Isi `.env.local` dengan nilai dari `supabase status`:
 | `GEMINI_MODEL` | Model Gemini untuk analisis foto. Opsional, bawaan `gemini-3.5-flash` |
 | `GEMINI_MODEL_CADANGAN` | Model cadangan (dipisah koma), dicoba berurutan bila model utama sibuk/lambat. Opsional, bawaan `gemini-3.1-flash-lite,gemini-3.5-flash-lite,gemini-2.5-flash` |
 | `CRON_SECRET` | Rahasia untuk endpoint cron (header `Authorization: Bearer ...`). Opsional di lokal, wajib di produksi |
-| `DEMO_LOGIN_ENABLED` | `true` untuk menampilkan tombol login cepat |
 | `DEMO_PASSWORD` | Password akun demo. Opsional di lokal (bawaan `aduhai-demo-2026`), wajib kuat untuk database cloud |
 | `NEXT_PUBLIC_SITE_URL` | URL situs tanpa `/` di akhir, mis. `http://localhost:3000`. Cadangan origin untuk redirect login Google bila header host tidak sah. Opsional di lokal |
 
@@ -168,9 +167,8 @@ Hubungkan repo ke Vercel (root directory = root repo; region function `sin1` sud
 | `GEMINI_API_KEY` | Dari Google AI Studio; `GEMINI_MODEL` opsional |
 | `CRON_SECRET` | Wajib di produksi; sama dengan `aduhai_cron_secret` di Vault |
 | `VERCEL_ANALYTICS_TOKEN`, `VERCEL_PROJECT_ID` (`VERCEL_TEAM_ID` untuk project Team) | Statistik pengunjung, lihat bagian di bawah; opsional |
-| `DEMO_LOGIN_ENABLED` | `true` **hanya** selama penjurian. `false` hanya menyembunyikan tombol login cepat; akun demo tetap bisa login lewat email/password |
 | `NEXT_PUBLIC_SITE_URL` | `https://aduhai-tawny.vercel.app` (Production). Cadangan origin redirect login Google |
-| `DEMO_PASSWORD` | Kuat; nilai yang **sama** dipakai untuk seed cloud dan di Vercel (login cepat memakainya; tanpa variabel ini dipakai password bawaan dan login cepat gagal ke DB cloud) |
+| `DEMO_PASSWORD` | Tidak dibutuhkan lagi di Vercel (login cepat sudah dihapus); hanya dipakai seed. Jangan seed akun demo ke database produksi |
 
 ### 5. Setelah deploy
 

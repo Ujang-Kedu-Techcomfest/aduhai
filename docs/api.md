@@ -137,6 +137,9 @@ Status: **Tersedia**.
 | Field kosong | `{ ok: false, pesan: "Email dan password wajib diisi." }` |
 | Email atau password salah | `{ ok: false, pesan: "Email atau password salah." }` |
 | Akun dinonaktifkan atau belum punya profil | `{ ok: false, pesan: "Akun tidak aktif atau belum memiliki profil." }`. Sesi langsung di-logout |
+| Email sedang dikunci (5 gagal dalam 15 menit) | `{ ok: false, pesan: "Terlalu banyak percobaan masuk yang gagal. Coba lagi dalam N menit atau gunakan \"Lupa sandi\"." }`. Supabase tidak dipanggil |
+
+- **Batas percobaan (`src/server/batas-masuk.ts`):** setiap login sandi yang gagal dicatat per email (tabel `percobaan_masuk`, kunci = sha256 email huruf kecil, email tidak disimpan mentah). 5 gagal dalam 15 menit mengunci email itu 15 menit, termasuk email yang tidak terdaftar (tidak membocorkan akun mana yang ada). Login berhasil menghapus catatannya. Gagal membaca tabel tidak memblokir login (Supabase tetap membatasi). Alasan: login dipanggil dari server Vercel, jadi pembatasan per-IP Supabase tidak melihat IP penyerang.
 
 - **Contoh:**
 
@@ -231,25 +234,9 @@ await getProfilSaya(sesi);
 - **Lokasi:** `@/server/dal/profil`. Dipanggil `daftarWarga` setelah signUp berhasil. Frontend tidak memanggilnya.
 - **Efek:** insert profil `role warga`, `aktif true`. Diabaikan jika profil sudah ada (`on conflict do nothing`).
 
-### `masukCepat(role)`: login akun demo untuk juri
+### `masukCepat(role)`: dihapus
 
-- **Lokasi:** `@/app/masuk/actions`, server action.
-- **Input:** `role: Role`.
-- **Hasil:** sama dengan `masuk`. Berhasil berarti redirect ke beranda role, gagal berarti `{ ok: false, pesan }`. Role yang tidak dikenal menghasilkan `{ ok: false, pesan: "Role tidak dikenal." }`.
-- **Melempar error** `"Login cepat tidak aktif."` jika env `DEMO_LOGIN_ENABLED` bukan `true`. Tombolnya hanya ditampilkan kalau fitur ini aktif. Contohnya ada di `src/app/masuk/page.tsx`, yang membaca `serverEnv.DEMO_LOGIN_ENABLED`.
-- **Contoh tombol:**
-
-```tsx
-const [hasil, aksi, proses] = useActionState(
-  (_: Awaited<ReturnType<typeof masukCepat>>, role: Role) => masukCepat(role),
-  null,
-);
-<button disabled={proses} onClick={() => startTransition(() => aksi("admin"))}>
-  Masuk sebagai Admin
-</button>
-```
-
-Contoh lengkap ada di `src/app/masuk/form-masuk.tsx`.
+Login cepat akun demo dihapus (17 Des 2026, keputusan tim): semua akun wajib masuk dengan email dan sandi. Env `DEMO_LOGIN_ENABLED` tidak dibaca lagi. Daftar akun demo pindah ke `scripts/akun-demo.ts` dan hanya dipakai seed/tes lokal.
 
 ### `keluar()`: logout
 
@@ -694,6 +681,16 @@ Timeout 10 detik per percobaan, dengan pindah ke model di `GEMINI_MODEL_CADANGAN
 ```
 
 Timeout 10 detik per percobaan, dengan pindah ke model di `GEMINI_MODEL_CADANGAN` bila model sibuk atau lambat (dihitung `waktu_habis` bila percobaan terakhir habis waktu). Kegagalan dicatat satu kali dengan `console.warn` tanpa isi foto. Model dari `GEMINI_MODEL`.
+
+
+### Kuota AI per akun (`src/server/kuota-ai.ts`)
+
+Kunci Gemini memakai free tier yang kuotanya dibagi semua pengguna, jadi setiap akun **warga** dibatasi `KUOTA_AI_WARGA_PER_HARI` (20) panggilan AI per hari Asia/Jakarta (tabel `pemakaian_ai`, penghitung atomik per `profil_id` + tanggal; panggilan paralel tidak bisa melewati batas). Yang dihitung: `analisisFoto`, setiap perbandingan foto di `cekDuplikat`, dan analisis ulang di server saat `kirimLaporan` / dukung aduan. Satu laporan dengan AI biasanya memakai 2 sampai 3 jatah.
+
+- `ambilKuotaAi(profilId, batas?, sekarang?)`: `true` bila jatah dipakai, `false` bila habis atau tabel gagal dibaca (fail closed).
+- `denganKuotaAi(profilId, fn)`: membungkus `analisisFotoLaporan` / `bandingkanFotoLaporan`; jatah habis menghasilkan `{ status: "tidak_tersedia", alasan: "kuota" }` tanpa memanggil Gemini, sehingga alur isi manual yang sudah ada berjalan.
+- `analisisFoto` dengan jatah habis mengembalikan `{ ok: true, ai: null, pesanAi: PESAN_KUOTA_AI }` ("Batas analisis AI harian akun Anda (20 kali) sudah tercapai. Silakan isi data laporan secara manual; analisis AI aktif lagi besok."). Tampilkan `pesanAi` seperti pesan AI mati.
+- Petugas (bukti) dan cron tidak dikuota: akun petugas dibuat dinas dan bukti terbatas per tugas; cron dibatasi 10 analisis per run.
 
 ## Laporan (DAL)
 

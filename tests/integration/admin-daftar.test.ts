@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { AKUN_DEMO } from "@/lib/akun-demo";
+import { AKUN_DEMO } from "../../scripts/akun-demo";
 import { type SesiPengguna, getSesiDariUserId } from "@/server/auth";
 import { AksesDitolakError } from "@/server/dal/aduan";
 import { listAduanAdmin, listLaporanAdmin } from "@/server/dal/admin-daftar";

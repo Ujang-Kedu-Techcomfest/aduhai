@@ -4,7 +4,7 @@ import { aduan, kategori, kecamatan, laporan, opd, profil, riwayatStatus, tangga
 import { GET } from "@/app/api/cron/proses-ai/route";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { type SesiPengguna, getSesiDariUserId } from "@/server/auth";
-import { AKUN_DEMO } from "@/lib/akun-demo";
+import { AKUN_DEMO } from "../../scripts/akun-demo";
 import { buatProfilWarga } from "@/server/dal/profil";
 import { hapusFotoLaporan, simpanFotoLaporan } from "@/server/foto";
 import { catatTanggapan } from "@/server/dal/tanggapan";

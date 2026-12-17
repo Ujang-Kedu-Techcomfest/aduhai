@@ -4,7 +4,7 @@ import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import { adalahDatabaseLokal } from "../src/lib/db-lokal";
 import * as schema from "../src/db/schema";
-import { AKUN_DEMO, AKUN_DEMO_TAMBAHAN } from "../src/lib/akun-demo";
+import { AKUN_DEMO, AKUN_DEMO_TAMBAHAN } from "./akun-demo";
 
 /**
  * Bersihkan sisa test pada akun demo di database LOKAL: semua notifikasi milik akun demo dan baris `log_aktivitas`

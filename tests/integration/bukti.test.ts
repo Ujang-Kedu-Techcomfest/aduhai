@@ -7,7 +7,7 @@ import { type DepsKirimBukti, prosesKirimBukti } from "@/server/bukti/kirim";
 import { putuskanBukti } from "@/server/dal/bukti";
 import { FotoTidakDapatDibacaError } from "@/server/foto";
 import { type FotoValid, hapusFoto, simpanFoto } from "@/server/foto";
-import { AKUN_DEMO } from "@/lib/akun-demo";
+import { AKUN_DEMO } from "../../scripts/akun-demo";
 import { type SesiPengguna, getSesiDariUserId } from "@/server/auth";
 import { cekAwalBukti } from "@/server/bukti/kirim";
 import { seed } from "../../scripts/seed";

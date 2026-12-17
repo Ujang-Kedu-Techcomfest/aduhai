@@ -532,3 +532,24 @@ export const kandidatDuplikat = pgTable(
   },
   (t) => [unique("kandidat_duplikat_pasangan_unik").on(t.aduanId, t.aduanMiripId)],
 ).enableRLS();
+
+// Kuota analisis AI (Gemini, free tier) per akun per hari Asia/Jakarta. Ditambah atomik di `ambilKuotaAi`.
+export const pemakaianAi = pgTable(
+  "pemakaian_ai",
+  {
+    profilId: uuid("profil_id")
+      .notNull()
+      .references(() => profil.id, { onDelete: "cascade" }),
+    tanggal: date("tanggal").notNull(),
+    jumlah: integer("jumlah").notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.profilId, t.tanggal] })],
+).enableRLS();
+
+// Penghitung login gagal per email (kunci = sha256 email huruf kecil, tanpa menyimpan email). Lihat `batas-masuk.ts`.
+export const percobaanMasuk = pgTable("percobaan_masuk", {
+  kunci: text("kunci").primaryKey(),
+  gagal: integer("gagal").notNull().default(0),
+  jendelaMulai: timestamp("jendela_mulai", { withTimezone: true }).notNull().defaultNow(),
+  terkunciSampai: timestamp("terkunci_sampai", { withTimezone: true }),
+}).enableRLS();

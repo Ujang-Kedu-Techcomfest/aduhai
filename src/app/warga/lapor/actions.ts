@@ -5,6 +5,7 @@ import { KODE_KATEGORI } from "@/domain/kategori";
 import { ALASAN_TOLAK_BAWAAN, analisisFotoLaporan } from "@/server/ai/analisis-laporan";
 import { bandingkanFotoLaporan } from "@/server/ai/bandingkan-foto";
 import { requireRole } from "@/server/auth";
+import { ambilKuotaAi, denganKuotaAi, PESAN_KUOTA_AI } from "@/server/kuota-ai";
 import { hapusFotoLaporan, simpanFotoLaporan, unduhFotoLaporan, urlFotoLaporan, validasiFoto } from "@/server/foto";
 import { type HasilCekDuplikat, prosesCekDuplikat } from "@/server/lapor/cek-duplikat";
 import { prosesKirimLaporan, type HasilKirimLaporan } from "@/server/lapor/kirim";
@@ -45,10 +46,12 @@ export async function aturanLaporWarga(): Promise<{ izinGaleri: boolean }> {
 
 /** Analisis foto untuk mengisi form. Foto tidak disimpan di langkah ini. */
 export async function analisisFoto(formData: FormData): Promise<HasilAnalisisFoto> {
-  await requireRole("warga");
+  const sesi = await requireRole("warga");
   const f = formData.get("foto");
   const v = await validasiFoto(f instanceof File ? f : null);
   if (!v.ok) return { ok: false, pesan: v.pesan };
+  // Kuota Gemini free tier per akun per hari: habis → isi manual.
+  if (!(await ambilKuotaAi(sesi.id))) return { ok: true, ai: null, pesanAi: PESAN_KUOTA_AI };
   const daftarJenis = await bacaDaftarJenis();
   const a = await analisisFotoLaporan(v.foto, { daftarJenis });
   if (a.status === "tidak_tersedia") return { ok: true, ai: null, pesanAi: PESAN_AI_MATI };
@@ -75,7 +78,7 @@ export async function cekDuplikat(formData: FormData): Promise<HasilCekDuplikat>
       lng: angka(formData.get("lng")),
       kategoriKode: teks(formData.get("kategoriKode")),
     },
-    { bandingkan: bandingkanFotoLaporan, unduhFoto: unduhFotoLaporan, urlFoto: urlFotoLaporan },
+    { bandingkan: denganKuotaAi(sesi.id, bandingkanFotoLaporan), unduhFoto: unduhFotoLaporan, urlFoto: urlFotoLaporan },
   );
 }
 
@@ -104,7 +107,7 @@ export async function kirimLaporan(
       dukungAduanId: teks(formData.get("dukungAduanId")) || null,
       dariAi: formData.get("dariAi") === "true",
     },
-    { analisis: analisisFotoLaporan, simpanFoto: simpanFotoLaporan, hapusFoto: hapusFotoLaporan },
+    { analisis: denganKuotaAi(sesi.id, analisisFotoLaporan), simpanFoto: simpanFotoLaporan, hapusFoto: hapusFotoLaporan },
   );
   // Setiap laporan sukses mengubah total laporan statistik publik dan daftar laporan warga.
   if (hasil.ok) {

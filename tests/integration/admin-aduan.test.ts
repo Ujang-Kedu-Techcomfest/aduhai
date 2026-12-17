@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { aduan, kategori, laporan, opd, riwayatStatus } from "@/db/schema";
-import { AKUN_DEMO } from "@/lib/akun-demo";
+import { AKUN_DEMO } from "../../scripts/akun-demo";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { type SesiPengguna, getSesiDariUserId } from "@/server/auth";
 import { AksesDitolakError } from "@/server/dal/aduan";

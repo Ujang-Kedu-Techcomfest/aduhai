@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq, notInArray } from "drizzle-orm";
 import { aduan, laporan, profil, riwayatStatus } from "@/db/schema";
-import { AKUN_DEMO } from "@/lib/akun-demo";
+import { AKUN_DEMO } from "../../scripts/akun-demo";
 import { hitungSkorPrioritas } from "@/domain/prioritas";
 import { type SesiPengguna, getSesiDariUserId } from "@/server/auth";
 import { getAduanWargaByKode } from "@/server/dal/aduan";

@@ -1,7 +1,7 @@
 import { eq, inArray } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { aduan, kategori, kecamatan, opd, profil } from "@/db/schema";
-import { AKUN_DEMO } from "@/lib/akun-demo";
+import { AKUN_DEMO } from "../../scripts/akun-demo";
 import { hariIniJakarta, tambahHari } from "@/lib/tanggal";
 import { buatAkunDinas } from "@/server/akun-dinas";
 import { type SesiPengguna, getSesiDariUserId } from "@/server/auth";

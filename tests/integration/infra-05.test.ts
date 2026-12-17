@@ -2,7 +2,7 @@ import { eq, inArray } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { sql } from "drizzle-orm";
 import { aduan, bukti, kategori, kecamatan, laporan, opd, riwayatStatus, sengketa, tanggapan } from "@/db/schema";
-import { AKUN_DEMO } from "@/lib/akun-demo";
+import { AKUN_DEMO } from "../../scripts/akun-demo";
 import { FOTO_PLACEHOLDER } from "@/lib/foto-tampilan";
 import { type SesiPengguna, getSesiDariUserId } from "@/server/auth";
 import { getDetailAduan } from "@/server/dal/admin-aduan";

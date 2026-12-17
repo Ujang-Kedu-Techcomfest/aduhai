@@ -2,7 +2,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { asc, eq, inArray, sql } from "drizzle-orm";
 import { aduan, kategori, kecamatan, laporan, opd, profil, riwayatStatus, tanggapan } from "@/db/schema";
 import { kirimTanggapanAksi } from "@/app/warga/verifikasi/actions";
-import { AKUN_DEMO } from "@/lib/akun-demo";
+import { AKUN_DEMO } from "../../scripts/akun-demo";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { tambahHari, hariIniJakarta } from "@/lib/tanggal";
 import { type SesiPengguna, getSesiDariUserId } from "@/server/auth";

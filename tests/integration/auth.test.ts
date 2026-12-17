@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import { profil } from "@/db/schema";
-import { AKUN_DEMO } from "@/lib/akun-demo";
+import { AKUN_DEMO } from "../../scripts/akun-demo";
 import type { Role } from "@/lib/role";
 import { getSesiDariUserId } from "@/server/auth";
 import { bacaProfil } from "@/server/dal/profil";

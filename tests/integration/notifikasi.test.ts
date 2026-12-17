@@ -1,7 +1,7 @@
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { laporan, notifikasi, opd, profil } from "@/db/schema";
-import { AKUN_DEMO } from "@/lib/akun-demo";
+import { AKUN_DEMO } from "../../scripts/akun-demo";
 import { type SesiPengguna, getSesiDariUserId } from "@/server/auth";
 
 const m = vi.hoisted(() => ({ sesi: null as unknown }));

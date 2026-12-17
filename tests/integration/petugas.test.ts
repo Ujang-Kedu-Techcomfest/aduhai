@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import { aduan, bukti, kategori, kecamatan, opd, profil, riwayatStatus } from "@/db/schema";
 import { buatAkunDinas } from "@/server/akun-dinas";
-import { AKUN_DEMO } from "@/lib/akun-demo";
+import { AKUN_DEMO } from "../../scripts/akun-demo";
 import { hariIniJakarta, tambahHari } from "@/lib/tanggal";
 import { type SesiPengguna, getSesiDariUserId } from "@/server/auth";
 import { AksesDitolakError } from "@/server/dal/aduan";

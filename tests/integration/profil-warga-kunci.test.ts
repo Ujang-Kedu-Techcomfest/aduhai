@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { kecamatan, profil } from "@/db/schema";
-import { AKUN_DEMO } from "@/lib/akun-demo";
+import { AKUN_DEMO } from "../../scripts/akun-demo";
 import { type SesiPengguna, getSesiDariUserId } from "@/server/auth";
 import { seed } from "../../scripts/seed";
 import { adminAuthClient, closeTestDb, testDb } from "./helpers";

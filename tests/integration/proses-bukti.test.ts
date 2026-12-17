@@ -1,7 +1,7 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { eq, sql } from "drizzle-orm";
 import { aduan, bukti, kategori, kecamatan, laporan, opd, sengketa } from "@/db/schema";
-import { AKUN_DEMO } from "@/lib/akun-demo";
+import { AKUN_DEMO } from "../../scripts/akun-demo";
 import type { HasilBandingBukti, HasilBukti } from "@/server/ai/bandingkan-bukti";
 import { type SesiPengguna, getSesiDariUserId } from "@/server/auth";
 import { denganKunciCronBukti, listBuktiMenungguAi } from "@/server/dal/bukti";

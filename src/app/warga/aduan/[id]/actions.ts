@@ -6,6 +6,7 @@ import { db } from "@/db";
 import { aduan } from "@/db/schema";
 import { analisisFotoLaporan } from "@/server/ai/analisis-laporan";
 import { requireRole } from "@/server/auth";
+import { denganKuotaAi } from "@/server/kuota-ai";
 import { hapusFotoLaporan, simpanFotoLaporan } from "@/server/foto";
 import { prosesKirimLaporan, type HasilKirimLaporan } from "@/server/lapor/kirim";
 
@@ -57,7 +58,7 @@ export async function dukungAduanWargaAksi(
       dariAi: false,
     },
     {
-      analisis: analisisFotoLaporan,
+      analisis: denganKuotaAi(sesi.id, analisisFotoLaporan),
       simpanFoto: simpanFotoLaporan,
       hapusFoto: hapusFotoLaporan,
     },

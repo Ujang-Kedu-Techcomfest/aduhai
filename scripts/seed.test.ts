@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { PASSWORD_DEMO_BAWAAN } from "../src/lib/akun-demo";
+import { PASSWORD_DEMO_BAWAAN } from "./akun-demo";
 import { bolehSeedDenganPassword } from "./seed";
 
 describe("bolehSeedDenganPassword", () => {

@@ -25,6 +25,8 @@ const TABEL = [
   "kendala",
   "riwayat_pengaturan",
   "log_aktivitas",
+  "pemakaian_ai",
+  "percobaan_masuk",
 ] as const;
 
 const KODE_KATEGORI = "rls-test";

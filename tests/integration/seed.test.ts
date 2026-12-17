@@ -2,7 +2,7 @@ import type { PgTable } from "drizzle-orm/pg-core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { count, eq, inArray, sql } from "drizzle-orm";
 import { aduan, kategori, kecamatan, laporan, opd, pengaturan, profil, sengketa, tanggapan } from "@/db/schema";
-import { AKUN_DEMO, AKUN_DEMO_TAMBAHAN } from "@/lib/akun-demo";
+import { AKUN_DEMO, AKUN_DEMO_TAMBAHAN } from "../../scripts/akun-demo";
 import { ADUAN_CONTOH } from "../../scripts/data/semarang";
 import { formatKodeAduan } from "@/domain/kode";
 import { dalamMasaTanggapanSql, selesaiPadaSql } from "@/server/dal/tanggapan";

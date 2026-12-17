@@ -13,7 +13,7 @@ import {
 import { hitungUlangSkor, hitungUlangSkorAktif, buatLaporanBaru, tambahPendukungTx, type InputLaporan } from "@/server/dal/laporan";
 import { bacaPengaturan } from "@/server/dal/pengaturan";
 import { hitungSkorPrioritas } from "@/domain/prioritas";
-import { AKUN_DEMO } from "@/lib/akun-demo";
+import { AKUN_DEMO } from "../../scripts/akun-demo";
 import { getSesiDariUserId } from "@/server/auth";
 import { seed } from "../../scripts/seed";
 import { adminAuthClient, closeTestDb, hapusAduanUji, hapusLaporanUji, testDb } from "./helpers";

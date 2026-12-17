@@ -8,7 +8,7 @@ import * as schema from "../src/db/schema";
 import { BOBOT_BAWAAN, hitungSkorPrioritas } from "../src/domain/prioritas";
 import { formatKodeAduan, formatKodeLaporan } from "../src/domain/kode";
 import { adalahDatabaseLokal } from "../src/lib/db-lokal";
-import { AKUN_DEMO, AKUN_DEMO_TAMBAHAN, PASSWORD_DEMO_BAWAAN } from "../src/lib/akun-demo";
+import { AKUN_DEMO, AKUN_DEMO_TAMBAHAN, PASSWORD_DEMO_BAWAAN } from "./akun-demo";
 import {
   ADUAN_CONTOH,
   AKUN_DINAS_CONTOH,

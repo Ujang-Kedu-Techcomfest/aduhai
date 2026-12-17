@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { eq, inArray } from "drizzle-orm";
 import { aduan, laporan, profil } from "@/db/schema";
-import { AKUN_DEMO } from "@/lib/akun-demo";
+import { AKUN_DEMO } from "../../scripts/akun-demo";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { HasilAnalisis, HasilAi } from "@/server/ai/analisis-laporan";
 import { type SesiPengguna, getSesiDariUserId } from "@/server/auth";

@@ -9,11 +9,8 @@ const valid = {
 };
 
 describe("parseServerEnv", () => {
-  it("menerima env lengkap dan DEMO_LOGIN_ENABLED default false", () => {
-    expect(parseServerEnv(valid).DEMO_LOGIN_ENABLED).toBe(false);
-  });
-  it("mengubah 'true' menjadi boolean", () => {
-    expect(parseServerEnv({ ...valid, DEMO_LOGIN_ENABLED: "true" }).DEMO_LOGIN_ENABLED).toBe(true);
+  it("login cepat demo sudah dihapus: DEMO_LOGIN_ENABLED tidak dibaca lagi", () => {
+    expect("DEMO_LOGIN_ENABLED" in parseServerEnv({ ...valid, DEMO_LOGIN_ENABLED: "true" })).toBe(false);
   });
   it("menolak DATABASE_URL kosong dengan pesan yang menyebut nama variabel", () => {
     expect(() => parseServerEnv({ ...valid, DATABASE_URL: undefined })).toThrow(/DATABASE_URL/);
@@ -32,12 +29,10 @@ describe("parseServerEnv", () => {
       GEMINI_MODEL: "",
       GEMINI_API_KEY: "  ",
       CRON_SECRET: "",
-      DEMO_LOGIN_ENABLED: "",
     });
     expect(e.GEMINI_MODEL).toBe("gemini-3.5-flash");
     expect(e.GEMINI_API_KEY).toBeUndefined();
     expect(e.CRON_SECRET).toBeUndefined();
-    expect(e.DEMO_LOGIN_ENABLED).toBe(false);
   });
 });
 
