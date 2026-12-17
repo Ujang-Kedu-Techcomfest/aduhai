@@ -248,7 +248,7 @@ export function PetaTugasOpd({
                           </span>
                           <BadgeStatusTugasOpd status={t.status} mulaiDikerjakanPada={info?.mulaiDikerjakanPada} jenisUlang={info?.jenisUlang} />
                         </span>
-                        <JudulAduan className="mt-0.5" kategori={t.kategoriNama} jenis={info?.jenisKerusakan} kelasJudul="text-[13.5px]" />
+                        <JudulAduan className="mt-0.5" kategori={t.kategoriNama} jenis={info?.jenisKerusakan} laporanUlang={info?.laporanUlang} kelasJudul="text-[13.5px]" />
                         <span className="mt-0.5 block truncate text-[12px] text-fg-muted-strong">
                           {[t.alamat, info?.kecamatanNama ? `Kec. ${info.kecamatanNama}` : null].filter(Boolean).join(", ") || "Lokasi belum terisi"}
                         </span>

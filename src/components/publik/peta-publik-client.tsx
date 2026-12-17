@@ -642,6 +642,7 @@ export function PetaPublikClient({
                             className="mt-1"
                             kategori={item.kategoriNama}
                             jenis={item.jenisKerusakan}
+                            laporanUlang={item.dilaporkanUlang}
                             kelasJudul="text-[14.5px] transition-colors group-hover:text-brand"
                           />
                           <span className="mt-0.5 flex min-w-0 items-center gap-1 text-[12.5px] text-fg-muted-strong">

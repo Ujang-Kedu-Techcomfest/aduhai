@@ -21,6 +21,8 @@ export type AduanAdmin = AduanRingkas & {
   jenisKerusakan?: string | null;
   /** Foto laporan utama (signed URL 600 detik) atau null. */
   fotoUrl: string | null;
+  /** Aduan hasil laporan ulang (aduan_asal_id terisi). */
+  laporanUlang?: boolean;
 };
 
 export type LaporanAdmin = {
@@ -92,6 +94,7 @@ export async function listAduanAdmin(
       lokasi: aduan.lokasi,
       kecamatanNama: kecamatan.nama,
       jumlahLaporan: sql<number>`(select count(*)::int from laporan l where l.aduan_id = "aduan"."id")`,
+      laporanUlang: sql<boolean>`${aduan.aduanAsalId} is not null`,
       // Laporan ulang tanpa jenis/foto sendiri memakai milik aduan asalnya (satu tingkat).
       jenisKerusakan: sql<string | null>`coalesce((
         select l.hasil_ai ->> 'jenisKerusakan' from laporan l

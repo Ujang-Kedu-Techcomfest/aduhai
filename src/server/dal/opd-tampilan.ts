@@ -64,6 +64,8 @@ export type InfoTampilanAduan = {
   jenisKerusakan: string | null;
   mulaiDikerjakanPada: string | null;
   jenisUlang: "belum_beres" | "otomatis" | null;
+  /** Aduan hasil laporan ulang (aduan_asal_id terisi). */
+  laporanUlang: boolean;
 };
 
 const LABEL_JENIS: Record<string, string> = {
@@ -112,6 +114,7 @@ export async function infoTampilanAduan(
       kecamatanNama: kecamatan.nama,
       mulaiDikerjakanPada: aduan.mulaiDikerjakanPada,
       jenisUlang: aduan.jenisUlang,
+      laporanUlang: sql<boolean>`${aduan.aduanAsalId} is not null`,
       fotoPath: sql<string | null>`(
         select l.foto_path from laporan l where l.aduan_id = "aduan"."id"
         order by (l.peran = 'utama') desc, l.dibuat_pada asc limit 1)`,
@@ -143,6 +146,7 @@ export async function infoTampilanAduan(
         jenisKerusakan: rapikanJenis(b.jenisKerusakan),
         mulaiDikerjakanPada: b.mulaiDikerjakanPada ? b.mulaiDikerjakanPada.toISOString() : null,
         jenisUlang: b.jenisUlang,
+        laporanUlang: Boolean(b.laporanUlang),
       },
     ]),
   );

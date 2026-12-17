@@ -248,7 +248,7 @@ export function TugasMasukOpd({
 
                     <div className="min-w-0 flex-1">
                       <div className="flex items-start justify-between gap-2">
-                        <JudulAduan as="h2" kategori={t.kategoriNama} jenis={info?.jenisKerusakan} kelasJudul="text-[16px] font-semibold" />
+                        <JudulAduan as="h2" kategori={t.kategoriNama} jenis={info?.jenisKerusakan} laporanUlang={info?.laporanUlang} kelasJudul="text-[16px] font-semibold" />
                         <span className="shrink-0 pt-0.5 text-[12px] text-fg-muted lg:hidden">
                           {waktuRelatif(t.dibuatPada).replace(" yang lalu", " lalu")}
                         </span>

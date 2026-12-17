@@ -1,5 +1,6 @@
 "use client";
 
+import { ChipLaporanUlang } from "@/components/ui/badge-laporan-ulang";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -211,6 +212,7 @@ export function BerandaOperator({
                           <span className="truncate text-[14.5px] font-semibold text-fg group-hover:text-brand">
                             {judul}
                           </span>
+                          {info?.laporanUlang && <ChipLaporanUlang />}
                           <span className="hidden shrink-0 sm:inline-flex">
                             <PilPrioritasOpd skor={t.skorPrioritas} lengkap />
                           </span>

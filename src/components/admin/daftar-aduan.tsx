@@ -423,7 +423,7 @@ export function DaftarAduan({
                   >
                     <Thumbnail url={a.fotoUrl} ukuran="kecil" />
                     <span className="min-w-0 flex-1">
-                      <JudulAduan kategori={a.kategoriNama} jenis={a.jenisKerusakan} kelasJudul="text-[13.5px] font-semibold" />
+                      <JudulAduan kategori={a.kategoriNama} jenis={a.jenisKerusakan} laporanUlang={a.laporanUlang} kelasJudul="text-[13.5px] font-semibold" />
                       <span className="block truncate text-[12px] text-fg-muted">
                         {a.alamat ?? "-"}
                         {a.kecamatanNama ? ` · Kec. ${a.kecamatanNama}` : ""}

@@ -55,6 +55,8 @@ export type AduanPublik = {
   skor: number;
   /** Jumlah warga berbeda yang melaporkan aduan ini. */
   jumlahPelapor: number;
+  /** Aduan hasil laporan ulang dari aduan yang pernah selesai (aduan_asal_id terisi). */
+  laporanUlang?: boolean;
   /** Tingkat urgensi menurut ambang pengaturan; hanya diisi daftar terbaru beranda. */
   tingkat?: TingkatPrioritas;
 };
@@ -101,6 +103,7 @@ type BarisItem = {
   ada_foto: boolean;
   skor: number | null;
   jumlah_pelapor: number;
+  laporan_ulang: boolean;
 };
 
 // Fungsi (bukan konstanta): dibangun saat dipakai agar tidak bergantung urutan inisialisasi modul yang saling impor.
@@ -110,6 +113,7 @@ const kolomItem = () => sql`a.kode, k.nama as kategori_nama, a.status, a.alamat,
   ${JENIS_KERUSAKAN_UTAMA} as jenis_kerusakan,
   ${adaFotoSebelumPublikSql(sql`a.id`, sql`a.aduan_asal_id`)} as ada_foto,
   a.skor_prioritas as skor,
+  (a.aduan_asal_id is not null) as laporan_ulang,
   (select count(distinct l.pelapor_id)::int from laporan l where l.aduan_id = a.id) as jumlah_pelapor`;
 
 function petakanItem(b: BarisItem): AduanPublik {
@@ -126,6 +130,7 @@ function petakanItem(b: BarisItem): AduanPublik {
     deskripsi: b.deskripsi,
     skor: Number(b.skor ?? 0),
     jumlahPelapor: Number(b.jumlah_pelapor ?? 0),
+    laporanUlang: Boolean(b.laporan_ulang),
   };
 }
 
@@ -230,6 +235,8 @@ export type TitikPeta = {
   alamat: string | null;
   /** Jumlah aduan ulang (bukan `ditolak`) yang menaut ke aduan ini. */
   laporanUlang: number;
+  /** Aduan ini sendiri hasil laporan ulang (aduan_asal_id terisi). */
+  dilaporkanUlang?: boolean;
 };
 
 export type FilterPeta = { status?: string | null; kategoriId?: string | null; kecamatanId?: string | null };
@@ -249,11 +256,13 @@ export async function listPetaPublikTanpaCache(filter: FilterPeta = {}): Promise
     alamat: string | null;
     jumlah_pelapor: number;
     laporan_ulang: number;
+    dilaporkan_ulang: boolean;
   }>(sql`
     select a.kode, st_y(a.lokasi)::float8 as lat, st_x(a.lokasi)::float8 as lng, a.status,
            k.nama as kategori_nama, ${JENIS_KERUSAKAN_UTAMA} as jenis_kerusakan, a.skor_prioritas as skor, a.alamat,
            (select count(distinct l.pelapor_id)::int from laporan l where l.aduan_id = a.id) as jumlah_pelapor,
-           (select count(*)::int from aduan u where u.aduan_asal_id = a.id and u.status <> 'ditolak') as laporan_ulang
+           (select count(*)::int from aduan u where u.aduan_asal_id = a.id and u.status <> 'ditolak') as laporan_ulang,
+           (a.aduan_asal_id is not null) as dilaporkan_ulang
     from aduan a join kategori k on k.id = a.kategori_id
     where ${syaratFilter(f)}
     order by a.dibuat_pada desc, a.id desc
@@ -270,6 +279,7 @@ export async function listPetaPublikTanpaCache(filter: FilterPeta = {}): Promise
     jumlahPelapor: Number(b.jumlah_pelapor),
     alamat: b.alamat,
     laporanUlang: Number(b.laporan_ulang),
+    dilaporkanUlang: Boolean(b.dilaporkan_ulang),
   }));
 }
 

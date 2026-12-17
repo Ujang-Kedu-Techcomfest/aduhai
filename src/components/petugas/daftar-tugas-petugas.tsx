@@ -374,7 +374,7 @@ export function DaftarTugasPetugasClient({
                     >
                       <Thumbnail url={info?.fotoUrl ?? null} ukuran="sedang" />
                       <div className="min-w-0 flex-1">
-                        <JudulAduan as="p" kategori={t.kategoriNama} jenis={info?.jenisKerusakan} kelasJudul="text-[15px]" />
+                        <JudulAduan as="p" kategori={t.kategoriNama} jenis={info?.jenisKerusakan} laporanUlang={info?.laporanUlang} kelasJudul="text-[15px]" />
                         <div className="mt-1">
                           <PilPrioritasPetugas skor={t.skorPrioritas} />
                         </div>
@@ -479,7 +479,7 @@ export function DaftarTugasPetugasClient({
                       >
                         <td className="whitespace-nowrap px-5 py-3.5 font-medium text-fg tabular-nums">{t.kode}</td>
                         <td className="max-w-xs px-4 py-3.5">
-                          <JudulAduan as="p" kategori={t.kategoriNama} jenis={info?.jenisKerusakan} kelasJudul="text-[14px] font-semibold" />
+                          <JudulAduan as="p" kategori={t.kategoriNama} jenis={info?.jenisKerusakan} laporanUlang={info?.laporanUlang} kelasJudul="text-[14px] font-semibold" />
                           <p className="mt-0.5 truncate text-[12px] text-fg-muted">{lokasi || "Lokasi terpin di peta"}</p>
                         </td>
                         <td className="whitespace-nowrap px-4 py-3.5">

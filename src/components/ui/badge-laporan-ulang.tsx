@@ -28,3 +28,19 @@ export function BadgeLaporanUlang({ kodeAsal, href, className }: { kodeAsal: str
     </span>
   );
 }
+
+/** Versi ringkas untuk kartu daftar (semua peran): ukuran sama dengan chip "N pelapor". */
+export function ChipLaporanUlang({ className }: { className?: string }) {
+  return (
+    <span
+      className={cn(
+        "inline-flex shrink-0 items-center gap-0.5 whitespace-nowrap rounded-full bg-attention-bg px-1.5 py-px text-[11px] font-medium text-attention-fg",
+        className,
+      )}
+      title="Laporan ulang dari aduan yang sudah pernah selesai"
+    >
+      <RotateCcw className="h-3 w-3" strokeWidth={2.25} aria-hidden="true" />
+      Dilaporkan ulang
+    </span>
+  );
+}

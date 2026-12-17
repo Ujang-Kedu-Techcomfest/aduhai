@@ -463,6 +463,8 @@ export type LaporanSaya = {
     status: StatusAduan;
     kategoriNama: string;
     alamat: string | null;
+    /** Aduan hasil laporan ulang (aduan_asal_id terisi). */
+    laporanUlang: boolean;
   } | null;
 };
 
@@ -481,6 +483,7 @@ export async function listLaporanSaya(sesi: SesiPengguna): Promise<LaporanSaya[]
       aduanKode: aduan.kode,
       aduanStatus: aduan.status,
       aduanAlamat: aduan.alamat,
+      aduanUlang: sql<boolean>`${aduan.aduanAsalId} is not null`,
       kategoriNama: kategori.nama,
     })
     .from(laporan)
@@ -503,6 +506,7 @@ export async function listLaporanSaya(sesi: SesiPengguna): Promise<LaporanSaya[]
             status: b.aduanStatus,
             kategoriNama: b.kategoriNama,
             alamat: b.aduanAlamat,
+            laporanUlang: Boolean(b.aduanUlang),
           }
         : null,
   }));

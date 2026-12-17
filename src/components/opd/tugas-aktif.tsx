@@ -1,5 +1,6 @@
 "use client";
 
+import { ChipLaporanUlang } from "@/components/ui/badge-laporan-ulang";
 import { MenuUrutan } from "@/components/ui/menu-urutan";
 import * as React from "react";
 import Link from "next/link";
@@ -310,6 +311,7 @@ export function TugasAktifOpd({
                       <div className="min-w-0 flex-1">
                         <div className="flex items-start justify-between gap-2">
                           <p className="text-[14.5px] font-semibold leading-snug text-fg">{judul}</p>
+                          {info?.laporanUlang && <ChipLaporanUlang className="mt-1" />}
                           <span className="shrink-0 text-[12px] tabular-nums text-fg-muted">{t.kode}</span>
                         </div>
                         <p className="mt-0.5 line-clamp-1 text-[12.5px] text-fg-muted">
@@ -357,8 +359,9 @@ export function TugasAktifOpd({
                           <div className="flex items-center gap-3">
                             <Thumbnail url={info?.fotoUrl ?? null} ukuran="sedang" />
                             <div className="min-w-0">
-                              <p className="font-semibold text-fg">
+                              <p className="flex flex-wrap items-center gap-x-1.5 font-semibold text-fg">
                                 {judul}
+                                {info?.laporanUlang && <ChipLaporanUlang />}
                               </p>
                               <p className="text-[12px] font-medium tabular-nums text-fg-muted">{t.kode}
                               </p>

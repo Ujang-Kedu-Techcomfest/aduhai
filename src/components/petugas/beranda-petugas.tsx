@@ -280,7 +280,7 @@ export function BerandaPetugasClient({
                           </span>
                           <div className="min-w-0 flex-1">
                             <div className="flex flex-col gap-1 lg:flex-row lg:items-center lg:gap-2">
-                              <JudulAduan as="p" kategori={t.kategoriNama} jenis={info?.jenisKerusakan} kelasJudul="text-[14.5px] font-semibold" />
+                              <JudulAduan as="p" kategori={t.kategoriNama} jenis={info?.jenisKerusakan} laporanUlang={info?.laporanUlang} kelasJudul="text-[14.5px] font-semibold" />
                               <div>
                                 <PilPrioritasPetugas skor={t.skorPrioritas} />
                               </div>
