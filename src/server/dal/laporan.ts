@@ -457,6 +457,8 @@ export type LaporanSaya = {
   statusLaporan: StatusLaporan;
   alasanTolak: string | null;
   dibuatPada: Date;
+  /** Deskripsi yang ditulis warga ini di laporannya (null bila kosong). */
+  deskripsi: string | null;
   aduan: {
     id: string;
     kode: string;
@@ -479,6 +481,7 @@ export async function listLaporanSaya(sesi: SesiPengguna): Promise<LaporanSaya[]
       statusLaporan: laporan.statusLaporan,
       alasanTolak: laporan.alasanTolak,
       dibuatPada: laporan.dibuatPada,
+      deskripsi: laporan.deskripsi,
       aduanId: aduan.id,
       aduanKode: aduan.kode,
       aduanStatus: aduan.status,
@@ -498,6 +501,7 @@ export async function listLaporanSaya(sesi: SesiPengguna): Promise<LaporanSaya[]
     statusLaporan: b.statusLaporan,
     alasanTolak: b.alasanTolak,
     dibuatPada: b.dibuatPada,
+    deskripsi: b.deskripsi?.trim() || null,
     aduan:
       b.aduanId && b.aduanKode && b.aduanStatus && b.kategoriNama
         ? {

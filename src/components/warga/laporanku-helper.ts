@@ -50,16 +50,19 @@ export interface ItemLaporanku {
   statusLaporan: StatusLaporan;
   status: StatusAduan;
   kategori: string;
-  jenisKerusakan: string;
+  /** Jenis kerusakan dari AI/pelapor; null bila tidak tercatat (judul memakai kategori). */
+  jenisKerusakan: string | null;
   alamat: string;
   kecamatan: string;
-  opdNama: string;
-  opdSingkatan: string;
+  /** OPD yang ditugaskan; null bila aduan belum didisposisikan. */
+  opdNama: string | null;
+  opdSingkatan: string | null;
   keparahan: 1 | 2 | 3 | 4 | 5;
   skorPrioritas: number;
   jumlahPelapor: number;
   koordinat: { lat: number; lng: number };
-  ringkasan: string;
+  /** Deskripsi laporan warga ini (atau laporan utama); null bila tidak diisi. */
+  ringkasan: string | null;
   tanggalMasuk: string;
   dibuatPadaIso: string;
   alasanTolak: string | null;
@@ -96,6 +99,7 @@ export interface RingkasanBatchLaporanku {
   keparahan: 1 | 2 | 3 | 4 | 5;
   jumlahPelapor: number;
   jenisKerusakan: string | null;
+  opd?: { nama: string; singkatan: string } | null;
   adaFoto: boolean;
   fotoUrl?: string | null;
   laporanUlang?: { id: string; kode: string; dibuatPada: string } | null;
@@ -113,18 +117,15 @@ export function petakanLaporanSayaKeItem(
   const kategori = lap.aduan?.kategoriNama ?? "Jalan & Jembatan";
   const alamat = publikDetail?.alamat ?? lap.aduan?.alamat ?? "Kota Semarang";
   const kecamatan = ekstrakKecamatan(alamat);
-  const opdFallback = petakanOpdDariKategori(kategori);
-  const opdNama = publikDetail?.opd?.nama ?? opdFallback.nama;
-  const opdSingkatan = publikDetail?.opd?.singkatan || opdFallback.singkatan;
+  // Hanya data asli: tanpa tebakan OPD/jenis dari kategori (dulu tampil seolah fakta sebelum disposisi).
+  const opdAsli = publikDetail?.opd ?? ringkasanBatch?.opd ?? null;
+  const opdNama = opdAsli?.nama ?? null;
+  const opdSingkatan = opdAsli ? opdAsli.singkatan || opdAsli.nama : null;
   const aduanKode = lap.aduan?.kode ?? lap.kode;
 
-  const deskripsiAsli =
-    publikDetail?.deskripsi ??
-    `Laporan ${kategori.toLowerCase()} di ${alamat}. Tercatat di sistem ADUHAI untuk ditangani oleh ${opdNama}.`;
+  const deskripsiAsli = lap.deskripsi ?? publikDetail?.deskripsi ?? null;
   const jenisKerusakan =
-    publikDetail?.jenisKerusakan ??
-    ringkasanBatch?.jenisKerusakan ??
-    petakanJenisKerusakan(kategori, deskripsiAsli);
+    publikDetail?.jenisKerusakan ?? ringkasanBatch?.jenisKerusakan ?? null;
   const koordinat = publikDetail?.titik ?? koordinatUntukId(lap.aduan?.id ?? aduanKode, kecamatan);
   const skorPrioritas =
     publikDetail?.skorPrioritas ??

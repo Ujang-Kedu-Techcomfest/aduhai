@@ -217,7 +217,11 @@ function RingkasanIdentifikasiAduan({
           {item.kecamatan}
         </p>
 
-        <p className="text-[13.5px] leading-relaxed text-fg">{item.ringkasan}</p>
+        {item.ringkasan ? (
+          <p className="text-[13.5px] leading-relaxed text-fg">{item.ringkasan}</p>
+        ) : (
+          <p className="text-[13.5px] italic text-fg-muted">Tanpa deskripsi pada laporan Anda.</p>
+        )}
 
         {item.alasanTolak && (
           <p className="rounded-control bg-status-bahaya-bg/60 px-3 py-2 text-xs text-status-bahaya-fg">
@@ -234,7 +238,9 @@ function RingkasanIdentifikasiAduan({
       >
         <div className="min-w-0">
           <dt className="text-[11.5px] text-fg-muted">OPD Penanggung Jawab</dt>
-          <dd className="mt-0.5 font-semibold text-fg">{item.opdNama}</dd>
+          <dd className={cn("mt-0.5 font-semibold", item.opdNama ? "text-fg" : "font-medium text-fg-muted")}>
+            {item.opdNama ?? "Belum didisposisikan"}
+          </dd>
         </div>
         <div className="min-w-0">
           <dt className="text-[11.5px] text-fg-muted">
@@ -423,7 +429,7 @@ export function LaporankuClient({
         !q ||
         item.aduanKode.toLowerCase().includes(q) ||
         item.kodeLaporan.toLowerCase().includes(q) ||
-        item.jenisKerusakan.toLowerCase().includes(q) ||
+        !!item.jenisKerusakan?.toLowerCase().includes(q) ||
         item.kategori.toLowerCase().includes(q) ||
         item.alamat.toLowerCase().includes(q);
       const cocokStatus =
@@ -551,19 +557,20 @@ export function LaporankuClient({
         </div>
 
         <div className="flex shrink-0 flex-wrap items-center gap-2.5">
-          <Link
-            href="/warga/semua-laporan"
-            className="inline-flex h-10 items-center gap-1.5 rounded-control border border-white/35 bg-white/[0.06] px-4 text-sm font-semibold text-white transition-colors hover:border-white/60 hover:bg-white/15"
-          >
-            <span>Semua Aduan</span>
-          </Link>
-          <Link
-            href="/warga/lapor"
-            className="inline-flex h-10 items-center gap-2 rounded-control bg-oranye px-4 text-sm font-semibold text-white shadow-[0_10px_24px_-12px_rgb(234_88_12/0.7)] transition-colors hover:bg-oranye-strong"
-          >
-            <Camera className="h-4 w-4" aria-hidden="true" />
-            <span>Buat Laporan Baru</span>
-          </Link>
+            <Link
+              href="/warga/semua-laporan"
+              className="inline-flex h-10 items-center gap-2 rounded-control border border-white/35 bg-white/[0.06] px-4 text-sm font-semibold text-white transition-[background-color,border-color,transform] duration-200 hover:border-white/60 hover:bg-white/15 active:scale-[0.97]"
+            >
+              <MapPin className="h-4 w-4" aria-hidden="true" />
+              <span>Semua Aduan</span>
+            </Link>
+            <Link
+              href="/warga/lapor"
+              className="group/lapor inline-flex h-10 items-center gap-2 rounded-control bg-oranye px-4 text-sm font-semibold text-white shadow-[0_10px_24px_-12px_rgb(234_88_12/0.7)] transition-[background-color,box-shadow,transform] duration-200 hover:-translate-y-px hover:bg-oranye-strong hover:shadow-[0_14px_28px_-12px_rgb(234_88_12/0.85)] active:translate-y-0 active:scale-[0.97]"
+            >
+              <span>Buat laporan</span>
+              <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover/lapor:translate-x-0.5" aria-hidden="true" />
+            </Link>
         </div>
       </PitaKepala>
       <div className="wadah space-y-6 py-7 sm:py-9">
@@ -580,45 +587,33 @@ export function LaporankuClient({
               nilai: ringkasanKpi.total,
               sub: `${ringkasanKpi.induk} laporan induk · ${ringkasanKpi.pendukung} dukungan`,
               Ikon: FileText,
-              aksen: "bg-brand/8 text-brand",
             },
             {
               judul: "Menunggu & Disposisi",
               nilai: ringkasanKpi.menungguDisposisi,
               sub: "Pemeriksaan AI, admin, atau antrean OPD",
               Ikon: Hourglass,
-              aksen: "bg-status-menunggu-bg text-status-menunggu-fg",
             },
             {
               judul: "Dalam Pengerjaan",
               nilai: ringkasanKpi.pengerjaan,
               sub: "Ditangani petugas atau cek bukti perbaikan",
               Ikon: Wrench,
-              aksen: "bg-status-info-bg text-status-info-fg",
             },
             {
               judul: "Siap Dinilai / Tuntas",
               nilai: ringkasanKpi.selesaiTotal,
               sub: `${ringkasanKpi.siapNilai} menunggu penilaian · ${ringkasanKpi.tuntas} tuntas`,
               Ikon: CircleCheckBig,
-              aksen: "bg-status-sukses-bg text-status-sukses-fg",
             },
           ] as const
-        ).map(({ judul, nilai, sub, Ikon, aksen }, i) => (
+        ).map(({ judul, nilai, sub, Ikon }, i) => (
           <Muncul key={judul} segera tunda={0.1 + i * 0.07}>
-            <article className="group flex h-full flex-col justify-between gap-2.5 rounded-card border border-border bg-card p-5 shadow-2xs transition-[transform,box-shadow,border-color] duration-300 ease-[var(--ease-out)] hover:-translate-y-0.5 hover:border-brand/20 hover:shadow-card">
-              <div className="flex items-start justify-between gap-2">
-                <h2 className="text-[13px] font-medium text-fg-muted-strong">{judul}</h2>
-                <span
-                  className={cn(
-                    "grid h-8 w-8 shrink-0 place-items-center rounded-full transition-transform duration-300 ease-[var(--ease-out)] group-hover:scale-110",
-                    aksen,
-                  )}
-                  aria-hidden="true"
-                >
-                  <Ikon className="h-4 w-4" strokeWidth={2} />
-                </span>
-              </div>
+            <article className="flex h-full flex-col justify-between gap-2.5 rounded-card border border-border bg-card p-5 shadow-2xs transition-[transform,box-shadow,border-color] duration-300 ease-[var(--ease-out)] hover:-translate-y-0.5 hover:border-brand/20 hover:shadow-card">
+              <h2 className="flex items-center gap-2 text-[13px] font-medium text-fg-muted-strong">
+                <Ikon className="h-4 w-4 shrink-0 text-fg-muted" strokeWidth={2} aria-hidden="true" />
+                {judul}
+              </h2>
               <p className="text-[32px] font-bold leading-none tracking-tight text-brand tabular-nums sm:text-[34px]">
                 <AngkaNaik nilai={nilai} />
               </p>
@@ -761,8 +756,8 @@ export function LaporankuClient({
                   href="/warga/lapor"
                   className="inline-flex h-10 items-center gap-2 rounded-control bg-brand px-4 text-sm font-semibold text-fg-inverse shadow-xs transition-colors hover:bg-brand-hover"
                 >
-                  <Camera className="h-4 w-4" aria-hidden="true" />
-                  <span>Buat Laporan Baru</span>
+                  <span>Buat laporan</span>
+                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
                 </Link>
               ) : (
                 <Button
@@ -879,7 +874,32 @@ export function LaporankuClient({
                           <span className="truncate">{item.alamat}</span>
                         </span>
 
-                        <span className="mt-2 flex items-center justify-between gap-2 text-[11.5px] tabular-nums text-fg-muted">
+                        {item.alasanTolak && (
+                          <span className="mt-1 line-clamp-1 text-[12px] text-status-bahaya-fg">
+                            Alasan ditolak: {item.alasanTolak}
+                          </span>
+                        )}
+
+                        {/* Peran Anda + OPD (hanya bila sudah ditugaskan) */}
+                        <span className="mt-1.5 flex flex-wrap items-center gap-1 text-[11px] font-medium">
+                          <span
+                            className={cn(
+                              "rounded-full px-1.5 py-px",
+                              item.peran === "utama"
+                                ? "bg-brand/8 text-brand"
+                                : "bg-subtle text-fg-muted-strong",
+                            )}
+                          >
+                            {item.peran === "utama" ? "Pelapor pertama" : "Dukungan Anda"}
+                          </span>
+                          {item.opdSingkatan && (
+                            <span className="rounded-full border border-border px-1.5 py-px text-fg-muted-strong" title={item.opdNama ?? undefined}>
+                              {item.opdSingkatan}
+                            </span>
+                          )}
+                        </span>
+
+                        <span className="mt-1.5 flex items-center justify-between gap-2 text-[11.5px] tabular-nums text-fg-muted">
                           <span className="truncate">
                             {item.jumlahPelapor} pelapor ·{" "}
                             {waktuReferensiMs
@@ -889,7 +909,7 @@ export function LaporankuClient({
                                 )
                               : item.tanggalMasuk.split(",")[0]}
                           </span>
-                          {!selesai && (
+                          {!selesai && item.aduanId && (
                             <span
                               className={cn(
                                 "shrink-0",

@@ -1,7 +1,7 @@
 import "server-only";
 import { and, asc, eq, inArray, ne, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { aduan, laporan } from "@/db/schema";
+import { aduan, laporan, opd } from "@/db/schema";
 import { urlFotoLaporan } from "@/server/foto";
 import { pathFotoSebelumAduan } from "@/server/dal/bukti";
 import { formatWaktuIndonesia } from "@/components/warga/detail-aduan-helper";
@@ -79,6 +79,8 @@ export interface RingkasanAduanItem {
   keparahan: 1 | 2 | 3 | 4 | 5;
   jumlahPelapor: number;
   jenisKerusakan: string | null;
+  /** OPD yang benar-benar ditugaskan; null bila belum didisposisikan. */
+  opd: { nama: string; singkatan: string } | null;
   adaFoto: boolean;
   /** Signed URL foto kartu (foto laporan sendiri, atau foto aduan asal untuk laporan ulang tanpa foto). */
   fotoUrl: string | null;
@@ -106,21 +108,25 @@ export async function muatRingkasanAduanWarga(
       id: aduan.id,
       skorPrioritas: aduan.skorPrioritas,
       keparahan: aduan.keparahan,
+      opdNama: opd.nama,
+      opdSingkatan: opd.singkatan,
       jumlahPelapor: sql<number>`(
         select count(distinct l.pelapor_id)::int
         from laporan l
         where l.aduan_id = ${A_ID}
       )`,
       jenisKerusakan: sql<string | null>`coalesce((
-        select l.hasil_ai->>'jenisKerusakan'
+        select coalesce(l.hasil_ai->>'jenisKerusakan', l.hasil_ai->>'jenis_kerusakan')
         from laporan l
-        where l.aduan_id = ${A_ID} and l.peran = 'utama'
-        order by l.dibuat_pada asc
+        where l.aduan_id = ${A_ID}
+          and coalesce(l.hasil_ai->>'jenisKerusakan', l.hasil_ai->>'jenis_kerusakan') is not null
+        order by (l.peran = 'utama') desc, l.dibuat_pada asc
         limit 1
       ), (
-        select l.hasil_ai->>'jenisKerusakan'
+        select coalesce(l.hasil_ai->>'jenisKerusakan', l.hasil_ai->>'jenis_kerusakan')
         from laporan l
-        where l.aduan_id = ${A_ASAL} and l.hasil_ai->>'jenisKerusakan' is not null
+        where l.aduan_id = ${A_ASAL}
+          and coalesce(l.hasil_ai->>'jenisKerusakan', l.hasil_ai->>'jenis_kerusakan') is not null
         order by (l.peran = 'utama') desc, l.dibuat_pada asc
         limit 1
       ))`,
@@ -148,6 +154,7 @@ export async function muatRingkasanAduanWarga(
       )`,
     })
     .from(aduan)
+    .leftJoin(opd, eq(opd.id, aduan.opdId))
     .where(inArray(aduan.id, ids));
 
   const daftarPath = Array.from(new Set(baris.map((r) => r.fotoPath).filter((p): p is string => !!p)));
@@ -166,6 +173,7 @@ export async function muatRingkasanAduanWarga(
         | 5,
       jumlahPelapor: Math.max(1, Number(r.jumlahPelapor ?? 1)),
       jenisKerusakan: r.jenisKerusakan ?? null,
+      opd: r.opdNama ? { nama: r.opdNama, singkatan: r.opdSingkatan ?? "" } : null,
       adaFoto: Boolean(r.adaFoto),
       fotoUrl: r.fotoPath ? (petaFoto[r.fotoPath] ?? null) : null,
       laporanUlang: r.laporanUlang
