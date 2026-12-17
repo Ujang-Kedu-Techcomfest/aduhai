@@ -216,7 +216,7 @@ export function PetaAduan({
     // Titik ditaruh ~24 px dari dasar peta: ruang di atasnya maksimal untuk popup (kartu ringkasan ±260 px).
     const geser: [number, number] = adaPopupRef.current ? [0, Math.max(0, p.getContainer().clientHeight / 2 - 40)] : [0, 0];
     gerakDariPilih.current = true;
-    p.easeTo({ center: [a.titik.lng, a.titik.lat], zoom: Math.max(p.getZoom(), 15), offset: geser, duration: 600 });
+    p.easeTo({ center: [a.titik.lng, a.titik.lat], zoom: Math.max(p.getZoom(), 16), offset: geser, duration: 600 });
     return sorotTitikAduan(p, "id", dipilih);
   }, [dipilih, siap, aduan]);
 

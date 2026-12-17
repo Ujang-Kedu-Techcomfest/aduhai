@@ -486,7 +486,8 @@ export function PetaPublikMap<T extends TitikPetaMarker>({
           })();
     p.easeTo({
       center: [item.titik.lng, item.titik.lat],
-      zoom: Math.max(p.getZoom(), 15),
+      // > clusterMaxZoom (15): klaster pasti pecah sehingga titik terpilih terlihat sendiri.
+      zoom: Math.max(p.getZoom(), 16),
       offset: geser,
       duration: 550,
     });
