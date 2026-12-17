@@ -26,10 +26,12 @@ function MenuUtamaDesktopDaftar({
   items,
   berandaHref,
   pathname,
+  padat = false,
 }: {
   items: ItemNavigasi[];
   berandaHref: string;
   pathname: string | null;
+  padat?: boolean;
 }) {
   const daftarRef = React.useRef<HTMLUListElement>(null);
   const idAktif = items.find((item) => !item.segera && isAktif(pathname, item, berandaHref))?.id ?? null;
@@ -62,7 +64,7 @@ function MenuUtamaDesktopDaftar({
 
   return (
     <nav aria-label="Navigasi utama" className="hidden h-full md:block">
-      <ul ref={daftarRef} className="relative flex h-full items-stretch gap-1 lg:gap-3">
+      <ul ref={daftarRef} className={cn("relative flex h-full items-stretch", padat ? "gap-0.5 lg:gap-1.5 xl:gap-3" : "gap-1 lg:gap-3")}>
         {items.map((item) => {
           if (item.segera) {
             return (
@@ -70,7 +72,10 @@ function MenuUtamaDesktopDaftar({
                 <span
                   aria-disabled="true"
                   title="Halaman ini sedang disiapkan"
-                  className="inline-flex cursor-not-allowed items-center gap-1.5 whitespace-nowrap px-2.5 text-[14.5px] font-medium text-fg-muted lg:px-3"
+                  className={cn(
+                    "inline-flex cursor-not-allowed items-center gap-1.5 whitespace-nowrap font-medium text-fg-muted",
+                    padat ? "px-2 text-[13.5px] lg:px-2.5 lg:text-[14.5px] xl:px-3" : "px-2.5 text-[14.5px] lg:px-3",
+                  )}
                 >
                   {item.label}
                   <LabelSegera />
@@ -86,7 +91,8 @@ function MenuUtamaDesktopDaftar({
                 data-menu={item.id}
                 aria-current={aktif ? "page" : undefined}
                 className={cn(
-                  "relative inline-flex h-full items-center whitespace-nowrap px-2.5 text-[14.5px] transition-colors duration-[var(--duration-cepat)] lg:px-3",
+                  "relative inline-flex h-full items-center whitespace-nowrap transition-colors duration-[var(--duration-cepat)]",
+                  padat ? "px-2 text-[13.5px] lg:px-2.5 lg:text-[14.5px] xl:px-3" : "px-2.5 text-[14.5px] lg:px-3",
                   aktif ? "font-semibold text-brand" : "font-medium text-fg-muted-strong hover:text-brand",
                 )}
               >
@@ -100,7 +106,10 @@ function MenuUtamaDesktopDaftar({
             aria-hidden="true"
             className="pointer-events-none absolute bottom-0 left-0 h-[2.5px] rounded-full bg-brand"
             initial={false}
-            animate={{ x: garis.x + 10, width: Math.max(0, garis.w - 20) }}
+            animate={{
+              x: garis.x + (padat ? 8 : 10),
+              width: Math.max(0, garis.w - (padat ? 16 : 20)),
+            }}
             transition={animasikan ? { type: "spring", stiffness: 420, damping: 36 } : { duration: 0 }}
           />
         )}
@@ -112,10 +121,20 @@ function MenuUtamaDesktopDaftar({
 /** Aturan sorot tambahan per halaman, dihitung dari pathname yang SAMA dengan penanda garis (tidak tertinggal satu render). */
 export type SusunItemMenu = (items: ItemNavigasi[], pathname: string | null, cari: URLSearchParams | null) => ItemNavigasi[];
 
-function MenuUtamaDesktopAktif({ items, berandaHref, susun }: { items: ItemNavigasi[]; berandaHref: string; susun?: SusunItemMenu }) {
+function MenuUtamaDesktopAktif({
+  items,
+  berandaHref,
+  susun,
+  padat = false,
+}: {
+  items: ItemNavigasi[];
+  berandaHref: string;
+  susun?: SusunItemMenu;
+  padat?: boolean;
+}) {
   const pathname = usePathname();
   const cari = useSearchParams();
-  return <MenuUtamaDesktopDaftar items={susun ? susun(items, pathname, cari) : items} berandaHref={berandaHref} pathname={pathname} />;
+  return <MenuUtamaDesktopDaftar items={susun ? susun(items, pathname, cari) : items} berandaHref={berandaHref} pathname={pathname} padat={padat} />;
 }
 
 /** Menu utama desktop: tautan teks di tengah navbar; garis navy tipis meluncur ke menu aktif. */
@@ -123,14 +142,16 @@ export function MenuUtamaDesktop({
   items,
   berandaHref,
   susun,
+  padat = false,
 }: {
   items: ItemNavigasi[];
   berandaHref: string;
   susun?: SusunItemMenu;
+  padat?: boolean;
 }) {
   return (
-    <React.Suspense fallback={<MenuUtamaDesktopDaftar items={items} berandaHref={berandaHref} pathname={null} />}>
-      <MenuUtamaDesktopAktif items={items} berandaHref={berandaHref} susun={susun} />
+    <React.Suspense fallback={<MenuUtamaDesktopDaftar items={items} berandaHref={berandaHref} pathname={null} padat={padat} />}>
+      <MenuUtamaDesktopAktif items={items} berandaHref={berandaHref} susun={susun} padat={padat} />
     </React.Suspense>
   );
 }

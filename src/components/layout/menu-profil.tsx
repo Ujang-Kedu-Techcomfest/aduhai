@@ -18,12 +18,14 @@ export function MenuProfil({
   hrefProfil,
   singkatanOpd,
   aktif = false,
+  ringkas = false,
 }: {
   nama: string;
   subjudul: string;
   hrefProfil: string;
   singkatanOpd?: string | null;
   aktif?: boolean;
+  ringkas?: boolean;
 }) {
   const [terbuka, setTerbuka] = React.useState(false);
   const [konfirmKeluar, setKonfirmKeluar] = React.useState(false);
@@ -65,9 +67,28 @@ export function MenuProfil({
         ) : (
           <AvatarInisial nama={nama} ukuran="topbar" varian="brand" />
         )}
-        <span className="hidden min-w-0 flex-col items-start text-left sm:flex">
-          <span className="max-w-[160px] truncate text-[13.5px] font-semibold leading-tight text-fg">{nama}</span>
-          <span className="max-w-[160px] truncate text-[12px] leading-tight text-fg-muted">{subjudul}</span>
+        <span
+          className={cn(
+            "hidden min-w-0 flex-col items-start text-left sm:flex",
+            ringkas && "md:hidden lg:flex",
+          )}
+        >
+          <span
+            className={cn(
+              "truncate text-[13.5px] font-semibold leading-tight text-fg",
+              ringkas ? "max-w-[115px] xl:max-w-[160px]" : "max-w-[160px]",
+            )}
+          >
+            {nama}
+          </span>
+          <span
+            className={cn(
+              "truncate text-[12px] leading-tight text-fg-muted",
+              ringkas ? "max-w-[115px] xl:max-w-[160px]" : "max-w-[160px]",
+            )}
+          >
+            {subjudul}
+          </span>
         </span>
         <ChevronDown
           className={cn(

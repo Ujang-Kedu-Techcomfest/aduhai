@@ -18,7 +18,7 @@ async function NavbarWargaDinamis() {
  */
 export default function LayoutWarga({ children }: { children: React.ReactNode }) {
   return (
-    <div className="flex min-h-screen flex-col bg-page">
+    <div className="flex min-h-screen flex-col overflow-x-clip bg-page">
       <Suspense fallback={<NavbarWarga namaWarga="" />}>
         <NavbarWargaDinamis />
       </Suspense>

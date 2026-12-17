@@ -62,13 +62,13 @@ export function NavbarWarga({
     <>
     <RekamRute />
     <HeaderLengket className="z-40">
-      <IsiHeaderMuncul className="wadah flex h-16 items-center justify-between gap-4 lg:grid lg:grid-cols-[1fr_auto_1fr]">
-        <BrandAduhai href="/warga" />
+      <IsiHeaderMuncul className="wadah flex h-16 items-center justify-between gap-2 lg:gap-4 xl:grid xl:grid-cols-[1fr_auto_1fr]">
+        <BrandAduhai href="/warga" ringkas />
 
-        <MenuUtamaDesktop items={MENU_WARGA} berandaHref="/warga" susun={susunItems} />
+        <MenuUtamaDesktop items={MENU_WARGA} berandaHref="/warga" susun={susunItems} padat />
 
         {/* Bagian Kanan: Notifikasi & Profil */}
-        <div className="flex items-center gap-2.5 justify-self-end">
+        <div className="flex shrink-0 items-center gap-2 lg:gap-2.5 justify-self-end">
           {/* Tombol Notifikasi */}
           <Link
             href="/warga/notifikasi"
@@ -97,6 +97,7 @@ export function NavbarWarga({
             nama={namaWarga}
             subjudul="Warga"
             hrefProfil="/warga/profil"
+            ringkas
           />
 
           {/* Toggle Hamburger Mobile */}
