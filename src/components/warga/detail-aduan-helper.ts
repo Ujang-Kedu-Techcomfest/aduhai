@@ -123,7 +123,8 @@ export function petakanJenisKerusakan(kategoriNama: string, deskripsi: string): 
 export function ekstrakKecamatan(alamat: string): string {
   const bagian = alamat.split(",");
   if (bagian.length > 1) {
-    return bagian[bagian.length - 1].trim();
+    // Alamat dari geocoder bisa sudah berawalan "Kec."; buang agar tidak tampil "Kec. Kec. …".
+    return bagian[bagian.length - 1].trim().replace(/^kec(amatan)?\.?\s+/i, "");
   }
   return "Semarang Tengah";
 }

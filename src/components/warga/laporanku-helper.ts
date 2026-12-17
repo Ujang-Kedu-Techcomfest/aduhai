@@ -1,3 +1,4 @@
+import type { FaktorSkor } from "@/domain/prioritas";
 import { hitungSkorPrioritas } from "@/domain/prioritas";
 import type { StatusAduan } from "@/domain/status";
 import type { LangkahTimeline, LaporanSaya, StatusLaporan } from "@/server/dal/laporan";
@@ -64,6 +65,10 @@ export interface ItemLaporanku {
   fotoSebelumUrl?: string | null;
   fotoSesudahUrl?: string | null;
   detailDimuat?: boolean;
+  /** Aduan hasil laporan ulang dari aduan yang pernah selesai. */
+  laporanUlang?: boolean;
+  /** Rincian faktor skor prioritas; hanya ada setelah detail dimuat. */
+  faktorSkor?: FaktorSkor | null;
   timelineRiwayat: ItemTimelineResmi[];
   pendukungList: ItemPendukungLaporanku[];
 }
@@ -167,6 +172,8 @@ export function petakanLaporanSayaKeItem(
     alasanTolak: lap.alasanTolak,
     fotoSebelumUrl,
     fotoSesudahUrl: publikDetail?.fotoSesudahUrl ?? null,
+    faktorSkor: publikDetail?.faktorSkor ?? null,
+    laporanUlang: lap.aduan?.laporanUlang ?? false,
     detailDimuat: Boolean(aduanRingkas || publikDetail || timelineDb.length > 0 || !lap.aduan),
     timelineRiwayat: susunRiwayatWarga(
       status,

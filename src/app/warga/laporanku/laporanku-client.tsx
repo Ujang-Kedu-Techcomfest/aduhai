@@ -5,13 +5,16 @@ import { PitaKepala } from "@/components/publik/header-halaman";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { AnimatePresence, motion } from "motion/react";
 import {
   ArrowRight,
   Camera,
   Check,
   ChevronRight,
+  CircleCheckBig,
   Construction,
   FileText,
+  Hourglass,
   LampFloor,
   Loader2,
   MapPin,
@@ -19,6 +22,8 @@ import {
   Search,
   ShieldAlert,
   Trees,
+  Wrench,
+  ZoomIn,
 } from "lucide-react";
 import {
   Badge,
@@ -42,6 +47,12 @@ import { TimelineStatusPenanganan } from "@/components/warga/timeline-status-pen
 import { muatDetailLaporankuAksi } from "./actions";
 import { JudulAduan } from "@/components/publik/judul-aduan";
 import { rapikanJenisPetugas } from "@/components/petugas/jenis-label";
+import { Muncul } from "@/components/gerak";
+import { AngkaNaik } from "@/components/gerak/angka-naik";
+import { RincianSkorPrioritas } from "@/components/ui/rincian-skor-prioritas";
+
+/** Kurva keluar yang sama dengan animasi masuk lain di ADUHAI. */
+const EASE_KELUAR = [0.16, 1, 0.3, 1] as const;
 
 const LABEL_PRIORITAS = {
   kritis: "Kritis",
@@ -57,7 +68,7 @@ const OPSI_URUTAN: OpsiUrutan<"terbaru" | "urgensi" | "pelapor">[] = [
 ];
 
 const OPSI_FILTER_STATUS = [
-  { value: "semua", label: "Semua" },
+  { value: "semua", label: "Semua status" },
   { value: "menunggu_verifikasi", label: "Menunggu Verifikasi" },
   { value: "didisposisikan", label: "Didisposisikan" },
   { value: "dikerjakan", label: "Dalam Pengerjaan" },
@@ -257,13 +268,17 @@ function RingkasanIdentifikasiAduan({
           className="h-1.5 w-full overflow-hidden rounded-full bg-subtle"
           aria-hidden="true"
         >
-          <div
+          <motion.div
+            key={item.id}
             className="h-full rounded-full bg-brand"
-            style={{
-              width: `${Math.min(100, Math.max(8, item.skorPrioritas))}%`,
-            }}
+            initial={{ width: 0 }}
+            animate={{ width: `${Math.min(100, Math.max(8, item.skorPrioritas))}%` }}
+            transition={{ duration: 0.7, delay: 0.1, ease: EASE_KELUAR }}
           />
         </div>
+        {item.faktorSkor && (
+          <RincianSkorPrioritas faktor={item.faktorSkor} skor={item.skorPrioritas} className="pt-1" />
+        )}
       </div>
     </div>
   );
@@ -549,64 +564,69 @@ export function LaporankuClient({
       </PitaKepala>
       <div className="wadah space-y-6 py-7 sm:py-9">
 
-      {/* 4 Kartu Ringkasan KPI Biru Navy (seragam dengan halaman Publik) */}
+      {/* 4 kartu ringkasan: gaya sama dengan kartu KPI Tentang & Statistik */}
       <section
         aria-label="Ringkasan laporan saya"
         className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4"
       >
-        <article className="flex flex-col justify-between gap-2.5 rounded-large border border-brand bg-brand p-5 text-white shadow-card">
-          <span className="text-[13px] font-medium text-white/80">
-            Total Laporan Saya
-          </span>
-          <p className="text-[30px] font-bold leading-none tracking-tight text-white tabular-nums">
-            {ringkasanKpi.total}
-          </p>
-          <p className="truncate text-xs text-white/75 tabular-nums">
-            {ringkasanKpi.induk} laporan induk · {ringkasanKpi.pendukung}{" "}
-            dukungan
-          </p>
-        </article>
-
-        <article className="flex flex-col justify-between gap-2.5 rounded-large border border-brand bg-brand p-5 text-white shadow-card">
-          <span className="text-[13px] font-medium text-white/80">
-            Menunggu &amp; Disposisi
-          </span>
-          <p className="text-[30px] font-bold leading-none tracking-tight text-white tabular-nums">
-            {ringkasanKpi.menungguDisposisi}
-          </p>
-          <p className="truncate text-xs text-white/75">
-            Pemeriksaan AI, admin, atau antrean OPD
-          </p>
-        </article>
-
-        <article className="flex flex-col justify-between gap-2.5 rounded-large border border-brand bg-brand p-5 text-white shadow-card">
-          <span className="text-[13px] font-medium text-white/80">
-            Dalam Pengerjaan
-          </span>
-          <p className="text-[30px] font-bold leading-none tracking-tight text-white tabular-nums">
-            {ringkasanKpi.pengerjaan}
-          </p>
-          <p className="truncate text-xs text-white/75">
-            Ditangani petugas atau cek bukti perbaikan
-          </p>
-        </article>
-
-        <article className="flex flex-col justify-between gap-2.5 rounded-large border border-brand bg-brand p-5 text-white shadow-card">
-          <span className="text-[13px] font-medium text-white/80">
-            Siap Dinilai / Tuntas
-          </span>
-          <p className="text-[30px] font-bold leading-none tracking-tight text-white tabular-nums">
-            {ringkasanKpi.selesaiTotal}
-          </p>
-          <p className="truncate text-xs text-white/75 tabular-nums">
-            {ringkasanKpi.siapNilai} menunggu penilaian · {ringkasanKpi.tuntas}{" "}
-            tuntas
-          </p>
-        </article>
+        {(
+          [
+            {
+              judul: "Total Laporan Saya",
+              nilai: ringkasanKpi.total,
+              sub: `${ringkasanKpi.induk} laporan induk · ${ringkasanKpi.pendukung} dukungan`,
+              Ikon: FileText,
+              aksen: "bg-brand/8 text-brand",
+            },
+            {
+              judul: "Menunggu & Disposisi",
+              nilai: ringkasanKpi.menungguDisposisi,
+              sub: "Pemeriksaan AI, admin, atau antrean OPD",
+              Ikon: Hourglass,
+              aksen: "bg-status-menunggu-bg text-status-menunggu-fg",
+            },
+            {
+              judul: "Dalam Pengerjaan",
+              nilai: ringkasanKpi.pengerjaan,
+              sub: "Ditangani petugas atau cek bukti perbaikan",
+              Ikon: Wrench,
+              aksen: "bg-status-info-bg text-status-info-fg",
+            },
+            {
+              judul: "Siap Dinilai / Tuntas",
+              nilai: ringkasanKpi.selesaiTotal,
+              sub: `${ringkasanKpi.siapNilai} menunggu penilaian · ${ringkasanKpi.tuntas} tuntas`,
+              Ikon: CircleCheckBig,
+              aksen: "bg-status-sukses-bg text-status-sukses-fg",
+            },
+          ] as const
+        ).map(({ judul, nilai, sub, Ikon, aksen }, i) => (
+          <Muncul key={judul} segera tunda={0.1 + i * 0.07}>
+            <article className="group flex h-full flex-col justify-between gap-2.5 rounded-card border border-border bg-card p-5 shadow-2xs transition-[transform,box-shadow,border-color] duration-300 ease-[var(--ease-out)] hover:-translate-y-0.5 hover:border-brand/20 hover:shadow-card">
+              <div className="flex items-start justify-between gap-2">
+                <h2 className="text-[13px] font-medium text-fg-muted-strong">{judul}</h2>
+                <span
+                  className={cn(
+                    "grid h-8 w-8 shrink-0 place-items-center rounded-full transition-transform duration-300 ease-[var(--ease-out)] group-hover:scale-110",
+                    aksen,
+                  )}
+                  aria-hidden="true"
+                >
+                  <Ikon className="h-4 w-4" strokeWidth={2} />
+                </span>
+              </div>
+              <p className="text-[32px] font-bold leading-none tracking-tight text-brand tabular-nums sm:text-[34px]">
+                <AngkaNaik nilai={nilai} />
+              </p>
+              <p className="truncate text-[12.5px] leading-snug text-fg-muted tabular-nums">{sub}</p>
+            </article>
+          </Muncul>
+        ))}
       </section>
 
       {/* Toolbar Pencarian & Filter Sebaris ala Laporan Masuk Admin */}
-      <div className="relative z-20 flex flex-wrap items-center gap-2.5">
+      <Muncul segera tunda={0.36} className="relative z-20">
+      <div className="flex flex-wrap items-center gap-2.5">
         <form
           onSubmit={handleCariSubmit}
           className="relative min-w-[220px] flex-1 sm:max-w-[320px]"
@@ -658,13 +678,21 @@ export function LaporankuClient({
                 onClick={() => setChipCepat(chip.id)}
                 aria-pressed={aktif}
                 className={cn(
-                  "h-10 cursor-pointer rounded-full border px-3.5 text-[13px] font-medium transition-[background-color,border-color,color,transform] duration-[var(--duration-cepat)] active:scale-[0.97] tabular-nums",
+                  "relative h-10 cursor-pointer rounded-full border px-3.5 text-[13px] font-medium transition-[border-color,color,transform] duration-[var(--duration-cepat)] active:scale-[0.97] tabular-nums",
                   aktif
-                    ? "border-brand bg-brand text-fg-inverse"
+                    ? "border-brand bg-card text-fg-inverse"
                     : "border-border bg-card text-fg hover:border-brand hover:text-brand",
                 )}
               >
-                {chip.label}
+                {aktif && (
+                  <motion.span
+                    layoutId="chip-aktif-laporanku"
+                    className="absolute inset-[-1px] rounded-full bg-brand"
+                    transition={{ type: "spring", stiffness: 520, damping: 40 }}
+                    aria-hidden="true"
+                  />
+                )}
+                <span className="relative">{chip.label}</span>
               </button>
             );
           })}
@@ -695,6 +723,7 @@ export function LaporankuClient({
           )}
         </div>
       </div>
+      </Muncul>
 
       {/* Master-Detail Dua Kartu Seimbang ala Laporan Masuk Admin */}
       {gagalMuat ? (
@@ -748,7 +777,7 @@ export function LaporankuClient({
           />
         </div>
       ) : (
-        <div className="grid grid-cols-1 items-start gap-4 [&>*]:min-w-0 lg:grid-cols-[minmax(320px,380px)_1fr] lg:gap-5">
+        <Muncul segera tunda={0.44} className="grid grid-cols-1 items-start gap-4 [&>*]:min-w-0 lg:grid-cols-[minmax(320px,380px)_1fr] lg:gap-5">
           {/* Kartu Kiri: Daftar Laporan Saya (identik dengan Peta & Aduan) */}
           <div
             ref={daftarRef}
@@ -771,7 +800,8 @@ export function LaporankuClient({
               />
             </div>
 
-            <ul className="divide-y divide-border lg:overflow-y-auto">
+            <ul className="divide-y divide-border lg:overflow-y-auto lg:overscroll-contain">
+              <AnimatePresence initial={true} mode="popLayout">
               {laporanTersaring.map((item, idx) => {
                 const terpilih = itemAktif?.id === item.id;
                 const selesai =
@@ -780,13 +810,18 @@ export function LaporankuClient({
                   item.status === "ditolak";
                 const tingkat = tingkatDari(item.skorPrioritas);
                 return (
-                  <li
+                  <motion.li
                     key={item.id}
                     className={cn(
                       !daftarDiperluas &&
                         idx >= BATAS_DAFTAR_RINGKAS &&
                         "hidden lg:block",
                     )}
+                    layout="position"
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, transition: { duration: 0.12 } }}
+                    transition={{ duration: 0.45, delay: Math.min(idx, 8) * 0.045, ease: EASE_KELUAR }}
                   >
                     <button
                       type="button"
@@ -797,6 +832,14 @@ export function LaporankuClient({
                         terpilih ? "bg-selection-bg" : "hover:bg-subtle/70",
                       )}
                     >
+                      {terpilih && (
+                        <motion.span
+                          layoutId="penanda-laporanku"
+                          className="absolute inset-y-2 left-0 w-[3px] rounded-r-full bg-brand"
+                          transition={{ type: "spring", stiffness: 480, damping: 38 }}
+                          aria-hidden="true"
+                        />
+                      )}
                       <FotoMiniLaporanku src={item.fotoSebelumUrl ?? null} />
 
                       <span className="min-w-0 flex-1">
@@ -818,6 +861,7 @@ export function LaporankuClient({
                           className="mt-1"
                           kategori={item.kategori}
                           jenis={item.jenisKerusakan}
+                          laporanUlang={item.laporanUlang}
                           kelasJudul="text-[14.5px] transition-colors group-hover:text-brand"
                         />
 
@@ -856,9 +900,10 @@ export function LaporankuClient({
                         </span>
                       </span>
                     </button>
-                  </li>
+                  </motion.li>
                 );
               })}
+              </AnimatePresence>
             </ul>
             {laporanTersaring.length > BATAS_DAFTAR_RINGKAS && (
               <div className="border-t border-border p-2.5 lg:hidden">
@@ -881,7 +926,15 @@ export function LaporankuClient({
               ref={detailRef}
               className="scroll-mt-24 rounded-large border border-border bg-card p-5 shadow-card sm:p-6"
             >
-              <article className="flex flex-col gap-5">
+              <AnimatePresence mode="wait" initial={false}>
+              <motion.article
+                key={itemAktif.id}
+                className="flex flex-col gap-5"
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -4 }}
+                transition={{ duration: 0.22, ease: EASE_KELUAR }}
+              >
                 <div className="lg:hidden">
                   <button
                     type="button"
@@ -904,9 +957,13 @@ export function LaporankuClient({
                         ? `#${itemAktif.aduanKode} · ${itemAktif.kodeLaporan}`
                         : itemAktif.kodeLaporan}
                     </p>
-                    <h2 className="mt-0.5 text-[22px] font-bold leading-snug tracking-tight text-fg">
-                      {itemAktif.kategori}
-                    </h2>
+                    <JudulAduan
+                      as="h2"
+                      className="mt-1"
+                      kategori={itemAktif.kategori}
+                      jenis={itemAktif.jenisKerusakan}
+                      kelasJudul="text-[22px] tracking-tight"
+                    />
                     <p className="mt-1 flex items-start gap-1.5 text-[13.5px] text-fg-muted-strong">
                       <MapPin
                         className="mt-0.5 h-4 w-4 shrink-0 text-fg-muted"
@@ -928,10 +985,10 @@ export function LaporankuClient({
                     {itemAktif.aduanId && (
                       <Link
                         href={`/warga/aduan/${encodeURIComponent(itemAktif.aduanId)}`}
-                        className="inline-flex items-center gap-1 text-xs font-semibold text-brand hover:underline"
+                        className="group/tautan inline-flex items-center gap-1 text-xs font-semibold text-brand hover:underline"
                       >
                         <span>Buka detail penuh</span>
-                        <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                        <ArrowRight className="h-3.5 w-3.5 transition-transform duration-200 group-hover/tautan:translate-x-0.5" aria-hidden="true" />
                       </Link>
                     )}
                   </div>
@@ -1005,16 +1062,24 @@ export function LaporankuClient({
                       onClick={() => setFotoTerbuka(0)}
                       aria-label="Perbesar foto laporan"
                       className={cn(
-                        "aspect-[4/3] w-full overflow-hidden rounded-card border border-border bg-subtle md:col-span-5",
+                        "group relative aspect-[4/3] w-full overflow-hidden rounded-card border border-border bg-subtle md:col-span-5",
                         itemAktif.fotoSebelumUrl
                           ? "cursor-zoom-in"
                           : "cursor-default",
                       )}
                     >
-                      <FotoLaporanLaporanku
-                        src={itemAktif.fotoSebelumUrl}
-                        kategori={itemAktif.kategori}
-                      />
+                      <span className="block h-full w-full transition-transform duration-500 ease-[var(--ease-out)] group-hover:scale-[1.04] group-disabled:scale-100">
+                        <FotoLaporanLaporanku
+                          src={itemAktif.fotoSebelumUrl}
+                          kategori={itemAktif.kategori}
+                        />
+                      </span>
+                      {itemAktif.fotoSebelumUrl && (
+                        <span className="pointer-events-none absolute bottom-2.5 right-2.5 inline-flex translate-y-1 items-center gap-1 rounded-full bg-black/65 px-2.5 py-1 text-[11.5px] font-medium text-white opacity-0 transition-[opacity,transform] duration-200 group-hover:translate-y-0 group-hover:opacity-100 group-focus-visible:translate-y-0 group-focus-visible:opacity-100">
+                          <ZoomIn className="h-3.5 w-3.5" aria-hidden="true" />
+                          Perbesar
+                        </span>
+                      )}
                     </button>
 
                     <div className="md:col-span-7">
@@ -1084,9 +1149,12 @@ export function LaporankuClient({
 
                     {itemAktif.pendukungList.length > 0 ? (
                       <div className="space-y-2.5">
-                        {itemAktif.pendukungList.map((p) => (
-                          <button
+                        {itemAktif.pendukungList.map((p, i) => (
+                          <motion.button
                             key={p.kode}
+                            initial={{ opacity: 0, y: 8 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            transition={{ duration: 0.4, delay: 0.12 + i * 0.06, ease: EASE_KELUAR }}
                             type="button"
                             onClick={() => setPendukungTerbuka(p)}
                             className="group flex w-full cursor-pointer items-center gap-3.5 rounded-card border border-border bg-page/60 p-3 text-left transition-colors hover:border-brand hover:bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
@@ -1139,7 +1207,7 @@ export function LaporankuClient({
                               className="h-4 w-4 shrink-0 text-fg-muted transition-transform duration-200 group-hover:translate-x-0.5 group-hover:text-brand"
                               aria-hidden="true"
                             />
-                          </button>
+                          </motion.button>
                         ))}
                       </div>
                     ) : (
@@ -1151,10 +1219,11 @@ export function LaporankuClient({
                     )}
                   </section>
                 )}
-              </article>
+              </motion.article>
+              </AnimatePresence>
             </div>
           )}
-        </div>
+        </Muncul>
       )}
       {/* Modal Pratinjau Detail Laporan Terkait / Pendukung */}
       <ResponsiveDialog
