@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { originSah } from "@/domain/oauth";
+import { hostIzinDariEnv, originSah } from "@/domain/oauth";
 import { createClient } from "@/lib/supabase/server";
 import { prosesCallbackGoogle } from "@/server/auth-google";
 import { bacaProfil } from "@/server/dal/profil";
@@ -26,6 +26,7 @@ export async function GET(request: NextRequest) {
       forwardedHost: request.headers.get("x-forwarded-host"),
       forwardedProto: request.headers.get("x-forwarded-proto"),
       siteUrl: process.env.NEXT_PUBLIC_SITE_URL,
+      hostIzin: hostIzinDariEnv(),
     });
   } catch {
     // Host tidak sah dan NEXT_PUBLIC_SITE_URL kosong: pakai origin permintaan daripada error 500.

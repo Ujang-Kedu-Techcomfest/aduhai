@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   bacaGalatMasuk,
   bangunRedirectGoogle,
+  hostIzinDariEnv,
   originSah,
   PESAN_GALAT_MASUK,
   punyaIdentitasGoogle,
@@ -53,9 +54,26 @@ describe("oauth", () => {
         expect(fn({ host: null, forwardedHost, forwardedProto: null, siteUrl: SITE })).toBe(`${SITE}${akhiran}`);
       }
     });
+    it("produksi: host palsu di luar daftar izin jatuh ke siteUrl", () => {
+      const hostIzin = ["aduhai-tawny.vercel.app"];
+      expect(fn({ host: "aduhai-tawny.vercel.app", forwardedHost: "evil.example", forwardedProto: "https", siteUrl: SITE, hostIzin })).toBe(`${SITE}${akhiran}`);
+      expect(fn({ host: "evil.example", forwardedHost: null, forwardedProto: null, siteUrl: SITE, hostIzin })).toBe(`${SITE}${akhiran}`);
+      expect(fn({ host: "x", forwardedHost: "aduhai-tawny.vercel.app", forwardedProto: "https", hostIzin })).toBe(`${SITE}${akhiran}`);
+    });
     it("host tidak sah tanpa siteUrl melempar galat", () => {
       expect(() => fn({ host: null, forwardedHost: "evil.com/x", forwardedProto: null })).toThrow("Host tidak sah");
     });
+  });
+});
+
+describe("hostIzinDariEnv", () => {
+  it("di luar Vercel tidak membatasi", () => {
+    expect(hostIzinDariEnv({ NEXT_PUBLIC_SITE_URL: SITE })).toBeUndefined();
+  });
+  it("di Vercel: host situs + URL deployment", () => {
+    expect(
+      hostIzinDariEnv({ VERCEL_ENV: "production", VERCEL_URL: "aduhai-abc.vercel.app", VERCEL_PROJECT_PRODUCTION_URL: "aduhai-tawny.vercel.app", NEXT_PUBLIC_SITE_URL: SITE }),
+    ).toEqual(["aduhai-abc.vercel.app", "aduhai-tawny.vercel.app", "aduhai-tawny.vercel.app"]);
   });
 });
 

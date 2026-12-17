@@ -31,7 +31,29 @@ export function punyaIdentitasGoogle(user: { identities?: { provider: string }[]
 
 const HOST_SAH = /^[a-z0-9.-]+(:\d{1,5})?$/;
 
-type HeaderHost = { host: string | null; forwardedHost: string | null; forwardedProto: string | null; siteUrl?: string };
+type HeaderHost = {
+  host: string | null;
+  forwardedHost: string | null;
+  forwardedProto: string | null;
+  siteUrl?: string;
+  /** Daftar host yang boleh dipakai (produksi). Kosong/undefined = semua host berformat sah (dev lokal). */
+  hostIzin?: string[];
+};
+
+/**
+ * Host yang boleh menjadi origin redirect di deployment Vercel: host `NEXT_PUBLIC_SITE_URL` dan URL deployment
+ * dari variabel sistem Vercel. Di luar Vercel (dev lokal) `undefined`: host apa pun berformat sah diterima.
+ */
+export function hostIzinDariEnv(env: Record<string, string | undefined> = process.env): string[] | undefined {
+  if (!env.VERCEL_ENV) return undefined;
+  const daftar = [env.VERCEL_URL, env.VERCEL_BRANCH_URL, env.VERCEL_PROJECT_PRODUCTION_URL];
+  try {
+    if (env.NEXT_PUBLIC_SITE_URL) daftar.push(new URL(env.NEXT_PUBLIC_SITE_URL).host);
+  } catch {
+    /* siteUrl rusak: abaikan */
+  }
+  return daftar.filter((h): h is string => !!h).map((h) => h.toLowerCase());
+}
 
 /** Origin tepercaya (skema + host) dari header permintaan; jatuh ke siteUrl bila host tidak sah. */
 export function originSah(h: HeaderHost): string {
@@ -40,6 +62,8 @@ export function originSah(h: HeaderHost): string {
     if (!host || !HOST_SAH.test(host)) continue;
     const nama = host.split(":")[0];
     const lokal = nama === "localhost" || nama === "127.0.0.1";
+    // Header host/x-forwarded-host bisa dipalsukan klien: di produksi hanya host terdaftar yang dipercaya.
+    if (h.hostIzin?.length && !lokal && !h.hostIzin.includes(host)) continue;
     const proto = lokal ? "http" : h.forwardedProto === "http" ? "http" : "https";
     return `${proto}://${host}`;
   }

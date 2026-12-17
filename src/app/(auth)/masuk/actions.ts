@@ -4,7 +4,7 @@ import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { COOKIE_SESI_SINGKAT } from "@/lib/supabase/ingat-saya";
 import { createClient } from "@/lib/supabase/server";
-import { bangunRedirectGoogle } from "@/domain/oauth";
+import { bangunRedirectGoogle, hostIzinDariEnv } from "@/domain/oauth";
 import { BERANDA_ROLE, getSesiDariUserId } from "@/server/auth";
 import { bersihkanCatatanMasuk, catatMasukGagal, pesanKunciMasuk, sisaKunciMasuk } from "@/server/batas-masuk";
 
@@ -56,6 +56,7 @@ export async function mulaiGoogleAksi(): Promise<never> {
       forwardedHost: h.get("x-forwarded-host"),
       forwardedProto: h.get("x-forwarded-proto"),
       siteUrl: process.env.NEXT_PUBLIC_SITE_URL,
+      hostIzin: hostIzinDariEnv(),
     });
     const supabase = await createClient();
     const { data, error } = await supabase.auth.signInWithOAuth({
