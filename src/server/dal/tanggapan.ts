@@ -344,6 +344,7 @@ async function laporUlangTx(
           deskripsi: isi.alasan,
           fotoPath: isi.fotoPath,
           hasilAi,
+          keparahan: asal.keparahan,
         })
       ).id;
     return { laporanId, laporanUlang: { aduanId: anak.id, kode: anak.kode, baru: false } };

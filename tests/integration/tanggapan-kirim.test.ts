@@ -7,6 +7,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { tambahHari, hariIniJakarta } from "@/lib/tanggal";
 import { type SesiPengguna, getSesiDariUserId } from "@/server/auth";
 import { AksesDitolakError, ubahStatusAduan } from "@/server/dal/aduan";
+import { muatLaporanPendukungUntukAduan, muatRingkasanAduanWarga } from "@/app/warga/laporanku/muat-pendukung";
 import { disposisikanAduan, getDetailAduan } from "@/server/dal/admin-aduan";
 import { pathFotoSebelumAduan } from "@/server/dal/bukti";
 import { gabungkanAduan, listKandidatSerupa } from "@/server/dal/duplikat";
@@ -21,6 +22,10 @@ import { adminAuthClient, closeTestDb, hapusAduanUji, testDb } from "./helpers";
 
 const m = vi.hoisted(() => ({ revalidateTag: vi.fn(), sesi: null as unknown }));
 vi.mock("next/cache", async (impor) => ({ ...(await impor<typeof import("next/cache")>()), revalidateTag: m.revalidateTag }));
+vi.mock("@/server/foto", async (impor) => ({
+  ...(await impor<typeof import("@/server/foto")>()),
+  urlFotoLaporan: async (paths: string[]) => Object.fromEntries(paths.map((x) => [x, `https://uji/${x}`])),
+}));
 vi.mock("@/server/auth", async (impor) => ({
   ...(await impor<typeof import("@/server/auth")>()),
   requireRole: vi.fn(async () => m.sesi),
@@ -396,6 +401,7 @@ describe("belum beres", () => {
   it("laporan ulang tanpa foto: jenis kerusakan asal disalin; admin melihat foto dan jenis dari aduan asal", async () => {
     const a = await buat(KODE[0]);
     const l0 = await lap(a, utama, "utama", "uji/foto-asal-2.jpg");
+    await lap(a, dua, "pendukung");
     await testDb.update(laporan).set({ hasilAi: { sumber: "pelapor", jenisKerusakan: "Jalan berlubang" } }).where(eq(laporan.id, l0.id));
     await prosesTanggapan(utama, belum(a, { foto: new File([], "kosong.jpg") }), deps());
     const [anak] = await anakDari(a);
@@ -410,6 +416,28 @@ describe("belum beres", () => {
     expect(d?.fotoAsal).toEqual({ url: "https://uji/uji/foto-asal-2.jpg", kode: asalRow.kode });
     expect(d?.laporan.find((x) => x.peran === "utama")?.hasilAi).toMatchObject({ jenisKerusakan: "Jalan berlubang" });
     expect(d?.laporan.find((x) => x.peran === "utama")?.fotoUrl).toBeNull();
+
+    // Penilai kedua tanpa foto: pendukung laporan ulang membawa jenis dan keparahan aduan asal.
+    await prosesTanggapan(dua, belum(a, { foto: new File([], "kosong.jpg") }), deps());
+    const [asalAduan] = await testDb.select({ keparahan: aduan.keparahan }).from(aduan).where(eq(aduan.id, a));
+    const pd = (await laporanDari(anak.id)).find((x) => x.pelaporId === dua.id)!;
+    expect(pd).toMatchObject({ peran: "pendukung", fotoPath: null, keparahan: asalAduan.keparahan, hasilAi: { jenisKerusakan: "Jalan berlubang" } });
+
+    // Data lama pendukung (tanpa jenis/keparahan): admin tetap melihat milik aduan asal.
+    await testDb.update(laporan).set({ hasilAi: null, keparahan: null }).where(eq(laporan.id, pd.id));
+    const d2 = await getDetailAduan(admin, anak.id, { urlFoto });
+    const pdAdmin = d2?.laporan.find((x) => x.peran === "pendukung");
+    expect(pdAdmin?.hasilAi).toMatchObject({ jenisKerusakan: "Jalan berlubang" });
+    expect(pdAdmin?.keparahan).toBe(d2?.keparahan);
+    expect(d2?.fotoAsal?.kode).toBe(asalRow.kode);
+
+    // Warga (Laporanku): kartu laporan tanpa foto memakai foto aduan asal berlabel kodenya.
+    const kartu = await muatLaporanPendukungUntukAduan(anak.id, utama.id);
+    expect(kartu).toHaveLength(2);
+    for (const k of kartu) expect(k.fotoAsalKode).toBe(asalRow.kode);
+    expect(kartu.every((k) => typeof k.fotoUrl === "string" && k.fotoUrl.length > 0)).toBe(true);
+    const ringkas = await muatRingkasanAduanWarga([anak.id]);
+    expect(ringkas[anak.id]).toMatchObject({ jenisKerusakan: "Jalan berlubang", adaFoto: true });
   });
 
   it("penilai berikutnya digabung sebagai pendukung anak aktif, skor naik", async () => {

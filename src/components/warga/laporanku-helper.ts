@@ -34,6 +34,8 @@ export interface ItemPendukungLaporanku {
   deskripsi: string | null;
   alamat: string | null;
   fotoUrl: string | null;
+  /** Kode aduan asal bila `fotoUrl` dipinjam dari aduan asal (laporan ulang tanpa foto baru). */
+  fotoAsalKode?: string | null;
   milikSaya: boolean;
 }
 

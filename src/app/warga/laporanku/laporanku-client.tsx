@@ -463,7 +463,7 @@ export function LaporankuClient({
       if (p.fotoUrl && !sudah.has(p.fotoUrl)) {
         daftar.push({
           src: p.fotoUrl,
-          label: `${p.label} · ${p.kode}`,
+          label: p.fotoAsalKode ? `Foto aduan asal ${p.fotoAsalKode}` : `${p.label} · ${p.kode}`,
         });
         sudah.add(p.fotoUrl);
       }
@@ -1149,6 +1149,11 @@ export function LaporankuClient({
                 <Camera className="h-7 w-7" aria-hidden="true" />
                 <span className="text-xs">Foto tidak tersedia</span>
               </div>
+            )}
+            {pendukungTerbuka.fotoAsalKode && pendukungTerbuka.fotoUrl && (
+              <p className="-mt-2 text-xs text-fg-muted">
+                Laporan ulang tanpa foto baru · foto dari aduan asal {pendukungTerbuka.fotoAsalKode}
+              </p>
             )}
 
             <div className="space-y-1.5">

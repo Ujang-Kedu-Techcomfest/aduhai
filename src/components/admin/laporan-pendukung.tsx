@@ -148,6 +148,9 @@ export function DetailLaporanPendukung({
   onKembali?: () => void;
 }) {
   const ai = bacaAi(l.hasilAi);
+  // Laporan ulang tanpa foto sendiri: tampilkan foto aduan asal, berlabel jelas.
+  const fotoDariAsal = !l.fotoUrl && !!d.fotoAsal;
+  const fotoTampil = l.fotoUrl ?? d.fotoAsal?.url ?? null;
   const ref = React.useRef<HTMLElement>(null);
   React.useEffect(() => {
     if (onKembali) ref.current?.scrollIntoView({ block: "start" });
@@ -180,15 +183,15 @@ export function DetailLaporanPendukung({
 
       <div className="grid gap-4 md:grid-cols-2">
         <figure className="relative aspect-[4/3] overflow-hidden rounded-card border border-border bg-subtle">
-          {l.fotoUrl ? (
+          {fotoTampil ? (
             <TombolFotoZoom
-              foto={[{ src: l.fotoUrl, label: `Foto laporan pendukung ${l.kode}` }]}
+              foto={[{ src: fotoTampil, label: fotoDariAsal ? `Foto aduan asal ${d.fotoAsal?.kode}` : `Foto laporan pendukung ${l.kode}` }]}
               ariaLabel={`Perbesar foto ${l.kode}`}
               className="block h-full w-full"
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
-                src={l.fotoUrl}
+                src={fotoTampil}
                 alt={`Foto laporan ${l.kode}`}
                 className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-[1.02]"
               />
@@ -204,7 +207,9 @@ export function DetailLaporanPendukung({
             </div>
           )}
           <figcaption className="pointer-events-none absolute bottom-2 left-2 rounded-full bg-fg/75 px-2.5 py-1 text-[12px] font-medium text-white backdrop-blur-sm">
-            Foto warga · {FORMAT_TANGGAL.format(new Date(l.dibuatPada))}
+            {fotoDariAsal
+              ? `Foto aduan asal ${d.fotoAsal?.kode} · laporan ulang tanpa foto baru`
+              : `Foto warga · ${FORMAT_TANGGAL.format(new Date(l.dibuatPada))}`}
           </figcaption>
         </figure>
         <div className="aspect-[4/3]">

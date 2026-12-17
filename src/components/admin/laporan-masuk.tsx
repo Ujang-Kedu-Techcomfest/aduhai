@@ -447,9 +447,9 @@ function DetailLaporan({
                   className="-mx-2 flex w-[calc(100%+1rem)] items-center gap-3 rounded-control px-2 py-3 text-left transition-colors hover:bg-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
                 >
                   <span className="h-11 w-11 shrink-0 overflow-hidden rounded-control bg-subtle">
-                    {l.fotoUrl && (
+                    {(l.fotoUrl ?? d.fotoAsal?.url) && (
                       // eslint-disable-next-line @next/next/no-img-element
-                      <img src={l.fotoUrl} alt="" className="h-full w-full object-cover" />
+                      <img src={l.fotoUrl ?? d.fotoAsal?.url} alt="" className="h-full w-full object-cover" />
                     )}
                   </span>
                   <span className="min-w-0 flex-1">

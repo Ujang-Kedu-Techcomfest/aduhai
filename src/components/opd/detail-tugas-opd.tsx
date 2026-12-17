@@ -148,7 +148,9 @@ export function DetailTugasOpd({
   const judulJenis = formatJenisKerusakan(ai.jenis, d.kategori.nama);
 
   const galeriTugas: FotoGaleri[] = [];
-  if (utama?.fotoUrl) galeriTugas.push({ src: utama.fotoUrl, label: `Foto laporan ${d.kode} (Sebelum)` });
+  // Laporan ulang tanpa foto baru: foto aduan asal menjadi foto "sebelum".
+  const fotoUtama = utama?.fotoUrl ?? d.fotoAsal?.url ?? null;
+  if (fotoUtama) galeriTugas.push({ src: fotoUtama, label: utama?.fotoUrl ? `Foto laporan ${d.kode} (Sebelum)` : `Foto aduan asal ${d.fotoAsal?.kode} (Sebelum)` });
   if (bukti?.fotoUrl) galeriTugas.push({ src: bukti.fotoUrl, label: `Foto bukti petugas ${d.kode} (Sesudah)` });
 
   const bolehGantiPetugas = ["dikerjakan", "foto_ulang", "dibuka_kembali"].includes(d.status);
@@ -303,7 +305,7 @@ export function DetailTugasOpd({
           >
             <div className="grid gap-5 md:grid-cols-[260px_1fr]">
               <div className="flex aspect-[4/3] w-full items-center justify-center overflow-hidden rounded-card border border-border bg-subtle text-fg-muted">
-                {utama?.fotoUrl ? (
+                {fotoUtama ? (
                   <TombolFotoZoom
                     foto={galeriTugas}
                     indeksAwal={0}
@@ -311,7 +313,7 @@ export function DetailTugasOpd({
                     className="block h-full w-full"
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={utama.fotoUrl} alt={`Foto laporan ${d.kode}`} className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-[1.02]" />
+                    <img src={fotoUtama} alt={`Foto laporan ${d.kode}`} className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-[1.02]" />
                   </TombolFotoZoom>
                 ) : (
                   <div className="flex flex-col items-center gap-1.5 text-[12.5px]">

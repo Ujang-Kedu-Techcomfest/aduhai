@@ -306,11 +306,11 @@ export async function getDetailAduan(
     : [];
   const pathMirip = new Map<string, string | null>();
   for (const f of fotoMirip) if (f.aduanId && !pathMirip.has(f.aduanId)) pathMirip.set(f.aduanId, f.fotoPath);
-  // Laporan ulang tanpa foto & jenis kerusakan sendiri: ambil dari rantai aduan asal.
-  const perluAsal = !!a.aduanAsalId && !lap.some((l) => l.fotoPath);
+  // Laporan ulang: laporan tanpa foto / jenis / keparahan sendiri memakai milik aduan asal (rantai).
+  const perluAsal = !!a.aduanAsalId && lap.some((l) => !l.fotoPath);
   const pathAsal = perluAsal ? await pathFotoSebelumAduan(aduanId) : null;
   const jenisAsal =
-    a.aduanAsalId && !lap.some((l) => bacaJenis(l.hasilAi)) ? await jenisKerusakanAduan(a.aduanAsalId) : null;
+    a.aduanAsalId && lap.some((l) => !bacaJenis(l.hasilAi)) ? await jenisKerusakanAduan(a.aduanAsalId) : null;
   let urls: Record<string, string> = {};
   try {
     urls = await (deps.urlFoto ?? urlFotoLaporan)(
@@ -364,9 +364,10 @@ export async function getDetailAduan(
     dibuatPada: a.dibuatPada,
     laporan: lap.map(({ fotoPath, lokasi, ...l }) => ({
       ...l,
-      // Jenis kerusakan aduan asal hanya mengisi laporan utama yang tidak punya jenis sendiri.
+      // Laporan ulang: jenis dan keparahan aduan asal mengisi laporan yang tidak punya miliknya sendiri.
+      keparahan: a.aduanAsalId ? (l.keparahan ?? a.keparahan) : l.keparahan,
       hasilAi:
-        jenisAsal && l.peran === "utama" && !bacaJenis(l.hasilAi)
+        jenisAsal && !bacaJenis(l.hasilAi)
           ? { ...(l.hasilAi && typeof l.hasilAi === "object" ? l.hasilAi : {}), sumber: "pelapor", jenisKerusakan: jenisAsal }
           : l.hasilAi,
       titik: { lat: lokasi.y, lng: lokasi.x },

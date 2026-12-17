@@ -22,9 +22,9 @@ export function DaftarPendukung({ d }: { d: DetailAduan }) {
               className="-mx-2 flex w-[calc(100%+1rem)] items-center gap-3 rounded-control px-2 py-3 text-left transition-colors hover:bg-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
             >
               <span className="h-14 w-14 shrink-0 overflow-hidden rounded-control bg-subtle ring-1 ring-inset ring-border">
-                {x.fotoUrl && (
+                {(x.fotoUrl ?? d.fotoAsal?.url) && (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={x.fotoUrl} alt="" className="h-full w-full object-cover" />
+                  <img src={x.fotoUrl ?? d.fotoAsal?.url} alt="" className="h-full w-full object-cover" />
                 )}
               </span>
               <span className="min-w-0 flex-1">
