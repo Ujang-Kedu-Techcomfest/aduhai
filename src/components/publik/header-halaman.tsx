@@ -88,7 +88,7 @@ export function PitaKepala({ children }: { children: React.ReactNode }) {
           WebkitMaskImage: "linear-gradient(to left, black, transparent 75%)",
         }}
       />
-      <div className="wadah flex flex-col gap-6 py-10 sm:py-12 lg:flex-row lg:items-end lg:justify-between">{children}</div>
+      <div className="pita-muncul wadah flex flex-col gap-6 py-10 sm:py-12 lg:flex-row lg:items-end lg:justify-between">{children}</div>
     </header>
   );
 }

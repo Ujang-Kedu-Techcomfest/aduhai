@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { CopyCheck, Inbox, RotateCcw, Timer } from "lucide-react";
 import { HeaderHalaman, TombolHeader } from "@/components/publik/header-halaman";
 import { AMBANG_BAWAAN, BOBOT_BAWAAN } from "@/domain/prioritas";
 import { BATAS_PETA } from "@/domain/publik";
@@ -369,7 +370,8 @@ export async function KontenStatistikPublik({ mode = "tamu" }: { mode?: ModeStat
       >
         <Muncul segera tunda={0.10}>
         <article className="flex flex-col justify-between gap-2.5 rounded-card border border-border bg-card p-5 shadow-2xs transition-[transform,box-shadow,border-color] duration-300 ease-[var(--ease-out)] hover:-translate-y-0.5 hover:border-brand/20 hover:shadow-card">
-          <h2 className="text-[13px] font-medium text-fg-muted-strong">
+          <h2 className="flex items-center gap-2 text-[13px] font-medium text-fg-muted-strong">
+            <Inbox className="h-4 w-4 shrink-0 text-fg-muted" strokeWidth={2} aria-hidden="true" />
             Total Laporan Masuk
           </h2>
           <p className="text-[32px] sm:text-[34px] font-bold leading-none tracking-tight text-brand tabular-nums">
@@ -381,7 +383,8 @@ export async function KontenStatistikPublik({ mode = "tamu" }: { mode?: ModeStat
 
         <Muncul segera tunda={0.17}>
         <article className="flex flex-col justify-between gap-2.5 rounded-card border border-border bg-card p-5 shadow-2xs transition-[transform,box-shadow,border-color] duration-300 ease-[var(--ease-out)] hover:-translate-y-0.5 hover:border-brand/20 hover:shadow-card">
-          <h2 className="text-[13px] font-medium text-fg-muted-strong">
+          <h2 className="flex items-center gap-2 text-[13px] font-medium text-fg-muted-strong">
+            <CopyCheck className="h-4 w-4 shrink-0 text-fg-muted" strokeWidth={2} aria-hidden="true" />
             Terindikasi Duplikat
           </h2>
           <p className="text-[32px] sm:text-[34px] font-bold leading-none tracking-tight text-brand tabular-nums">
@@ -395,7 +398,8 @@ export async function KontenStatistikPublik({ mode = "tamu" }: { mode?: ModeStat
 
         <Muncul segera tunda={0.24}>
         <article className="flex flex-col justify-between gap-2.5 rounded-card border border-border bg-card p-5 shadow-2xs transition-[transform,box-shadow,border-color] duration-300 ease-[var(--ease-out)] hover:-translate-y-0.5 hover:border-brand/20 hover:shadow-card">
-          <h2 className="text-[13px] font-medium text-fg-muted-strong">
+          <h2 className="flex items-center gap-2 text-[13px] font-medium text-fg-muted-strong">
+            <Timer className="h-4 w-4 shrink-0 text-fg-muted" strokeWidth={2} aria-hidden="true" />
             Rata-rata Waktu Respons
           </h2>
           <p className="text-[32px] sm:text-[34px] font-bold leading-none tracking-tight text-brand tabular-nums">
@@ -409,7 +413,8 @@ export async function KontenStatistikPublik({ mode = "tamu" }: { mode?: ModeStat
 
         <Muncul segera tunda={0.31}>
         <article className="flex flex-col justify-between gap-2.5 rounded-card border border-border bg-card p-5 shadow-2xs transition-[transform,box-shadow,border-color] duration-300 ease-[var(--ease-out)] hover:-translate-y-0.5 hover:border-brand/20 hover:shadow-card">
-          <h2 className="text-[13px] font-medium text-fg-muted-strong">
+          <h2 className="flex items-center gap-2 text-[13px] font-medium text-fg-muted-strong">
+            <RotateCcw className="h-4 w-4 shrink-0 text-fg-muted" strokeWidth={2} aria-hidden="true" />
             Laporan Ulang Warga
           </h2>
           <p className="text-[32px] sm:text-[34px] font-bold leading-none tracking-tight text-brand tabular-nums">
