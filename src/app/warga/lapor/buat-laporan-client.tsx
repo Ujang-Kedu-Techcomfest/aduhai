@@ -7,6 +7,7 @@ import {
   ArrowLeft,
   ArrowRight,
   Camera,
+  Send,
   Check,
   CheckCircle2,
   ClipboardCheck,
@@ -108,11 +109,13 @@ function PratinjauPetaKlik({
   lng,
   lokasiPenting = [],
   onBukaModal,
+  tinggiClass = "h-[260px]",
 }: {
   lat: number;
   lng: number;
   lokasiPenting?: LokasiPeta[];
   onBukaModal: () => void;
+  tinggiClass?: string;
 }) {
   return (
     <div className="group relative overflow-hidden rounded-card">
@@ -121,7 +124,7 @@ function PratinjauPetaKlik({
         lng={lng}
         lokasiPenting={lokasiPenting}
         interaktif={false}
-        tinggiClass="h-[260px]"
+        tinggiClass={tinggiClass}
       />
       <button
         type="button"
@@ -1212,7 +1215,7 @@ export function BuatLaporanClient({
           className="rounded-large border border-border bg-card px-5 py-4 shadow-card sm:px-7"
         >
           <nav aria-label="Langkah formulir laporan">
-            <ol className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <ol className="flex items-center justify-between">
               {LANGKAH_STEPPER.map((item, index) => {
                 const selesai = langkah > item.nomor;
                 const aktif = langkah === item.nomor;
@@ -1220,7 +1223,7 @@ export function BuatLaporanClient({
 
                 return (
                   <React.Fragment key={item.nomor}>
-                    <li className="flex items-center">
+                    <li className="flex shrink-0 items-center">
                       <button
                         type="button"
                         disabled={!bisaKlik}
@@ -1246,7 +1249,7 @@ export function BuatLaporanClient({
                         >
                           {item.nomor}
                         </span>
-                        <span className="min-w-0">
+                        <span className={cn("min-w-0", !aktif && "hidden sm:block")}>
                           <span
                             className={cn(
                               "block text-sm whitespace-nowrap sm:text-[15px]",
@@ -1268,7 +1271,7 @@ export function BuatLaporanClient({
                       <div
                         aria-hidden="true"
                         className={cn(
-                          "mx-4 hidden h-[2px] flex-1 rounded-full transition-colors sm:block",
+                          "mx-2.5 h-[2px] flex-1 rounded-full transition-colors sm:mx-4",
                           langkah > item.nomor ? "bg-brand" : "bg-border",
                         )}
                       />
@@ -1489,14 +1492,14 @@ export function BuatLaporanClient({
                           </h3>
                           <p className="mt-1.5 max-w-sm text-xs leading-relaxed text-fg-muted-strong sm:text-sm">
                             {izinGaleri
-                              ? "Ambil foto langsung di lokasi (GPS otomatis aktif), atau seret & lepas gambar dari perangkat ke area ini."
+                              ? "Ambil foto langsung di lokasi (GPS otomatis aktif), atau pilih gambar dari galeri."
                               : "Ambil foto langsung di lokasi (GPS otomatis aktif) untuk melaporkan kerusakan."}
                           </p>
-                          <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
+                          <div className="mt-5 grid w-full max-w-xs grid-cols-1 gap-2.5 sm:flex sm:w-auto sm:max-w-none sm:flex-wrap sm:justify-center">
                             <button
                               type="button"
                               onClick={bukaModeKamera}
-                              className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-control bg-brand px-4 text-sm font-semibold text-fg-inverse shadow-xs transition-colors hover:bg-brand-hover"
+                              className="inline-flex h-10 cursor-pointer justify-center items-center gap-2 rounded-control bg-brand px-4 text-sm font-semibold text-fg-inverse shadow-xs transition-colors hover:bg-brand-hover"
                             >
                               <Camera className="h-4 w-4" aria-hidden="true" />
                               <span>Ambil Foto</span>
@@ -1504,6 +1507,7 @@ export function BuatLaporanClient({
                             {izinGaleri && (
                               <Button
                                 variant="sekunder"
+                                className="h-10 justify-center text-sm font-semibold"
                                 onClick={bukaGaleriLokal}
                               >
                                 <ImagePlus className="h-4 w-4" aria-hidden="true" />
@@ -2127,70 +2131,32 @@ export function BuatLaporanClient({
                   </p>
                 </div>
               ) : (
-                <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
-                  {/* Kartu Kiri Sticky: 1. Foto Kerusakan & 2. Titik Lokasi di Peta */}
-                  <aside className="space-y-6 rounded-large border border-border bg-card p-5 shadow-card sm:p-6 lg:sticky lg:top-[88px] lg:col-span-5">
-                    {/* 1. Foto Kerusakan */}
-                    <div {...propsAreaSeretFoto} className="space-y-3.5">
+                <div className="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-12">
+                  {/* Kartu Kiri: ringkasan foto & lokasi (sama dengan langkah 2), tinggi sama dengan kartu kanan */}
+                  <aside className="space-y-5 rounded-large border border-border bg-card p-5 shadow-card sm:p-6 lg:col-span-5">
+                    {/* 1. Foto: ringkas, diubah di langkah 1 */}
+                    <div className="space-y-3">
                       <div className="flex items-center justify-between gap-2">
-                        <h2 className="text-[16px] font-bold text-fg">
-                          1. Foto Kerusakan
-                        </h2>
-                        <span className="text-xs font-semibold text-status-sukses-fg">
-                          {foto?.file ? "Siap Diverifikasi" : "Perlu Foto Baru"}
-                        </span>
-                      </div>
-
-                      {foto && (
-                        <div
-                          className={cn(
-                            "relative aspect-[16/10] w-full overflow-hidden rounded-card border bg-subtle transition-colors",
-                            sedangSeretFoto && izinGaleri
-                              ? "border-brand ring-2 ring-brand/25"
-                              : "border-border",
-                          )}
-                        >
-                          {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img
-                            src={foto.url}
-                            alt={foto.nama}
-                            className="h-full w-full object-cover"
-                          />
-                          <div className="absolute bottom-2.5 left-2.5 inline-flex items-center gap-1.5 rounded-control bg-card/95 px-2.5 py-1 text-[11px] font-semibold text-fg shadow-xs tabular-nums">
-                            <MapPin className="h-3 w-3 text-brand" aria-hidden="true" />
-                            <span>
-                              {lat.toFixed(4)}, {lng.toFixed(4)} · {foto.waktu}
-                            </span>
-                          </div>
-                          {overlaySeretFoto}
-                        </div>
-                      )}
-
-                      <p className="text-xs leading-relaxed text-fg-muted-strong">
-                        Lokasi dan waktu pengambilan foto tercatat secara otomatis
-                        untuk membantu memastikan keaslian laporan.
-                      </p>
-
-                      <div className="flex flex-wrap items-center gap-2.5">
+                        <h2 className="text-[16px] font-bold text-fg">1. Foto Kerusakan</h2>
                         <button
                           type="button"
-                          onClick={bukaModeKamera}
-                          className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-control bg-brand px-3.5 text-xs font-semibold text-fg-inverse transition-colors hover:bg-brand-hover"
+                          onClick={() => setLangkah(1)}
+                          className="inline-flex cursor-pointer items-center gap-1 rounded-control px-2 py-1 text-xs font-semibold text-brand transition-colors hover:bg-selection-bg"
                         >
-                          <Camera className="h-3.5 w-3.5" aria-hidden="true" />
-                          <span>Ambil Ulang Foto</span>
+                          <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                          Ubah
                         </button>
-                        {izinGaleri && (
-                          <Button
-                            variant="sekunder"
-                            className="h-9 text-xs"
-                            onClick={bukaGaleriLokal}
-                          >
-                            <ImagePlus className="h-3.5 w-3.5" aria-hidden="true" />
-                            <span>Unggah Galeri</span>
-                          </Button>
-                        )}
                       </div>
+                      {foto && (
+                        <div className="relative aspect-[16/8] w-full overflow-hidden rounded-card border border-border bg-subtle">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img src={foto.url} alt={foto.nama} className="h-full w-full object-cover" />
+                          <span className="absolute bottom-2.5 left-2.5 inline-flex items-center gap-1.5 rounded-control bg-card/95 px-2.5 py-1 text-[11px] font-semibold text-fg shadow-xs tabular-nums">
+                            <Camera className="h-3 w-3 text-brand" aria-hidden="true" />
+                            {foto.waktu}
+                          </span>
+                        </div>
+                      )}
                     </div>
 
                     {/* 2. Titik Lokasi: ringkas, diubah lewat jendela peta (tanpa form alamat berulang) */}
@@ -2203,6 +2169,7 @@ export function BuatLaporanClient({
                         lng={lng}
                         lokasiPenting={lokasiPenting}
                         onBukaModal={() => setModalPetaTerbuka(true)}
+                        tinggiClass="h-[170px]"
                       />
                       <div className="flex items-start gap-2.5">
                         <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-fg-muted" aria-hidden="true" />
@@ -2218,7 +2185,7 @@ export function BuatLaporanClient({
                   </aside>
 
                   {/* Kartu Kanan: Alert Kecocokan + 3. Hasil Identifikasi Kerusakan (tanpa overflow-hidden) */}
-                  <section className="space-y-5 rounded-large border border-border bg-card p-5 shadow-card sm:p-6 lg:col-span-7">
+                  <section className="flex flex-col space-y-5 rounded-large border border-border bg-card p-5 shadow-card sm:p-6 lg:col-span-7">
                     {/* Alert 1: Kerusakan Serupa Telah Dilaporkan */}
                     {kandidatDuplikat && modeStep3 === "duplikat" && (
                       <div className="space-y-4 rounded-card border border-attention-border/80 bg-attention-bg/55 p-5">
@@ -2459,12 +2426,12 @@ export function BuatLaporanClient({
 
                     {/* 3. Hasil Identifikasi Kerusakan / Kirim sebagai Pelapor Pendukung (disembunyikan saat modeStep3 === "duplikat") */}
                     {(!kandidatDuplikat || modeStep3 !== "duplikat") && (
-                      <div className="space-y-4">
+                      <div className="flex flex-1 flex-col space-y-4">
                         <div className="flex items-center justify-between gap-2">
                           <h2 className="text-[16px] font-bold text-fg">
                             {modeStep3 === "dukung" && kandidatDuplikat
                               ? "3. Kirim sebagai Pelapor Pendukung"
-                              : "3. Hasil Identifikasi Kerusakan"}
+                              : "3. Tinjau Laporan Anda"}
                           </h2>
                           {!(modeStep3 === "dukung" && kandidatDuplikat) && (
                             <span
@@ -2478,51 +2445,55 @@ export function BuatLaporanClient({
                           )}
                         </div>
 
-                        <div className="space-y-4">
-                          {!(modeStep3 === "dukung" && kandidatDuplikat) && (
-                            <>
-                              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                                <div className="space-y-1.5">
-                                  <label className="text-xs font-semibold text-fg">
-                                    Kategori Infrastruktur
-                                  </label>
-                                  <Select
-                                    value={kategoriKode}
-                                    onValueChange={handleUbahKategori}
-                                    options={daftarKategori.map((k) => ({
-                                      value: k.kode,
-                                      label: k.nama,
-                                    }))}
-                                  />
-                                </div>
-
-                                <div className="space-y-1.5">
-                                  <label className="text-xs font-semibold text-fg">
-                                    Jenis Kerusakan
-                                  </label>
-                                  <Select
-                                    value={
-                                      opsiJenisKerusakan.includes(jenisKerusakan)
-                                        ? jenisKerusakan
-                                        : opsiJenisKerusakan[0]
-                                    }
-                                    onValueChange={setJenisKerusakan}
-                                    options={opsiJenisKerusakan.map((j) => ({
-                                      value: j,
-                                      label: j,
-                                    }))}
-                                  />
-                                </div>
+                        <div className="flex flex-1 flex-col space-y-4">
+                          {modeStep3 === "dukung" && kandidatDuplikat ? (
+                            <div className="space-y-1.5">
+                              <div className="flex items-center justify-between gap-2">
+                                <label htmlFor="deskripsi-step3" className="text-xs font-semibold text-fg">
+                                  Keterangan Tambahan
+                                </label>
+                                <span className="text-[11px] text-fg-muted tabular-nums">
+                                  {deskripsi.trim().length}/500
+                                </span>
                               </div>
-
-                              <div className="space-y-2">
-                                <div className="flex items-center justify-between gap-2">
-                                  <span className="text-xs font-semibold text-fg">
-                                    Tingkat Keparahan
-                                  </span>
-                                  <span
+                              <Textarea
+                                id="deskripsi-step3"
+                                value={deskripsi}
+                                maxLength={500}
+                                onChange={(e) => setDeskripsi(e.target.value)}
+                                rows={4}
+                              />
+                            </div>
+                          ) : (
+                            <div className="rounded-card border border-border">
+                              <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-2.5">
+                                <span className="text-xs font-semibold uppercase tracking-[0.06em] text-fg-muted">
+                                  Rincian laporan
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() => setLangkah(2)}
+                                  className="inline-flex cursor-pointer items-center gap-1 rounded-control px-2 py-1 text-xs font-semibold text-brand transition-colors hover:bg-selection-bg"
+                                >
+                                  <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                                  Ubah
+                                </button>
+                              </div>
+                              <dl className="divide-y divide-border text-[13.5px]">
+                                {[
+                                  ["Kategori", daftarKategori.find((k) => k.kode === kategoriKode)?.nama ?? "-"],
+                                  ["Jenis kerusakan", jenisKerusakan || "-"],
+                                ].map(([dt, dd]) => (
+                                  <div key={dt} className="grid grid-cols-[9.5rem_1fr] gap-3 px-4 py-2.5">
+                                    <dt className="text-fg-muted">{dt}</dt>
+                                    <dd className="font-semibold text-fg">{dd}</dd>
+                                  </div>
+                                ))}
+                                <div className="grid grid-cols-[9.5rem_1fr] gap-3 px-4 py-2.5">
+                                  <dt className="text-fg-muted">Tingkat kerusakan</dt>
+                                  <dd
                                     className={cn(
-                                      "text-xs font-semibold tabular-nums",
+                                      "font-semibold tabular-nums",
                                       keparahan >= 4
                                         ? "text-status-bahaya-fg"
                                         : keparahan === 3
@@ -2530,57 +2501,16 @@ export function BuatLaporanClient({
                                           : "text-status-sukses-fg",
                                     )}
                                   >
-                                    {keparahan}/5 · {labelTingkatKeparahan(keparahan)}
-                                  </span>
+                                    {labelTingkatKeparahan(keparahan)} · skala {keparahan}/5
+                                  </dd>
                                 </div>
-
-                                <div className="grid grid-cols-5 gap-2">
-                                  {([1, 2, 3, 4, 5] as const).map((n) => {
-                                    const aktif = keparahan === n;
-                                    return (
-                                      <button
-                                        key={n}
-                                        type="button"
-                                        onClick={() => setKeparahan(n)}
-                                        aria-pressed={aktif}
-                                        className={cn(
-                                          "h-10 cursor-pointer rounded-control border text-sm font-bold tabular-nums transition-colors",
-                                          aktif
-                                            ? "border-brand bg-brand text-fg-inverse"
-                                            : "border-border bg-page text-fg hover:bg-subtle",
-                                        )}
-                                      >
-                                        {n}
-                                      </button>
-                                    );
-                                  })}
+                                <div className="px-4 py-2.5">
+                                  <dt className="text-fg-muted">Deskripsi</dt>
+                                  <dd className="mt-1 whitespace-pre-line leading-relaxed text-fg">{deskripsi.trim()}</dd>
                                 </div>
-                              </div>
-                            </>
-                          )}
-
-                          <div className="space-y-1.5">
-                            <div className="flex items-center justify-between gap-2">
-                              <label
-                                htmlFor="deskripsi-step3"
-                                className="text-xs font-semibold text-fg"
-                              >
-                                {modeStep3 === "dukung" && kandidatDuplikat
-                                  ? "Keterangan Tambahan"
-                                  : "Deskripsi Laporan"}
-                              </label>
-                              <span className="text-[11px] text-fg-muted tabular-nums">
-                                {deskripsi.trim().length}/500
-                              </span>
+                              </dl>
                             </div>
-                            <Textarea
-                              id="deskripsi-step3"
-                              value={deskripsi}
-                              maxLength={500}
-                              onChange={(e) => setDeskripsi(e.target.value)}
-                              rows={4}
-                            />
-                          </div>
+                          )}
 
                           <label className="flex cursor-pointer items-start gap-3 rounded-control bg-page px-3.5 py-2.5 transition-colors hover:bg-subtle/70">
                             <input
@@ -2608,38 +2538,37 @@ export function BuatLaporanClient({
                             </div>
                           )}
 
-                          <button
-                            type="button"
-                            disabled={sedangKirim}
-                            onClick={handleKirimLaporan}
-                            className="inline-flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-control bg-brand text-sm font-semibold text-fg-inverse transition-colors hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-60"
-                          >
-                            {sedangKirim && (
-                              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                            )}
-                            <span>
-                              {sedangKirim
-                                ? "Mengirim Laporan..."
-                                : modeStep3 === "dukung" && kandidatDuplikat
-                                  ? `Kirim Dukungan Laporan (#${kandidatDuplikat.kode})`
-                                  : "Kirim Laporan Kerusakan"}
-                            </span>
-                          </button>
+                          {modeStep3 === "dukung" && kandidatDuplikat && (
+                            <p className="text-xs leading-relaxed text-fg-muted-strong">
+                              Dukungan Anda menambah jumlah pelapor pada aduan ini agar prioritas penanganannya meningkat dan mudah dipantau bersama.
+                            </p>
+                          )}
 
-                          <p className="text-xs leading-relaxed text-fg-muted-strong">
-                            {modeStep3 === "dukung" && kandidatDuplikat
-                              ? "Dukungan Anda menambah jumlah pelapor pada aduan ini agar prioritas penanganannya meningkat dan mudah dipantau bersama."
-                              : "Jika kerusakan yang Anda temukan sama dengan laporan sebelumnya, pilih Dukung Laporan agar prioritas penanganannya meningkat dan dapat dipantau bersama."}
-                          </p>
-
-                          <button
-                            type="button"
-                            onClick={() => setLangkah(2)}
-                            className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-semibold text-brand hover:underline"
-                          >
-                            <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-                            <span>Kembali ke Isi Laporan</span>
-                          </button>
+                          <div className="mt-auto flex flex-col-reverse gap-3 pt-1 sm:flex-row sm:items-center sm:justify-between">
+                            <Button variant="sekunder" className="h-11 justify-center" onClick={() => setLangkah(2)}>
+                              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                              <span>Sebelumnya</span>
+                            </Button>
+                            <button
+                              type="button"
+                              disabled={sedangKirim}
+                              onClick={handleKirimLaporan}
+                              className="inline-flex h-11 cursor-pointer items-center justify-center gap-2 rounded-control bg-brand px-5 text-sm font-semibold text-fg-inverse transition-colors hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-60"
+                            >
+                              {sedangKirim ? (
+                                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                              ) : (
+                                <Send className="h-4 w-4" aria-hidden="true" />
+                              )}
+                              <span>
+                                {sedangKirim
+                                  ? "Mengirim Laporan..."
+                                  : modeStep3 === "dukung" && kandidatDuplikat
+                                    ? `Kirim Dukungan (#${kandidatDuplikat.kode})`
+                                    : "Kirim Laporan"}
+                              </span>
+                            </button>
+                          </div>
                         </div>
                       </div>
                     )}
