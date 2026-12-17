@@ -24,7 +24,7 @@ import { useTingkatPrioritas } from "@/components/ambang-prioritas";
 import { Thumbnail } from "@/components/admin/thumbnail";
 import { formatJenisKerusakan } from "@/components/opd/halaman-opd";
 import type { TingkatPrioritas } from "@/domain/prioritas";
-import { EmptyState, Select } from "@/components/ui";
+import { EmptyState, Select, TombolFotoZoom } from "@/components/ui";
 import { cn } from "@/lib/cn";
 import type { TugasPetugas } from "@/server/dal/petugas";
 import type { InfoTampilanPetugas } from "@/server/dal/petugas-tampilan";
@@ -291,12 +291,22 @@ export function PetaTugasPetugasClient({
 
               return (
                 <>
-                  <Link
-                    href={`/petugas/aduan/${dipilihHp.id}?dari=peta`}
-                    className="flex items-start gap-3"
-                  >
-                    <Thumbnail url={info?.fotoUrl ?? null} ukuran="besar" />
-                    <div className="min-w-0 flex-1">
+                  <div className="flex items-start gap-3">
+                    {info?.fotoUrl ? (
+                      <TombolFotoZoom
+                        foto={[{ src: info.fotoUrl, label: `Foto laporan ${dipilihHp.kode}` }]}
+                        ariaLabel={`Perbesar foto ${dipilihHp.kode}`}
+                        className="inline-flex shrink-0 rounded-control"
+                      >
+                        <Thumbnail url={info.fotoUrl} ukuran="besar" />
+                      </TombolFotoZoom>
+                    ) : (
+                      <Thumbnail url={null} ukuran="besar" />
+                    )}
+                    <Link
+                      href={`/petugas/aduan/${dipilihHp.id}?dari=peta`}
+                      className="min-w-0 flex-1"
+                    >
                       <p className="truncate text-[16px] font-bold text-fg">{judul}</p>
                       <p className="mt-0.5 truncate text-[12.5px] text-fg-muted">{subteks}</p>
                       <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
@@ -305,8 +315,8 @@ export function PetaTugasPetugasClient({
                         <TeksSisaPeta sisaHari={dipilihHp.sisaHari} />
                       </div>
                       <BarisTerdekat titik={dipilihHp.titik} />
-                    </div>
-                  </Link>
+                    </Link>
+                  </div>
 
                   <div className="mt-3 grid grid-cols-2 gap-2.5">
                     <a

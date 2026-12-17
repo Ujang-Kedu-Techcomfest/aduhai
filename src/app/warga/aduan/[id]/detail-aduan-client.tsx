@@ -16,7 +16,7 @@ import {
   ThumbsUp,
   Trees,
 } from "lucide-react";
-import { AvatarInisial, Button, PrioritasBadge, StatusBadge, Textarea, useToast } from "@/components/ui";
+import { AvatarInisial, Button, PrioritasBadge, StatusBadge, Textarea, TombolFotoZoom, useToast, type FotoGaleri } from "@/components/ui";
 import { PetaDetailLokasi } from "@/components/publik/peta-detail-publik";
 import type { LokasiPeta } from "@/server/dal/admin-kelola";
 import type { DetailAduanData } from "@/components/warga/detail-aduan-helper";
@@ -39,16 +39,16 @@ function VisualFotoAduan({
 
   if (src && gagalSrc !== src) {
     return (
-      <div className="relative h-full w-full bg-[#1E293B]">
+      <span className="relative block h-full w-full bg-[#1E293B]">
         <Image
           src={src}
           alt={mode === "sesudah" ? `Bukti perbaikan ${kategori}` : `Foto kerusakan ${kategori}`}
           fill
           unoptimized
-          className="object-cover"
+          className="object-cover transition-transform duration-200 group-hover:scale-[1.02]"
           onError={() => setGagalSrc(src)}
         />
-      </div>
+      </span>
     );
   }
 
@@ -119,6 +119,17 @@ export function DetailAduanClient({
   const jumlahPelaporTampil = didukung
     ? detail.jumlahPelapor + 1
     : detail.jumlahPelapor;
+
+  const galeriFoto = React.useMemo<FotoGaleri[]>(() => {
+    const daftar: FotoGaleri[] = [];
+    if (detail.fotoSebelumUrl) {
+      daftar.push({ src: detail.fotoSebelumUrl, label: "Foto Sebelum (Laporan Warga)" });
+    }
+    if (detail.adaBuktiSesudah && detail.fotoSesudahUrl) {
+      daftar.push({ src: detail.fotoSesudahUrl, label: "Foto Sesudah (Bukti Petugas)" });
+    }
+    return daftar;
+  }, [detail.fotoSebelumUrl, detail.adaBuktiSesudah, detail.fotoSesudahUrl]);
 
   async function handlePilihFotoDukung(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -351,13 +362,28 @@ export function DetailAduanClient({
           {/* Kartu Foto & Deskripsi Laporan */}
           <section className="flex flex-col overflow-hidden rounded-large border border-border bg-card shadow-card">
             <div className="relative h-80 w-full bg-[#1E293B]">
-              <VisualFotoAduan
-                kategori={detail.kategori}
-                mode="sebelum"
-                src={detail.fotoSebelumUrl}
-              />
+              {detail.fotoSebelumUrl ? (
+                <TombolFotoZoom
+                  foto={galeriFoto}
+                  indeksAwal={0}
+                  ariaLabel="Perbesar foto laporan kerusakan"
+                  className="block h-full w-full"
+                >
+                  <VisualFotoAduan
+                    kategori={detail.kategori}
+                    mode="sebelum"
+                    src={detail.fotoSebelumUrl}
+                  />
+                </TombolFotoZoom>
+              ) : (
+                <VisualFotoAduan
+                  kategori={detail.kategori}
+                  mode="sebelum"
+                  src={detail.fotoSebelumUrl}
+                />
+              )}
 
-              <div className="absolute right-3 bottom-3 left-3 flex flex-wrap items-center justify-between gap-2 rounded-control bg-[#1E293B]/85 px-4 py-2 text-[#F8FAFC]">
+              <div className="pointer-events-none absolute right-3 bottom-3 left-3 flex flex-wrap items-center justify-between gap-2 rounded-control bg-[#1E293B]/85 px-4 py-2 text-[#F8FAFC]">
                 <span className="text-[13px] font-medium">
                   {detail.analisisAi.namaFileFoto}
                 </span>
@@ -421,11 +447,26 @@ export function DetailAduanClient({
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div className="overflow-hidden rounded-card border border-border">
                   <div className="h-44 w-full">
-                    <VisualFotoAduan
-                      kategori={detail.kategori}
-                      mode="sebelum"
-                      src={detail.fotoSebelumUrl}
-                    />
+                    {detail.fotoSebelumUrl ? (
+                      <TombolFotoZoom
+                        foto={galeriFoto}
+                        indeksAwal={0}
+                        ariaLabel="Perbesar foto sebelum perbaikan"
+                        className="block h-full w-full"
+                      >
+                        <VisualFotoAduan
+                          kategori={detail.kategori}
+                          mode="sebelum"
+                          src={detail.fotoSebelumUrl}
+                        />
+                      </TombolFotoZoom>
+                    ) : (
+                      <VisualFotoAduan
+                        kategori={detail.kategori}
+                        mode="sebelum"
+                        src={detail.fotoSebelumUrl}
+                      />
+                    )}
                   </div>
                   <div className="bg-subtle px-3.5 py-2.5 text-xs font-semibold text-fg">
                     Foto Sebelum (Laporan Warga)
@@ -433,11 +474,26 @@ export function DetailAduanClient({
                 </div>
                 <div className="overflow-hidden rounded-card border border-border">
                   <div className="h-44 w-full">
-                    <VisualFotoAduan
-                      kategori={detail.kategori}
-                      mode="sesudah"
-                      src={detail.fotoSesudahUrl}
-                    />
+                    {detail.fotoSesudahUrl ? (
+                      <TombolFotoZoom
+                        foto={galeriFoto}
+                        indeksAwal={detail.fotoSebelumUrl ? 1 : 0}
+                        ariaLabel="Perbesar foto sesudah perbaikan"
+                        className="block h-full w-full"
+                      >
+                        <VisualFotoAduan
+                          kategori={detail.kategori}
+                          mode="sesudah"
+                          src={detail.fotoSesudahUrl}
+                        />
+                      </TombolFotoZoom>
+                    ) : (
+                      <VisualFotoAduan
+                        kategori={detail.kategori}
+                        mode="sesudah"
+                        src={detail.fotoSesudahUrl}
+                      />
+                    )}
                   </div>
                   <div className="bg-subtle px-3.5 py-2.5 text-xs font-semibold text-status-sukses-fg">
                     Foto Sesudah (Bukti Petugas)

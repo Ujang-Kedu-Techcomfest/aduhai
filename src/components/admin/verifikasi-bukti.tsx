@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { AlertTriangle, Camera, CheckCircle2, Info, RotateCcw, Scale, Search, XCircle } from "lucide-react";
 import type { DetailVerifikasiBukti, ItemVerifikasiBukti } from "@/server/dal/verifikasi-bukti";
 import { putuskanVerifikasiBuktiAksi } from "@/app/admin/actions";
-import { Badge, Button, EmptyState, Textarea, useToast } from "@/components/ui";
+import { Badge, Button, EmptyState, Textarea, TombolFotoZoom, useToast, type FotoGaleri } from "@/components/ui";
 import { cn } from "@/lib/cn";
 import { KELAS_HALAMAN_ADMIN } from "./halaman-admin";
 
@@ -51,20 +51,39 @@ function BarisPenilaian({ lolos, ragu, judul, sumber, keterangan }: { lolos: boo
 
 /* ───────────── Detail ───────────── */
 
-function Foto({ url, label, keterangan }: { url: string | null; label: string; keterangan: string }) {
+function Foto({
+  url,
+  label,
+  keterangan,
+  galeri,
+  indeksAwal = 0,
+}: {
+  url: string | null;
+  label: string;
+  keterangan: string;
+  galeri?: FotoGaleri[];
+  indeksAwal?: number;
+}) {
   return (
     <figure>
       <div className="relative aspect-[4/3] overflow-hidden rounded-card border border-border bg-subtle">
         {url ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={url} alt={label} className="h-full w-full object-cover" />
+          <TombolFotoZoom
+            foto={galeri && galeri.length > 0 ? galeri : [{ src: url, label }]}
+            indeksAwal={galeri && galeri.length > 0 ? indeksAwal : 0}
+            ariaLabel={`Perbesar ${label}`}
+            className="block h-full w-full"
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={url} alt={label} className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-[1.02]" />
+          </TombolFotoZoom>
         ) : (
           <div className="flex h-full flex-col items-center justify-center gap-2 text-fg-muted">
             <Camera className="h-7 w-7" strokeWidth={1.75} aria-hidden="true" />
             <span className="text-[13px]">Foto belum tersedia</span>
           </div>
         )}
-        <span className="absolute bottom-2 left-2 rounded-full bg-fg/75 px-2.5 py-1 text-[12px] font-medium text-white backdrop-blur-sm">{label}</span>
+        <span className="pointer-events-none absolute bottom-2 left-2 rounded-full bg-fg/75 px-2.5 py-1 text-[12px] font-medium text-white backdrop-blur-sm">{label}</span>
       </div>
       <figcaption className="mt-1.5 text-[12.5px] text-fg-muted">{keterangan}</figcaption>
     </figure>
@@ -78,6 +97,9 @@ function Detail({ d, onSelesai }: { d: DetailVerifikasiBukti; onSelesai: (pesan:
   const ai = d.bukti?.ai ?? null;
   const tingkat = ai ? tingkatKeyakinan(ai.keyakinan) : null;
   const catatanSah = catatan.trim().length >= 5;
+  const galeriFoto: FotoGaleri[] = [];
+  if (d.fotoSebelumUrl) galeriFoto.push({ src: d.fotoSebelumUrl, label: "Sebelum · foto warga" });
+  if (d.bukti?.fotoUrl) galeriFoto.push({ src: d.bukti.fotoUrl, label: "Sesudah · foto petugas" });
 
   function putuskan(keputusan: "sahkan" | "foto_ulang") {
     mulai(async () => {
@@ -107,7 +129,13 @@ function Detail({ d, onSelesai }: { d: DetailVerifikasiBukti; onSelesai: (pesan:
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2">
-        <Foto url={d.fotoSebelumUrl} label="Sebelum · foto warga" keterangan="Titik laporan warga" />
+        <Foto
+          url={d.fotoSebelumUrl}
+          label="Sebelum · foto warga"
+          keterangan="Titik laporan warga"
+          galeri={galeriFoto}
+          indeksAwal={0}
+        />
         <Foto
           url={d.bukti?.fotoUrl ?? null}
           label="Sesudah · foto petugas"
@@ -116,6 +144,8 @@ function Detail({ d, onSelesai }: { d: DetailVerifikasiBukti; onSelesai: (pesan:
               ? `${FORMAT_TANGGAL.format(new Date(d.bukti.diambilPada))}${d.bukti.jarakM != null ? ` · ${Math.round(d.bukti.jarakM)} m dari titik` : ""}${d.bukti.akurasiM != null ? ` · akurasi ±${Math.round(d.bukti.akurasiM)} m` : ""}`
               : "Belum ada bukti"
           }
+          galeri={galeriFoto}
+          indeksAwal={d.fotoSebelumUrl ? 1 : 0}
         />
       </div>
 

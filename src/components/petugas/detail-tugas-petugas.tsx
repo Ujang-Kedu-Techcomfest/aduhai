@@ -21,7 +21,7 @@ import {
 import { laporkanKendalaAksi, mulaiKerjakanAksi } from "@/app/petugas/actions";
 import { Thumbnail } from "@/components/admin/thumbnail";
 import { formatJenisKerusakan } from "@/components/opd/halaman-opd";
-import { AvatarInisial, Badge, ResponsiveDialog, useToast } from "@/components/ui";
+import { AvatarInisial, Badge, ResponsiveDialog, TombolFotoZoom, useToast, type FotoGaleri } from "@/components/ui";
 import { cn } from "@/lib/cn";
 import { getTampilanStatus } from "@/lib/status-tampilan";
 import type { HasilBukti } from "@/server/ai/bandingkan-bukti";
@@ -176,6 +176,9 @@ export function DetailTugasPetugasClient({
   const riwayatTerbaru = React.useMemo(() => [...d.riwayat].reverse(), [d.riwayat]);
   const riwayatTampil = semuaRiwayat ? riwayatTerbaru : riwayatTerbaru.slice(0, 4);
   const buktiTerbaru = d.riwayatBukti[0] ?? null;
+  const galeriTugas: FotoGaleri[] = [];
+  if (laporanUtama?.fotoUrl) galeriTugas.push({ src: laporanUtama.fotoUrl, label: `Foto sebelum (${d.kode})` });
+  if (buktiTerbaru?.fotoUrl) galeriTugas.push({ src: buktiTerbaru.fotoUrl, label: `Foto sesudah (${d.kode})` });
   const catatanFotoUlang =
     d.status === "foto_ulang"
       ? riwayatTerbaru.find((r) => r.ke === "foto_ulang")?.catatan ?? "Foto bukti perlu diambil ulang dari sudut yang jelas."
@@ -318,18 +321,25 @@ export function DetailTugasPetugasClient({
       <div className="space-y-4 px-4 pt-3 lg:hidden">
         <div className="relative aspect-[16/10] w-full overflow-hidden rounded-[16px] border border-border bg-subtle">
           {laporanUtama?.fotoUrl ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={laporanUtama.fotoUrl}
-              alt={`Foto laporan ${d.kode}`}
-              className="h-full w-full object-cover"
-            />
+            <TombolFotoZoom
+              foto={galeriTugas}
+              indeksAwal={0}
+              ariaLabel={`Perbesar foto laporan ${d.kode}`}
+              className="block h-full w-full"
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={laporanUtama.fotoUrl}
+                alt={`Foto laporan ${d.kode}`}
+                className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-[1.02]"
+              />
+            </TombolFotoZoom>
           ) : (
             <div className="flex h-full items-center justify-center text-[13px] text-fg-muted">
               Foto laporan warga belum tersedia
             </div>
           )}
-          <span className="absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-full bg-black/65 px-2.5 py-1 text-[11.5px] font-semibold text-white backdrop-blur-xs">
+          <span className="pointer-events-none absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-full bg-black/65 px-2.5 py-1 text-[11.5px] font-semibold text-white backdrop-blur-xs">
             <Users className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
             {jumlahPendukung > 0 ? `Laporan utama + ${jumlahPendukung} pendukung` : "Laporan utama"}
           </span>
@@ -431,12 +441,19 @@ export function DetailTugasPetugasClient({
               {/* Foto laporan utama hanya ditampilkan di dalam kartu pada Desktop (di HP sudah tampil di Hero atas) */}
               <div className="hidden aspect-[4/3] w-[280px] shrink-0 overflow-hidden rounded-[12px] border border-border bg-subtle lg:block">
                 {laporanUtama?.fotoUrl ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={laporanUtama.fotoUrl}
-                    alt={`Foto laporan ${d.kode}`}
-                    className="h-full w-full object-cover"
-                  />
+                  <TombolFotoZoom
+                    foto={galeriTugas}
+                    indeksAwal={0}
+                    ariaLabel={`Perbesar foto laporan ${d.kode}`}
+                    className="block h-full w-full"
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={laporanUtama.fotoUrl}
+                      alt={`Foto laporan ${d.kode}`}
+                      className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-[1.02]"
+                    />
+                  </TombolFotoZoom>
                 ) : (
                   <div className="flex h-full items-center justify-center text-[12.5px] text-fg-muted">
                     Tanpa foto
@@ -844,6 +861,12 @@ function KartuBuktiTerakhir({
   fotoSebelumUrl: string | null;
 }) {
   const { cek, ai } = ekstrakHasilCekBukti(bukti.hasilCek);
+  const galeriBukti = React.useMemo<FotoGaleri[]>(() => {
+    const daftar: FotoGaleri[] = [];
+    if (fotoSebelumUrl) daftar.push({ src: fotoSebelumUrl, label: "Foto sebelum" });
+    if (bukti.fotoUrl) daftar.push({ src: bukti.fotoUrl, label: "Foto sesudah (kamera Anda)" });
+    return daftar;
+  }, [fotoSebelumUrl, bukti.fotoUrl]);
   return (
     <section className="rounded-card border border-border bg-card p-4 shadow-card lg:p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -864,8 +887,15 @@ function KartuBuktiTerakhir({
           <p className="mb-1 text-[11.5px] font-semibold text-fg-muted">Sebelum</p>
           <div className="aspect-[4/3] overflow-hidden rounded-[10px] border border-border bg-subtle">
             {fotoSebelumUrl ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={fotoSebelumUrl} alt="Foto sebelum" className="h-full w-full object-cover" />
+              <TombolFotoZoom
+                foto={galeriBukti}
+                indeksAwal={0}
+                ariaLabel="Perbesar foto sebelum"
+                className="block h-full w-full"
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={fotoSebelumUrl} alt="Foto sebelum" className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-[1.02]" />
+              </TombolFotoZoom>
             ) : (
               <div className="flex h-full items-center justify-center text-[12px] text-fg-muted">Tanpa foto</div>
             )}
@@ -875,8 +905,15 @@ function KartuBuktiTerakhir({
           <p className="mb-1 text-[11.5px] font-semibold text-fg-muted">Sesudah (kamera Anda)</p>
           <div className="aspect-[4/3] overflow-hidden rounded-[10px] border border-border bg-subtle">
             {bukti.fotoUrl ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={bukti.fotoUrl} alt="Foto bukti perbaikan" className="h-full w-full object-cover" />
+              <TombolFotoZoom
+                foto={galeriBukti}
+                indeksAwal={fotoSebelumUrl ? 1 : 0}
+                ariaLabel="Perbesar foto sesudah perbaikan"
+                className="block h-full w-full"
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={bukti.fotoUrl} alt="Foto bukti perbaikan" className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-[1.02]" />
+              </TombolFotoZoom>
             ) : (
               <div className="flex h-full items-center justify-center text-[12px] text-fg-muted">Tanpa foto</div>
             )}
@@ -955,14 +992,20 @@ function ModalLaporanPendukung({
         <div className="space-y-4">
           <div className="relative aspect-[16/10] w-full overflow-hidden rounded-[12px] border border-border bg-subtle">
             {item.fotoUrl ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={item.fotoUrl} alt={`Foto ${item.kode}`} className="h-full w-full object-cover" />
+              <TombolFotoZoom
+                foto={[{ src: item.fotoUrl, label: `Foto laporan pendukung ${item.kode}` }]}
+                ariaLabel={`Perbesar foto ${item.kode}`}
+                className="block h-full w-full"
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={item.fotoUrl} alt={`Foto ${item.kode}`} className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-[1.02]" />
+              </TombolFotoZoom>
             ) : (
               <div className="flex h-full items-center justify-center text-[13px] text-fg-muted">
                 Tidak ada foto pada laporan pendukung ini
               </div>
             )}
-            <span className="absolute left-3 top-3 rounded-full bg-black/65 px-2.5 py-1 text-[11.5px] font-medium text-white">
+            <span className="pointer-events-none absolute left-3 top-3 rounded-full bg-black/65 px-2.5 py-1 text-[11.5px] font-medium text-white">
               Foto warga · {formatTanggalJamWib(item.dibuatPada)}
             </span>
           </div>

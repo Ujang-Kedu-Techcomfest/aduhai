@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Camera, CheckCircle2, Search } from "lucide-react";
 import { Thumbnail } from "@/components/admin/thumbnail";
 import { formatJenisKerusakan } from "@/components/opd/halaman-opd";
-import { EmptyState } from "@/components/ui";
+import { EmptyState, TombolFotoZoom } from "@/components/ui";
 import type { TugasPetugas } from "@/server/dal/petugas";
 import type { InfoTampilanPetugas } from "@/server/dal/petugas-tampilan";
 import {
@@ -114,7 +114,17 @@ export function TindakLanjutPetugasClient({
                   {/* ── Tata letak HP (M13): thumbnail + judul + pil + kotak alasan + 2 tombol ── */}
                   <div className="lg:hidden">
                     <div className="flex items-start gap-3.5">
-                      <Thumbnail url={info?.fotoUrl ?? null} ukuran="besar" />
+                      {info?.fotoUrl ? (
+                        <TombolFotoZoom
+                          foto={[{ src: info.fotoUrl, label: `Foto laporan ${t.kode}` }]}
+                          ariaLabel={`Perbesar foto ${t.kode}`}
+                          className="inline-flex shrink-0 rounded-control"
+                        >
+                          <Thumbnail url={info.fotoUrl} ukuran="besar" />
+                        </TombolFotoZoom>
+                      ) : (
+                        <Thumbnail url={null} ukuran="besar" />
+                      )}
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-[16px] font-bold text-fg">{judul}</p>
                         <p className="mt-0.5 truncate text-[13px] text-fg-muted">{lokasi || t.kode}</p>
@@ -151,7 +161,17 @@ export function TindakLanjutPetugasClient({
                   {/* ── Tata letak Desktop (D04) ── */}
                   <div className="hidden items-center justify-between gap-5 lg:flex">
                     <div className="flex min-w-0 flex-1 items-start gap-4">
-                      <Thumbnail url={info?.fotoUrl ?? null} ukuran="besar" />
+                      {info?.fotoUrl ? (
+                        <TombolFotoZoom
+                          foto={[{ src: info.fotoUrl, label: `Foto laporan ${t.kode}` }]}
+                          ariaLabel={`Perbesar foto ${t.kode}`}
+                          className="inline-flex shrink-0 rounded-control"
+                        >
+                          <Thumbnail url={info.fotoUrl} ukuran="besar" />
+                        </TombolFotoZoom>
+                      ) : (
+                        <Thumbnail url={null} ukuran="besar" />
+                      )}
                       <div className="min-w-0 flex-1">
                         <p className="text-[11px] font-bold tracking-wider text-status-bahaya-fg uppercase">
                           Minta Foto Ulang

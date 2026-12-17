@@ -33,6 +33,7 @@ import {
   Select,
   Skeleton,
   StatusBadge,
+  TombolFotoZoom,
   Textarea,
   useToast,
 } from "@/components/ui";
@@ -261,11 +262,23 @@ function DetailLaporan({
       <div className="grid gap-4 md:grid-cols-2">
         <figure className="relative aspect-[4/3] overflow-hidden rounded-card border border-border bg-subtle">
           {utama?.fotoUrl ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={utama.fotoUrl} alt={`Foto laporan ${utama.kode}`} className="h-full w-full object-cover" />
+            <TombolFotoZoom
+              foto={[{ src: utama.fotoUrl, label: `Foto laporan ${utama.kode}` }]}
+              ariaLabel={`Perbesar foto laporan ${utama.kode}`}
+              className="block h-full w-full"
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={utama.fotoUrl} alt={`Foto laporan ${utama.kode}`} className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-[1.02]" />
+            </TombolFotoZoom>
           ) : d.fotoAsal ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={d.fotoAsal.url} alt={`Foto aduan asal ${d.fotoAsal.kode}`} className="h-full w-full object-cover" />
+            <TombolFotoZoom
+              foto={[{ src: d.fotoAsal.url, label: `Foto aduan asal ${d.fotoAsal.kode}` }]}
+              ariaLabel={`Perbesar foto aduan asal ${d.fotoAsal.kode}`}
+              className="block h-full w-full"
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={d.fotoAsal.url} alt={`Foto aduan asal ${d.fotoAsal.kode}`} className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-[1.02]" />
+            </TombolFotoZoom>
           ) : (
             <div className="flex h-full flex-col items-center justify-center gap-2 text-fg-muted">
               <Camera className="h-8 w-8" strokeWidth={1.75} aria-hidden="true" />
@@ -273,7 +286,7 @@ function DetailLaporan({
             </div>
           )}
           {utama && (
-            <figcaption className="absolute bottom-2 left-2 rounded-full bg-fg/75 px-2.5 py-1 text-[12px] font-medium text-white backdrop-blur-sm">
+            <figcaption className="pointer-events-none absolute bottom-2 left-2 rounded-full bg-fg/75 px-2.5 py-1 text-[12px] font-medium text-white backdrop-blur-sm">
               {!utama.fotoUrl && d.fotoAsal
                 ? `Foto aduan asal ${d.fotoAsal.kode} · laporan ulang tanpa foto baru`
                 : `Foto warga · ${FORMAT_TANGGAL.format(new Date(utama.dibuatPada))}`}
@@ -392,8 +405,14 @@ function DetailLaporan({
               <li key={k.id} className="flex flex-wrap items-center gap-3 py-3">
                 <span className="h-11 w-11 shrink-0 overflow-hidden rounded-control bg-subtle">
                   {k.aduanMirip.fotoUrl && (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={k.aduanMirip.fotoUrl} alt="" className="h-full w-full object-cover" />
+                    <TombolFotoZoom
+                      foto={[{ src: k.aduanMirip.fotoUrl, label: `Foto kandidat ${k.aduanMirip.kode}` }]}
+                      ariaLabel={`Perbesar foto ${k.aduanMirip.kode}`}
+                      className="block h-full w-full"
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={k.aduanMirip.fotoUrl} alt="" className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-105" />
+                    </TombolFotoZoom>
                   )}
                 </span>
                 <div className="min-w-0 flex-1">

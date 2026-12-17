@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { AlertTriangle, Camera, CheckCircle2, Info, RotateCcw, Search } from "lucide-react";
 import { gantiPetugasAksi, tindaklanjutiKendalaAksi } from "@/app/opd/actions";
 import { cn } from "@/lib/cn";
-import { Badge, Button, EmptyState, useToast } from "@/components/ui";
+import { Badge, Button, EmptyState, TombolFotoZoom, useToast } from "@/components/ui";
 import type { PetugasOpd } from "@/server/dal/akun-dinas";
 import type { ItemKendala } from "@/server/dal/kendala";
 import type { TindakLanjutOpd } from "@/server/dal/opd-tugas";
@@ -213,8 +213,14 @@ export function PerluTindakLanjutOpd({
                     <div className="flex min-w-0 flex-1 items-start gap-4">
                       <span className="flex h-[76px] w-[104px] shrink-0 items-center justify-center overflow-hidden rounded-control bg-subtle text-fg-muted ring-1 ring-inset ring-border">
                         {info?.fotoUrl ? (
-                          // eslint-disable-next-line @next/next/no-img-element
-                          <img src={info.fotoUrl} alt="" loading="lazy" className="h-full w-full object-cover" />
+                          <TombolFotoZoom
+                            foto={[{ src: info.fotoUrl, label: `Foto laporan ${d.kode}` }]}
+                            ariaLabel={`Perbesar foto ${d.kode}`}
+                            className="block h-full w-full"
+                          >
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img src={info.fotoUrl} alt="" loading="lazy" className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-105" />
+                          </TombolFotoZoom>
                         ) : (
                           <Camera className="h-6 w-6" strokeWidth={1.75} aria-hidden="true" />
                         )}

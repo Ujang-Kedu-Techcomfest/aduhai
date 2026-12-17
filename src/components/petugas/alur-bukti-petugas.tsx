@@ -16,7 +16,7 @@ import {
 } from "lucide-react";
 import { cekAwalBuktiAksi, kirimBuktiAksi, mulaiKerjakanAksi } from "@/app/petugas/actions";
 import { IlustrasiHpBukti, formatJenisKerusakan } from "@/components/opd/halaman-opd";
-import { ResponsiveDialog } from "@/components/ui";
+import { ResponsiveDialog, TombolFotoZoom, type FotoGaleri } from "@/components/ui";
 import { cn } from "@/lib/cn";
 import { DaftarCek, statusCekAi } from "./daftar-cek";
 import type { HasilBukti } from "@/server/ai/bandingkan-bukti";
@@ -620,6 +620,13 @@ export function AlurBuktiPetugasClient({
     const itemAkurasi = cekAwal?.find((c) => c.kode === "akurasi");
     const itemPerangkat = cekAwal?.find((c) => c.kode === "perangkat");
     const itemWaktu = cekAwal?.find((c) => c.kode === "waktu");
+    const galeriPratinjau: FotoGaleri[] = [];
+    if (konteks.fotoSebelumUrl) {
+      galeriPratinjau.push({ src: konteks.fotoSebelumUrl, label: "Foto sebelum" });
+    }
+    if (pratinjauUrl) {
+      galeriPratinjau.push({ src: pratinjauUrl, label: "Pratinjau foto bukti (Sesudah)" });
+    }
 
     return (
       <div className="flex min-h-dvh flex-col bg-page">
@@ -630,8 +637,15 @@ export function AlurBuktiPetugasClient({
           <div className="grid grid-cols-2 gap-3">
             <div className="aspect-square overflow-hidden rounded-[12px] border border-border bg-subtle">
               {konteks.fotoSebelumUrl ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={konteks.fotoSebelumUrl} alt="Foto sebelum" className="h-full w-full object-cover" />
+                <TombolFotoZoom
+                  foto={galeriPratinjau}
+                  indeksAwal={0}
+                  ariaLabel="Perbesar foto sebelum"
+                  className="block h-full w-full"
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={konteks.fotoSebelumUrl} alt="Foto sebelum" className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-[1.02]" />
+                </TombolFotoZoom>
               ) : (
                 <div className="flex h-full items-center justify-center p-2 text-center text-[12px] text-fg-muted">
                   Foto sebelum
@@ -640,8 +654,15 @@ export function AlurBuktiPetugasClient({
             </div>
             <div className="aspect-square overflow-hidden rounded-[12px] border border-border bg-subtle">
               {pratinjauUrl && (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={pratinjauUrl} alt="Pratinjau foto bukti" className="h-full w-full object-cover" />
+                <TombolFotoZoom
+                  foto={galeriPratinjau}
+                  indeksAwal={konteks.fotoSebelumUrl ? 1 : 0}
+                  ariaLabel="Perbesar pratinjau foto bukti"
+                  className="block h-full w-full"
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={pratinjauUrl} alt="Pratinjau foto bukti" className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-[1.02]" />
+                </TombolFotoZoom>
               )}
             </div>
           </div>

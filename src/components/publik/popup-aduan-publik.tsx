@@ -6,6 +6,7 @@ import { ArrowRight, Camera, MapPin, Navigation, X } from "lucide-react";
 import type { StatusAduan } from "@/domain/status";
 import type { TingkatPrioritas } from "@/domain/prioritas";
 import { cn } from "@/lib/cn";
+import { TombolFotoZoom } from "@/components/ui/lihat-foto";
 import { BadgeTingkatPrioritas, StatusBadgePublik } from "./label-publik";
 import { JudulAduan } from "./judul-aduan";
 
@@ -172,8 +173,20 @@ function FotoPopup({ src, alt, lebar = false }: { src: string | null | undefined
           {lebar && <span className="text-[11.5px] font-medium">Foto belum tersedia</span>}
         </div>
       ) : (
-        // eslint-disable-next-line @next/next/no-img-element -- route foto publik, ukuran kecil di popup
-        <img src={src} alt={alt} loading="lazy" className="absolute inset-0 h-full w-full object-cover" onError={() => setGagal(true)} />
+        <TombolFotoZoom
+          foto={[{ src, label: alt }]}
+          ariaLabel={`Perbesar ${alt}`}
+          className="relative block h-full w-full"
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element -- route foto publik, ukuran kecil di popup */}
+          <img
+            src={src}
+            alt={alt}
+            loading="lazy"
+            className="absolute inset-0 h-full w-full object-cover transition-transform duration-200 group-hover:scale-105"
+            onError={() => setGagal(true)}
+          />
+        </TombolFotoZoom>
       )}
     </div>
   );

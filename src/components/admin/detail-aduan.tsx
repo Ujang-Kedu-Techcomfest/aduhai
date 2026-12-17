@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { getTampilanStatus } from "@/lib/status-tampilan";
-import { Badge, PrioritasBadge, StatusBadge } from "@/components/ui";
+import { Badge, PrioritasBadge, StatusBadge, TombolFotoZoom, type FotoGaleri } from "@/components/ui";
 import { UbahDisposisi } from "./ubah-disposisi";
 import type { DetailAduan as Data } from "@/server/dal/admin-aduan";
 import type { BuktiAduan } from "@/server/dal/verifikasi-bukti";
@@ -124,18 +124,29 @@ function Foto({
   label,
   ket,
   terverifikasi,
+  galeri,
+  indeksAwal = 0,
 }: {
   url: string | null;
   label: string;
   ket: string;
   terverifikasi?: boolean;
+  galeri?: FotoGaleri[];
+  indeksAwal?: number;
 }) {
   return (
     <figure className="min-w-0">
       <div className="relative aspect-[4/3] overflow-hidden rounded-control bg-subtle ring-1 ring-inset ring-border">
         {url ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={url} alt={label} className="h-full w-full object-cover" />
+          <TombolFotoZoom
+            foto={galeri && galeri.length > 0 ? galeri : [{ src: url, label }]}
+            indeksAwal={galeri && galeri.length > 0 ? indeksAwal : 0}
+            ariaLabel={`Perbesar ${label}`}
+            className="block h-full w-full"
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={url} alt={label} className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-[1.02]" />
+          </TombolFotoZoom>
         ) : (
           <span className="grid h-full w-full place-items-center text-fg-muted">
             <ImageOff
@@ -146,7 +157,7 @@ function Foto({
           </span>
         )}
         {terverifikasi && (
-          <span className="absolute left-2.5 top-2.5 inline-flex items-center gap-1 rounded-full bg-white/95 px-2.5 py-1 text-[11.5px] font-semibold text-status-sukses-fg shadow-sm">
+          <span className="pointer-events-none absolute left-2.5 top-2.5 inline-flex items-center gap-1 rounded-full bg-white/95 px-2.5 py-1 text-[11.5px] font-semibold text-status-sukses-fg shadow-sm">
             <ShieldCheck
               className="h-3.5 w-3.5"
               strokeWidth={2.25}
@@ -155,7 +166,7 @@ function Foto({
             Terverifikasi ADUHAI
           </span>
         )}
-        <span className="absolute bottom-2.5 left-2.5 rounded-control bg-black/70 px-2 py-0.5 text-[11.5px] font-medium text-white">
+        <span className="pointer-events-none absolute bottom-2.5 left-2.5 rounded-control bg-black/70 px-2 py-0.5 text-[11.5px] font-medium text-white">
           {label}
         </span>
       </div>
@@ -233,6 +244,10 @@ export function DetailAduan({
   const riwayat = kejadian.sort((a, b) => b.dibuatPada.getTime() - a.dibuatPada.getTime());
   const jenisKerusakan = bacaAi(utama?.hasilAi).jenis;
   const sisa = sisaTarget(d.targetSelesai, d.status);
+  const urlSebelum = bukti?.fotoSebelumUrl ?? utama?.fotoUrl ?? d.fotoAsal?.url ?? null;
+  const galeriFoto: FotoGaleri[] = [];
+  if (urlSebelum) galeriFoto.push({ src: urlSebelum, label: "Sebelum · foto warga" });
+  if (bukti?.fotoUrl) galeriFoto.push({ src: bukti.fotoUrl, label: "Sesudah · foto petugas" });
   const peta = (
     <PetaTitik
       lat={d.titik.lat}
@@ -285,13 +300,15 @@ export function DetailAduan({
           >
             <div className="grid gap-4 sm:grid-cols-2">
               <Foto
-                url={bukti?.fotoSebelumUrl ?? utama?.fotoUrl ?? d.fotoAsal?.url ?? null}
+                url={urlSebelum}
                 label="Sebelum · foto warga"
                 ket={
                   utama
                     ? `Diambil ${WAKTU.format(new Date(utama.dibuatPada))}`
                     : "Belum ada foto"
                 }
+                galeri={galeriFoto}
+                indeksAwal={0}
               />
               {bukti && (
                 <Foto
@@ -309,6 +326,8 @@ export function DetailAduan({
                     .filter(Boolean)
                     .join(" · ")}
                   terverifikasi={lolos}
+                  galeri={galeriFoto}
+                  indeksAwal={urlSebelum ? 1 : 0}
                 />
               )}
               {!bukti && (

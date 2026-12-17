@@ -30,7 +30,9 @@ import {
   ResponsiveDialog,
   Select,
   Textarea,
+  TombolFotoZoom,
   useToast,
+  type FotoGaleri,
 } from "@/components/ui";
 import type { DetailAduan } from "@/server/dal/admin-aduan";
 import type { PetugasUntukPenugasan } from "@/server/dal/opd-tugas";
@@ -144,6 +146,10 @@ export function DetailTugasOpd({
   const pendukung = d.laporan.filter((l) => l !== utama);
   const ai = bacaAiLaporan(utama?.hasilAi);
   const judulJenis = formatJenisKerusakan(ai.jenis, d.kategori.nama);
+
+  const galeriTugas: FotoGaleri[] = [];
+  if (utama?.fotoUrl) galeriTugas.push({ src: utama.fotoUrl, label: `Foto laporan ${d.kode} (Sebelum)` });
+  if (bukti?.fotoUrl) galeriTugas.push({ src: bukti.fotoUrl, label: `Foto bukti petugas ${d.kode} (Sesudah)` });
 
   const bolehGantiPetugas = ["dikerjakan", "foto_ulang", "dibuka_kembali"].includes(d.status);
   const bolehPerpanjangan = bolehGantiPetugas && !!d.targetSelesai && !perpanjanganMenunggu;
@@ -298,8 +304,15 @@ export function DetailTugasOpd({
             <div className="grid gap-5 md:grid-cols-[260px_1fr]">
               <div className="flex aspect-[4/3] w-full items-center justify-center overflow-hidden rounded-card border border-border bg-subtle text-fg-muted">
                 {utama?.fotoUrl ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={utama.fotoUrl} alt={`Foto laporan ${d.kode}`} className="h-full w-full object-cover" />
+                  <TombolFotoZoom
+                    foto={galeriTugas}
+                    indeksAwal={0}
+                    ariaLabel={`Perbesar foto laporan ${d.kode}`}
+                    className="block h-full w-full"
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={utama.fotoUrl} alt={`Foto laporan ${d.kode}`} className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-[1.02]" />
+                  </TombolFotoZoom>
                 ) : (
                   <div className="flex flex-col items-center gap-1.5 text-[12.5px]">
                     <Camera className="h-7 w-7" strokeWidth={1.75} aria-hidden="true" />
@@ -577,8 +590,15 @@ export function DetailTugasOpd({
               <div className="space-y-3">
                 {bukti.fotoUrl && (
                   <div className="aspect-[4/3] w-full overflow-hidden rounded-control border border-border bg-subtle">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={bukti.fotoUrl} alt="Foto bukti petugas" className="h-full w-full object-cover" />
+                    <TombolFotoZoom
+                      foto={galeriTugas}
+                      indeksAwal={utama?.fotoUrl ? 1 : 0}
+                      ariaLabel="Perbesar foto bukti petugas"
+                      className="block h-full w-full"
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={bukti.fotoUrl} alt="Foto bukti petugas" className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-[1.02]" />
+                    </TombolFotoZoom>
                   </div>
                 )}
                 <p className="text-[12.5px] text-fg-muted">
@@ -753,8 +773,14 @@ export function DetailTugasOpd({
           <div className="space-y-3">
             {pendukungDilihat.fotoUrl && (
               <div className="aspect-[4/3] w-full overflow-hidden rounded-card border border-border bg-subtle">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={pendukungDilihat.fotoUrl} alt="" className="h-full w-full object-cover" />
+                <TombolFotoZoom
+                  foto={[{ src: pendukungDilihat.fotoUrl, label: `Foto laporan pendukung ${pendukungDilihat.kode}` }]}
+                  ariaLabel={`Perbesar foto ${pendukungDilihat.kode}`}
+                  className="block h-full w-full"
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={pendukungDilihat.fotoUrl} alt={`Foto laporan pendukung ${pendukungDilihat.kode}`} className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-[1.02]" />
+                </TombolFotoZoom>
               </div>
             )}
             <p className="rounded-control bg-subtle px-3.5 py-2.5 text-[14px] text-fg">

@@ -15,6 +15,7 @@ import {
   ResponsiveDialog,
   Select,
   Textarea,
+  TombolFotoZoom,
   useToast,
 } from "@/components/ui";
 import type { PetugasOpd } from "@/server/dal/akun-dinas";
@@ -232,8 +233,14 @@ export function TugasMasukOpd({
                   <div className="flex min-w-0 flex-1 items-start gap-4">
                     <span className="flex h-[64px] w-[84px] shrink-0 sm:h-[76px] sm:w-[104px] items-center justify-center overflow-hidden rounded-control bg-subtle text-fg-muted ring-1 ring-inset ring-border">
                       {info?.fotoUrl ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img src={info.fotoUrl} alt="" loading="lazy" className="h-full w-full object-cover" />
+                        <TombolFotoZoom
+                          foto={[{ src: info.fotoUrl, label: `Foto laporan ${t.kode}` }]}
+                          ariaLabel={`Perbesar foto ${t.kode}`}
+                          className="block h-full w-full"
+                        >
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img src={info.fotoUrl} alt="" loading="lazy" className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-105" />
+                        </TombolFotoZoom>
                       ) : (
                         <Camera className="h-6 w-6" strokeWidth={1.75} aria-hidden="true" />
                       )}

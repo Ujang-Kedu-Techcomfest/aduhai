@@ -15,7 +15,7 @@ import { getAduanPublik } from "@/server/dal/publik";
 import { JudulAduan } from "@/components/publik/judul-aduan";
 import { rapikanJenisPetugas } from "@/components/petugas/jenis-label";
 import { gabungLokasiPentingWarga } from "@/components/warga/lapor-helper";
-import { Badge, Skeleton, StatusBadge } from "@/components/ui";
+import { Badge, Skeleton, StatusBadge, type FotoGaleri } from "@/components/ui";
 import {
   BadgeTingkatPrioritas,
   FotoPublikKartu,
@@ -151,6 +151,14 @@ async function KontenDetailAduanPublik({
     detail.status === "selesai" ||
     detail.status === "selesai_terverifikasi";
 
+  const galeriFoto: FotoGaleri[] = [];
+  if (detail.fotoSebelumUrl) {
+    galeriFoto.push({ src: detail.fotoSebelumUrl, label: "Foto Laporan Awal (Sebelum)" });
+  }
+  if (detail.fotoSesudahUrl) {
+    galeriFoto.push({ src: detail.fotoSesudahUrl, label: "Foto Bukti Perbaikan (Sesudah)" });
+  }
+
   return (
     <div className="wadah space-y-6 py-7 sm:py-9 text-fg">
       {/* Header Aduan (bersih: judul & lokasi, detail teknis di Rincian Aduan) */}
@@ -196,6 +204,8 @@ async function KontenDetailAduanPublik({
                 src={detail.fotoSebelumUrl}
                 alt={`Foto kerusakan ${detail.kategoriNama}`}
                 pesanKosong="Foto laporan belum tersedia"
+                galeri={galeriFoto}
+                indeksAwal={0}
               />
             </div>
 
@@ -259,6 +269,8 @@ async function KontenDetailAduanPublik({
                     src={detail.fotoSebelumUrl}
                     alt={`Foto kerusakan awal ${detail.kategoriNama}`}
                     pesanKosong="Foto laporan awal belum tersedia"
+                    galeri={galeriFoto}
+                    indeksAwal={0}
                   />
                 </div>
 
@@ -270,6 +282,8 @@ async function KontenDetailAduanPublik({
                     src={detail.fotoSesudahUrl}
                     alt={`Foto hasil perbaikan ${detail.kategoriNama}`}
                     pesanKosong="Bukti perbaikan belum tersedia"
+                    galeri={galeriFoto}
+                    indeksAwal={detail.fotoSebelumUrl ? 1 : 0}
                   />
                 </div>
               </div>

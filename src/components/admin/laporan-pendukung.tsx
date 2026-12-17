@@ -13,7 +13,7 @@ import {
   CheckCircle2,
 } from "lucide-react";
 import type { DetailAduan } from "@/server/dal/admin-aduan";
-import { Skeleton } from "@/components/ui";
+import { Skeleton, TombolFotoZoom } from "@/components/ui";
 import { bacaAi } from "./baca-ai";
 
 export { bacaAi };
@@ -181,12 +181,18 @@ export function DetailLaporanPendukung({
       <div className="grid gap-4 md:grid-cols-2">
         <figure className="relative aspect-[4/3] overflow-hidden rounded-card border border-border bg-subtle">
           {l.fotoUrl ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={l.fotoUrl}
-              alt={`Foto laporan ${l.kode}`}
-              className="h-full w-full object-cover"
-            />
+            <TombolFotoZoom
+              foto={[{ src: l.fotoUrl, label: `Foto laporan pendukung ${l.kode}` }]}
+              ariaLabel={`Perbesar foto ${l.kode}`}
+              className="block h-full w-full"
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={l.fotoUrl}
+                alt={`Foto laporan ${l.kode}`}
+                className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-[1.02]"
+              />
+            </TombolFotoZoom>
           ) : (
             <div className="flex h-full flex-col items-center justify-center gap-2 text-fg-muted">
               <Camera
@@ -197,7 +203,7 @@ export function DetailLaporanPendukung({
               <span className="text-[13px]">Foto tidak tersedia</span>
             </div>
           )}
-          <figcaption className="absolute bottom-2 left-2 rounded-full bg-fg/75 px-2.5 py-1 text-[12px] font-medium text-white backdrop-blur-sm">
+          <figcaption className="pointer-events-none absolute bottom-2 left-2 rounded-full bg-fg/75 px-2.5 py-1 text-[12px] font-medium text-white backdrop-blur-sm">
             Foto warga · {FORMAT_TANGGAL.format(new Date(l.dibuatPada))}
           </figcaption>
         </figure>
