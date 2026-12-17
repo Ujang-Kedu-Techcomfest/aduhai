@@ -4,6 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { validasiDataWarga, type InputDataWarga } from "@/domain/data-warga";
 import { validasiKataSandi } from "@/domain/kata-sandi";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { bersihkanCatatanMasuk, catatMasukGagal, pesanKunciKode, sisaKunciMasuk } from "@/server/batas-masuk";
 import {
   buatProfilWarga,
   cariKecamatanId,
@@ -97,8 +98,14 @@ export async function selesaikanDaftarWarga(supabase: SupabaseClient, input: Inp
   try {
     const cek = validasiDataWarga(input);
     if (!cek.ok) return cek;
+    const menitKunci = await sisaKunciMasuk(cek.data.email, undefined, "daftar");
+    if (menitKunci !== null) return { ok: false, pesan: pesanKunciKode(menitKunci) };
     const { data, error } = await supabase.auth.verifyOtp({ email: cek.data.email, token, type: "email" });
-    if (error || !data.user) return { ok: false, pesan: "Kode salah atau sudah kedaluwarsa. Periksa email Anda atau kirim ulang kode." };
+    if (error || !data.user) {
+      await catatMasukGagal(cek.data.email, undefined, "daftar");
+      return { ok: false, pesan: "Kode salah atau sudah kedaluwarsa. Periksa email Anda atau kirim ulang kode." };
+    }
+    await bersihkanCatatanMasuk(cek.data.email, "daftar");
     const userId = data.user.id;
 
     const deps: DepsDaftar = {
