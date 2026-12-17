@@ -1,6 +1,8 @@
 import "server-only";
+import type { FaktorSkor } from "@/domain/prioritas";
 import { and, asc, countDistinct, desc, eq, gte, inArray, sql, type SQL } from "drizzle-orm";
 import { db } from "@/db";
+import { bacaFaktorSkor } from "@/server/dal/faktor-skor";
 import { aduan, kandidatDuplikat, kategori, kecamatan, laporan, opd, opdKategori, profil, riwayatStatus } from "@/db/schema";
 import { hariBatasDisposisi } from "@/domain/batas-waktu";
 import type { KodeKategori } from "@/domain/kategori";
@@ -29,6 +31,8 @@ export type AduanMasuk = AduanRingkas & {
   jumlahPelapor: number;
   kecamatanNama: string | null;
   jenisKerusakan: string | null;
+  /** Aduan ini laporan ulang dari aduan yang sudah pernah selesai. */
+  laporanUlang: boolean;
   kemungkinanDuplikat: boolean;
   /** Status terakhirnya adalah pengembalian dari OPD (didisposisikan -> menunggu_verifikasi). */
   dikembalikanOpd: boolean;
@@ -106,10 +110,15 @@ export async function listLaporanMasuk(
       keparahan: aduan.keparahan,
       kecamatanNama: kecamatan.nama,
       kemungkinanDuplikat: duplikat,
-      jenisKerusakan: sql<string | null>`(
+      // Laporan ulang tanpa foto/jenis sendiri memakai jenis aduan asalnya.
+      jenisKerusakan: sql<string | null>`coalesce((
         select l.hasil_ai ->> 'jenisKerusakan' from laporan l
         where l.aduan_id = ${aduan.id} and l.hasil_ai ? 'jenisKerusakan'
-        order by l.dibuat_pada asc limit 1)`,
+        order by l.dibuat_pada asc limit 1), (
+        select coalesce(l2.hasil_ai ->> 'jenisKerusakan', l2.hasil_ai ->> 'jenis_kerusakan') from laporan l2
+        where l2.aduan_id = "aduan".aduan_asal_id
+        order by (l2.peran = 'utama') desc, l2.dibuat_pada asc limit 1))`,
+      laporanUlang: sql<boolean>`${aduan.aduanAsalId} is not null`,
       dikembalikanOpd: sql<boolean>`coalesce((
         select r.dari = 'didisposisikan' from riwayat_status r
         where r.aduan_id = ${aduan.id} order by r.dibuat_pada desc limit 1), false)`,
@@ -136,6 +145,8 @@ export async function listLaporanMasuk(
 }
 
 export type DetailAduan = {
+  /** Faktor penyusun skor prioritas (rincian di detail admin & OPD). */
+  faktorSkor: FaktorSkor | null;
   id: string;
   kode: string;
   status: StatusAduan;
@@ -341,7 +352,10 @@ export async function getDetailAduan(
       ? { opdId: kembali.opd_id, opdNama: kembali.opd_nama, alasan: kembali.catatan, pada: new Date(kembali.dibuat_pada) }
       : null;
 
+  const faktorSkor = await bacaFaktorSkor(a.id);
+
   return {
+    faktorSkor,
     dikembalikan,
     id: a.id,
     kode: a.kode,

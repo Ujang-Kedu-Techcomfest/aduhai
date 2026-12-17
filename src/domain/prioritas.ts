@@ -55,3 +55,29 @@ export function tingkatPrioritas(skor: number, ambang: AmbangTingkat): TingkatPr
   if (skor >= ambang.sedang) return "sedang";
   return "rendah";
 }
+
+/** Masukan rincian skor satu aduan, dibaca server lalu ditampilkan di detail semua peran. */
+export type FaktorSkor = {
+  keparahan: number;
+  jumlahPelapor: number;
+  umurHari: number;
+  lokasiPenting: { nama: string; jarakM: number; faktor: number } | null;
+  bobot: BobotPrioritas;
+};
+
+/** Poin tiap faktor (rumus sama dengan hitungSkorPrioritas), dijumlah = skor 0–100. */
+export function rincianPoinSkor(f: FaktorSkor) {
+  const b = f.bobot;
+  const total = b.keparahan + b.lokasiPenting + b.pelapor + b.umur || 1;
+  const fk = Math.min(Math.max((f.keparahan - 1) / 4, 0), 1);
+  const fl = Math.min(Math.max(f.lokasiPenting?.faktor ?? 0, 0), 1);
+  const fp = Math.min(Math.max((f.jumlahPelapor - 1) / 4, 0), 1);
+  const fu = Math.min(Math.max(f.umurHari, 0) / 14, 1);
+  const poin = (bobot: number, x: number) => ({ faktor: x, poin: (100 * bobot * x) / total, maks: (100 * bobot) / total });
+  return {
+    keparahan: poin(b.keparahan, fk),
+    lokasiPenting: poin(b.lokasiPenting, fl),
+    pelapor: poin(b.pelapor, fp),
+    umur: poin(b.umur, fu),
+  };
+}

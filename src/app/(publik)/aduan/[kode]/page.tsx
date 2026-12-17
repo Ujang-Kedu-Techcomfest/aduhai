@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { BadgeLaporanUlang } from "@/components/ui/badge-laporan-ulang";
+import { RincianSkorPrioritas } from "@/components/ui/rincian-skor-prioritas";
 import { TombolKembali } from "@/components/layout/tombol-kembali";
 import { SalinKode } from "@/components/ui/salin-kode";
 import Link from "next/link";
@@ -232,6 +234,12 @@ async function KontenDetailAduanPublik({
                   status={detail.status}
                   belumTerverifikasi={detail.belumTerverifikasi}
                 />
+                {detail.aduanAsal && (
+                  <BadgeLaporanUlang
+                    kodeAsal={detail.aduanAsal.kode}
+                    href={`/aduan/${encodeURIComponent(detail.aduanAsal.kode)}`}
+                  />
+                )}
               </div>
               <Link
                 href="/bantuan#kamus-status"
@@ -394,6 +402,11 @@ async function KontenDetailAduanPublik({
                   />
                 </dd>
               </div>
+              {detail.faktorSkor && (
+                <div className="py-2.5">
+                  <RincianSkorPrioritas faktor={detail.faktorSkor} skor={detail.skorPrioritas} />
+                </div>
+              )}
               <div className="flex items-center justify-between gap-4 py-2.5">
                 <dt className="text-fg-muted-strong">Tingkat Keparahan</dt>
                 <dd className="font-semibold text-fg tabular-nums">

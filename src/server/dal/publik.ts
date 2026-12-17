@@ -1,4 +1,6 @@
 import "server-only";
+import { bacaFaktorSkor } from "@/server/dal/faktor-skor";
+import type { FaktorSkor } from "@/domain/prioritas";
 import { sql, type SQL } from "drizzle-orm";
 import { cacheLife, cacheTag } from "next/cache";
 import { db } from "@/db";
@@ -72,8 +74,16 @@ function syaratFilter(f: FilterPublik): SQL {
 }
 
 /** Jenis kerusakan (mis. "Jalan Berlubang") dari laporan utama; sama dengan sumber admin/OPD/petugas. */
-const JENIS_KERUSAKAN_UTAMA = sql`(select coalesce(l.hasil_ai ->> 'jenisKerusakan', l.hasil_ai ->> 'jenis_kerusakan') from laporan l
-  where l.aduan_id = a.id and l.status_laporan <> 'ditolak' order by (l.peran = 'utama') desc, l.dibuat_pada, l.id limit 1)`;
+const JENIS_KERUSAKAN_UTAMA = sql`coalesce((select coalesce(l.hasil_ai ->> 'jenisKerusakan', l.hasil_ai ->> 'jenis_kerusakan') from laporan l
+  where l.aduan_id = a.id and l.status_laporan <> 'ditolak' order by (l.peran = 'utama') desc, l.dibuat_pada, l.id limit 1),
+  (
+        select coalesce(l2.hasil_ai ->> 'jenisKerusakan', l2.hasil_ai ->> 'jenis_kerusakan') from laporan l2
+        where l2.aduan_id = a.aduan_asal_id
+        order by (l2.peran = 'utama') desc, l2.dibuat_pada asc limit 1))`;
+
+/** true bila laporan utama berisi hasil analisis AI (ada penilaian `relevan`), bukan isian manual pelapor. */
+const DIANALISIS_AI = sql`coalesce((select l.hasil_ai ? 'relevan' from laporan l
+  where l.aduan_id = a.id and l.peran = 'utama' order by l.dibuat_pada limit 1), false)`;
 
 const DESKRIPSI_UTAMA = sql`(select l.deskripsi from laporan l where l.aduan_id = a.id and l.peran = 'utama' and l.status_laporan <> 'ditolak'
   order by l.dibuat_pada, l.id limit 1)`;
@@ -375,6 +385,10 @@ export type DetailAduanPublik = {
   opd: { nama: string; singkatan: string } | null;
   keparahan: number;
   skorPrioritas: number;
+  /** Faktor penyusun skor (rincian "Lihat faktor skor"). */
+  faktorSkor: FaktorSkor | null;
+  /** Sumber isian laporan utama: analisis AI atau diisi pelapor. */
+  dianalisisAi: boolean;
   tingkat: TingkatPrioritas;
   jumlahPelapor: number;
   deskripsi: string | null;
@@ -403,6 +417,7 @@ export async function getAduanPublikTanpaCache(kodeMentah: string): Promise<Deta
     status: StatusAduan;
     kategori_nama: string;
     jenis_kerusakan: string | null;
+    dianalisis_ai: boolean;
     alamat: string | null;
     lat: number;
     lng: number;
@@ -416,7 +431,7 @@ export async function getAduanPublikTanpaCache(kodeMentah: string): Promise<Deta
     asal_kode: string | null;
     asal_status: StatusAduan | null;
   }>(sql`
-    select a.id, a.kode, a.status, k.nama as kategori_nama, ${JENIS_KERUSAKAN_UTAMA} as jenis_kerusakan, a.alamat,
+    select a.id, a.kode, a.status, k.nama as kategori_nama, ${JENIS_KERUSAKAN_UTAMA} as jenis_kerusakan, ${DIANALISIS_AI} as dianalisis_ai, a.alamat,
            st_y(a.lokasi)::float8 as lat, st_x(a.lokasi)::float8 as lng,
            o.nama as opd_nama, o.singkatan as opd_singkatan,
            a.keparahan, a.skor_prioritas as skor, a.dibuat_pada,
@@ -457,6 +472,8 @@ export async function getAduanPublikTanpaCache(kodeMentah: string): Promise<Deta
     opd: a.opd_nama ? { nama: a.opd_nama, singkatan: a.opd_singkatan ?? "" } : null,
     keparahan: Number(a.keparahan),
     skorPrioritas: Number(a.skor),
+    faktorSkor: await bacaFaktorSkor(a.id),
+    dianalisisAi: Boolean(a.dianalisis_ai),
     tingkat: tingkatPrioritas(Number(a.skor), ambang),
     jumlahPelapor: Number(a.jumlah_pelapor),
     deskripsi: a.deskripsi,

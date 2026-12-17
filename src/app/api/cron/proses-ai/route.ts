@@ -7,6 +7,8 @@ import { unduhFoto, unduhFotoLaporan } from "@/server/foto";
 import { prosesLaporanMenungguAi } from "@/server/lapor/proses-ai";
 import { tutupMasaTanggapan } from "@/server/tanggapan/tutup";
 import { kirimNotifikasiTerjadwal } from "@/server/dal/notifikasi";
+import { hitungUlangSkorAktif } from "@/server/dal/laporan";
+import { db } from "@/db";
 
 const BATAS_PER_RUN = 10;
 const BATAS_TUTUP_PER_RUN = 100;
@@ -52,6 +54,13 @@ export async function GET(request: Request): Promise<Response> {
     if (n.lewatBatas + n.pengingat + n.ringkasan + n.masaPenilaian > 0) console.info("[cron proses-ai] notifikasi", n);
   } catch (e) {
     console.error(`[cron proses-ai] tahap notifikasi gagal: ${e instanceof Error ? e.name : typeof e}`);
+  }
+  // Skor prioritas memuat umur laporan yang bertambah tiap hari; tanpa ini skor tercatat basi sampai ada laporan baru.
+  try {
+    const n = await db.transaction((tx) => hitungUlangSkorAktif(tx));
+    if (n > 0) revalidateTag("aduan-publik", "max");
+  } catch (e) {
+    console.error(`[cron proses-ai] tahap skor gagal: ${e instanceof Error ? e.name : typeof e}`);
   }
   try {
     laporan = await prosesLaporanMenungguAi(BATAS_PER_RUN, {
