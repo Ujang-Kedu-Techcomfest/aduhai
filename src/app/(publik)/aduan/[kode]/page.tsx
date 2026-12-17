@@ -313,6 +313,7 @@ async function KontenDetailAduanPublik({
               </span>
             </div>
             <TimelineStatusPenanganan
+              peran="publik"
               riwayat={detail.timeline}
               tampilkanPeran={false}
             />

@@ -1,5 +1,6 @@
 "use client";
 
+import { TimelineAduan } from "@/components/ui/timeline-aduan";
 import { BadgeLaporanUlang } from "@/components/ui/badge-laporan-ulang";
 import { RincianSkorPrioritas } from "@/components/ui/rincian-skor-prioritas";
 import { BadgeSumberData, dianalisisAi } from "@/components/ui/badge-sumber-data";
@@ -25,7 +26,6 @@ import { Thumbnail } from "@/components/admin/thumbnail";
 import { formatJenisKerusakan } from "@/components/opd/halaman-opd";
 import { AvatarInisial, Badge, ResponsiveDialog, TombolFotoZoom, useToast, type FotoGaleri } from "@/components/ui";
 import { cn } from "@/lib/cn";
-import { getTampilanStatus } from "@/lib/status-tampilan";
 import type { HasilBukti } from "@/server/ai/bandingkan-bukti";
 import type { CekBukti } from "@/server/bukti/periksa";
 import type { DetailTugasPetugas, LabelTugas } from "@/server/dal/petugas";
@@ -704,53 +704,7 @@ export function DetailTugasPetugasClient({
               )}
             </div>
 
-            <ol className="mt-4">
-              {riwayatTampil.map((r, i) => {
-                const st = getTampilanStatus(r.ke);
-                const peran = r.olehRole ? r.olehRole.charAt(0).toUpperCase() + r.olehRole.slice(1) : "Sistem";
-                const terkini = i === 0;
-                const selesai = r.ke === "selesai";
-                const terakhir = i === riwayatTampil.length - 1;
-                return (
-                  <li key={`${r.ke}-${i}`} className="relative flex gap-3 pb-4 last:pb-0">
-                    {!terakhir && (
-                      <span aria-hidden="true" className="absolute left-[11px] top-7 bottom-0 w-0.5 rounded-full bg-border" />
-                    )}
-                    <span
-                      aria-hidden="true"
-                      className={cn(
-                        "relative z-10 flex h-6 w-6 shrink-0 items-center justify-center rounded-full",
-                        terkini
-                          ? "bg-brand text-fg-inverse ring-4 ring-selection-bg"
-                          : "bg-brand/85 text-fg-inverse",
-                      )}
-                    >
-                      {terkini && !selesai ? (
-                        <span className="h-2 w-2 rounded-full bg-fg-inverse" />
-                      ) : (
-                        <Check className="h-3.5 w-3.5" strokeWidth={2.75} />
-                      )}
-                    </span>
-                    <div className="min-w-0 flex-1 pt-0.5">
-                      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                        <p className={cn("text-[13.5px] font-semibold", terkini ? "text-fg" : "text-fg-muted-strong")}>{st.label}</p>
-                        {terkini && (
-                          <span className="rounded-badge bg-selection-bg px-1.5 py-px text-[10.5px] font-semibold text-brand">Terkini</span>
-                        )}
-                      </div>
-                      <p className="mt-0.5 text-[12px] text-fg-muted">
-                        {peran} · {formatTanggalJamWib(r.dibuatPada)}
-                      </p>
-                      {r.catatan && (
-                        <p className="mt-1.5 rounded-control border border-border bg-subtle px-2.5 py-1.5 text-[12.5px] leading-relaxed text-fg-muted-strong">
-                          {r.catatan}
-                        </p>
-                      )}
-                    </div>
-                  </li>
-                );
-              })}
-            </ol>
+            <TimelineAduan peran="petugas" className="mt-4" langkah={riwayatTampil} />
           </section>
 
           {/* Kartu Kendala (daftar kendala yang pernah dikirim + tombol "Ada kendala?" di HP sesuai M03) */}

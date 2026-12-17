@@ -1,5 +1,6 @@
 "use client";
 
+import { TimelineAduan } from "@/components/ui/timeline-aduan";
 import { BadgeLaporanUlang } from "@/components/ui/badge-laporan-ulang";
 import { RincianSkorPrioritas } from "@/components/ui/rincian-skor-prioritas";
 import { BadgeSumberData, dianalisisAi } from "@/components/ui/badge-sumber-data";
@@ -23,7 +24,6 @@ import {
   tindaklanjutiKendalaAksi,
 } from "@/app/opd/actions";
 import { cn } from "@/lib/cn";
-import { getTampilanStatus } from "@/lib/status-tampilan";
 import {
   AvatarInisial,
   Badge,
@@ -663,58 +663,7 @@ export function DetailTugasOpd({
               )
             }
           >
-            <ol className="mt-1">
-              {riwayatTampil.map((r, i) => {
-                const st = getTampilanStatus(r.ke);
-                // Sama dengan timeline admin: terbaru = navy + halo (hijau bila selesai), langkah lampau = navy + centang.
-                const sekarang = i === 0;
-                const terakhir = i === riwayatTampil.length - 1;
-                const beres = sekarang && (r.ke === "selesai" || r.ke === "selesai_terverifikasi");
-                return (
-                  <li
-                    key={`${r.ke}-${i}`}
-                    className="grid grid-cols-[22px_minmax(0,1fr)] gap-x-3 animate-[aduhai-muncul_280ms_var(--ease-out)_both]"
-                    style={{ animationDelay: `${i * 40}ms` }}
-                    aria-current={sekarang ? "step" : undefined}
-                  >
-                    <div className="flex flex-col items-center" aria-hidden="true">
-                      <span
-                        className={cn(
-                          "mt-0.5 flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full",
-                          beres ? "bg-status-sukses-fg" : "bg-brand",
-                          sekarang && (beres ? "ring-4 ring-status-sukses-fg/15" : "ring-4 ring-brand/15"),
-                        )}
-                      >
-                        {sekarang && !beres ? (
-                          <span className="h-[7px] w-[7px] rounded-full bg-white" />
-                        ) : (
-                          <Check className="h-3 w-3 text-white" strokeWidth={3.25} />
-                        )}
-                      </span>
-                      {!terakhir && <span className="my-1.5 w-0.5 flex-1 rounded-full bg-border" />}
-                    </div>
-                    <div className={cn("min-w-0", !terakhir && "pb-5")}>
-                      <div className="flex min-h-[26px] flex-wrap items-center gap-x-2 gap-y-1">
-                        <Badge tone={st.varian}>{st.label}</Badge>
-                        {sekarang && <span className="text-[11px] font-semibold uppercase tracking-wide text-fg-muted">Terkini</span>}
-                      </div>
-                      <p className="mt-1 text-[12.5px] text-fg-muted">
-                        <span className="font-medium text-fg-muted-strong">
-                          {r.olehRole ? r.olehRole.charAt(0).toUpperCase() + r.olehRole.slice(1) : "Sistem"}
-                        </span>
-                        {" · "}
-                        {WAKTU.format(new Date(r.dibuatPada))}
-                      </p>
-                      {r.catatan && (
-                        <p className="mt-2 rounded-control border-l-2 border-border bg-page px-3 py-2 text-[13px] leading-relaxed text-fg-muted-strong">
-                          {r.catatan}
-                        </p>
-                      )}
-                    </div>
-                  </li>
-                );
-              })}
-            </ol>
+            <TimelineAduan peran="opd" langkah={riwayatTampil} />
           </Kartu>
         </div>
       </div>
