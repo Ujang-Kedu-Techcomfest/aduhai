@@ -1,5 +1,6 @@
 "use client";
 
+import { MenuUrutan } from "@/components/ui/menu-urutan";
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -60,11 +61,11 @@ export function TugasAktifOpd({
   semuaTugas: TugasAktif[];
   infoAduan: Record<string, InfoTampilanAduan>;
   namaOpd: string;
-  tabAwal: KelompokTugasAktif;
+  tabAwal: KelompokTugasAktif | "semua";
 }) {
   const tingkatDari = useTingkatPrioritas();
   const router = useRouter();
-  const [tab, setTab] = React.useState<KelompokTugasAktif>(tabAwal);
+  const [tab, setTab] = React.useState<KelompokTugasAktif | "semua">(tabAwal);
   const [cari, setCari] = React.useState("");
   const [perHalaman, setPerHalaman] = React.useState(10);
   const [halaman, setHalaman] = React.useState(1);
@@ -78,7 +79,7 @@ export function TugasAktifOpd({
   }, [semuaTugas]);
 
   const dataTab = React.useMemo(
-    () => semuaTugas.filter((t) => kelompokDariStatus(t.status) === tab),
+    () => (tab === "semua" ? semuaTugas : semuaTugas.filter((t) => kelompokDariStatus(t.status) === tab)),
     [semuaTugas, tab],
   );
 
@@ -105,10 +106,11 @@ export function TugasAktifOpd({
     [dataTab, q, infoAduan, filterPetugas, filterKecamatan],
   );
 
-  const { urut, ubah: ubahUrut, terurut } = useUrutan(
+  const { urut, ubah: ubahUrut, atur: aturUrut, terurut } = useUrutan(
     tersaring,
-    { kolom: "skor", arah: "turun" },
+    { kolom: "terbaru", arah: "turun" },
     {
+      terbaru: (t) => new Date(t.dibuatPada).getTime(),
       kode: (t) => t.kode,
       aduan: (t) => infoAduan[t.id]?.jenisKerusakan ?? t.kategoriNama,
       skor: (t) => t.skorPrioritas,
@@ -118,7 +120,7 @@ export function TugasAktifOpd({
       target: (t) => t.targetSelesai ?? "9999-12-31",
       sisa: (t) => t.sisaHari ?? 9999,
     },
-    ["skor"],
+    ["skor", "terbaru"],
     dataTab,
   );
 
@@ -153,7 +155,8 @@ export function TugasAktifOpd({
     URL.revokeObjectURL(url);
   }
 
-  const tabs: Array<{ id: KelompokTugasAktif; label: string }> = [
+  const tabs: Array<{ id: KelompokTugasAktif | "semua"; label: string }> = [
+    { id: "semua", label: `Semua (${semuaTugas.length})` },
     { id: "dikerjakan", label: `Dikerjakan (${hitung.dikerjakan})` },
     { id: "menunggu_cek", label: `Menunggu hasil cek (${hitung.menunggu_cek})` },
     { id: "selesai", label: `Selesai (${hitung.selesai})` },
@@ -243,7 +246,22 @@ export function TugasAktifOpd({
           options={[{ value: "", label: "Kecamatan: Semua" }, ...kecamatanAda.map((k) => ({ value: k, label: k }))]}
         />
 
-        <div className="ml-auto flex items-center gap-2 text-[13px] text-fg-muted">
+        <MenuUrutan
+          ukuran="sedang"
+          className="w-full sm:ml-auto sm:w-auto"
+          nilai={urut.kolom === "skor" ? "skor" : urut.kolom === "sisa" ? "sisa" : "terbaru"}
+          onPilih={(v) => {
+            aturUrut(v === "skor" ? { kolom: "skor", arah: "turun" } : v === "sisa" ? { kolom: "sisa", arah: "naik" } : { kolom: "terbaru", arah: "turun" });
+            setHalaman(1);
+          }}
+          opsi={[
+            { value: "terbaru", label: "Waktu terbaru", panjang: "Waktu terbaru" },
+            { value: "skor", label: "Skor prioritas", panjang: "Skor prioritas tertinggi" },
+            { value: "sisa", label: "Batas waktu", panjang: "Batas waktu terdekat" },
+          ]}
+        />
+
+        <div className="flex items-center gap-2 text-[13px] text-fg-muted">
           Tampilkan
           <Select
             className="!w-[76px] [&>button]:h-10"

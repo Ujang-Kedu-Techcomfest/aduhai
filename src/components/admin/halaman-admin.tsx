@@ -134,7 +134,8 @@ export function useUrutan<T, K extends string>(
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data, urut, nomor]);
-  return { urut, ubah, terurut, nomor };
+  /** Pasang urutan langsung (mis. dari dropdown Urutkan), bukan toggle kolom. */
+  return { urut, ubah, atur: setUrut, terurut, nomor };
 }
 
 /** Kepala kolom yang bisa diurutkan: ikon ↕ abu, ↑/↓ biru saat aktif (sama dengan Daftar Aduan). */

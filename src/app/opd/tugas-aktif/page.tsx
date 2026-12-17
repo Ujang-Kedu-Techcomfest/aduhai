@@ -13,8 +13,9 @@ async function Isi({ searchParams }: { searchParams: Promise<{ tab?: string }> }
   await connection();
   const sesi = await requireRole("operator");
   const { tab } = await searchParams;
-  const tabAwal: KelompokTugasAktif =
-    tab === "menunggu_cek" || tab === "selesai" ? tab : "dikerjakan";
+  // Tanpa ?tab: tampil semua kelompok (bawaan); tautan dari Beranda tetap bisa membuka satu kelompok.
+  const tabAwal: KelompokTugasAktif | "semua" =
+    tab === "dikerjakan" || tab === "menunggu_cek" || tab === "selesai" ? tab : "semua";
 
   const [semuaTugas, opd] = await Promise.all([
     listTugasAktif(sesi, { urut: "prioritas" }),
