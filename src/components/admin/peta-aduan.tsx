@@ -73,6 +73,8 @@ export function PetaAduan({
   const [wadahPopup, setWadahPopup] = React.useState<HTMLDivElement | null>(null);
   const wadah = React.useRef<HTMLDivElement>(null);
   const peta = React.useRef<PetaMapLibre | null>(null);
+  /** true selama peta bergerak otomatis karena item dipilih; `moveend` berikutnya tidak menyaring daftar. */
+  const gerakDariPilih = React.useRef(false);
   const [siap, setSiap] = React.useState(false);
   const [galat, setGalat] = React.useState(false);
   const data = React.useRef(aduan);
@@ -123,6 +125,11 @@ export function PetaAduan({
         p.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
 
         const laporArea = () => {
+          // Gerak otomatis karena item dipilih dari daftar: jangan saring ulang daftar (item lain akan hilang).
+          if (gerakDariPilih.current) {
+            gerakDariPilih.current = false;
+            return;
+          }
           const b = p.getBounds();
           panggilan.current.onAreaBerubah(
             data.current.filter((a) => b.contains([a.titik.lng, a.titik.lat])).map((a) => a.id),
@@ -208,6 +215,7 @@ export function PetaAduan({
     // Dengan popup: titik diletakkan agak ke bawah agar popup (di atas titik) muat di dalam peta.
     // Titik ditaruh ~24 px dari dasar peta: ruang di atasnya maksimal untuk popup (kartu ringkasan ±260 px).
     const geser: [number, number] = adaPopupRef.current ? [0, Math.max(0, p.getContainer().clientHeight / 2 - 40)] : [0, 0];
+    gerakDariPilih.current = true;
     p.easeTo({ center: [a.titik.lng, a.titik.lat], zoom: Math.max(p.getZoom(), 15), offset: geser, duration: 600 });
     return sorotTitikAduan(p, "id", dipilih);
   }, [dipilih, siap, aduan]);
