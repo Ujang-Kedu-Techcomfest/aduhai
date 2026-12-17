@@ -104,7 +104,7 @@ export function TimelineAduan({
         const judul = r.menungguAi ? "Menunggu Analisis AI" : ulang ? "Laporan Ulang Dibuka" : (r.label ?? (publik && terkini && r.ke === "menunggu_verifikasi" ? "Belum Terverifikasi" : st.label));
         // Data publik sengaja tanpa pelaku: jangan menebak "Sistem", tampilkan waktunya saja.
         const pelaku = r.oleh ?? (r.olehRole ? (PELAKU[peran][r.olehRole] ?? r.olehRole) : publik ? null : "Sistem");
-        const arti = terkini && ramah ? (r.menungguAi ? ARTI_MENUNGGU_AI : ulang ? ARTI_ULANG(r.laporanUlangKode!) : ARTI_STATUS[r.ke]) : undefined;
+        const arti = terkini && ramah ? (r.menungguAi ? ARTI_MENUNGGU_AI : ulang ? (r.catatan ? undefined : ARTI_ULANG(r.laporanUlangKode!)) : ARTI_STATUS[r.ke]) : undefined;
 
         return (
           <motion.li
