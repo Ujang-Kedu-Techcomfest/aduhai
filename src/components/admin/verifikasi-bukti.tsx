@@ -15,7 +15,7 @@ const RELATIF = new Intl.RelativeTimeFormat("id-ID", { numeric: "auto" });
 function waktuRelatif(d: Date | string) {
   const detik = (new Date(d).getTime() - Date.now()) / 1000;
   for (const [u, s] of [["day", 86400], ["hour", 3600], ["minute", 60]] as const)
-    if (Math.abs(detik) >= s) return RELATIF.format(Math.round(detik / s), u).replace(" yang lalu", " lalu");
+    if (Math.abs(detik) >= s) return RELATIF.format(Math.round(detik / s), u).replace("kemarin dulu", "2 hari lalu").replace(" yang lalu", " lalu");
   return "baru saja";
 }
 const FORMAT_TANGGAL = new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "Asia/Jakarta" });

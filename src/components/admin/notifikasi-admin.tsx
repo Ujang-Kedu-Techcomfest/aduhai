@@ -61,7 +61,7 @@ function relatif(iso: string, sekarang: number) {
     ["minute", 60],
   ];
   for (const [u, n] of satuan) {
-    if (Math.abs(detik) >= n) return RELATIF.format(Math.round(detik / n), u).replace(" yang lalu", " lalu");
+    if (Math.abs(detik) >= n) return RELATIF.format(Math.round(detik / n), u).replace("kemarin dulu", "2 hari lalu").replace(" yang lalu", " lalu");
   }
   return "baru saja";
 }

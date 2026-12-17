@@ -40,7 +40,7 @@ export function waktuRelatif(d: Date | string) {
     ["minute", 60],
   ];
   for (const [u, s] of satuan)
-    if (Math.abs(detik) >= s) return RELATIF.format(Math.round(detik / s), u);
+    if (Math.abs(detik) >= s) return RELATIF.format(Math.round(detik / s), u).replace("kemarin dulu", "2 hari lalu");
   return "baru saja";
 }
 
