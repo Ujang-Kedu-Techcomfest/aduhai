@@ -18,6 +18,7 @@ import { Thumbnail } from "@/components/admin/thumbnail";
 import { AngkaNaik, formatJenisKerusakan } from "@/components/opd/halaman-opd";
 import { PetaMiniOpd, type TitikMiniOpd } from "@/components/opd/peta-mini-opd";
 import { EmptyState, LencanaOpd } from "@/components/ui";
+import { BannerPasangPwa } from "@/components/pwa/banner-pasang-pwa";
 import { cn } from "@/lib/cn";
 import type { RingkasanBerandaPetugas, TugasPetugas } from "@/server/dal/petugas";
 import type { InfoTampilanPetugas, KinerjaPetugasBulan } from "@/server/dal/petugas-tampilan";
@@ -235,6 +236,7 @@ export function BerandaPetugasClient({
 
       {/* ═══════════════════ ISI UTAMA (RESPONSIF HP + DESKTOP) ═══════════════════ */}
       <div className="space-y-6 px-4 pt-5 lg:mt-6 lg:px-0 lg:pt-0">
+        <BannerPasangPwa peran="petugas" />
         <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
           {/* Kolom kiri: Kerjakan dulu */}
           <section className="min-w-0 flex-1">

@@ -1,8 +1,9 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import { MotionConfig } from "motion/react";
 import { Analytics } from "@vercel/analytics/next";
 import { ToastProvider } from "@/components/ui";
+import { PwaProvider } from "@/components/pwa/pwa-provider";
 import { AmbangProvider } from "@/components/ambang-prioritas";
 import { AMBANG_BAWAAN } from "@/domain/prioritas";
 import { bacaAmbangTersimpan } from "@/server/ambang-prioritas";
@@ -29,6 +30,15 @@ export const metadata: Metadata = {
   title: "ADUHAI: Aduan & Hasil Analisis Infrastruktur",
   description:
     "Laporkan kerusakan fasilitas umum, pantau perbaikannya, dan pastikan hasilnya benar-benar beres.",
+  appleWebApp: {
+    capable: true,
+    title: "ADUHAI",
+    statusBarStyle: "default",
+  },
+};
+
+export const viewport: Viewport = {
+  themeColor: "#0F2C59",
 };
 
 export default async function RootLayout({ children }: LayoutProps<"/">) {
@@ -39,7 +49,9 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
       <body className="min-h-full flex flex-col bg-page text-fg font-sans">
         <MotionConfig reducedMotion="user">
           <AmbangProvider ambang={ambang}>
-            <ToastProvider>{children}</ToastProvider>
+            <ToastProvider>
+              <PwaProvider>{children}</PwaProvider>
+            </ToastProvider>
           </AmbangProvider>
         </MotionConfig>
         {/* Vercel Web Analytics: sumber data statistik pengunjung di beranda (getStatistikPengunjung). */}

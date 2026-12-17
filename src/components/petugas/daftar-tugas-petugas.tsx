@@ -8,6 +8,7 @@ import { useTingkatPrioritas } from "@/components/ambang-prioritas";
 import { Thumbnail } from "@/components/admin/thumbnail";
 import { formatJenisKerusakan, navigasiBarisTabel } from "@/components/opd/halaman-opd";
 import { EmptyState, Pagination, ResponsiveDialog, Select, useToast } from "@/components/ui";
+import { usePwa } from "@/components/pwa/pwa-provider";
 import { cn } from "@/lib/cn";
 import { getTampilanStatus } from "@/lib/status-tampilan";
 import type { TabTugas, TugasPetugas } from "@/server/dal/petugas";
@@ -21,11 +22,6 @@ import {
   gabungAlamatKecamatan,
 } from "./halaman-petugas";
 import { JudulAduan } from "@/components/publik/judul-aduan";
-
-type EventInstallPwa = Event & {
-  prompt: () => Promise<void>;
-  userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
-};
 
 type KolomUrut = "kode" | "skor" | "target" | "sisa";
 
@@ -62,7 +58,7 @@ export function DaftarTugasPetugasClient({
   const [urut, setUrut] = React.useState<{ kolom: KolomUrut; naik: boolean }>({ kolom: "skor", naik: false });
 
   // Banner PWA "Pasang ADUHAI di HP" sesuai Figma M02
-  const [eventInstall, setEventInstall] = React.useState<EventInstallPwa | null>(null);
+  const { sudahTerpasang, pasangLangsung } = usePwa();
   const [ditutupSesiIni, setDitutupSesiIni] = React.useState(false);
   const [bukaPanduanPwa, setBukaPanduanPwa] = React.useState(false);
 
@@ -70,39 +66,25 @@ export function DaftarTugasPetugasClient({
     () => () => {},
     () => {
       try {
-        return (
-          window.matchMedia("(display-mode: standalone)").matches ||
-          window.localStorage.getItem(KUNCI_BANNER_PWA) === "1"
-        );
+        return window.localStorage.getItem(KUNCI_BANNER_PWA) === "1";
       } catch {
         return false;
       }
     },
     () => false,
   );
-  const sembunyiBanner = ditutupSesiIni || sudahDisembunyikanLokal;
-
-  React.useEffect(() => {
-    function tangkap(e: Event) {
-      e.preventDefault();
-      setEventInstall(e as EventInstallPwa);
-    }
-    window.addEventListener("beforeinstallprompt", tangkap);
-    return () => window.removeEventListener("beforeinstallprompt", tangkap);
-  }, []);
+  const sembunyiBanner = sudahTerpasang || ditutupSesiIni || sudahDisembunyikanLokal;
 
   async function pasangPwa() {
-    if (eventInstall) {
-      await eventInstall.prompt();
-      const pilihan = await eventInstall.userChoice;
-      if (pilihan.outcome === "accepted") {
-        tampilkanToast({ jenis: "sukses", pesan: "ADUHAI berhasil dipasang di layar utama HP Anda." });
-        setDitutupSesiIni(true);
-      }
-      setEventInstall(null);
+    const hasil = await pasangLangsung();
+    if (hasil === "accepted") {
+      tampilkanToast({ jenis: "sukses", pesan: "ADUHAI berhasil dipasang di layar utama HP Anda." });
+      setDitutupSesiIni(true);
       return;
     }
-    setBukaPanduanPwa(true);
+    if (hasil === "unsupported") {
+      setBukaPanduanPwa(true);
+    }
   }
 
   function tutupBannerPwa() {

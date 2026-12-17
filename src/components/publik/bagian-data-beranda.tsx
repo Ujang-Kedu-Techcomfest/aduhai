@@ -11,6 +11,7 @@ import { DaftarAduanTerbaru } from "@/components/warga/daftar-aduan-terbaru";
 import { JudulSeksi, TautanAksiSeksi } from "./judul-seksi";
 import { Muncul } from "@/components/gerak/muncul";
 import { AngkaNaik } from "@/components/gerak/angka-naik";
+import { BannerPasangPwa } from "@/components/pwa/banner-pasang-pwa";
 
 /** Seksi data beranda bersama tamu & warga (lacak kode hanya untuk tamu). */
 export async function BagianDataBeranda({ mode = "publik" }: { mode?: "publik" | "warga" }) {
@@ -102,6 +103,7 @@ export async function BagianDataBeranda({ mode = "publik" }: { mode?: "publik" |
               </form>
             </div>
           </Muncul>
+          <BannerPasangPwa peran={warga ? "warga" : "publik"} className="mt-4" />
         </div>
       </section>
 
