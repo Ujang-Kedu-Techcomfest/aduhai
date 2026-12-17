@@ -80,12 +80,21 @@ export interface RingkasanAduanItem {
   jumlahPelapor: number;
   jenisKerusakan: string | null;
   adaFoto: boolean;
+  /** Signed URL foto kartu (foto laporan sendiri, atau foto aduan asal untuk laporan ulang tanpa foto). */
+  fotoUrl: string | null;
+  /** Laporan ulang terbaru yang tidak ditolak dari aduan ini (penilaian "belum beres" atau laporan dekat aduan selesai). */
+  laporanUlang: { id: string; kode: string; dibuatPada: string } | null;
 }
 
 /**
  * Memuat ringkasan skor, keparahan, jumlah pelapor, jenis kerusakan utama,
  * dan ketersediaan foto untuk seluruh aduan di daftar Laporanku dalam satu query.
  */
+// Di subquery, Drizzle menulis kolom tanpa nama tabel ("id"), yang lalu terbaca sebagai kolom tabel dalam
+// (mis. laporan.id). Kolom aduan luar ditulis lengkap.
+const A_ID = sql.raw(`"aduan"."id"`);
+const A_ASAL = sql.raw(`"aduan"."aduan_asal_id"`);
+
 export async function muatRingkasanAduanWarga(
   aduanIds: string[],
 ): Promise<Record<string, RingkasanAduanItem>> {
@@ -100,31 +109,50 @@ export async function muatRingkasanAduanWarga(
       jumlahPelapor: sql<number>`(
         select count(distinct l.pelapor_id)::int
         from laporan l
-        where l.aduan_id = ${aduan.id}
+        where l.aduan_id = ${A_ID}
       )`,
       jenisKerusakan: sql<string | null>`coalesce((
         select l.hasil_ai->>'jenisKerusakan'
         from laporan l
-        where l.aduan_id = ${aduan.id} and l.peran = 'utama'
+        where l.aduan_id = ${A_ID} and l.peran = 'utama'
         order by l.dibuat_pada asc
         limit 1
       ), (
         select l.hasil_ai->>'jenisKerusakan'
         from laporan l
-        where l.aduan_id = ${aduan.aduanAsalId} and l.hasil_ai->>'jenisKerusakan' is not null
+        where l.aduan_id = ${A_ASAL} and l.hasil_ai->>'jenisKerusakan' is not null
         order by (l.peran = 'utama') desc, l.dibuat_pada asc
         limit 1
       ))`,
+      fotoPath: sql<string | null>`coalesce((
+        select l.foto_path from laporan l
+        where l.aduan_id = ${A_ID} and l.foto_path is not null and l.status_laporan <> 'ditolak'
+        order by (l.peran = 'utama') desc, l.dibuat_pada asc limit 1
+      ), (
+        select l.foto_path from laporan l
+        where l.aduan_id = ${A_ASAL} and l.foto_path is not null and l.status_laporan <> 'ditolak'
+        order by (l.peran = 'utama') desc, l.dibuat_pada asc limit 1
+      ))`,
+      laporanUlang: sql<{ id: string; kode: string; dibuatPada: string } | null>`(
+        select json_build_object('id', c.id, 'kode', c.kode, 'dibuatPada', c.dibuat_pada)
+        from aduan c
+        where c.aduan_asal_id = ${A_ID} and c.status <> 'ditolak'
+        order by c.dibuat_pada desc, c.id desc limit 1
+      )`,
       adaFoto: sql<boolean>`exists (
         select 1
         from laporan l
-        where l.aduan_id in (${aduan.id}, ${aduan.aduanAsalId})
+        where l.aduan_id in (${A_ID}, ${A_ASAL})
           and l.foto_path is not null
           and l.status_laporan <> 'ditolak'
       )`,
     })
     .from(aduan)
     .where(inArray(aduan.id, ids));
+
+  const daftarPath = Array.from(new Set(baris.map((r) => r.fotoPath).filter((p): p is string => !!p)));
+  const petaFoto =
+    daftarPath.length > 0 ? await urlFotoLaporan(daftarPath).catch((): Record<string, string> => ({})) : {};
 
   const hasil: Record<string, RingkasanAduanItem> = {};
   for (const r of baris) {
@@ -139,6 +167,10 @@ export async function muatRingkasanAduanWarga(
       jumlahPelapor: Math.max(1, Number(r.jumlahPelapor ?? 1)),
       jenisKerusakan: r.jenisKerusakan ?? null,
       adaFoto: Boolean(r.adaFoto),
+      fotoUrl: r.fotoPath ? (petaFoto[r.fotoPath] ?? null) : null,
+      laporanUlang: r.laporanUlang
+        ? { id: r.laporanUlang.id, kode: r.laporanUlang.kode, dibuatPada: String(r.laporanUlang.dibuatPada) }
+        : null,
     };
   }
   return hasil;

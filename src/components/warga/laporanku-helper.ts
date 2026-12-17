@@ -7,6 +7,7 @@ import { CONTOH_SEMUA_ADUAN } from "./data-contoh-aduan";
 import {
   susunRiwayatWarga,
   type ItemTimelineResmi,
+  laporanUlangAktif,
 } from "./timeline-status-penanganan";
 import {
   ekstrakKecamatan,
@@ -65,6 +66,8 @@ export interface ItemLaporanku {
   fotoSesudahUrl?: string | null;
   detailDimuat?: boolean;
   timelineRiwayat: ItemTimelineResmi[];
+  /** Laporan ulang terbaru dari aduan ini (lihat `laporanUlangAktif`). */
+  laporanUlang?: { id: string; kode: string; dibuatPada: string } | null;
   pendukungList: ItemPendukungLaporanku[];
 }
 
@@ -89,6 +92,8 @@ export interface RingkasanBatchLaporanku {
   jumlahPelapor: number;
   jenisKerusakan: string | null;
   adaFoto: boolean;
+  fotoUrl?: string | null;
+  laporanUlang?: { id: string; kode: string; dibuatPada: string } | null;
 }
 
 export function petakanLaporanSayaKeItem(
@@ -139,6 +144,7 @@ export function petakanLaporanSayaKeItem(
   const dibuatPadaIso = dibuatDate.toISOString();
   const fotoSebelumUrl =
     publikDetail?.fotoSebelumUrl ??
+    ringkasanBatch?.fotoUrl ??
     (lap.aduan?.kode && ringkasanBatch?.adaFoto && status !== "ditolak"
       ? `/api/foto-publik/${encodeURIComponent(lap.aduan.kode)}/sebelum`
       : null);
@@ -168,15 +174,33 @@ export function petakanLaporanSayaKeItem(
     fotoSebelumUrl,
     fotoSesudahUrl: publikDetail?.fotoSesudahUrl ?? null,
     detailDimuat: Boolean(aduanRingkas || publikDetail || timelineDb.length > 0 || !lap.aduan),
-    timelineRiwayat: susunRiwayatWarga(
+    laporanUlang: ringkasanBatch?.laporanUlang ?? null,
+    timelineRiwayat: tambahLangkahLaporanUlang(
+      susunRiwayatWarga(status, lap.statusLaporan, lap.dibuatPada, timelineDb, lap.alasanTolak),
       status,
-      lap.statusLaporan,
-      lap.dibuatPada,
-      timelineDb,
-      lap.alasanTolak,
+      ringkasanBatch?.laporanUlang ?? null,
     ),
     pendukungList,
   };
+}
+
+/** Langkah penutup timeline (urutan lama → baru) untuk aduan selesai yang dilaporkan ulang. */
+function tambahLangkahLaporanUlang(
+  riwayat: ItemTimelineResmi[],
+  status: StatusAduan,
+  ulang: { id: string; kode: string; dibuatPada: string } | null,
+): ItemTimelineResmi[] {
+  if (!laporanUlangAktif({ status, laporanUlang: ulang }) || !ulang) return riwayat;
+  return [
+    ...riwayat,
+    {
+      ke: status,
+      dibuatPada: ulang.dibuatPada,
+      olehRole: "warga",
+      laporanUlangKode: ulang.kode,
+      catatan: `Warga menilai perbaikan belum beres. Laporan ulang ${ulang.kode} dibuat dan menunggu verifikasi admin.`,
+    },
+  ];
 }
 
 /** Fallback data contoh bila database belum terkoneksi saat pratinjau lokal. */

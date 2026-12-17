@@ -438,6 +438,14 @@ describe("belum beres", () => {
     expect(kartu.every((k) => typeof k.fotoUrl === "string" && k.fotoUrl.length > 0)).toBe(true);
     const ringkas = await muatRingkasanAduanWarga([anak.id]);
     expect(ringkas[anak.id]).toMatchObject({ jenisKerusakan: "Jalan berlubang", adaFoto: true });
+
+    // Kartu daftar Laporanku: foto langsung tersedia (signed URL batch), aduan asal tahu laporan ulangnya.
+    expect(ringkas[anak.id].fotoUrl).toBe("https://uji/uji/foto-asal-2.jpg");
+    const ringkasAsal = await muatRingkasanAduanWarga([a]);
+    expect(ringkasAsal[a].fotoUrl).toBe("https://uji/uji/foto-asal-2.jpg");
+    expect(ringkasAsal[a].laporanUlang).toMatchObject({ id: anak.id, kode: anak.kode });
+    expect(ringkasAsal[a]).toMatchObject({ jumlahPelapor: 2, jenisKerusakan: "Jalan berlubang", adaFoto: true });
+    expect(ringkas[anak.id].laporanUlang).toBeNull();
   });
 
   it("penilai berikutnya digabung sebagai pendukung anak aktif, skor naik", async () => {

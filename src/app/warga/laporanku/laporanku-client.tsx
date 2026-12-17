@@ -38,7 +38,11 @@ import type {
   ItemLaporanku,
   ItemPendukungLaporanku,
 } from "@/components/warga/laporanku-helper";
-import { TimelineStatusPenanganan } from "@/components/warga/timeline-status-penanganan";
+import {
+  BadgeDilaporkanUlang,
+  laporanUlangAktif,
+  TimelineStatusPenanganan,
+} from "@/components/warga/timeline-status-penanganan";
 import { muatDetailLaporankuAksi } from "./actions";
 import { JudulAduan } from "@/components/publik/judul-aduan";
 import { rapikanJenisPetugas } from "@/components/petugas/jenis-label";
@@ -808,6 +812,8 @@ export function LaporankuClient({
                             <Badge tone="menunggu" ikon={ScanSearch}>
                               Menunggu Cek AI
                             </Badge>
+                          ) : laporanUlangAktif(item) ? (
+                            <BadgeDilaporkanUlang />
                           ) : (
                             <StatusBadge status={item.status} />
                           )}
@@ -922,6 +928,8 @@ export function LaporankuClient({
                       <Badge tone="menunggu" ikon={ScanSearch}>
                         Menunggu Cek AI
                       </Badge>
+                    ) : laporanUlangAktif(itemAktif) ? (
+                      <BadgeDilaporkanUlang />
                     ) : (
                       <StatusBadge status={itemAktif.status} />
                     )}

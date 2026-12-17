@@ -1,4 +1,4 @@
-import { Check, ScanSearch } from "lucide-react";
+import { Check, RotateCcw, ScanSearch } from "lucide-react";
 import { Badge, StatusBadge } from "@/components/ui";
 import type { StatusAduan } from "@/domain/status";
 import { cn } from "@/lib/cn";
@@ -12,6 +12,30 @@ export interface ItemTimelineResmi {
   catatan?: string | null;
   /** Penanda khusus pra-aduan di Laporanku saat laporan masih menunggu analisis AI. */
   menungguAi?: boolean;
+  /** Aduan selesai yang dilaporkan ulang: langkah tampil "Dilaporkan Ulang" (kode laporan ulangnya). */
+  laporanUlangKode?: string;
+}
+
+/**
+ * Aduan yang sudah selesai tetapi dilaporkan ulang warga (penilaian "belum beres"): status aduan di DB tetap
+ * `selesai`, tetapi bagi warga ditampilkan "Dilaporkan Ulang" agar tidak terkesan tuntas.
+ */
+export function laporanUlangAktif<T extends { id: string; kode: string }>(item: {
+  status: StatusAduan;
+  laporanUlang?: T | null;
+}): T | null {
+  return (item.status === "selesai" || item.status === "selesai_terverifikasi") && item.laporanUlang
+    ? item.laporanUlang
+    : null;
+}
+
+/** Badge warga untuk aduan selesai yang dilaporkan ulang ("belum beres"). */
+export function BadgeDilaporkanUlang({ className }: { className?: string }) {
+  return (
+    <Badge tone="bahaya" ikon={<RotateCcw strokeWidth={2.2} />} className={className}>
+      Dilaporkan Ulang
+    </Badge>
+  );
 }
 
 const WAKTU_TIMELINE = new Intl.DateTimeFormat("id-ID", {
@@ -109,6 +133,7 @@ export function TimelineStatusPenanganan({
         const beres =
           sekarang &&
           !r.menungguAi &&
+          !r.laporanUlangKode &&
           (r.ke === "selesai" || r.ke === "selesai_terverifikasi");
 
         return (
@@ -148,6 +173,8 @@ export function TimelineStatusPenanganan({
                     <Badge tone="menunggu" ikon={<ScanSearch strokeWidth={2.2} />}>
                       Menunggu Analisis AI
                     </Badge>
+                  ) : r.laporanUlangKode ? (
+                    <BadgeDilaporkanUlang />
                   ) : (
                     <StatusBadge status={r.ke} />
                   )}
@@ -159,7 +186,9 @@ export function TimelineStatusPenanganan({
                 <p className="text-[13.5px] font-semibold leading-snug text-fg">
                   {r.menungguAi
                     ? "Menunggu Analisis AI"
-                    : getTampilanStatus(r.ke).label}
+                    : r.laporanUlangKode
+                      ? "Dilaporkan Ulang"
+                      : getTampilanStatus(r.ke).label}
                 </p>
               )}
 
