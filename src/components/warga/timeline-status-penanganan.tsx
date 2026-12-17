@@ -12,20 +12,20 @@ export interface ItemTimelineResmi {
   catatan?: string | null;
   /** Penanda khusus pra-aduan di Laporanku saat laporan masih menunggu analisis AI. */
   menungguAi?: boolean;
-  /** Aduan selesai yang dilaporkan ulang: langkah tampil "Dilaporkan Ulang" (kode laporan ulangnya). */
+  /** Aduan selesai yang dilaporkan ulang: langkah tampil "Laporan Ulang Dibuka" (kode laporan ulangnya). */
   laporanUlangKode?: string;
 }
 
 /**
  * Aduan yang sudah selesai tetapi dilaporkan ulang warga (penilaian "belum beres"): status aduan di DB tetap
- * `selesai`, tetapi bagi warga ditampilkan "Dilaporkan Ulang" agar tidak terkesan tuntas.
+ * `selesai`, tetapi bagi warga ditampilkan "Laporan Ulang Dibuka" agar tidak terkesan tuntas.
  */
 export function laporanUlangAktif<T extends { id: string; kode: string }>(item: {
   status: StatusAduan;
-  laporanUlang?: T | null;
+  laporanUlangBaru?: T | null;
 }): T | null {
-  return (item.status === "selesai" || item.status === "selesai_terverifikasi") && item.laporanUlang
-    ? item.laporanUlang
+  return (item.status === "selesai" || item.status === "selesai_terverifikasi") && item.laporanUlangBaru
+    ? item.laporanUlangBaru
     : null;
 }
 
@@ -33,7 +33,7 @@ export function laporanUlangAktif<T extends { id: string; kode: string }>(item: 
 export function BadgeDilaporkanUlang({ className }: { className?: string }) {
   return (
     <Badge tone="bahaya" ikon={<RotateCcw strokeWidth={2.2} />} className={className}>
-      Dilaporkan Ulang
+      Laporan Ulang Dibuka
     </Badge>
   );
 }
@@ -187,7 +187,7 @@ export function TimelineStatusPenanganan({
                   {r.menungguAi
                     ? "Menunggu Analisis AI"
                     : r.laporanUlangKode
-                      ? "Dilaporkan Ulang"
+                      ? "Laporan Ulang Dibuka"
                       : getTampilanStatus(r.ke).label}
                 </p>
               )}

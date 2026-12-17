@@ -71,8 +71,8 @@ export interface ItemLaporanku {
   /** Rincian faktor skor prioritas; hanya ada setelah detail dimuat. */
   faktorSkor?: FaktorSkor | null;
   timelineRiwayat: ItemTimelineResmi[];
-  /** Laporan ulang terbaru dari aduan ini (lihat `laporanUlangAktif`). */
-  laporanUlang?: { id: string; kode: string; dibuatPada: string } | null;
+  /** Laporan ulang terbaru yang dibuat dari aduan ini (lihat `laporanUlangAktif`); beda dengan `laporanUlang` di atas. */
+  laporanUlangBaru?: { id: string; kode: string; dibuatPada: string } | null;
   pendukungList: ItemPendukungLaporanku[];
 }
 
@@ -181,7 +181,7 @@ export function petakanLaporanSayaKeItem(
     faktorSkor: publikDetail?.faktorSkor ?? null,
     laporanUlang: lap.aduan?.laporanUlang ?? false,
     detailDimuat: Boolean(aduanRingkas || publikDetail || timelineDb.length > 0 || !lap.aduan),
-    laporanUlang: ringkasanBatch?.laporanUlang ?? null,
+    laporanUlangBaru: ringkasanBatch?.laporanUlang ?? null,
     timelineRiwayat: tambahLangkahLaporanUlang(
       susunRiwayatWarga(status, lap.statusLaporan, lap.dibuatPada, timelineDb, lap.alasanTolak),
       status,
@@ -197,7 +197,7 @@ function tambahLangkahLaporanUlang(
   status: StatusAduan,
   ulang: { id: string; kode: string; dibuatPada: string } | null,
 ): ItemTimelineResmi[] {
-  if (!laporanUlangAktif({ status, laporanUlang: ulang }) || !ulang) return riwayat;
+  if (!laporanUlangAktif({ status, laporanUlangBaru: ulang }) || !ulang) return riwayat;
   return [
     ...riwayat,
     {
