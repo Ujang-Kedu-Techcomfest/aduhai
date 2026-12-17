@@ -7,6 +7,7 @@ import { validasiKataSandi } from "@/domain/kata-sandi";
 import { BERANDA_ROLE } from "@/lib/role";
 import { createClient } from "@/lib/supabase/server";
 import { getSesiDariUserId } from "@/server/auth";
+import { bersihkanCatatanMasuk, catatMasukGagal, pesanKunciKode, sisaKunciMasuk } from "@/server/batas-masuk";
 
 export type HasilLupa = { ok: true } | { ok: false; pesan: string };
 
@@ -35,9 +36,15 @@ export async function verifikasiKodeAturUlangAksi(email: string, kode: string): 
   const token = kode.replace(/\D/g, "");
   if (token.length !== 6) return { ok: false, pesan: "Masukkan 6 digit kode dari email." };
 
+  const menitKunci = await sisaKunciMasuk(e.data, undefined, "pulih");
+  if (menitKunci !== null) return { ok: false, pesan: pesanKunciKode(menitKunci) };
   const supabase = await createClient();
   const { data, error } = await supabase.auth.verifyOtp({ email: e.data, token, type: "recovery" });
-  if (error || !data.user) return { ok: false, pesan: "Kode salah atau sudah kedaluwarsa. Minta kode baru." };
+  if (error || !data.user) {
+    await catatMasukGagal(e.data, undefined, "pulih");
+    return { ok: false, pesan: "Kode salah atau sudah kedaluwarsa. Minta kode baru." };
+  }
+  await bersihkanCatatanMasuk(e.data, "pulih");
   (await cookies()).set(COOKIE_PULIH, data.user.id, {
     httpOnly: true,
     sameSite: "lax",

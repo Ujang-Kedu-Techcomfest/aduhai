@@ -140,6 +140,7 @@ Status: **Tersedia**.
 | Email sedang dikunci (5 gagal dalam 15 menit) | `{ ok: false, pesan: "Terlalu banyak percobaan masuk yang gagal. Coba lagi dalam N menit atau gunakan \"Lupa sandi\"." }`. Supabase tidak dipanggil |
 
 - **Batas percobaan (`src/server/batas-masuk.ts`):** setiap login sandi yang gagal dicatat per email (tabel `percobaan_masuk`, kunci = sha256 email huruf kecil, email tidak disimpan mentah). 5 gagal dalam 15 menit mengunci email itu 15 menit, termasuk email yang tidak terdaftar (tidak membocorkan akun mana yang ada). Login berhasil menghapus catatannya. Gagal membaca tabel tidak memblokir login (Supabase tetap membatasi). Alasan: login dipanggil dari server Vercel, jadi pembatasan per-IP Supabase tidak melihat IP penyerang.
+- **Kode OTP 6 digit** (langkah 2 lupa sandi `verifikasiKodeAturUlangAksi`, langkah 2 daftar `verifikasiDaftarAksi`) memakai batas yang sama tetapi dihitung terpisah per jalur (`jenis` `"pulih"` / `"daftar"`): 5 kode salah dalam 15 menit → `{ ok: false, pesan: "Terlalu banyak kode salah. Coba lagi dalam N menit." }`. Meminta kode baru tidak membuka kunci.
 
 - **Contoh:**
 

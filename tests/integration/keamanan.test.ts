@@ -26,7 +26,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await testDb.execute(sql`delete from pemakaian_ai where profil_id = ${warga.id}::uuid`);
-  await testDb.execute(sql`delete from percobaan_masuk where kunci like 'uji-%' or kunci = ${kunciEmail("uji.kunci@contoh.id")}`);
+  await testDb.execute(sql`delete from percobaan_masuk where kunci in (${kunciEmail("uji.kunci@contoh.id")}, ${kunciEmail("uji.kunci@contoh.id", "pulih")}, ${kunciEmail("uji.kunci@contoh.id", "daftar")})`);
   await closeTestDb();
 });
 
@@ -79,6 +79,16 @@ describe("kunci login setelah gagal berulang", () => {
     await bersihkanCatatanMasuk(email);
     const [r] = await testDb.execute(sql`select count(*)::int as n from percobaan_masuk where kunci = ${kunciEmail(email)}`);
     expect(r.n).toBe(0);
+  });
+
+  it("kode OTP lupa sandi/daftar dikunci terpisah dari login", async () => {
+    const t = new Date("2030-05-01T00:00:00Z");
+    for (let i = 0; i < MAKS_GAGAL_MASUK; i++) await catatMasukGagal(email, t, "pulih");
+    expect(await sisaKunciMasuk(email, t, "pulih")).toBe(15);
+    expect(await sisaKunciMasuk(email, t, "daftar")).toBeNull();
+    expect(await sisaKunciMasuk(email, t)).toBeNull();
+    await bersihkanCatatanMasuk(email, "pulih");
+    expect(await sisaKunciMasuk(email, t, "pulih")).toBeNull();
   });
 
   it("email tidak disimpan mentah", async () => {
