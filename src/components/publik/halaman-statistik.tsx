@@ -334,6 +334,7 @@ export async function KontenStatistikPublik({ mode = "tamu" }: { mode?: ModeStat
   return (
     <>
     <HeaderHalaman
+      rataAtas
       eyebrow="Tentang & statistik"
       judul="Statistik penanganan aduan"
       deskripsi="ADUHAI mengawal laporan kerusakan jalan, trotoar, halte, drainase, dan penerangan jalan di Kota Semarang secara terbuka, dari laporan masuk hingga terverifikasi warga."

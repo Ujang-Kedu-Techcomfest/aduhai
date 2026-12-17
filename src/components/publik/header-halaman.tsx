@@ -12,12 +12,15 @@ export function HeaderHalaman({
   deskripsi,
   meta,
   aksi,
+  rataAtas = false,
 }: {
   eyebrow: string;
   judul: string;
   deskripsi?: React.ReactNode;
   meta?: React.ReactNode;
   aksi?: React.ReactNode;
+  /** Teks kiri rata atas; dipakai bila `aksi` berupa kartu tinggi (mis. Statistik), bukan sekadar tombol. */
+  rataAtas?: boolean;
 }) {
   return (
     <header className="relative isolate overflow-hidden bg-[#0F2C59] text-white">
@@ -40,7 +43,9 @@ export function HeaderHalaman({
           WebkitMaskImage: "linear-gradient(to left, black, transparent 75%)",
         }}
       />
-      <div className="wadah flex flex-col gap-6 py-10 sm:py-12 lg:flex-row lg:items-end lg:justify-between">
+      <div
+        className={`wadah flex flex-col gap-6 py-10 sm:py-12 lg:flex-row lg:justify-between ${rataAtas ? "lg:items-start" : "lg:items-end"}`}
+      >
         <Muncul segera className="max-w-2xl">
           <p className="text-[12px] font-semibold uppercase tracking-[0.1em] text-[#BFDBFE]">{eyebrow}</p>
           <h1 className="mt-2 text-balance text-[28px] font-bold leading-tight tracking-tight sm:text-[36px]">{judul}</h1>
