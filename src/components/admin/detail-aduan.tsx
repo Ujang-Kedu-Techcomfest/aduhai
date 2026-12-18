@@ -291,11 +291,6 @@ export function DetailAduan({
         <div className="flex min-w-0 flex-col gap-6">
           <Kartu
             judul={bukti ? "Bukti sebelum–sesudah" : "Foto & lokasi laporan"}
-            kanan={
-              <span className="text-[12px] text-fg-muted">
-                Wajah & pelat nomor diburamkan otomatis
-              </span>
-            }
           >
             <div className="grid gap-4 sm:grid-cols-2">
               <Foto
