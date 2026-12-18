@@ -263,3 +263,20 @@ export function catatanRiwayatContoh(ke: Ke, opdNama: string | null): string | n
       return null;
   }
 }
+
+/**
+ * Bukti perbaikan untuk aduan contoh yang sudah melewati tahap bukti. `foto` = berkas di `scripts/data/foto/`
+ * (Wikimedia Commons, lihat KREDIT.md). Status selesai = bukti `lolos`; `perlu_tinjau_bukti` = `perlu_tinjau`.
+ */
+export type BuktiContoh = { n: number; foto: string; jarakM: number; akurasiM: number; keyakinan: number; catatanAi: string };
+export const CATATAN_BUKTI_CONTOH = "Data contoh: foto ilustrasi, bukan lokasi sebenarnya.";
+export const BUKTI_CONTOH: BuktiContoh[] = [
+  { n: 9, foto: "sesudah-jalan", jarakM: 14, akurasiM: 12, keyakinan: 0.58, catatanAi: "Permukaan jalan tampak sudah diaspal, tetapi sudut foto berbeda sehingga titik kerusakan sulit dicocokkan." },
+  { n: 10, foto: "sesudah-drainase-1", jarakM: 6, akurasiM: 8, keyakinan: 0.91, catatanAi: "Lubang di trotoar sudah tertutup penutup saluran dan permukaannya rata." },
+  { n: 11, foto: "halte-1", jarakM: 9, akurasiM: 10, keyakinan: 0.84, catatanAi: "Atap dan area tunggu halte tampak utuh dan bersih." },
+  { n: 14, foto: "sesudah-lampu-1", jarakM: 5, akurasiM: 7, keyakinan: 0.93, catatanAi: "Lampu jalan menyala dan menerangi badan jalan." },
+  { n: 36, foto: "sesudah-drainase-2", jarakM: 11, akurasiM: 9, keyakinan: 0.86, catatanAi: "Saluran sudah tertutup rapi dan tidak ada sisa material di tepi jalan." },
+  { n: 37, foto: "sesudah-pohon", jarakM: 8, akurasiM: 14, keyakinan: 0.95, catatanAi: "Batang pohon sudah disingkirkan dan jalur kembali bisa dilalui." },
+  { n: 38, foto: "sesudah-halte", jarakM: 12, akurasiM: 11, keyakinan: 0.82, catatanAi: "Lantai halte dan akses naik penumpang tampak dalam kondisi baik." },
+  { n: 39, foto: "sesudah-lampu-2", jarakM: 4, akurasiM: 6, keyakinan: 0.94, catatanAi: "Lampu penerangan jalan sudah menyala pada malam hari." },
+];

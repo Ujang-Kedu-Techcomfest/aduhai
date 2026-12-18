@@ -1,18 +1,21 @@
 import { existsSync, readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
-import { and, eq, sql } from "drizzle-orm";
+import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import { drizzle, type PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import * as schema from "../src/db/schema";
 import { BOBOT_BAWAAN, hitungSkorPrioritas } from "../src/domain/prioritas";
 import { formatKodeAduan, formatKodeLaporan } from "../src/domain/kode";
+import { periksaSistemBukti } from "../src/server/bukti/periksa";
 import { adalahDatabaseLokal } from "../src/lib/db-lokal";
 import { AKUN_DEMO, AKUN_DEMO_TAMBAHAN, PASSWORD_DEMO_BAWAAN } from "./akun-demo";
 import {
   ADUAN_CONTOH,
   AKUN_DINAS_CONTOH,
   ALUR_STATUS,
+  BUKTI_CONTOH,
+  CATATAN_BUKTI_CONTOH,
   JENIS_KATEGORI,
   KABUPATEN_KOTA,
   KATEGORI,
@@ -374,6 +377,8 @@ export async function seed(db: Db, authAdmin: AuthAdmin, storage?: StorageAdmin)
     });
   }
 
+  await lengkapiBuktiContoh(db, storage);
+
   // Foto laporan contoh ke bucket `laporan` di path yang tercatat (upsert: aman diulang, juga menambal aduan lama).
   if (storage) {
     let terunggah = 0;
@@ -406,6 +411,72 @@ export async function seed(db: Db, authAdmin: AuthAdmin, storage?: StorageAdmin)
       ),
     );
   }
+}
+
+/**
+ * Lengkapi aduan contoh yang sudah melewati tahap bukti dengan foto dan hasil pemeriksaan. Hanya menyentuh kode di
+ * `BUKTI_CONTOH`, dan hanya bila aduan itu belum punya bukti sama sekali. Aman diulang. Mengembalikan kode yang ditambah.
+ */
+export async function lengkapiBuktiContoh(db: Db, storage?: StorageAdmin): Promise<string[]> {
+  const { aduan, bukti, riwayatStatus, sengketa } = schema;
+  const ditambah: string[] = [];
+  for (const c of BUKTI_CONTOH) {
+    const kode = formatKodeAduan(c.n);
+    const path = `contoh/${kode}.jpg`;
+    const hasil = await db.transaction(async (tx) => {
+      const [a] = await tx.select().from(aduan).where(eq(aduan.kode, kode)).for("update");
+      const keputusan =
+        a?.status === "perlu_tinjau_bukti" ? "perlu_tinjau" : a?.status === "selesai" || a?.status === "selesai_terverifikasi" ? "lolos" : null;
+      if (!a?.petugasId || !keputusan) return false;
+      const unggah = async () => {
+        if (!storage) return;
+        const isi = readFileSync(new URL(`${c.foto}.jpg`, DIR_FOTO));
+        const { error } = await storage.from("bukti").upload(path, isi, { contentType: "image/jpeg", upsert: true });
+        if (error) throw new Error(`Gagal unggah ${path}: ${error.message}`);
+      };
+      const ada = await tx.select({ fotoPath: bukti.fotoPath }).from(bukti).where(eq(bukti.aduanId, a.id));
+      if (ada.length) {
+        // Baris contoh sudah ada (mis. seed sebelumnya tanpa storage): pastikan berkasnya ada. Bukti asli tidak disentuh.
+        if (ada.some((b) => b.fotoPath === path)) await unggah();
+        return false;
+      }
+      const [r] = await tx
+        .select({ pada: riwayatStatus.dibuatPada })
+        .from(riwayatStatus)
+        .where(and(eq(riwayatStatus.aduanId, a.id), eq(riwayatStatus.ke, "menunggu_cek_bukti")))
+        .orderBy(desc(riwayatStatus.dibuatPada))
+        .limit(1);
+      if (!r) return false;
+      await unggah(); // foto dulu, baru baris: baris tidak pernah menunjuk berkas yang tidak ada
+      const { cek } = periksaSistemBukti({ mobile: true, akurasiM: c.akurasiM, jarakM: c.jarakM, akurasiMaksM: 50, radiusM: 30, sekarang: r.pada });
+      const [b] = await tx
+        .insert(bukti)
+        .values({
+          aduanId: a.id,
+          petugasId: a.petugasId,
+          fotoPath: path,
+          // Geser ke utara sejauh jarak contoh (1 derajat lintang = 111.320 m).
+          lokasi: { x: a.lokasi.x, y: a.lokasi.y + c.jarakM / 111_320 },
+          jarakM: c.jarakM,
+          akurasiM: c.akurasiM,
+          diambilPada: r.pada,
+          catatan: CATATAN_BUKTI_CONTOH,
+          hasilCek: {
+            cek,
+            ai: { perbaikanTerlihat: true, keyakinan: c.keyakinan, indikasiEditan: false, jenisIndikasi: "tidak_ada", catatan: c.catatanAi },
+          },
+          keputusan,
+        })
+        .returning({ id: bukti.id });
+      await tx
+        .update(sengketa)
+        .set({ buktiId: b.id })
+        .where(and(eq(sengketa.aduanId, a.id), eq(sengketa.status, "terbuka"), isNull(sengketa.buktiId)));
+      return true;
+    });
+    if (hasil) ditambah.push(kode);
+  }
+  return ditambah;
 }
 
 /**

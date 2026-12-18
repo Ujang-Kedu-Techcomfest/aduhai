@@ -1,6 +1,6 @@
 # Kredit foto contoh
 
-Foto laporan contoh untuk data demo (seed), diambil dari Wikimedia Commons dengan lisensi bebas.
+Foto laporan dan bukti perbaikan contoh untuk data demo (seed), diambil dari Wikimedia Commons dengan lisensi bebas.
 Diperkecil ke lebar 960 px; isi tidak diubah. Lokasi foto tidak selalu sama dengan alamat aduan contoh.
 
 | File | Judul asli | Pembuat | Lisensi | Sumber |
@@ -29,3 +29,10 @@ Diperkecil ke lebar 960 px; isi tidak diubah. Lokasi foto tidak selalu sama deng
 | taman-1.jpg | Perosotan Taman Bermain Anak-Anak Alun Alun Stabat.jpg | Dicky Herlambang | CC BY-SA 4.0 | https://commons.wikimedia.org/wiki/File:Perosotan_Taman_Bermain_Anak-Anak_Alun_Alun_Stabat.jpg |
 | taman-2.jpg | Children playground at Kalijodo Park, Jakarta.jpg | baka_neko_baka | CC BY 2.0 | https://commons.wikimedia.org/wiki/File:Children_playground_at_Kalijodo_Park,_Jakarta.jpg |
 | taman-3.jpg | Area Bermain Anak Taman Ahmad Yani.jpg | Ruth Silitonga | CC BY 4.0 | https://commons.wikimedia.org/wiki/File:Area_Bermain_Anak_Taman_Ahmad_Yani.jpg |
+| sesudah-jalan.jpg | Perbaikan Jalan Aspal Di Kutowinangun Kebumen.jpg | DARMAS BS 9 | CC BY-SA 4.0 | https://commons.wikimedia.org/wiki/File:Perbaikan_Jalan_Aspal_Di_Kutowinangun_Kebumen.jpg |
+| sesudah-drainase-1.jpg | Trotoar Jalan Di Jl.Veteran Kebumen.jpg | SATELIT BM | CC BY-SA 4.0 | https://commons.wikimedia.org/wiki/File:Trotoar_Jalan_Di_Jl.Veteran_Kebumen.jpg |
+| sesudah-drainase-2.jpg | Jalan Trotoar Di Jl.Ayani Kebumen Jateng NKRI.jpg | DARMAS SB 9 | CC BY-SA 4.0 | https://commons.wikimedia.org/wiki/File:Jalan_Trotoar_Di_Jl.Ayani_Kebumen_Jateng_NKRI.jpg |
+| sesudah-pohon.jpg | Sajuta Janjang 02.jpg | Afdhal Sy | CC BY-SA 4.0 | https://commons.wikimedia.org/wiki/File:Sajuta_Janjang_02.jpg |
+| sesudah-lampu-1.jpg | Jalan Branjangan, Semarang, 2025 (13).jpg | Bahnfrend | CC BY-SA 4.0 | https://commons.wikimedia.org/wiki/File:Jalan_Branjangan,_Semarang,_2025_(13).jpg |
+| sesudah-lampu-2.jpg | Tampak Waktu Malam Lampu Penerangan Jalan Umum Atau LPJU Dengan Listrik Solar Sel Dari Panas Sinar Matahari Dengan Lampu LED.jpg | SATELIT BM9 | CC BY-SA 4.0 | https://commons.wikimedia.org/wiki/File:Tampak_Waktu_Malam_Lampu_Penerangan_Jalan_Umum_Atau_LPJU_Dengan_Listrik_Solar_Sel_Dari_Panas_Sinar_Matahari_Dengan_Lampu_LED.jpg |
+| sesudah-halte.jpg | Koridor 3 di Halte Transit Elizabeth.jpg | Yesaya David Liem | CC BY-SA 4.0 | https://commons.wikimedia.org/wiki/File:Koridor_3_di_Halte_Transit_Elizabeth.jpg |

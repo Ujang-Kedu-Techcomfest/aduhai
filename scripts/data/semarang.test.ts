@@ -1,6 +1,7 @@
+import { existsSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { bolehTransisi, STATUS_ADUAN, type Aktor } from "../../src/domain/status";
-import { ADUAN_CONTOH, ALUR_STATUS, PERAN_PELAKU } from "./semarang";
+import { ADUAN_CONTOH, BUKTI_CONTOH, ALUR_STATUS, PERAN_PELAKU } from "./semarang";
 
 const AKTOR: Aktor[] = ["sistem", "admin", "operator", "petugas"];
 
@@ -38,6 +39,15 @@ describe("ADUAN_CONTOH sub-rencana 05", () => {
   it("n=8 sudah dikerjakan (bukan menunggu cek) dan n=9 perlu tinjau bukti", () => {
     expect(per(8).status).toBe("dikerjakan");
     expect(per(9).status).toBe("perlu_tinjau_bukti");
+  });
+
+  it("setiap aduan contoh yang sudah melewati tahap bukti punya bukti, dan fotonya ada", () => {
+    const perlu = ADUAN_CONTOH.filter((a) => ["perlu_tinjau_bukti", "foto_ulang", "selesai", "selesai_terverifikasi"].includes(a.status));
+    expect(BUKTI_CONTOH.map((b) => b.n).sort((x, y) => x - y)).toEqual(perlu.map((a) => a.n).sort((x, y) => x - y));
+    for (const b of BUKTI_CONTOH) {
+      expect(existsSync(new URL(`./foto/${b.foto}.jpg`, import.meta.url)), b.foto).toBe(true);
+      expect(b.catatanAi.length <= 200).toBe(true);
+    }
   });
 
   it("n=13 adalah laporan ulang didisposisikan dari n=10 (selesai) dengan kategori dan lokasi sama", () => {

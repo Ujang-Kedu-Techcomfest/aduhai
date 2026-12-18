@@ -1,7 +1,7 @@
 import type { PgTable } from "drizzle-orm/pg-core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { count, eq, inArray, sql } from "drizzle-orm";
-import { aduan, kategori, kecamatan, laporan, opd, pengaturan, profil, sengketa, tanggapan } from "@/db/schema";
+import { aduan, bukti, kategori, kecamatan, laporan, opd, pengaturan, profil, sengketa, tanggapan } from "@/db/schema";
 import { AKUN_DEMO, AKUN_DEMO_TAMBAHAN } from "../../scripts/akun-demo";
 import { ADUAN_CONTOH } from "../../scripts/data/semarang";
 import { formatKodeAduan } from "@/domain/kode";
@@ -93,6 +93,7 @@ describe("seed Kota Semarang", () => {
         const kosongkan = async () => {
           await tx.execute(sql`delete from tanggapan where aduan_id in (${dari}) or laporan_id in (select id from laporan where aduan_id in (${dari}))`);
           await tx.execute(sql`delete from sengketa where aduan_id in (${dari})`);
+          await tx.execute(sql`delete from bukti where aduan_id in (${dari})`);
           await tx.execute(sql`delete from laporan where aduan_id in (${dari})`);
           await tx.execute(sql`alter table riwayat_status disable trigger riwayat_status_append_only`);
           await tx.execute(sql`delete from riwayat_status where aduan_id in (${dari})`);
@@ -117,7 +118,18 @@ describe("seed Kota Semarang", () => {
           // Sengketa n=9: tepat satu, terbuka.
           const s9 = await tx.select().from(sengketa).where(eq(sengketa.aduanId, per(9).id));
           expect(s9).toHaveLength(1);
-          expect(s9[0]).toMatchObject({ jenis: "bukti_ragu", status: "terbuka", buktiId: null });
+          // Bukti contoh: tepat satu per aduan yang melewati tahap bukti (juga setelah seed diulang), sengketa n=9 tertaut.
+          const buktiDari = (n: number) => tx.select().from(bukti).where(eq(bukti.aduanId, per(n).id));
+          const b9 = await buktiDari(9);
+          expect(b9).toHaveLength(1);
+          expect(b9[0]).toMatchObject({ keputusan: "perlu_tinjau", fotoPath: "contoh/ADH-000009.jpg", petugasId: per(9).petugasId });
+          expect(s9[0]).toMatchObject({ jenis: "bukti_ragu", status: "terbuka", buktiId: b9[0].id });
+          for (const n of [10, 14]) expect(await buktiDari(n)).toMatchObject([{ keputusan: "lolos" }]);
+          for (const n of [8, 13]) expect(await buktiDari(n)).toHaveLength(0);
+          const [{ jarak }] = await tx.execute<{ jarak: number }>(sql`
+            select ST_Distance(b.lokasi::geography, a.lokasi::geography)::float8 as jarak
+            from bukti b join aduan a on a.id = b.aduan_id where a.kode = ${formatKodeAduan(9)}`);
+          expect(Math.abs(jarak - b9[0].jarakM!)).toBeLessThan(1);
 
           // Masa tanggapan: "belum beres" n=10 jatuh di dalam 14 hari sejak selesai; n=14 masih bisa dinilai.
           const [w] = await tx.execute<{ dalam: boolean }>(sql`
