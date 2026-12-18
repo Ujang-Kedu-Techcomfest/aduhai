@@ -63,7 +63,7 @@ const DAFTAR_FAQ: ItemFaq[] = [
     id: "privasi-identitas",
     pertanyaan: "Apakah identitas saya terlihat oleh publik?",
     jawaban:
-      "Tidak. Daftar aduan publik hanya menampilkan kode aduan, kategori, lokasi, status penanganan, dan jumlah pelapor tanpa identitas warga. Foto publik juga melewati pemburaman wajah serta pelat nomor, dan Anda tetap dapat memilih Kirim sebagai anonim.",
+      "Tidak. Daftar aduan publik hanya menampilkan kode aduan, kategori, lokasi, status penanganan, dan jumlah pelapor tanpa identitas warga. Foto yang Anda kirim ikut tampil, jadi potret kerusakannya saja tanpa wajah orang atau pelat kendaraan.",
   },
 ];
 
