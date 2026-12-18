@@ -9,6 +9,7 @@
 Lapor kerusakan fasilitas umum, pantau sampai perbaikannya terbukti tuntas.
 
 [![Live Demo](https://img.shields.io/badge/Live_Demo-Buka_Aplikasi-0f2c59?style=for-the-badge)](https://aduhai-tawny.vercel.app)
+[![Video Demo](https://img.shields.io/badge/Video_Demo-Tonton-1d4ed8?style=for-the-badge)](https://drive.google.com/file/d/1m-qA9MVZ-futSaQ6BX4y9nOx4gaVOx5g/view)
 [![Lisensi MIT](https://img.shields.io/badge/Lisensi-MIT-e8590c?style=for-the-badge)](LICENSE)
 
 **Web Application, TechComFest 2027**<br/>
@@ -140,7 +141,10 @@ Fitur lain: notifikasi langsung di aplikasi, login Google untuk warga, pengingat
 
 ## Demo dan Screenshot
 
-**[Buka aplikasi: aduhai-tawny.vercel.app](https://aduhai-tawny.vercel.app)**
+| | Tautan |
+|---|---|
+| **Aplikasi** | [aduhai-tawny.vercel.app](https://aduhai-tawny.vercel.app) |
+| **Video demo** | [Tonton di Google Drive](https://drive.google.com/file/d/1m-qA9MVZ-futSaQ6BX4y9nOx4gaVOx5g/view) |
 
 Papan publik bisa langsung dibuka tanpa akun. Screenshot di bawah memakai data contoh.
 
