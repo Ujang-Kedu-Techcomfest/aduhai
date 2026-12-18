@@ -1322,7 +1322,7 @@ Hasil: item di atas ditambah `{ fotoSebelumUrl, bukti, catatanAdmin, diputuskanO
 
 Input action: `{ sengketaId: uuid, keputusan: "sahkan" | "foto_ulang", catatan: 5-500 karakter (di-trim) }`. `aduan_id` sengketa dibaca tanpa kunci, lalu baris aduan dikunci, lalu sengketa dan bukti yang ditunjuk saat itu (bisa sudah dialihkan ke bukti yang lebih baru oleh `putuskanBukti`), semua dalam satu transaksi dengan `ubahStatusAduanTx`. Keamanan dari kebuntuan/balapan berasal dari kunci baris aduan yang dipakai bersama oleh semua jalur bukti dan dipegang sampai commit; urutan kunci sengketa dan bukti sesudahnya tidak harus sama dengan `putuskanBukti`. Bukti yang diputuskan selalu dibatasi ke `aduan_id` yang sama (sengketa yang menunjuk bukti aduan lain tidak mengubah bukti itu). Bila `sengketa.bukti_id` null, id bukti terbaru yang diputuskan dicatat ke `bukti_id`.
 
-- `sahkan`: aduan `selesai`, bukti `lolos`.
+- `sahkan`: aduan `selesai`, bukti `lolos`. Ditolak bila aduan belum punya foto bukti, jadi aduan tidak bisa selesai tanpa bukti.
 - `foto_ulang`: aduan `foto_ulang`, `target_selesai` = hari ini (Asia/Jakarta) + `pengaturan.batas_foto_ulang_hari` (bawaan 3), bukti `gagal`. Petugas lalu bisa mengirim bukti lagi dan sengketa baru terbentuk (yang lama sudah `diputuskan`).
 - Sengketa menjadi `diputuskan` dengan `keputusan`, `catatan_admin`, `diputuskan_oleh`, `diputuskan_pada`. Catatan yang sama masuk `riwayat_status` (petugas membacanya lewat catatan foto ulang).
 - Action memanggil `revalidateTag("aduan-publik", "max")` bila `ok`.
@@ -1335,6 +1335,7 @@ Role selain admin: `AksesDitolakError` (action: `requireRole`). Hasil: `{ ok: tr
 | `Permintaan verifikasi bukti tidak ditemukan.` | id bukan uuid, sengketa tidak ada, atau jenis bukan `bukti_ragu` (tidak dibedakan, tanpa error DB) |
 | `Bukti ini sudah diputuskan.` | sengketa sudah `diputuskan`; yang kalah dari dua admin serempak menerima ini |
 | `Aduan ini sudah tidak menunggu tinjauan bukti.` | sengketa masih terbuka tetapi aduan bukan `perlu_tinjau_bukti`; tidak ada yang berubah |
+| `Belum ada foto bukti dari petugas. Minta foto ulang terlebih dahulu.` | `sahkan` pada aduan tanpa bukti; tidak ada yang berubah (`foto_ulang` tetap boleh) |
 | `Permintaan verifikasi tidak valid.` / `Keputusan tidak valid.` | hanya dari skema action |
 
 ### `listPerluTindakLanjutOpd(sesi)` (DAL, operator)

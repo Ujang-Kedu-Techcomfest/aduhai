@@ -8,6 +8,7 @@ import { AksesDitolakError } from "@/server/dal/aduan";
 import { catatBuktiMasuk, putuskanBukti } from "@/server/dal/bukti";
 import { listPerluTindakLanjutOpd } from "@/server/dal/opd-tugas";
 import {
+  PESAN_BELUM_ADA_BUKTI,
   PESAN_BUKAN_TINJAU,
   PESAN_SUDAH_DIPUTUSKAN,
   PESAN_VERIFIKASI_TIDAK_ADA,
@@ -228,7 +229,7 @@ describe("putuskanVerifikasiBukti", () => {
     expect((await buktiBaris(KODE[0])).keputusan).toBe("perlu_tinjau");
   });
 
-  it("bukti_id null memakai bukti terbaru; tanpa bukti sama sekali tetap bisa diputuskan", async () => {
+  it("bukti_id null memakai bukti terbaru; tanpa bukti: sahkan ditolak, foto ulang tetap bisa", async () => {
     await buat(KODE[0], { tautBukti: false });
     const r = await putuskanVerifikasiBukti(admin, { sengketaId: sengId[KODE[0]], keputusan: "foto_ulang", catatan: "Ulangi foto." });
     expect(r).toEqual({ ok: true });
@@ -237,8 +238,12 @@ describe("putuskanVerifikasiBukti", () => {
     await buat(KODE[1], { tanpaBukti: true });
     expect(await getVerifikasiBukti(admin, sengId[KODE[1]])).toMatchObject({ bukti: null });
     const r2 = await putuskanVerifikasiBukti(admin, { sengketaId: sengId[KODE[1]], keputusan: "sahkan", catatan: "Disahkan manual." });
-    expect(r2).toEqual({ ok: true });
-    expect((await statusAduan(KODE[1])).status).toBe("selesai");
+    expect(r2).toEqual({ ok: false, pesan: PESAN_BELUM_ADA_BUKTI });
+    expect((await statusAduan(KODE[1])).status).toBe("perlu_tinjau_bukti");
+    expect((await sengketaBaris(KODE[1])).status).toBe("terbuka");
+    const r3 = await putuskanVerifikasiBukti(admin, { sengketaId: sengId[KODE[1]], keputusan: "foto_ulang", catatan: "Belum ada foto." });
+    expect(r3).toEqual({ ok: true });
+    expect((await statusAduan(KODE[1])).status).toBe("foto_ulang");
   });
 
   it("dua bukti dan bukti_id null: hanya yang terbaru diputuskan dan id-nya disimpan di sengketa", async () => {
@@ -266,11 +271,12 @@ describe("putuskanVerifikasiBukti", () => {
     expect((await sengketaBaris(KODE[0])).buktiId).toBe(baru.id);
   });
 
-  it("sengketa menunjuk bukti aduan lain: bukti itu tidak disentuh", async () => {
+  it("sengketa menunjuk bukti aduan lain: sahkan ditolak, tidak ada bukti yang disentuh", async () => {
     await buat(KODE[0]);
     await buat(KODE[1]);
     await testDb.update(sengketa).set({ buktiId: buktiId[KODE[1]] }).where(eq(sengketa.id, sengId[KODE[0]]));
-    expect(await putuskanVerifikasiBukti(admin, { sengketaId: sengId[KODE[0]], keputusan: "sahkan", catatan: "Disahkan." })).toEqual({ ok: true });
+    expect(await putuskanVerifikasiBukti(admin, { sengketaId: sengId[KODE[0]], keputusan: "sahkan", catatan: "Disahkan." })).toEqual({ ok: false, pesan: PESAN_BELUM_ADA_BUKTI });
+    expect((await statusAduan(KODE[0])).status).toBe("perlu_tinjau_bukti");
     expect((await buktiBaris(KODE[1])).keputusan).toBe("perlu_tinjau");
     expect((await buktiBaris(KODE[0])).keputusan).toBe("perlu_tinjau");
   });

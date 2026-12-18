@@ -19,6 +19,7 @@ export const PESAN_SUDAH_DIPUTUSKAN = "Bukti ini sudah diputuskan.";
 /** Dipakai untuk id bukan uuid, sengketa tidak ada, dan sengketa bukan jenis `bukti_ragu` (tanpa membedakan). */
 export const PESAN_VERIFIKASI_TIDAK_ADA = "Permintaan verifikasi bukti tidak ditemukan.";
 export const PESAN_BUKAN_TINJAU = "Aduan ini sudah tidak menunggu tinjauan bukti.";
+export const PESAN_BELUM_ADA_BUKTI = "Belum ada foto bukti dari petugas. Minta foto ulang terlebih dahulu.";
 export const PESAN_CATATAN_VERIFIKASI = "Catatan 5–500 karakter.";
 const LIMIT = 200;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -232,7 +233,7 @@ export async function getVerifikasiBukti(
  * kunci baris aduan yang sama dengan `putuskanBukti`/`catatBuktiMasuk`, dipegang sampai commit; urutan
  * sengketa-lalu-bukti di bawah tidak harus sama dengan jalur lain karena tak ada yang memegangnya tanpa
  * kunci aduan. Bila `bukti_id` sengketa null, bukti terbaru yang diputuskan dicatat ke `bukti_id`.
- * `sahkan`: aduan `selesai`, bukti `lolos`. `foto_ulang`: aduan `foto_ulang` dengan `target_selesai` =
+ * `sahkan`: aduan `selesai`, bukti `lolos`; ditolak bila aduan belum punya bukti (tidak ada jalan ke selesai tanpa bukti). `foto_ulang`: aduan `foto_ulang` dengan `target_selesai` =
  * hari ini (Jakarta) + `batas_foto_ulang_hari`, bukti `gagal`. Catatan masuk riwayat dan `catatan_admin`.
  */
 export async function putuskanVerifikasiBukti(
@@ -264,6 +265,14 @@ export async function putuskanVerifikasiBukti(
     if (!a || !s) return { ok: false, pesan: PESAN_VERIFIKASI_TIDAK_ADA };
     if (s.status !== "terbuka") return { ok: false, pesan: PESAN_SUDAH_DIPUTUSKAN };
     if (a.status !== "perlu_tinjau_bukti") return { ok: false, pesan: PESAN_BUKAN_TINJAU };
+    if (!foto) {
+      const [ada] = await tx
+        .select({ id: bukti.id })
+        .from(bukti)
+        .where(and(eq(bukti.aduanId, awal.aduanId), s.buktiId ? eq(bukti.id, s.buktiId) : undefined))
+        .limit(1);
+      if (!ada) return { ok: false, pesan: PESAN_BELUM_ADA_BUKTI };
+    }
 
     await ubahStatusAduanTx(
       tx,

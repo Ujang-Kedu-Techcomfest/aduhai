@@ -196,14 +196,14 @@ function Detail({ d, onSelesai }: { d: DetailVerifikasiBukti; onSelesai: (pesan:
           </label>
           <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <p className="text-[12.5px] text-fg-muted">
-              {catatanSah ? `${catatan.trim().length}/500 karakter` : "Isi catatan minimal 5 karakter untuk mengaktifkan tombol."}
+              {!d.bukti ? "Belum ada foto bukti, jadi aduan belum bisa disahkan. Minta foto ulang ke petugas." : catatanSah ? `${catatan.trim().length}/500 karakter` : "Isi catatan minimal 5 karakter untuk mengaktifkan tombol."}
             </p>
             <div className="flex gap-2">
               <Button variant="sekunder" disabled={!catatanSah || sibuk} onClick={() => putuskan("foto_ulang")}>
                 <RotateCcw className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
                 Minta foto ulang
               </Button>
-              <Button disabled={!catatanSah} loading={sibuk} onClick={() => putuskan("sahkan")}>
+              <Button disabled={!catatanSah || !d.bukti} loading={sibuk} onClick={() => putuskan("sahkan")}>
                 <CheckCircle2 className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
                 Sahkan selesai
               </Button>
