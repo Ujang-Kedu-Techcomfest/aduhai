@@ -104,3 +104,12 @@ export function statusTanpaSisa(jamBerhentiSaatCek: boolean): StatusAduan[] {
   const s: StatusAduan[] = ["ditolak", "selesai", "selesai_terverifikasi"];
   return jamBerhentiSaatCek ? [...s, "menunggu_cek_bukti", "perlu_tinjau_bukti"] : s;
 }
+
+/**
+ * Bukti disahkan admin (bukan lolos otomatis): tepat sebelum `selesai` terakhir, aduan ada di `perlu_tinjau_bukti`.
+ * `riwayat` urut dari yang terlama.
+ */
+export function buktiDisahkanAdmin(riwayat: ReadonlyArray<{ ke: StatusAduan }>): boolean {
+  const i = riwayat.map((r) => r.ke).lastIndexOf("selesai");
+  return i > 0 && riwayat[i - 1].ke === "perlu_tinjau_bukti";
+}

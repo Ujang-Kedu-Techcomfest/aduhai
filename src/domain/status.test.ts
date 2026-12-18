@@ -4,6 +4,7 @@ import {
   TransisiTidakSahError,
   assertTransisi,
   bolehTransisi,
+  buktiDisahkanAdmin,
   catatanWajib,
 } from "./status";
 
@@ -108,5 +109,26 @@ describe("catatanWajib", () => {
   it("tidak wajib untuk sistem meski keluar dari selesai", () => {
     expect(catatanWajib("selesai", "dibuka_kembali", "sistem")).toBe(false);
     expect(catatanWajib("selesai", "selesai_terverifikasi", "sistem")).toBe(false);
+  });
+});
+
+describe("buktiDisahkanAdmin", () => {
+  const alur = (...ke: Array<(typeof STATUS_ADUAN)[number]>) => ke.map((k) => ({ ke: k }));
+
+  it("benar bila bukti ditinjau dulu sebelum selesai, juga setelah terverifikasi", () => {
+    expect(buktiDisahkanAdmin(alur("dikerjakan", "menunggu_cek_bukti", "perlu_tinjau_bukti", "selesai"))).toBe(true);
+    expect(buktiDisahkanAdmin(alur("perlu_tinjau_bukti", "selesai", "selesai_terverifikasi"))).toBe(true);
+  });
+
+  it("salah bila lolos otomatis, termasuk setelah foto ulang", () => {
+    expect(buktiDisahkanAdmin(alur("dikerjakan", "menunggu_cek_bukti", "selesai"))).toBe(false);
+    expect(
+      buktiDisahkanAdmin(alur("perlu_tinjau_bukti", "foto_ulang", "menunggu_cek_bukti", "selesai")),
+    ).toBe(false);
+  });
+
+  it("salah bila belum selesai", () => {
+    expect(buktiDisahkanAdmin(alur("menunggu_cek_bukti", "perlu_tinjau_bukti"))).toBe(false);
+    expect(buktiDisahkanAdmin([])).toBe(false);
   });
 });
