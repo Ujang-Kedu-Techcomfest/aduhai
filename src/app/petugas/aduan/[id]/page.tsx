@@ -5,7 +5,6 @@ import { z } from "zod";
 import { requireRole } from "@/server/auth";
 import { bacaPengaturan } from "@/server/dal/pengaturan";
 import { getDetailTugasPetugas } from "@/server/dal/petugas";
-import { ringkasShellPetugas } from "@/server/dal/petugas-tampilan";
 import { DetailTugasPetugasClient } from "@/components/petugas/detail-tugas-petugas";
 import { Skeleton } from "@/components/ui";
 
@@ -24,10 +23,9 @@ async function IsiDetailTugas({
   ]);
   if (!z.string().uuid().safeParse(id).success) notFound();
 
-  const [detail, atur, shell] = await Promise.all([
+  const [detail, atur] = await Promise.all([
     getDetailTugasPetugas(sesi, id),
     bacaPengaturan(),
-    ringkasShellPetugas(sesi),
   ]);
   if (!detail) notFound();
 
@@ -36,8 +34,6 @@ async function IsiDetailTugas({
       detail={detail}
       dari={dari}
       radiusBuktiM={atur.radiusBuktiM}
-      tugasAktifPetugas={shell.badge.tugasAktif}
-      wilayahPetugas={shell.wilayahNama}
     />
   );
 }

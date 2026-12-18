@@ -3,7 +3,7 @@ import type { HasilBukti } from "@/server/ai/bandingkan-bukti";
 import { cn } from "@/lib/cn";
 
 /**
- * Satu gaya daftar cek bukti untuk seluruh layar petugas. Satu warna (navy tema), bentuk ikon yang
+ * Satu gaya daftar cek bukti untuk seluruh layar petugas. Warna semantik yang sama dengan panel lain, bentuk ikon yang
  * membedakan status, dan label teks untuk yang tidak lolos, supaya arti tidak bergantung pada warna.
  */
 export type StatusCek = "lolos" | "gagal" | "tinjau" | "tunggu" | "proses";
@@ -34,19 +34,19 @@ function IkonStatus({ status }: { status: StatusCek }) {
   const dasar = "flex h-6 w-6 shrink-0 items-center justify-center rounded-full";
   if (status === "lolos")
     return (
-      <span className={cn(dasar, "bg-brand text-fg-inverse")}>
+      <span className={cn(dasar, "bg-status-sukses-fg text-fg-inverse")}>
         <Check className="h-3.5 w-3.5" strokeWidth={3} aria-hidden="true" />
       </span>
     );
   if (status === "gagal")
     return (
-      <span className={cn(dasar, "border-[1.5px] border-brand bg-card text-brand")}>
+      <span className={cn(dasar, "bg-status-bahaya-fg text-fg-inverse")}>
         <X className="h-3.5 w-3.5" strokeWidth={3} aria-hidden="true" />
       </span>
     );
   if (status === "tinjau")
     return (
-      <span className={cn(dasar, "border-[1.5px] border-brand bg-card text-brand")}>
+      <span className={cn(dasar, "border-[1.5px] border-status-menunggu-fg bg-status-menunggu-bg text-status-menunggu-fg")}>
         <Minus className="h-3.5 w-3.5" strokeWidth={3} aria-hidden="true" />
       </span>
     );
@@ -82,7 +82,7 @@ export function DaftarCek({ item, className }: { item: ItemCek[]; className?: st
               <p className="mt-0.5 text-[12.5px] leading-snug text-fg-muted">{c.keterangan}</p>
             )}
             {c.status !== "lolos" && (
-              <p className="mt-1 text-[12px] font-semibold text-brand">{LABEL_STATUS[c.status]}</p>
+              <p className="mt-1 text-[12px] font-semibold text-fg-muted-strong">{LABEL_STATUS[c.status]}</p>
             )}
           </div>
         </li>
