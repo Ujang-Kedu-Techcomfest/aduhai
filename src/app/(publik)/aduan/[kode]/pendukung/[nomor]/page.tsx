@@ -21,7 +21,14 @@ async function Konten({ params }: { params: Params }) {
   const [detail, lokasi] = await Promise.all([getAduanPublik(decodeURIComponent(kode).trim()), muatLokasiPetaUmum()]);
   if (!detail?.pendukung[n - 1]) notFound();
   return (
-    <DetailPendukungUmum peran="publik" detail={detail} nomor={n} timeline={detail.timeline} lokasiPenting={lokasi} />
+    <DetailPendukungUmum
+      peran="publik"
+      urlInduk={`/aduan/${encodeURIComponent(detail.kode)}`}
+      detail={detail}
+      nomor={n}
+      timeline={detail.timeline}
+      lokasiPenting={lokasi}
+    />
   );
 }
 

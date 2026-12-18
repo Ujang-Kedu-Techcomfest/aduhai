@@ -128,7 +128,7 @@ export function DetailAduanUmum({
             <KartuPendukung
               className={URUT.lain}
               ket="Laporan lain tentang kerusakan yang sama di titik ini, digabung agar lebih prioritas. Identitas pelapor disamarkan."
-              item={itemPendukungAduan(peran, d, pendukungMilik)}
+              item={itemPendukungAduan(d, urlAduan(d.kode), pendukungMilik)}
             />
             <PetaDetailLokasi
               className={URUT.lain}

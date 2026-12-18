@@ -96,6 +96,7 @@ export function KartuFotoAduan({
   sebelum,
   sesudah,
   lolos = false,
+  labelLolos = "Bukti lolos pemeriksaan",
   catatan,
   className,
 }: {
@@ -103,6 +104,7 @@ export function KartuFotoAduan({
   sesudah?: FotoKartu | null;
   /** Bukti petugas sudah lolos pemeriksaan. */
   lolos?: boolean;
+  labelLolos?: string;
   catatan?: React.ReactNode;
   className?: string;
 }) {
@@ -118,7 +120,7 @@ export function KartuFotoAduan({
         sesudah && lolos ? (
           <span className="inline-flex h-6 items-center gap-1 rounded-full border border-status-sukses-fg/20 bg-status-sukses-bg px-2 text-[12px] font-semibold text-status-sukses-fg">
             <CheckCircle2 className="h-3.5 w-3.5" strokeWidth={2.25} aria-hidden="true" />
-            Bukti lolos pemeriksaan
+            {labelLolos}
           </span>
         ) : undefined
       }

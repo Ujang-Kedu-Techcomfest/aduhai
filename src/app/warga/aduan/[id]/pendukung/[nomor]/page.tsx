@@ -42,6 +42,7 @@ async function Konten({ params }: { params: Params }) {
       <main className="flex-1 pb-12">
         <DetailPendukungUmum
           peran="warga"
+          urlInduk={`/warga/aduan/${encodeURIComponent(detail.kode)}`}
           detail={detail}
           nomor={n}
           timeline={timeline ?? detail.timeline}
