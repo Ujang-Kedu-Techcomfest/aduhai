@@ -8,6 +8,7 @@ import { PetaDetailLokasi } from "@/components/publik/peta-detail-publik";
 import { PrioritasBadge, StatusBadge } from "@/components/ui/badge";
 import { BadgeLaporanUlang } from "@/components/ui/badge-laporan-ulang";
 import { TimelineAduan, type LangkahTimelineAduan } from "@/components/ui/timeline-aduan";
+import { buktiDisahkanAdmin } from "@/domain/status";
 import type { LokasiPeta } from "@/server/dal/admin-kelola";
 import type { DetailAduanPublik } from "@/server/dal/publik";
 import { itemPendukungAduan, titikPendukungAduan, type PendukungMilik } from "./item-pendukung";
@@ -55,6 +56,7 @@ export function DetailAduanUmum({
   const urlAduan = (kode: string) => `${peran === "warga" ? "/warga/aduan" : "/aduan"}/${encodeURIComponent(kode)}`;
   const urlPeta = `${peran === "warga" ? "/warga/peta" : "/peta"}?kode=${encodeURIComponent(d.kode)}`;
   const ditolak = d.status === "ditolak";
+  const disahkanAdmin = buktiDisahkanAdmin(d.timeline);
   const sudahSelesai = d.status === "selesai" || d.status === "selesai_terverifikasi";
   const adaPenilaian = d.ringkasanTanggapan.beres + d.ringkasanTanggapan.belumBeres > 0;
   const fasilitas = d.faktorSkor?.lokasiPenting;
@@ -107,12 +109,14 @@ export function DetailAduanUmum({
                   : null
               }
               lolos={Boolean(d.fotoSesudahUrl)}
+              labelLolos={disahkanAdmin ? "Bukti disahkan admin" : undefined}
               catatan={
                 d.fotoSesudahUrl ? (
                   <>
                     Foto petugas diambil langsung dari kamera di sekitar titik aduan.
-                    {d.skorAi !== null && ` AI menilai perbaikan terlihat dengan keyakinan ${d.skorAi}%.`} Penilaian AI
-                    tidak menjamin keaslian foto.
+                    {disahkanAdmin
+                      ? " Admin Kota meninjau dan mengesahkan foto ini."
+                      : `${d.skorAi !== null ? ` AI menilai perbaikan terlihat dengan keyakinan ${d.skorAi}%.` : ""} Penilaian AI tidak menjamin keaslian foto.`}
                   </>
                 ) : undefined
               }
