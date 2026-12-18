@@ -1,3 +1,4 @@
+import type { ItemPendukung } from "@/components/aduan/daftar-pendukung";
 import type { FaktorSkor } from "@/domain/prioritas";
 import { hitungSkorPrioritas } from "@/domain/prioritas";
 import type { StatusAduan } from "@/domain/status";
@@ -260,6 +261,30 @@ export function buatContohLaporanku(): ItemLaporanku[] {
         [],
       ),
       pendukungList: buatPendukungContoh(jumlahPelapor),
+    };
+  });
+}
+
+/**
+ * Daftar "Laporan Terkait & Pendukung" di Laporanku: induk menuju detail aduan, pendukung menuju halamannya sendiri.
+ * Aduan ditolak tidak punya halaman pendukung, jadi barisnya tanpa tautan.
+ */
+export function keItemPendukung(
+  item: Pick<ItemLaporanku, "aduanKode" | "pendukungList">,
+  ditolak: boolean,
+): ItemPendukung[] {
+  const dasar = `/warga/aduan/${encodeURIComponent(item.aduanKode)}`;
+  let nomor = 0;
+  return item.pendukungList.map((p) => {
+    const href = p.peran === "utama" ? dasar : `${dasar}/pendukung/${++nomor}`;
+    return {
+      kunci: p.kode,
+      judul: p.label,
+      meta: [p.waktu, p.kode],
+      deskripsi: p.deskripsi,
+      fotoUrl: p.fotoUrl,
+      milikSaya: p.milikSaya,
+      href: ditolak ? undefined : href,
     };
   });
 }

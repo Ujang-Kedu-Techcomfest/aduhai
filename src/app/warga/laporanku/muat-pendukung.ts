@@ -27,7 +27,7 @@ export async function muatLaporanPendukungUntukAduan(
     })
     .from(laporan)
     .where(and(eq(laporan.aduanId, aduanId), ne(laporan.statusLaporan, "ditolak")))
-    .orderBy(asc(laporan.dibuatPada));
+    .orderBy(asc(laporan.dibuatPada), asc(laporan.id));
 
   // Laporan ulang ("belum beres") boleh tanpa foto: laporan tanpa foto memakai foto aduan asal (rantai).
   const [induk] = (await db.execute(sql`

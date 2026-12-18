@@ -8,9 +8,7 @@ import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
 import {
   ArrowRight,
-  Camera,
   Check,
-  ChevronRight,
   CircleCheckBig,
   Construction,
   FileText,
@@ -29,20 +27,17 @@ import {
   Badge,
   Button,
   EmptyState,
-  ResponsiveDialog,
   Select,
   StatusBadge,
 } from "@/components/ui";
 import { useTingkatPrioritas } from "@/components/ambang-prioritas";
 import { cn } from "@/lib/cn";
+import { DaftarPendukung } from "@/components/aduan/daftar-pendukung";
 import { LihatFoto } from "@/components/ui/lihat-foto";
 import { MenuUrutan, type OpsiUrutan } from "@/components/ui/menu-urutan";
 import { umurLaporanPublik } from "@/components/publik/label-publik";
 import { PanelPenilaianPerbaikan } from "@/components/warga/panel-penilaian-perbaikan";
-import type {
-  ItemLaporanku,
-  ItemPendukungLaporanku,
-} from "@/components/warga/laporanku-helper";
+import { keItemPendukung, type ItemLaporanku } from "@/components/warga/laporanku-helper";
 import {
   BadgeDilaporkanUlang,
   laporanUlangAktif,
@@ -339,8 +334,6 @@ export function LaporankuClient({
     return null;
   });
   const [memuatDetailId, setMemuatDetailId] = React.useState<string | null>(null);
-  const [pendukungTerbuka, setPendukungTerbuka] =
-    React.useState<ItemPendukungLaporanku | null>(null);
   const [fotoTerbuka, setFotoTerbuka] = React.useState<number | null>(null);
   const [daftarDiperluas, setDaftarDiperluas] = React.useState(false);
   const tutupFoto = React.useCallback(() => setFotoTerbuka(null), []);
@@ -474,40 +467,22 @@ export function LaporankuClient({
   const daftarFotoLightbox = React.useMemo(() => {
     if (!itemAktif) return [];
     const daftar: Array<{ src: string; label: string }> = [];
-    const sudah = new Set<string>();
     if (itemAktif.fotoSebelumUrl) {
       daftar.push({
         src: itemAktif.fotoSebelumUrl,
         label: "Sebelum · foto warga",
       });
-      sudah.add(itemAktif.fotoSebelumUrl);
     }
     if (itemAktif.fotoSesudahUrl) {
       daftar.push({
         src: itemAktif.fotoSesudahUrl,
         label: "Sesudah · foto petugas",
       });
-      sudah.add(itemAktif.fotoSesudahUrl);
-    }
-    for (const p of itemAktif.pendukungList) {
-      if (p.fotoUrl && !sudah.has(p.fotoUrl)) {
-        daftar.push({
-          src: p.fotoUrl,
-          label: p.fotoAsalKode ? `Foto aduan asal ${p.fotoAsalKode}` : `${p.label} · ${p.kode}`,
-        });
-        sudah.add(p.fotoUrl);
-      }
     }
     return daftar;
   }, [itemAktif]);
 
-  function bukaFotoUrl(url: string) {
-    const idx = daftarFotoLightbox.findIndex((f) => f.src === url);
-    if (idx >= 0) setFotoTerbuka(idx);
-  }
-
   async function pilihLaporan(item: ItemLaporanku) {
-    setPendukungTerbuka(null);
     setPilihanState({ topId: idPertama, id: item.id });
     if (typeof window !== "undefined" && window.innerWidth < 1024) {
       requestAnimationFrame(() =>
@@ -1176,68 +1151,9 @@ export function LaporankuClient({
                     </div>
 
                     {itemAktif.pendukungList.length > 0 ? (
-                      <div className="space-y-2.5">
-                        {itemAktif.pendukungList.map((p, i) => (
-                          <motion.button
-                            key={p.kode}
-                            initial={{ opacity: 0, y: 8 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            transition={{ duration: 0.4, delay: 0.12 + i * 0.06, ease: EASE_KELUAR }}
-                            type="button"
-                            onClick={() => setPendukungTerbuka(p)}
-                            className="group flex w-full cursor-pointer items-center gap-3.5 rounded-card border border-border bg-page/60 p-3 text-left transition-colors hover:border-brand hover:bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
-                          >
-                            <div className="h-16 w-[88px] shrink-0 overflow-hidden rounded-control border border-border bg-subtle">
-                              {p.fotoUrl ? (
-                                // eslint-disable-next-line @next/next/no-img-element
-                                <img
-                                  src={p.fotoUrl}
-                                  alt={`Foto ${p.label}`}
-                                  className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-[1.04]"
-                                />
-                              ) : (
-                                <div className="flex h-full w-full items-center justify-center text-fg-muted">
-                                  <Camera className="h-5 w-5" aria-hidden="true" />
-                                </div>
-                              )}
-                            </div>
-
-                            <div className="min-w-0 flex-1 space-y-0.5">
-                              <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5">
-                                <div className="flex min-w-0 items-center gap-1.5">
-                                  <span className="truncate text-[13.5px] font-bold text-fg group-hover:text-brand">
-                                    {p.label}
-                                  </span>
-                                  {p.milikSaya && (
-                                    <span className="shrink-0 text-[11px] font-semibold text-brand">
-                                      (Laporan Anda)
-                                    </span>
-                                  )}
-                                </div>
-                                <span className="shrink-0 text-[11.5px] text-fg-muted tabular-nums">
-                                  {p.waktu}
-                                </span>
-                              </div>
-
-                              {p.deskripsi && (
-                                <p className="line-clamp-2 text-xs leading-relaxed text-fg-muted-strong">
-                                  {p.deskripsi}
-                                </p>
-                              )}
-
-                              <p className="truncate text-[11px] text-fg-muted tabular-nums">
-                                {p.kode}
-                                {p.alamat ? ` · ${p.alamat}` : ""}
-                              </p>
-                            </div>
-
-                            <ChevronRight
-                              className="h-4 w-4 shrink-0 text-fg-muted transition-transform duration-200 group-hover:translate-x-0.5 group-hover:text-brand"
-                              aria-hidden="true"
-                            />
-                          </motion.button>
-                        ))}
-                      </div>
+                      <DaftarPendukung
+                        item={keItemPendukung(itemAktif, itemAktif.status === "ditolak")}
+                      />
                     ) : (
                       <p className="text-[13px] leading-relaxed text-fg-muted-strong">
                         Aduan ini didukung oleh {itemAktif.jumlahPelapor} warga
@@ -1253,102 +1169,6 @@ export function LaporankuClient({
           )}
         </Muncul>
       )}
-      {/* Modal Pratinjau Detail Laporan Terkait / Pendukung */}
-      <ResponsiveDialog
-        terbuka={pendukungTerbuka !== null}
-        onTutup={() => setPendukungTerbuka(null)}
-        judul={
-          pendukungTerbuka
-            ? pendukungTerbuka.milikSaya
-              ? `${pendukungTerbuka.label} (Laporan Anda)`
-              : pendukungTerbuka.label
-            : ""
-        }
-        deskripsi={
-          pendukungTerbuka
-            ? `${pendukungTerbuka.kode} · ${pendukungTerbuka.waktu}`
-            : undefined
-        }
-        ukuran="md"
-      >
-        {pendukungTerbuka && (
-          <div className="space-y-4">
-            {pendukungTerbuka.fotoUrl ? (
-              <button
-                type="button"
-                onClick={() => {
-                  const url = pendukungTerbuka.fotoUrl!;
-                  setPendukungTerbuka(null);
-                  bukaFotoUrl(url);
-                }}
-                aria-label={`Perbesar foto ${pendukungTerbuka.label}`}
-                className="group block aspect-[16/10] w-full cursor-zoom-in overflow-hidden rounded-card border border-border bg-subtle"
-              >
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={pendukungTerbuka.fotoUrl}
-                  alt={`Foto ${pendukungTerbuka.label}`}
-                  className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-[1.02]"
-                />
-              </button>
-            ) : (
-              <div className="flex aspect-[16/10] w-full flex-col items-center justify-center gap-2 rounded-card border border-dashed border-border bg-page text-fg-muted">
-                <Camera className="h-7 w-7" aria-hidden="true" />
-                <span className="text-xs">Foto tidak tersedia</span>
-              </div>
-            )}
-            {pendukungTerbuka.fotoAsalKode && pendukungTerbuka.fotoUrl && (
-              <p className="-mt-2 text-xs text-fg-muted">
-                Laporan ulang tanpa foto baru · foto dari aduan asal {pendukungTerbuka.fotoAsalKode}
-              </p>
-            )}
-
-            <div className="space-y-1.5">
-              <div className="text-[11.5px] font-semibold uppercase tracking-wider text-fg-muted">
-                Keterangan Pelapor
-              </div>
-              {pendukungTerbuka.deskripsi ? (
-                <p className="text-sm leading-relaxed text-fg">
-                  {pendukungTerbuka.deskripsi}
-                </p>
-              ) : (
-                <p className="text-sm italic text-fg-muted">
-                  Tidak ada keterangan tambahan.
-                </p>
-              )}
-            </div>
-
-            <dl className="grid grid-cols-1 gap-x-5 gap-y-2.5 rounded-card bg-page px-4 py-3 text-xs sm:grid-cols-2">
-              <div>
-                <dt className="text-[11.5px] text-fg-muted">Kode Laporan</dt>
-                <dd className="mt-0.5 font-semibold text-fg tabular-nums">
-                  {pendukungTerbuka.kode}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-[11.5px] text-fg-muted">Peran</dt>
-                <dd className="mt-0.5 font-semibold text-fg">
-                  {pendukungTerbuka.tag}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-[11.5px] text-fg-muted">Waktu Masuk</dt>
-                <dd className="mt-0.5 font-medium text-fg tabular-nums">
-                  {pendukungTerbuka.waktu}
-                </dd>
-              </div>
-              {pendukungTerbuka.alamat && (
-                <div>
-                  <dt className="text-[11.5px] text-fg-muted">Alamat</dt>
-                  <dd className="mt-0.5 font-medium text-fg">
-                    {pendukungTerbuka.alamat}
-                  </dd>
-                </div>
-              )}
-            </dl>
-          </div>
-        )}
-      </ResponsiveDialog>
     </div>
     </div>
   );
