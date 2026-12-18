@@ -4,6 +4,8 @@
 
 Laporan kerusakan fasilitas umum bisa ditutup oleh pihak yang mengerjakannya, tanpa bukti bahwa perbaikannya benar-benar terjadi. Warga tidak tahu laporannya sampai di mana, dan satu kerusakan yang dilaporkan banyak orang menumpuk menjadi banyak tiket terpisah.
 
+Latar belakang lengkap dengan data dan rujukan jurnal ada di [README](../README.md#latar-belakang).
+
 ## Solusi
 
 ADUHAI membuat penutupan aduan tidak bisa dilakukan sepihak:

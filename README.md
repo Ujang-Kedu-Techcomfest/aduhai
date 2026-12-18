@@ -30,6 +30,7 @@ Sub-tema Smart Governance & Public Service (SDG 16)
 - [Penggunaan](#penggunaan)
 - [Testing](#testing)
 - [Dokumentasi](#dokumentasi)
+- [Daftar Pustaka](#daftar-pustaka)
 - [Lisensi](#lisensi)
 
 ---
@@ -48,11 +49,39 @@ Sub-tema Smart Governance & Public Service (SDG 16)
 
 ### Latar belakang
 
-Laporan kerusakan fasilitas umum bisa ditutup oleh pihak yang mengerjakannya, tanpa bukti bahwa perbaikannya benar-benar terjadi. Warga tidak tahu laporannya sampai di mana, dan satu kerusakan yang dilaporkan banyak orang menumpuk menjadi banyak tiket terpisah.
+Jalan, drainase, dan penerangan jalan dipakai warga setiap hari, sehingga kerusakannya langsung terasa. Menurut data Badan Pusat Statistik yang dikutip Databoks, sekitar 33% jalan kabupaten/kota di Indonesia, atau 142.548 km dari 432.294 km, berada dalam kondisi rusak berat pada 2024 [[1]](#daftar-pustaka). Padahal, Undang-Undang Nomor 22 Tahun 2009 Pasal 24 mewajibkan penyelenggara jalan segera memperbaiki jalan rusak yang dapat mengakibatkan kecelakaan [[2]](#daftar-pustaka). Di Kota Semarang, pemerintah kota menerima 781 aduan jalan rusak hanya dalam periode Januari hingga 21 Juli 2026 [[3]](#daftar-pustaka).
+
+Kanal untuk mengadu sebenarnya sudah tersedia dan makin banyak dipakai. Pengaduan melalui SP4N-LAPOR! naik dari sekitar 33 ribu pada 2021 menjadi sekitar 73 ribu pada 2025, dengan tingkat penyelesaian yang disebut mencapai 97%. Infrastruktur jalan termasuk persoalan yang banyak dilaporkan [[4]](#daftar-pustaka). Namun, angka penyelesaian yang tinggi belum tentu berarti kerusakannya sudah diperbaiki. Iskandar mengkaji lima belas artikel jurnal dan menyimpulkan bahwa tingkat balasan yang tinggi tidak membuktikan masalahnya telah hilang. Salah satu studi yang dikajinya, di Kota Padang, melaporkan 98,1% aduan selesai dalam 17 hari kerja, tetapi penutupan di sistem tidak selalu sesuai dengan penyelesaian di lapangan. Kajian itu menyarankan agar tindakan dibuktikan dan kasus yang masih dipersoalkan warga dibuka kembali [[5]](#daftar-pustaka).
+
+Masalah serupa pernah ditemukan di Semarang. Evaluasi terhadap kanal Lapor Hendi mengutip uji 21 pengaduan oleh Pattiro pada 2017: hanya 9,5% yang ditanggapi dengan tindak lanjut, sedangkan 38% ditanggapi tanpa tindak lanjut. Salah satu rekomendasi penelitian tersebut adalah perlunya bukti bahwa pengaduan telah diselesaikan, misalnya berupa gambar [[6]](#daftar-pustaka). Temuan ini berasal dari beberapa tahun lalu dan tidak menggambarkan layanan Semarang saat ini, tetapi menunjukkan kebutuhan yang menjadi dasar rancangan ADUHAI.
+
+Bukti visual dan tanggapan yang nyata juga berpengaruh pada partisipasi warga. Di Boston, pengguna aplikasi layanan kota yang menerima foto pengerjaan laporannya mengirim 60% lebih banyak laporan selama 13 bulan berikutnya dibanding pengguna yang tidak menerimanya [[7]](#daftar-pustaka). Pada platform Fix My Street, pengalaman pertama yang berhasil berkaitan dengan kenaikan 57% peluang warga melapor lagi [[8]](#daftar-pustaka). Sebaliknya, pengawasan warga saja tidak cukup. Eksperimen pada lebih dari 600 proyek jalan desa di Indonesia menunjukkan bahwa kepastian audit menurunkan selisih pengeluaran sekitar 8 poin persentase, sedangkan penambahan partisipasi warga berdampak kecil secara keseluruhan [[9]](#daftar-pustaka).
+
+Dari uraian tersebut terlihat satu celah: warga sudah bisa melapor, tetapi status "selesai" belum selalu disertai bukti yang dapat diperiksa dan penilaian dari pelapor. ADUHAI dirancang untuk mengisi celah itu dengan menggabungkan bukti foto di lokasi, pemeriksaan oleh sistem dan admin, serta penilaian warga.
+
+### Rumusan masalah
+
+1. Bagaimana memastikan aduan yang berstatus selesai benar-benar disertai bukti perbaikan di lokasi?
+2. Bagaimana mencegah satu kerusakan yang dilaporkan banyak warga menumpuk menjadi banyak aduan terpisah, sekaligus menjadikannya dasar prioritas?
+3. Bagaimana memberi warga peran dalam menilai hasil perbaikan dan mengawasi kinerja dinas?
+
+### Tujuan
+
+1. Membangun alur penanganan aduan yang tidak bisa ditutup sepihak oleh dinas pelaksana.
+2. Menggabungkan laporan pada titik yang sama dan mengurutkannya dengan skor prioritas yang terbuka.
+3. Menyediakan penilaian hasil oleh pelapor serta peta, statistik, dan kinerja dinas yang bisa dilihat publik.
 
 ### Solusi
 
-ADUHAI membuat penutupan aduan tidak bisa dilakukan sepihak. Petugas wajib mengirim foto bukti dari lokasi, sistem dan AI memeriksanya, dan warga menilai hasilnya. **Dinas tidak punya tombol "Selesai".**
+| Temuan | Jawaban ADUHAI |
+|---|---|
+| Aduan ditutup tanpa kepastian perbaikan [[5]](#daftar-pustaka) | Status selesai hanya keluar dari sistem setelah bukti lolos, atau dari admin setelah meninjau bukti |
+| Perlu bukti penyelesaian berupa gambar [[6]](#daftar-pustaka) | Petugas memotret langsung di lokasi, maksimal 30 m dari titik aduan. AI membandingkan foto sebelum dan sesudah |
+| Melihat pengerjaan mendorong warga terlibat [[7]](#daftar-pustaka) [[8]](#daftar-pustaka) | Pelapor melihat tahap dan foto hasilnya, lalu menerima notifikasi |
+| Pengawasan warga perlu didampingi pemeriksaan resmi [[9]](#daftar-pustaka) | Pemeriksaan sistem dan admin berjalan bersama penilaian warga |
+| Kasus yang dipersoalkan perlu dibuka kembali [[5]](#daftar-pustaka) | Penilaian "belum beres" membuat laporan ulang yang tercatat di kinerja dinas |
+
+**Dinas tidak punya tombol "Selesai".** Alurnya seperti ini:
 
 ```mermaid
 flowchart LR
@@ -354,6 +383,20 @@ npm run lint
 | [Performa](docs/performa.md) | Aturan performa dan hasil pengukuran |
 | [Panduan setup](docs/panduan-setup.md) | Setup lengkap dan deploy |
 | [Aturan coding](docs/aturan-coding.md) | Aturan kode, test, dan commit |
+
+---
+
+## Daftar Pustaka
+
+1. Databoks Katadata. *Sebaran Jalan Kabupaten/Kota RI yang Rusak Berat pada 2024* (data Badan Pusat Statistik). [Tautan](https://databoks.katadata.co.id/utilitas/statistik/692fea0141d54/sebaran-jalan-kabupatenkota-ri-yang-rusak-berat-pada-2024)
+2. Republik Indonesia. (2009). *Undang-Undang Nomor 22 Tahun 2009 tentang Lalu Lintas dan Angkutan Jalan*, Pasal 24. [Tautan](https://id.wikisource.org/wiki/Halaman:UU_Nomor_22_Tahun_2009-LLAJ.djvu/19)
+3. Puspitoningrum, A. (2026, 28 Juli). *781 Aduan Jalan Rusak Masuk Pemkot Semarang, 134 Belum Kelar Ditangani*. IDN Times Jateng. [Tautan](https://jateng.idntimes.com/news/jawa-tengah/781-aduan-jalan-rusak-masuk-pemkot-semarang-134-belum-kelar-ditangani-00-1kqqx-f6z10y)
+4. CNN Indonesia. (2026, 29 September). *Wamendagri Dorong SP4N-LAPOR! Jadi Instrumen Perbaikan Layanan Publik*. [Tautan](https://www.cnnindonesia.com/nasional/20260929204850-25-1409711/wamendagri-dorong-sp4n-lapor-jadi-instrumen-perbaikan-layanan-publik)
+5. Iskandar, D. (2026). Report received, problem remaining: Responsiveness in local government complaint systems. *Journal of Public Policy and Local Government, 3*(3), 179–189. https://doi.org/10.70188/3xb7rq76
+6. Dzakiyati, F., Nugroho, R. W., & Warsono, H. (2018). Lapor Hendi: Jembatan pengaduan yang setengah hati. *Gema Publica, 3*(1), 64–75. https://doi.org/10.14710/gp.3.1.2018.64-75
+7. Buell, R. W., Porter, E., & Norton, M. I. (2021). Surfacing the submerged state: Operational transparency increases trust in and engagement with government. *Manufacturing & Service Operations Management, 23*(4), 781–802. https://doi.org/10.1287/msom.2020.0877
+8. Sjoberg, F. M., Mellon, J., & Peixoto, T. (2017). The effect of bureaucratic responsiveness on citizen participation. *Public Administration Review, 77*(3), 340–351. https://doi.org/10.1111/puar.12697
+9. Olken, B. A. (2007). Monitoring corruption: Evidence from a field experiment in Indonesia. *Journal of Political Economy, 115*(2), 200–249. https://doi.org/10.1086/517935
 
 ---
 
