@@ -43,6 +43,7 @@ async function Isi({
       mulaiDikerjakanPada={ekstra.mulaiDikerjakanPada}
       perpanjanganMenunggu={ekstra.perpanjanganMenunggu}
       sisaHari={hitungSisaHari(d.status, d.targetSelesai, atur.jamBerhentiSaatCek)}
+      radiusBuktiM={atur.radiusBuktiM}
       daftarPetugas={daftarPetugas}
       opd={opd}
       opdLain={opdLain}
