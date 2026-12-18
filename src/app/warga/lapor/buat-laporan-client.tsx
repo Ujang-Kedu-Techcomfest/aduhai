@@ -99,7 +99,6 @@ interface DrafLaporSementara {
   indeksKandidat: number;
   pesanCekAi: string | null;
   modeStep3: ModePilihanStep3;
-  kirimAnonim: boolean;
 }
 
 let drafKembaliLapor: DrafLaporSementara | null = null;
@@ -231,7 +230,7 @@ export function BuatLaporanClient({
   );
   const [sedangIsiAi, setSedangIsiAi] = React.useState<boolean>(false);
 
-  // State Langkah 3 (Analisis AI, Duplikat, Anonim, Kirim)
+  // State Langkah 3 (Analisis AI, Duplikat, Kirim)
   const [sedangAnalisisStep3, setSedangAnalisisStep3] =
     React.useState<boolean>(false);
   const [sedangKirim, setSedangKirim] = React.useState<boolean>(false);
@@ -249,16 +248,12 @@ export function BuatLaporanClient({
   const [modeStep3, setModeStep3] = React.useState<ModePilihanStep3>(
     ulangAwal ? "baru" : (drafAwal?.modeStep3 ?? "duplikat"),
   );
-  const [kirimAnonim, setKirimAnonim] = React.useState<boolean>(
-    drafAwal?.kirimAnonim ?? false,
-  );
   const [terkirim, setTerkirim] = React.useState<{
     aduanId?: string | null;
     aduanKode: string | null;
     laporanKode: string | null;
     menungguAi: boolean;
     sebagaiPendukung: boolean;
-    anonim: boolean;
     laporanUlang?: {
       kodeAsal: string;
       baru: boolean;
@@ -649,7 +644,6 @@ export function BuatLaporanClient({
       indeksKandidat,
       pesanCekAi,
       modeStep3,
-      kirimAnonim,
     };
   }
 
@@ -746,7 +740,6 @@ export function BuatLaporanClient({
         laporanKode: null,
         menungguAi: false,
         sebagaiPendukung: false,
-        anonim: false,
         laporanUlang: {
           kodeAsal: ulangAwal.kodeAsal,
           baru: res.laporanUlang?.baru ?? true,
@@ -825,7 +818,6 @@ export function BuatLaporanClient({
         laporanKode: res.laporanKode,
         menungguAi: res.menungguAi,
         sebagaiPendukung,
-        anonim: kirimAnonim,
       });
       tampilkanToast({
         jenis: "sukses",
@@ -867,7 +859,6 @@ export function BuatLaporanClient({
     setIndeksKandidat(0);
     setPesanCekAi(null);
     setPesanGalatKirim(null);
-    setKirimAnonim(false);
     setModeStep3("duplikat");
   }, []);
 
@@ -1129,7 +1120,7 @@ export function BuatLaporanClient({
                   Identitas Pelapor
                 </dt>
                 <dd className="mt-1 font-semibold text-fg">
-                  {terkirim.anonim ? "Anonim di peta publik" : "Tercatat atas nama akun Anda"}
+                  Disembunyikan dari publik dan dinas
                 </dd>
               </div>
             </dl>
@@ -2512,22 +2503,12 @@ export function BuatLaporanClient({
                             </div>
                           )}
 
-                          <label className="flex cursor-pointer items-start gap-3 rounded-control bg-page px-3.5 py-2.5 transition-colors hover:bg-subtle/70">
-                            <input
-                              type="checkbox"
-                              checked={kirimAnonim}
-                              onChange={(e) => setKirimAnonim(e.target.checked)}
-                              className="mt-0.5 h-4 w-4 rounded border-border-control text-brand accent-brand"
-                            />
-                            <span className="min-w-0 text-xs">
-                              <span className="block font-semibold text-fg">
-                                Kirim sebagai pelapor anonim
-                              </span>
-                              <span className="mt-0.5 block leading-relaxed text-fg-muted-strong">
-                                Nama Anda disembunyikan pada halaman publik, namun laporan tetap tercatat di Laporanku.
-                              </span>
-                            </span>
-                          </label>
+                          <div className="rounded-control bg-page px-3.5 py-2.5 text-xs">
+                            <p className="font-semibold text-fg">Identitas Anda terlindungi</p>
+                            <p className="mt-0.5 leading-relaxed text-fg-muted-strong">
+                              Nama Anda tidak ditampilkan ke publik maupun dinas. Laporan tetap tercatat di Laporanku.
+                            </p>
+                          </div>
 
                           {pesanGalatKirim && (
                             <div
