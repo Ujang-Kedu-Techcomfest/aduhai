@@ -32,6 +32,7 @@ import {
   langkahPenyelesaian,
   type TahapProgres,
 } from "@/components/aduan/kartu-internal";
+import { buktiDisahkanAdmin } from "@/domain/status";
 import { cn } from "@/lib/cn";
 import type { HasilBukti } from "@/server/ai/bandingkan-bukti";
 import type { CekBukti } from "@/server/bukti/periksa";
@@ -383,7 +384,7 @@ export function DetailTugasPetugasClient({
                 labelRadius={`Radius lokasi cocok ${radiusBuktiM} m`}
                 ket={`foto bukti harus ≤ ${radiusBuktiM} m dari titik ini`}
               />
-              {bukti && <KartuCekBukti className={URUT.lain} bukti={bukti} />}
+              {bukti && <KartuCekBukti className={URUT.lain} bukti={bukti} disahkanAdmin={buktiDisahkanAdmin(d.riwayat)} />}
               {riwayatDiKiri && riwayat}
             </>
           }

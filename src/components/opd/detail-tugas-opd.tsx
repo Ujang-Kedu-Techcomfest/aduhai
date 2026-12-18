@@ -53,6 +53,7 @@ import {
   PilPrioritasOpd,
   formatJenisKerusakan,
 } from "./halaman-opd";
+import { buktiDisahkanAdmin } from "@/domain/status";
 import { DialogKembalikanDisposisi } from "./tugas-masuk";
 
 const TGL = new Intl.DateTimeFormat("id-ID", {
@@ -262,7 +263,7 @@ export function DetailTugasOpd({
               ket={`foto bukti harus ≤ ${radiusBuktiM} m dari titik ini`}
             />
             {bukti ? (
-              <KartuCekBukti className={URUT.lain} bukti={bukti} />
+              <KartuCekBukti className={URUT.lain} bukti={bukti} disahkanAdmin={buktiDisahkanAdmin(d.riwayat)} />
             ) : (
               <KartuDetail ikon={Camera} judul="Foto bukti oleh petugas" className={URUT.lain}>
                 <div className="flex items-center gap-3.5">

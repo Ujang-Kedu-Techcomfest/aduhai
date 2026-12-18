@@ -11,6 +11,7 @@ import {
 } from "@/components/aduan/kartu-internal";
 import { PrioritasBadge, StatusBadge } from "@/components/ui";
 import { BadgeLaporanUlang } from "@/components/ui/badge-laporan-ulang";
+import { buktiDisahkanAdmin } from "@/domain/status";
 import type { DetailAduan as Data } from "@/server/dal/admin-aduan";
 import type { BuktiAduan } from "@/server/dal/verifikasi-bukti";
 import { HalamanAdmin, KepalaHalaman } from "./halaman-admin";
@@ -68,7 +69,7 @@ export function DetailAduan({
               d={d}
               titikPetugas={bukti ? { ...bukti.titik, akurasiM: bukti.akurasiM } : null}
             />
-            {bukti && <KartuCekBukti className={URUT.lain} bukti={bukti} />}
+            {bukti && <KartuCekBukti className={URUT.lain} bukti={bukti} disahkanAdmin={buktiDisahkanAdmin(d.riwayat)} />}
           </>
         }
         kanan={

@@ -7,7 +7,6 @@ import {
   Camera,
   Check,
   Clock,
-  Loader2,
   MapPin,
   Navigation,
   RefreshCw,
@@ -18,7 +17,7 @@ import { cekAwalBuktiAksi, kirimBuktiAksi, mulaiKerjakanAksi } from "@/app/petug
 import { IlustrasiHpBukti, formatJenisKerusakan } from "@/components/opd/halaman-opd";
 import { ResponsiveDialog, TombolFotoZoom, type FotoGaleri } from "@/components/ui";
 import { cn } from "@/lib/cn";
-import { DaftarCek, statusCekAi } from "./daftar-cek";
+import { DaftarCek, itemCekBukti } from "./daftar-cek";
 import type { HasilBukti } from "@/server/ai/bandingkan-bukti";
 import type { CekBukti } from "@/server/bukti/periksa";
 import type { KonteksBuktiPetugas } from "@/server/dal/petugas-tampilan";
@@ -43,12 +42,6 @@ type PosisiGps = {
   lng: number;
   akurasiM: number;
 };
-
-function labelTingkatKeyakinan(nilai: number): string {
-  if (nilai >= 0.75) return "Keyakinan Tinggi";
-  if (nilai >= 0.5) return "Keyakinan Sedang";
-  return "Keyakinan Rendah";
-}
 
 function formatJamSekarangWib(): { tanggal: string; jam: string } {
   const sekarang = new Date();
@@ -98,6 +91,7 @@ export function AlurBuktiPetugasClient({
 
   const [hasilCekAkhir, setHasilCekAkhir] = React.useState<CekBukti[]>([]);
   const [hasilAiAkhir, setHasilAiAkhir] = React.useState<HasilBukti | null>(null);
+  const [menungguAi, setMenungguAi] = React.useState(false);
   const [pesanGagalAkhir, setPesanGagalAkhir] = React.useState<string | null>(null);
 
   const [lihatFotoSebelum, setLihatFotoSebelum] = React.useState(false);
@@ -329,6 +323,7 @@ export function AlurBuktiPetugasClient({
 
     setHasilCekAkhir(hasil.cek);
     setHasilAiAkhir(hasil.ai);
+    setMenungguAi(hasil.keputusan === "menunggu_ai");
     if (hasil.keputusan === "lolos") {
       setLangkah("lolos");
     } else {
@@ -616,10 +611,6 @@ export function AlurBuktiPetugasClient({
 
   /* ═══════════════════ M06: PRATINJAU BUKTI & CEK AWAL [SISTEM] ═══════════════════ */
   if (langkah === "pratinjau") {
-    const itemLokasi = cekAwal?.find((c) => c.kode === "lokasi");
-    const itemAkurasi = cekAwal?.find((c) => c.kode === "akurasi");
-    const itemPerangkat = cekAwal?.find((c) => c.kode === "perangkat");
-    const itemWaktu = cekAwal?.find((c) => c.kode === "waktu");
     const galeriPratinjau: FotoGaleri[] = [];
     if (konteks.fotoSebelumUrl) {
       galeriPratinjau.push({ src: konteks.fotoSebelumUrl, label: "Foto sebelum" });
@@ -671,50 +662,16 @@ export function AlurBuktiPetugasClient({
           <div className="rounded-card border border-border bg-card p-4 shadow-card">
             <p className="text-[13px] font-semibold text-fg">Pemeriksaan awal</p>
 
-            {sedangCekAwal ? (
-              <div className="flex items-center gap-2.5 py-5 text-[13.5px] text-fg-muted">
-                <Loader2 className="h-4 w-4 animate-spin text-brand" strokeWidth={2} aria-hidden="true" />
-                Memeriksa jarak GPS dan perangkat…
-              </div>
-            ) : (
-              <DaftarCek
-                className="mt-1"
-                item={[
-                  {
-                    kunci: "lokasi",
-                    sumber: "Sistem",
-                    judul: itemLokasi && !itemLokasi.lolos ? "Lokasi belum cocok" : "Lokasi cocok",
-                    keterangan:
-                      itemLokasi?.pesan ??
-                      `${gpsSaatFoto ? Math.round(hitungJarakMeter(gpsSaatFoto, konteks.titik)) : 0} m dari titik aduan (maks. ${konteks.radiusBuktiM} m)`,
-                    status: itemLokasi && !itemLokasi.lolos ? "gagal" : "lolos",
-                  },
-                  ...(itemAkurasi && !itemAkurasi.lolos
-                    ? [{ kunci: "akurasi", sumber: "Sistem" as const, judul: "Akurasi GPS rendah", keterangan: itemAkurasi.pesan, status: "gagal" as const }]
-                    : []),
-                  {
-                    kunci: "perangkat",
-                    sumber: "Sistem",
-                    judul: "Kamera langsung",
-                    keterangan:
-                      itemPerangkat && !itemPerangkat.lolos ? itemPerangkat.pesan : "Bukan dari galeri atau tangkapan layar",
-                    status: itemPerangkat && !itemPerangkat.lolos ? "gagal" : "lolos",
-                  },
-                  {
-                    kunci: "waktu",
-                    sumber: "Sistem",
-                    judul: "Waktu dicatat server",
-                    keterangan: itemWaktu?.pesan ?? `${waktuFoto.jam} WIB hari ini`,
-                    status: "lolos",
-                  },
-                ]}
-              />
-            )}
+            <DaftarCek
+              className="mt-1"
+              item={itemCekBukti({
+                cek: cekAwal ?? [],
+                sistemKosong: sedangCekAwal ? "proses" : "tunggu",
+                ai: null,
+                aiKosong: { status: "tunggu", ket: "Dimulai setelah bukti dikirim" },
+              })}
+            />
           </div>
-
-          <p className="text-[12.5px] text-fg-muted">
-            Setelah dikirim, AI membandingkan foto sebelum &amp; sesudah.
-          </p>
 
           <div>
             <label htmlFor="catatan-bukti-petugas" className="block text-[13.5px] font-semibold text-fg">
@@ -758,7 +715,6 @@ export function AlurBuktiPetugasClient({
 
   /* ═══════════════════ M07: SEDANG DIPERIKSA ═══════════════════ */
   if (langkah === "memeriksa") {
-    const jarakTeks = gpsSaatFoto ? `${Math.round(hitungJarakMeter(gpsSaatFoto, konteks.titik))} m dari titik aduan` : "Terverifikasi";
     return (
       <div className="flex min-h-dvh flex-col bg-page">
         <AppBarHp judul="Memeriksa bukti" kembaliHref={`/petugas/aduan/${konteks.id}`} />
@@ -772,12 +728,12 @@ export function AlurBuktiPetugasClient({
 
           <div className="mt-6 w-full rounded-card border border-border bg-card px-4 py-2 shadow-card">
             <DaftarCek
-              item={[
-                { kunci: "lokasi", sumber: "Sistem", judul: "Lokasi cocok", keterangan: jarakTeks, status: "lolos" },
-                { kunci: "perangkat", sumber: "Sistem", judul: "Kamera langsung", keterangan: "Terverifikasi", status: "lolos" },
-                { kunci: "waktu", sumber: "Sistem", judul: "Waktu dicatat server", keterangan: `${waktuFoto.jam} WIB`, status: "lolos" },
-                { kunci: "ai", sumber: "AI", judul: "Membandingkan foto sebelum dan sesudah", status: "proses" },
-              ]}
+              item={itemCekBukti({
+                cek: cekAwal ?? [],
+                sistemKosong: "proses",
+                ai: null,
+                aiKosong: { status: "proses", ket: "AI sedang membandingkan kedua foto" },
+              })}
             />
           </div>
 
@@ -794,7 +750,6 @@ export function AlurBuktiPetugasClient({
 
   /* ═══════════════════ M08: HASIL LOLOS — SELESAI ═══════════════════ */
   if (langkah === "lolos") {
-    const itemLokasi = hasilCekAkhir.find((c) => c.kode === "lokasi");
     return (
       <div className="flex min-h-dvh flex-col bg-page">
         <AppBarHp judul="Hasil pemeriksaan" kembaliHref="/petugas/tugas" />
@@ -808,20 +763,11 @@ export function AlurBuktiPetugasClient({
 
           <div className="mt-5 w-full rounded-card border border-border bg-card px-4 py-2 shadow-card">
             <DaftarCek
-              item={[
-                { kunci: "lokasi", sumber: "Sistem", judul: "Lokasi cocok", keterangan: itemLokasi?.pesan, status: "lolos" },
-                { kunci: "perangkat", sumber: "Sistem", judul: "Kamera langsung", status: "lolos" },
-                { kunci: "waktu", sumber: "Sistem", judul: "Waktu dicatat server", status: "lolos" },
-                {
-                  kunci: "ai",
-                  sumber: "AI",
-                  judul: "Perbaikan terlihat",
-                  keterangan: hasilAiAkhir
-                    ? `Keyakinan ${labelTingkatKeyakinan(hasilAiAkhir.keyakinan).toLowerCase()}. ${hasilAiAkhir.catatan}`
-                    : null,
-                  status: "lolos",
-                },
-              ]}
+              item={itemCekBukti({
+                cek: hasilCekAkhir,
+                ai: hasilAiAkhir,
+                aiKosong: { status: "lewat", ket: "AI tidak memberi penilaian" },
+              })}
             />
           </div>
 
@@ -854,7 +800,6 @@ export function AlurBuktiPetugasClient({
 
   /* ═══════════════════ M09: HASIL PERLU DITINJAU ADMIN ═══════════════════ */
   if (langkah === "perlu_tinjau") {
-    const itemLokasi = hasilCekAkhir.find((c) => c.kode === "lokasi");
     return (
       <div className="flex min-h-dvh flex-col bg-page">
         <AppBarHp judul="Hasil pemeriksaan" kembaliHref="/petugas/tugas" />
@@ -863,10 +808,14 @@ export function AlurBuktiPetugasClient({
           <span className="flex h-16 w-16 items-center justify-center rounded-full border-2 border-brand bg-card text-brand">
             <Clock className="h-8 w-8" strokeWidth={2.2} aria-hidden="true" />
           </span>
-          <h2 className="mt-4 text-center text-[21px] font-bold text-fg">Bukti diteruskan ke admin</h2>
+          <h2 className="mt-4 text-center text-[21px] font-bold text-fg">
+            {menungguAi ? "Bukti terkirim, menunggu AI" : "Bukti diteruskan ke admin"}
+          </h2>
           <p className="mt-1 text-center text-[13.5px] text-fg-muted">
             {!hasilAiAkhir
-              ? "AI belum sempat memeriksa foto"
+              ? menungguAi
+                ? "Pemeriksaan sistem lolos; giliran AI belum tiba"
+                : "AI tidak memberi penilaian"
               : hasilAiAkhir.indikasiEditan
                 ? "AI menemukan tanda foto tidak asli"
                 : "AI belum yakin perbaikan terlihat"}
@@ -874,27 +823,23 @@ export function AlurBuktiPetugasClient({
 
           <div className="mt-5 w-full rounded-card border border-border bg-card px-4 py-2 shadow-card">
             <DaftarCek
-              item={[
-                { kunci: "lokasi", sumber: "Sistem", judul: "Lokasi cocok", keterangan: itemLokasi?.pesan, status: "lolos" },
-                { kunci: "perangkat", sumber: "Sistem", judul: "Kamera langsung", status: "lolos" },
-                { kunci: "waktu", sumber: "Sistem", judul: "Waktu dicatat server", status: "lolos" },
-                {
-                  kunci: "ai",
-                  sumber: "AI",
-                  judul: "Perbaikan terlihat",
-                  keterangan: hasilAiAkhir
-                    ? hasilAiAkhir.catatan
-                    : "AI sedang sibuk. Foto diperiksa ulang otomatis atau langsung oleh admin.",
-                  status: hasilAiAkhir ? (statusCekAi(hasilAiAkhir) === "lolos" ? "tinjau" : statusCekAi(hasilAiAkhir)) : "tunggu",
-                },
-              ]}
+              item={itemCekBukti({
+                cek: hasilCekAkhir,
+                ai: hasilAiAkhir,
+                aiRagu: true,
+                aiKosong: menungguAi
+                  ? { status: "tunggu", ket: "AI sedang sibuk. Foto diperiksa ulang otomatis." }
+                  : { status: "lewat", ket: "AI tidak memberi penilaian; admin yang memutuskan." },
+              })}
             />
           </div>
 
           <div className="mt-4 w-full rounded-card bg-selection-bg p-4 text-[13px] leading-relaxed text-brand">
             <p className="font-bold">Tidak perlu tindakan sekarang</p>
             <p className="mt-1">
-              Admin akan memutuskan: sahkan Selesai atau minta foto ulang. Anda akan diberi notifikasi.
+{menungguAi
+                ? "Foto diperiksa ulang otomatis tiap 10 menit. Anda akan diberi notifikasi."
+                : "Admin akan memutuskan: sahkan Selesai atau minta foto ulang. Anda akan diberi notifikasi."}
             </p>
           </div>
 
@@ -925,9 +870,6 @@ export function AlurBuktiPetugasClient({
 
   /* ═══════════════════ M10: HASIL GAGAL — FOTO ULANG ═══════════════════ */
   const jumlahGagal = hasilCekAkhir.filter((c) => !c.lolos).length || 1;
-  const itemLokasiGagal = hasilCekAkhir.find((c) => c.kode === "lokasi");
-  const itemPerangkatGagal = hasilCekAkhir.find((c) => c.kode === "perangkat");
-  const itemAkurasiGagal = hasilCekAkhir.find((c) => c.kode === "akurasi");
 
   return (
     <div className="flex min-h-dvh flex-col bg-page">
@@ -952,33 +894,11 @@ export function AlurBuktiPetugasClient({
 
         <div className="mt-4 w-full rounded-card border border-border bg-card px-4 py-2 shadow-card">
           <DaftarCek
-            item={[
-              {
-                kunci: "lokasi",
-                sumber: "Sistem",
-                judul: "Lokasi cocok",
-                keterangan: itemLokasiGagal?.pesan,
-                status: itemLokasiGagal?.lolos ? "lolos" : "gagal",
-              },
-              ...(itemAkurasiGagal && !itemAkurasiGagal.lolos
-                ? [{ kunci: "akurasi", sumber: "Sistem" as const, judul: "Akurasi GPS", keterangan: itemAkurasiGagal.pesan, status: "gagal" as const }]
-                : []),
-              {
-                kunci: "perangkat",
-                sumber: "Sistem",
-                judul: "Kamera langsung",
-                keterangan: itemPerangkatGagal && !itemPerangkatGagal.lolos ? itemPerangkatGagal.pesan : null,
-                status: itemPerangkatGagal && !itemPerangkatGagal.lolos ? "gagal" : "lolos",
-              },
-              { kunci: "waktu", sumber: "Sistem", judul: "Waktu dicatat server", status: "lolos" },
-              {
-                kunci: "ai",
-                sumber: "AI",
-                judul: "Perbaikan terlihat",
-                keterangan: "Belum dinilai karena pemeriksaan sistem belum lolos",
-                status: "tunggu",
-              },
-            ]}
+            item={itemCekBukti({
+              cek: hasilCekAkhir,
+              ai: null,
+              aiKosong: { status: "lewat", ket: "Belum dinilai karena pemeriksaan sistem belum lolos" },
+            })}
           />
         </div>
       </div>

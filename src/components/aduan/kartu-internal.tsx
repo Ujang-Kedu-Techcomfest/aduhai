@@ -2,21 +2,21 @@
 
 import * as React from "react";
 import dynamic from "next/dynamic";
+import { useRouter } from "next/navigation";
 import {
   AlertTriangle,
   Check,
-  CheckCircle2,
   History,
   ListChecks,
   MapPin,
   MessageSquareText,
-  MinusCircle,
   Navigation,
   ShieldCheck,
-  XCircle,
 } from "lucide-react";
+import { DaftarCek, itemCekBukti } from "@/components/petugas/daftar-cek";
 import { Badge } from "@/components/ui/badge";
 import { TimelineAduan, type PeranTimeline } from "@/components/ui/timeline-aduan";
+import { buktiDisahkanAdmin } from "@/domain/status";
 import { cn } from "@/lib/cn";
 import type { HasilBukti } from "@/server/ai/bandingkan-bukti";
 import type { CekBukti } from "@/server/bukti/periksa";
@@ -65,11 +65,6 @@ type BuktiInternal = {
   ai: HasilBukti | null;
 };
 
-/** Bukti disahkan walau ada pemeriksaan yang tidak lolos: keputusan itu dari admin, bukan dari sistem. */
-const disahkanAdmin = (b: BuktiInternal) =>
-  b.keputusan === "lolos" &&
-  (b.cek.some((c) => !c.lolos) || Boolean(b.ai && (b.ai.indikasiEditan || !b.ai.perbaikanTerlihat)));
-
 /** Foto sebelum–sesudah dan isi laporan utama. */
 export function KartuLaporanInternal({
   d,
@@ -104,7 +99,7 @@ export function KartuLaporanInternal({
           }
         }
         lolos={bukti?.keputusan === "lolos"}
-        labelLolos={bukti && disahkanAdmin(bukti) ? "Bukti disahkan admin" : undefined}
+        labelLolos={buktiDisahkanAdmin(d.riwayat) ? "Bukti disahkan admin" : undefined}
         catatan={bukti?.catatan ? `Catatan petugas: “${bukti.catatan}”` : undefined}
       />
       <KartuRincianLaporan
@@ -263,42 +258,47 @@ export function KartuLokasiInternal({
   );
 }
 
-const JUDUL_CEK: Record<CekBukti["kode"], string> = {
-  lokasi: "Lokasi cocok",
-  perangkat: "Foto langsung dari kamera",
-  akurasi: "Akurasi GPS",
-  waktu: "Waktu tercatat server",
-};
+const BATAS_PROSES_AI_MS = 2 * 60_000;
 
-const NADA_CEK = {
-  lolos: { ikon: CheckCircle2, warna: "text-status-sukses-fg", tone: "sukses", label: "Lolos" },
-  gagal: { ikon: XCircle, warna: "text-status-bahaya-fg", tone: "bahaya", label: "Gagal" },
-  tinjau: { ikon: MinusCircle, warna: "text-status-menunggu-fg", tone: "menunggu", label: "Perlu ditinjau" },
-} as const;
-
-function BarisCek({ sumber, judul, ket, nada }: { sumber: "Sistem" | "AI"; judul: string; ket: string; nada: keyof typeof NADA_CEK }) {
-  const n = NADA_CEK[nada];
-  const Ikon = n.ikon;
-  return (
-    <li className="flex items-start gap-3 py-3">
-      <Ikon className={cn("mt-0.5 h-5 w-5 shrink-0", n.warna)} strokeWidth={2} aria-hidden="true" />
-      <div className="min-w-0 flex-1">
-        <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[14px] font-medium text-fg">
-          <span className="rounded bg-subtle px-1.5 py-0.5 text-[10.5px] font-semibold uppercase tracking-wide text-fg-muted-strong">
-            {sumber}
-          </span>
-          {judul}
-        </p>
-        <p className="mt-0.5 text-[12.5px] text-fg-muted">{ket}</p>
-      </div>
-      <Badge tone={n.tone}>{n.label}</Badge>
-    </li>
-  );
+/**
+ * Selama bukti belum diputuskan, segarkan halaman berkala supaya hasil AI muncul sendiri.
+ * Mengembalikan true bila AI sudah lewat 2 menit (artinya menunggu giliran pemeriksaan ulang otomatis).
+ */
+function useTungguHasilAi(menunggu: boolean, diambilPada: Date | string): boolean {
+  const router = useRouter();
+  const [lama, setLama] = React.useState(false);
+  const mulai = new Date(diambilPada).getTime();
+  React.useEffect(() => {
+    if (!menunggu) return;
+    const batas = setTimeout(() => setLama(true), Math.max(0, mulai + BATAS_PROSES_AI_MS - Date.now()));
+    const ulang = setInterval(
+      () => {
+        if (document.visibilityState === "visible") router.refresh();
+      },
+      lama ? 30_000 : 5_000,
+    );
+    return () => {
+      clearTimeout(batas);
+      clearInterval(ulang);
+    };
+  }, [menunggu, mulai, lama, router]);
+  return lama;
 }
 
 /** Hasil pemeriksaan foto bukti: cek sistem dan penilaian AI. */
-export function KartuCekBukti({ bukti, className }: { bukti: BuktiInternal; className?: string }) {
+export function KartuCekBukti({
+  bukti,
+  disahkanAdmin,
+  className,
+}: {
+  bukti: BuktiInternal;
+  /** Dari `buktiDisahkanAdmin(d.riwayat)`. */
+  disahkanAdmin: boolean;
+  className?: string;
+}) {
   const { ai, cek, keputusan } = bukti;
+  const menungguAi = keputusan === null && !ai;
+  const lama = useTungguHasilAi(menungguAi, bukti.diambilPada);
   return (
     <KartuDetail
       ikon={ShieldCheck}
@@ -306,7 +306,7 @@ export function KartuCekBukti({ bukti, className }: { bukti: BuktiInternal; clas
       className={className}
       kanan={
         keputusan === "lolos" ? (
-          <Badge tone="sukses">{disahkanAdmin(bukti) ? "Disahkan admin" : "Lolos pemeriksaan"}</Badge>
+          <Badge tone="sukses">{disahkanAdmin ? "Disahkan admin" : "Lolos pemeriksaan"}</Badge>
         ) : keputusan === "gagal" ? (
           <Badge tone="bahaya">Tidak lolos</Badge>
         ) : keputusan === "perlu_tinjau" ? (
@@ -316,29 +316,19 @@ export function KartuCekBukti({ bukti, className }: { bukti: BuktiInternal; clas
         )
       }
     >
-      {cek.length === 0 && !ai ? (
-        <p className="text-[14px] text-fg-muted">Belum ada hasil pemeriksaan.</p>
-      ) : (
-        <ul className="-mt-2 divide-y divide-border">
-          {cek.map((c) => (
-            <BarisCek key={c.kode} sumber="Sistem" judul={JUDUL_CEK[c.kode] ?? c.kode} ket={c.pesan} nada={c.lolos ? "lolos" : "gagal"} />
-          ))}
-          {ai && (
-            <BarisCek
-              sumber="AI"
-              judul={
-                ai.indikasiEditan
-                  ? "Foto terindikasi tidak asli"
-                  : ai.perbaikanTerlihat
-                    ? "Perbaikan terlihat"
-                    : "Perbaikan belum terlihat jelas"
-              }
-              ket={`${ai.catatan} · keyakinan ${Math.round(ai.keyakinan * 100)}%`}
-              nada={ai.indikasiEditan ? "gagal" : ai.perbaikanTerlihat ? "lolos" : "tinjau"}
-            />
-          )}
-        </ul>
-      )}
+      <DaftarCek
+        className="-mt-2"
+        item={itemCekBukti({
+          cek,
+          ai,
+          aiRagu: keputusan === "perlu_tinjau",
+          aiKosong: !menungguAi
+            ? { status: "lewat", ket: "AI tidak memberi penilaian; keputusan ada di admin." }
+            : lama
+              ? { status: "tunggu", ket: "AI sedang sibuk. Foto diperiksa ulang otomatis." }
+              : { status: "proses", ket: "AI sedang membandingkan kedua foto. Hasilnya muncul otomatis." },
+        })}
+      />
       <p className="mt-2 border-t border-border pt-3 text-[12.5px] leading-relaxed text-fg-muted">
         AI menilai apakah perbaikan terlihat, bukan menjamin keaslian foto. Keaslian dijaga lewat foto langsung dari
         kamera, GPS, dan waktu server.
