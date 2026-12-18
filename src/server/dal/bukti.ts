@@ -143,6 +143,11 @@ export function adaFotoSebelumPublikSql(aduanIdSql: SQL, asalIdSql: SQL): SQL {
   )`;
 }
 
+/** Laporan pendukung yang boleh tampil publik; daftar dan fotonya memakai syarat dan urutan (`dibuat_pada`, `id`) yang sama. */
+export function syaratPendukungPublik(aduanIdSql: SQL): SQL {
+  return sql`l.aduan_id = ${aduanIdSql} and l.peran = 'pendukung' and l.status_laporan <> 'ditolak'`;
+}
+
 /**
  * Path foto "sebelum" untuk sebuah aduan, atau null bila tidak ada. Satu query rekursif:
  * per tingkat (aduan itu, lalu `aduan_asal_id`, dst. sampai `MAKS_TINGKAT_ADUAN_ASAL` tingkat) dipilih foto

@@ -2,8 +2,8 @@ import "server-only";
 import { sql } from "drizzle-orm";
 import sharp from "sharp";
 import { db } from "@/db";
-import { kodeAduanValid } from "@/domain/publik";
-import { pathFotoSebelumAduan } from "@/server/dal/bukti";
+import { kodeAduanValid, nomorPendukung } from "@/domain/publik";
+import { pathFotoSebelumAduan, syaratPendukungPublik } from "@/server/dal/bukti";
 import { FotoTidakDapatDibacaError, unduhFoto } from "@/server/foto";
 
 /*
@@ -12,7 +12,8 @@ import { FotoTidakDapatDibacaError, unduhFoto } from "@/server/foto";
  */
 
 export const JENIS_FOTO_PUBLIK = ["sebelum", "sesudah"] as const;
-export type JenisFotoPublik = (typeof JENIS_FOTO_PUBLIK)[number];
+/** `pendukung-N` = foto laporan pendukung ke-N (urutan sama dengan `DetailAduanPublik.pendukung`). */
+export type JenisFotoPublik = (typeof JENIS_FOTO_PUBLIK)[number] | `pendukung-${number}`;
 
 export const SISI_MAKS_PX = 1024;
 /** Batas piksel masukan (anti dekompresi bom); foto laporan <= 2 MB, kamera 48 MP masih lolos. */
@@ -28,8 +29,9 @@ function tidakAda(): Response {
   });
 }
 
-function jenisValid(j: unknown): j is JenisFotoPublik {
-  return j === "sebelum" || j === "sesudah";
+export function jenisFotoPublikValid(j: unknown): j is JenisFotoPublik {
+  if (j === "sebelum" || j === "sesudah") return true;
+  return typeof j === "string" && j.startsWith("pendukung-") && nomorPendukung(j.slice("pendukung-".length)) !== null;
 }
 
 /** Putar sesuai EXIF, muat dalam 1024x1024 (tanpa memperbesar), WebP; metadata (EXIF/GPS/ICC) tidak ikut. */
@@ -48,6 +50,14 @@ async function cariPath(kode: string, jenis: JenisFotoPublik): Promise<{ bucket:
   if (jenis === "sebelum") {
     const path = await pathFotoSebelumAduan(a.id, { kecualiDitolak: true });
     return path ? { bucket: "laporan", path } : null;
+  }
+  if (jenis !== "sesudah") {
+    const n = nomorPendukung(jenis.slice("pendukung-".length));
+    if (!n) return null;
+    const [l] = await db.execute<{ foto_path: string | null }>(sql`
+      select l.foto_path from laporan l where ${syaratPendukungPublik(sql`${a.id}`)}
+      order by l.dibuat_pada, l.id limit 1 offset ${n - 1}`);
+    return l?.foto_path ? { bucket: "laporan", path: l.foto_path } : null;
   }
   const [b] = await db.execute<{ foto_path: string }>(sql`
     select foto_path from bukti where aduan_id = ${a.id} and keputusan = 'lolos'
@@ -92,7 +102,7 @@ export async function sajikanFotoPublik(
   jenis: unknown,
   opsi: { adaQuery?: boolean; hanyaKepala?: boolean } = {},
 ): Promise<Response> {
-  if (opsi.adaQuery || !kodeAduanValid(kode) || !jenisValid(jenis)) return tidakAda();
+  if (opsi.adaQuery || !kodeAduanValid(kode) || !jenisFotoPublikValid(jenis)) return tidakAda();
   try {
     const lokasi = await cariPath(kode, jenis);
     if (!lokasi) return tidakAda();

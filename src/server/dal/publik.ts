@@ -16,9 +16,10 @@ import {
   normalisasiUrut,
   type UrutPublik,
 } from "@/domain/publik";
+import { MAKS_PENDUKUNG_TAMPIL } from "@/domain/publik";
 import type { StatusAduan } from "@/domain/status";
 import { STATUS_TAMPILAN } from "@/lib/status-tampilan";
-import { adaFotoSebelumPublikSql, pathFotoSebelumAduan } from "@/server/dal/bukti";
+import { adaFotoSebelumPublikSql, pathFotoSebelumAduan, syaratPendukungPublik } from "@/server/dal/bukti";
 import { bacaPengaturan } from "@/server/dal/pengaturan";
 import { ringkasanTanggapan, skorAiDari, type RingkasanTanggapan } from "@/server/dal/tanggapan";
 
@@ -62,7 +63,7 @@ export type AduanPublik = {
 };
 
 const jadiDate = (v: unknown): Date => (v instanceof Date ? v : new Date(v as string));
-export const urlFotoPublik = (kode: string, jenis: "sebelum" | "sesudah") => `/api/foto-publik/${kode}/${jenis}`;
+export const urlFotoPublik = (kode: string, jenis: "sebelum" | "sesudah" | `pendukung-${number}`) => `/api/foto-publik/${kode}/${jenis}`;
 const labelStatus = (status: StatusAduan) =>
   status === "menunggu_verifikasi" ? LABEL_BELUM_TERVERIFIKASI : STATUS_TAMPILAN[status].label;
 
@@ -85,6 +86,10 @@ const JENIS_KERUSAKAN_UTAMA = sql`coalesce((select coalesce(l.hasil_ai ->> 'jeni
 
 /** true bila laporan utama berisi hasil analisis AI (ada penilaian `relevan`), bukan isian manual pelapor. */
 const DIANALISIS_AI = sql`coalesce((select l.hasil_ai ? 'relevan' from laporan l
+  where l.aduan_id = a.id and l.peran = 'utama' order by l.dibuat_pada limit 1), false)`;
+
+/** true bila AI menyatakan foto laporan utama relevan (memperlihatkan kerusakan). */
+const FOTO_RELEVAN = sql`coalesce((select l.hasil_ai ->> 'relevan' = 'true' from laporan l
   where l.aduan_id = a.id and l.peran = 'utama' order by l.dibuat_pada limit 1), false)`;
 
 const DESKRIPSI_UTAMA = sql`(select l.deskripsi from laporan l where l.aduan_id = a.id and l.peran = 'utama' and l.status_laporan <> 'ditolak'
@@ -399,14 +404,32 @@ export type DetailAduanPublik = {
   faktorSkor: FaktorSkor | null;
   /** Sumber isian laporan utama: analisis AI atau diisi pelapor. */
   dianalisisAi: boolean;
+  /** AI menilai foto laporan utama memang memperlihatkan kerusakan. */
+  fotoRelevan: boolean;
   tingkat: TingkatPrioritas;
   jumlahPelapor: number;
   deskripsi: string | null;
+  /** Laporan warga lain yang digabung ke aduan ini; tanpa kode dan identitas. Terlama dulu. */
+  pendukung: {
+    fotoUrl: string | null;
+    kategoriNama: string | null;
+    alamat: string | null;
+    titik: Titik;
+    dianalisisAi: boolean;
+    fotoRelevan: boolean;
+    dibuatPada: Date;
+    jarakM: number;
+    deskripsi: string | null;
+    jenisKerusakan: string | null;
+    keparahan: number | null;
+  }[];
   dibuatPada: Date;
   /** Hanya `ke` dan waktu; tanpa catatan dan pelaku. Urut (waktu, id). */
   timeline: { ke: StatusAduan; dibuatPada: Date }[];
   fotoSebelumUrl: string | null;
   fotoSesudahUrl: string | null;
+  /** Waktu petugas memotret bukti lolos terakhir; null bila belum ada. */
+  buktiDiambilPada: Date | null;
   /** Keyakinan AI (persen bulat) dari bukti lolos terakhir; null bila tidak ada. */
   skorAi: number | null;
   ringkasanTanggapan: RingkasanTanggapan;
@@ -428,6 +451,7 @@ export async function getAduanPublikTanpaCache(kodeMentah: string): Promise<Deta
     kategori_nama: string;
     jenis_kerusakan: string | null;
     dianalisis_ai: boolean;
+    foto_relevan: boolean;
     alamat: string | null;
     lat: number;
     lng: number;
@@ -441,7 +465,7 @@ export async function getAduanPublikTanpaCache(kodeMentah: string): Promise<Deta
     asal_kode: string | null;
     asal_status: StatusAduan | null;
   }>(sql`
-    select a.id, a.kode, a.status, k.nama as kategori_nama, ${JENIS_KERUSAKAN_UTAMA} as jenis_kerusakan, ${DIANALISIS_AI} as dianalisis_ai, a.alamat,
+    select a.id, a.kode, a.status, k.nama as kategori_nama, ${JENIS_KERUSAKAN_UTAMA} as jenis_kerusakan, ${DIANALISIS_AI} as dianalisis_ai, ${FOTO_RELEVAN} as foto_relevan, a.alamat,
            st_y(a.lokasi)::float8 as lat, st_x(a.lokasi)::float8 as lng,
            o.nama as opd_nama, o.singkatan as opd_singkatan,
            a.keparahan, a.skor_prioritas as skor, a.dibuat_pada,
@@ -456,11 +480,11 @@ export async function getAduanPublikTanpaCache(kodeMentah: string): Promise<Deta
     limit 1`);
   if (!a) return null;
 
-  const [riwayat, sesudah, ulang, ringkasan, pathSebelum, { ambang }] = await Promise.all([
+  const [riwayat, sesudah, ulang, ringkasan, pathSebelum, { ambang }, pendukung] = await Promise.all([
     db.execute<{ ke: StatusAduan; dibuat_pada: string | Date }>(sql`
       select ke, dibuat_pada from riwayat_status where aduan_id = ${a.id} order by dibuat_pada, id`),
-    db.execute<{ hasil_cek: unknown }>(sql`
-      select hasil_cek from bukti where aduan_id = ${a.id} and keputusan = 'lolos'
+    db.execute<{ hasil_cek: unknown; diambil_pada: string | Date }>(sql`
+      select hasil_cek, diambil_pada from bukti where aduan_id = ${a.id} and keputusan = 'lolos'
       order by diambil_pada desc, id desc limit 1`),
     db.execute<{ kode: string; status: StatusAduan; dibuat_pada: string | Date }>(sql`
       select kode, status, dibuat_pada from aduan
@@ -468,6 +492,31 @@ export async function getAduanPublikTanpaCache(kodeMentah: string): Promise<Deta
     ringkasanTanggapan(a.id),
     pathFotoSebelumAduan(a.id, { kecualiDitolak: true }),
     bacaPengaturan(),
+    db.execute<{
+      dibuat_pada: string | Date;
+      jarak_m: number;
+      deskripsi: string | null;
+      jenis: string | null;
+      keparahan: number | null;
+      kategori_nama: string | null;
+      alamat: string | null;
+      lat: number;
+      lng: number;
+      ada_foto: boolean;
+      dianalisis_ai: boolean | null;
+      foto_relevan: boolean | null;
+    }>(sql`
+      select l.dibuat_pada, l.deskripsi, l.keparahan, l.alamat, k.nama as kategori_nama,
+             st_y(l.lokasi)::float8 as lat, st_x(l.lokasi)::float8 as lng,
+             l.foto_path is not null as ada_foto,
+             l.hasil_ai ? 'relevan' as dianalisis_ai, l.hasil_ai ->> 'relevan' = 'true' as foto_relevan,
+             coalesce(l.hasil_ai ->> 'jenisKerusakan', l.hasil_ai ->> 'jenis_kerusakan') as jenis,
+             st_distance(l.lokasi::geography, a.lokasi::geography)::float8 as jarak_m
+      from laporan l
+      join aduan a on a.id = l.aduan_id
+      left join kategori k on k.id = l.kategori_id
+      where ${syaratPendukungPublik(sql`${a.id}`)}
+      order by l.dibuat_pada, l.id limit ${MAKS_PENDUKUNG_TAMPIL}`),
   ]);
   const [bukti] = sesudah;
   return {
@@ -484,13 +533,28 @@ export async function getAduanPublikTanpaCache(kodeMentah: string): Promise<Deta
     skorPrioritas: Number(a.skor),
     faktorSkor: await bacaFaktorSkor(a.id),
     dianalisisAi: Boolean(a.dianalisis_ai),
+    fotoRelevan: Boolean(a.foto_relevan),
     tingkat: tingkatPrioritas(Number(a.skor), ambang),
     jumlahPelapor: Number(a.jumlah_pelapor),
     deskripsi: a.deskripsi,
+    pendukung: Array.from(pendukung, (p, i) => ({
+      fotoUrl: p.ada_foto ? urlFotoPublik(a.kode, `pendukung-${i + 1}`) : null,
+      kategoriNama: p.kategori_nama,
+      alamat: p.alamat,
+      titik: { lat: Number(p.lat), lng: Number(p.lng) },
+      dianalisisAi: Boolean(p.dianalisis_ai),
+      fotoRelevan: Boolean(p.foto_relevan),
+      dibuatPada: jadiDate(p.dibuat_pada),
+      jarakM: Math.round(Number(p.jarak_m)),
+      deskripsi: p.deskripsi,
+      jenisKerusakan: p.jenis,
+      keparahan: p.keparahan,
+    })),
     dibuatPada: jadiDate(a.dibuat_pada),
     timeline: Array.from(riwayat, (r) => ({ ke: r.ke, dibuatPada: jadiDate(r.dibuat_pada) })),
     fotoSebelumUrl: pathSebelum ? urlFotoPublik(a.kode, "sebelum") : null,
     fotoSesudahUrl: bukti ? urlFotoPublik(a.kode, "sesudah") : null,
+    buktiDiambilPada: bukti ? jadiDate(bukti.diambil_pada) : null,
     skorAi: bukti ? skorAiDari(bukti.hasil_cek) : null,
     ringkasanTanggapan: ringkasan,
     aduanAsal: a.asal_kode && a.asal_status ? { kode: a.asal_kode, status: a.asal_status, label: labelStatus(a.asal_status) } : null,

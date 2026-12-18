@@ -97,3 +97,13 @@ export function normalisasiCari(mentah: unknown): CariTernormalisasi {
   const polaAlamat = teks.length >= CARI_MIN_ALAMAT ? `%${escapeLike(teks)}%` : null;
   return { kosong: false, kode, polaAlamat };
 }
+
+/** Batas laporan pendukung yang ditampilkan per aduan. */
+export const MAKS_PENDUKUNG_TAMPIL = 50;
+
+/** Nomor urut laporan pendukung dari URL ("1".."50", tanpa nol di depan); selain itu null. */
+export function nomorPendukung(teks: unknown): number | null {
+  if (typeof teks !== "string" || !/^[1-9]\d?$/.test(teks)) return null;
+  const n = Number(teks);
+  return n <= MAKS_PENDUKUNG_TAMPIL ? n : null;
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { urlMentahFotoTerlarang } from "./foto-publik";
+import { urlMentahFotoTerlarang, jenisFotoPublikValid } from "./foto-publik";
 
 const K = "ADH-000123";
 const dasar = `http://localhost/api/foto-publik/${K}/sebelum`;
@@ -26,5 +26,13 @@ describe("urlMentahFotoTerlarang (URL mentah, tanpa decode)", () => {
     expect(t("//api/foto-publik/ADH-000123/sebelum")).toBe(true);
     expect(t("/api/Foto-publik/ADH-000123/sebelum")).toBe(true);
     expect(t("/api/foto-publik/ADH-000123/sebelum")).toBe(false);
+  });
+});
+
+describe("jenisFotoPublikValid", () => {
+  it("menerima sebelum, sesudah, dan pendukung-1..50 saja", () => {
+    for (const j of ["sebelum", "sesudah", "pendukung-1", "pendukung-50"]) expect(jenisFotoPublikValid(j)).toBe(true);
+    for (const j of ["pendukung-", "pendukung-0", "pendukung-01", "pendukung-51", "pendukung-1.5", "pendukung--1", "bukti", null])
+      expect(jenisFotoPublikValid(j)).toBe(false);
   });
 });
