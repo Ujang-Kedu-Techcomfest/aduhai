@@ -77,11 +77,14 @@ const WARNA_TERKINI = {
 export function TimelineAduan({
   langkah,
   peran,
+  tanpaPelaku = peran === "publik",
   className,
 }: {
   langkah: ReadonlyArray<LangkahTimelineAduan>;
   /** Siapa yang membaca: menentukan label pelaku, label status publik, dan penjelasan langkah terkini. */
   peran: PeranTimeline;
+  /** Data tanpa pelaku (mis. aduan warga lain): tampilkan waktunya saja, jangan menebak "Sistem". */
+  tanpaPelaku?: boolean;
   className?: string;
 }) {
   const publik = peran === "publik";
@@ -103,7 +106,7 @@ export function TimelineAduan({
         const nada = r.menungguAi ? "biasa" : ulang ? "bahaya" : st.varian === "sukses" ? "sukses" : st.varian === "bahaya" ? "bahaya" : "biasa";
         const judul = r.menungguAi ? "Menunggu Analisis AI" : ulang ? "Laporan Ulang Dibuka" : (r.label ?? (publik && terkini && r.ke === "menunggu_verifikasi" ? "Belum Terverifikasi" : st.label));
         // Data publik sengaja tanpa pelaku: jangan menebak "Sistem", tampilkan waktunya saja.
-        const pelaku = r.oleh ?? (r.olehRole ? (PELAKU[peran][r.olehRole] ?? r.olehRole) : publik ? null : "Sistem");
+        const pelaku = r.oleh ?? (r.olehRole ? (PELAKU[peran][r.olehRole] ?? r.olehRole) : tanpaPelaku ? null : "Sistem");
         const arti = terkini && ramah ? (r.menungguAi ? ARTI_MENUNGGU_AI : ulang ? (r.catatan ? undefined : ARTI_ULANG(r.laporanUlangKode!)) : ARTI_STATUS[r.ke]) : undefined;
 
         return (

@@ -29,6 +29,14 @@ function lingkaran(lat: number, lng: number, radiusM: number) {
   };
 }
 
+export type TitikPendukungPeta = {
+  lat: number;
+  lng: number;
+  label: string;
+  /** Laporan yang sedang dibuka; ditonjolkan. */
+  aktif?: boolean;
+};
+
 export interface PetaPilihLokasiProps {
   lat: number;
   lng: number;
@@ -39,6 +47,8 @@ export interface PetaPilihLokasiProps {
   hanyaLihat?: boolean;
   posisiKontrol?: "top-right" | "bottom-right";
   zoom?: number;
+  /** Titik laporan pendukung (biru) di sekitar titik utama (merah); zoom awal memuat semuanya. */
+  titikPendukung?: TitikPendukungPeta[];
   /** Daftar gedung/tempat penting (RS, sekolah, jalan utama, stasiun, dll.) gaya peta admin. */
   lokasiPenting?: LokasiPeta[];
   /** Tampilkan tombol toggle "Lokasi penting (N) | ?" seperti di dashboard admin. */
@@ -59,6 +69,7 @@ export function PetaPilihLokasi({
   hanyaLihat = false,
   posisiKontrol = "bottom-right",
   zoom = 16,
+  titikPendukung = [],
   lokasiPenting = [],
   tampilkanKontrolLokasi = false,
   kelasKontrolLokasi = "left-2.5 top-2.5",
@@ -70,6 +81,7 @@ export function PetaPilihLokasi({
   const lokasiRef = React.useRef(lokasiPenting);
   const aturLokasiRef = React.useRef<(tampil: boolean) => void>(() => {});
 
+  const pendukungRef = React.useRef(titikPendukung);
   const [galat, setGalat] = React.useState(false);
   const [siap, setSiap] = React.useState(false);
   const [tampilLokasi, setTampilLokasi] = React.useState(true);
@@ -119,6 +131,31 @@ export function PetaPilihLokasi({
         el.className = bisaUbahPin
           ? "block h-5 w-5 cursor-grab rounded-full border-[3px] border-white bg-[#DC2626] shadow-[0_0_0_5px_rgb(220_38_38/0.22)] active:cursor-grabbing"
           : "block h-4 w-4 rounded-full border-[3px] border-white bg-[#DC2626] shadow-[0_0_0_4px_rgb(220_38_38/0.22)]";
+
+        // Pendukung dipasang lebih dulu supaya titik utama berada di atas.
+        const daftarPendukung = pendukungRef.current;
+        const terpasang: { lat: number; lng: number }[] = [{ lat, lng }];
+        for (const t of daftarPendukung) {
+          const m = document.createElement("span");
+          m.title = t.label;
+          m.className = t.aktif
+            ? "block h-4 w-4 rounded-full border-[3px] border-white bg-[#1D4ED8] shadow-[0_0_0_4px_rgb(29_78_216/0.3)]"
+            : "block h-3.5 w-3.5 rounded-full border-2 border-white bg-[#1D4ED8] shadow-[0_1px_3px_rgb(0_0_0/0.35)]";
+          // Titik yang nyaris sama (< 2 m) digeser beberapa piksel supaya tidak saling menutupi.
+          const tumpuk = terpasang.filter(
+            (x) => Math.hypot(x.lat - t.lat, x.lng - t.lng) * 111_320 < 2,
+          ).length;
+          terpasang.push(t);
+          new maplibregl.Marker({ element: m, offset: [tumpuk * 15, 0] })
+            .setLngLat([t.lng, t.lat])
+            .addTo(peta);
+        }
+        if (daftarPendukung.length > 0) {
+          const batas = new maplibregl.LngLatBounds();
+          for (const k of lingkaran(lat, lng, 20).geometry.coordinates[0]) batas.extend(k);
+          for (const t of daftarPendukung) batas.extend([t.lng, t.lat]);
+          peta.fitBounds(batas, { padding: 36, maxZoom: 18.5, duration: 0 });
+        }
 
         const marker = new maplibregl.Marker({
           element: el,
