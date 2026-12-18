@@ -18,7 +18,6 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { Thumbnail } from "@/components/admin/thumbnail";
-import { BannerPasangPwa } from "@/components/pwa/banner-pasang-pwa";
 import type { RingkasanBerandaOperator } from "@/server/dal/beranda-opd";
 import type { InfoTampilanAduan } from "@/server/dal/opd-tampilan";
 import {
@@ -112,8 +111,6 @@ export function BerandaOperator({
           {opd.nama} · {teksWilayah}
         </p>
       </header>
-
-      <BannerPasangPwa peran="opd" />
 
       {/* 5 KPI Operasional */}
       <section aria-label="Ringkasan tugas operasional" className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-5 [&>*:last-child]:col-span-2 sm:[&>*:last-child]:col-span-1 lg:[&>*:last-child]:col-span-1">

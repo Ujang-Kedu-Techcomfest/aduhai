@@ -6,7 +6,8 @@ import { Button, ResponsiveDialog, useToast } from "@/components/ui";
 import { cn } from "@/lib/cn";
 import { usePwa } from "./pwa-provider";
 
-export type PeranBannerPwa = "publik" | "warga" | "admin" | "opd" | "petugas";
+/** Admin dan OPD sengaja tidak punya banner: kerjanya di laptop dan ruang teratas dipakai antrean. */
+export type PeranBannerPwa = "publik" | "warga" | "petugas";
 type PerangkatPwa = "android" | "ios" | "desktop";
 
 
@@ -18,14 +19,6 @@ const SALINAN_PERAN: Record<PeranBannerPwa, { judul: string; deskripsi: string }
   warga: {
     judul: "Pasang aplikasi ADUHAI di perangkat Anda",
     deskripsi: "Buat laporan baru, pantau status perbaikan, dan beri penilaian lebih praktis seperti aplikasi.",
-  },
-  admin: {
-    judul: "Pasang aplikasi ADUHAI di perangkat Anda",
-    deskripsi: "Buka dashboard verifikasi dan pemantauan aduan Kota Semarang langsung dari layar utama.",
-  },
-  opd: {
-    judul: "Pasang aplikasi ADUHAI di perangkat Anda",
-    deskripsi: "Akses antrean tugas masuk, disposisi petugas, dan peta kerja OPD lebih cepat tanpa buka browser.",
   },
   petugas: {
     judul: "Pasang aplikasi ADUHAI di perangkat Anda",
@@ -80,7 +73,7 @@ function deteksiInfoBrowser(): { perangkat: PerangkatPwa; namaBrowser: string | 
 }
 
 /**
- * Banner inline pemasangan aplikasi (PWA) untuk halaman Beranda seluruh peran.
+ * Banner inline pemasangan aplikasi (PWA) untuk Beranda tamu, warga, dan petugas.
  * Klik "Pasang Aplikasi" membuka konfirmasi pilih perangkat + tombol "Unduh & Pasang"
  * yang memicu instalasi aplikasi browser secara langsung.
  */

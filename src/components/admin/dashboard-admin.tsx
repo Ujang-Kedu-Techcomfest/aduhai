@@ -25,7 +25,6 @@ import {
   Building2,
 } from "lucide-react";
 import { Card, PrioritasBadge, StatusBadge, useToast } from "@/components/ui";
-import { BannerPasangPwa } from "@/components/pwa/banner-pasang-pwa";
 import { PilihPeriode, dalamPeriode, labelPeriode, type Periode } from "./pilih-periode";
 import type { TingkatPrioritas } from "@/domain/prioritas";
 import { useTingkatPrioritas } from "@/components/ambang-prioritas";
@@ -697,8 +696,6 @@ export function DashboardAdmin({
           </div>
         </div>
       </div>
-
-      <BannerPasangPwa peran="admin" />
 
       {/* Row 3: 5 KPI Cards */}
       <section
