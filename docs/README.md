@@ -1,28 +1,28 @@
 # Dokumentasi ADUHAI
 
-ADUHAI (Aduan & Hasil Analisis Infrastruktur) adalah aplikasi web untuk melaporkan kerusakan fasilitas umum dan mengawasi perbaikannya sampai tuntas. Folder ini berada di dalam repo aplikasi. Kode ada di `src/`, migrasi di `supabase/migrations/`.
+**ADUHAI** (Aduan & Hasil Analisis Infrastruktur) adalah aplikasi web untuk melaporkan kerusakan fasilitas umum dan mengawal perbaikannya sampai terbukti tuntas.
+
+- **Lomba:** Web Application TechComFest 2027, Sub-Tema Smart Governance & Public Service (SDG 16)
+- **Aplikasi:** <https://aduhai-tawny.vercel.app>
+- **Lokasi contoh:** Kota Semarang
+
+## Daftar dokumen
 
 | Dokumen | Isi |
 |---|---|
+| **Produk** | |
+| [gambaran-produk.md](gambaran-produk.md) | Masalah, solusi, role, fitur, dan alur utama |
+| [desain.md](desain.md) | Prinsip desain, warna, tipografi, responsif, animasi, aksesibilitas |
+| **Teknis** | |
+| [arsitektur.md](arsitektur.md) | Susunan sistem, status aduan, skor prioritas, lapisan kode |
 | [tech-stack.md](tech-stack.md) | Teknologi yang dipakai dan alasannya |
-| [arsitektur.md](arsitektur.md) | Role, alur aduan, status, dan pembagian lapisan kode |
 | [database.md](database.md) | ERD dan penjelasan tiap tabel |
-| [api.md](api.md) | Kontrak server action, fungsi akses data, dan route handler untuk tim frontend |
-| [aturan-coding.md](aturan-coding.md) | Aturan penulisan kode, test, dan commit |
-| [status-admin.md](status-admin.md) | Status role admin: yang sudah selesai dan yang masih tersisa |
-| [performa.md](performa.md) | Aturan performa dan cara mengukurnya |
-| [panduan-setup.md](panduan-setup.md) | Menjalankan project di laptop dan deploy |
+| [api.md](api.md) | Referensi server action, fungsi akses data, dan route handler |
+| **Kualitas** | |
+| [keamanan.md](keamanan.md) | Ancaman, pengamanan, dan hasil uji OWASP Top 10 |
+| [performa.md](performa.md) | Aturan performa dan hasil pengukuran |
+| **Pengembangan** | |
+| [panduan-setup.md](panduan-setup.md) | Menjalankan di laptop dan deploy |
+| [aturan-coding.md](aturan-coding.md) | Aturan kode, test, dan commit |
 
-
-## Status dokumen
-
-Setiap fungsi atau tabel di dokumen ini diberi status:
-
-- **Tersedia**: sudah ada di kode dan lolos test.
-- **Direncanakan**: sudah diputuskan di desain, belum dibuat. Kontraknya masih bisa berubah.
-
-## Cara menulis dokumen ini
-
-- Tulis yang bisa dicek: nama fungsi, nama tabel, angka, perintah. Hindari kalimat yang tidak bisa dibuktikan, seperti "aplikasi ini cepat dan aman".
-- Satu fakta cukup ditulis di satu tempat. Dokumen lain menautkan ke sana.
-- Kalau kode berubah, dokumen ikut diperbarui di commit yang sama.
+Untuk mengenal proyek ini, mulai dari [gambaran-produk.md](gambaran-produk.md), lalu [arsitektur.md](arsitektur.md).
