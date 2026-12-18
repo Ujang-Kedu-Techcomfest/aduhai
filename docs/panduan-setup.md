@@ -2,7 +2,7 @@
 
 ## Kebutuhan
 
-- Node.js 20 atau lebih baru (project dibuat dengan Node 26 dan npm 12)
+- Node.js 22.12 atau lebih baru (project dibuat dengan Node 26 dan npm 12)
 - Docker (untuk Supabase lokal)
 - Git
 
