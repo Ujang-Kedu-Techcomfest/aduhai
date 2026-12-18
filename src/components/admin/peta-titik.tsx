@@ -93,6 +93,8 @@ export function PetaTitik({
         );
         p.on("load", () => {
           termuat = true;
+          // Atribusi ringkas (ikon ⓘ) sejak awal agar tidak menutupi peta kecil.
+          p.getContainer().querySelector(".maplibregl-ctrl-attrib")?.classList.remove("maplibregl-compact-show");
           aturLokasi.current = pasangLokasiPenting(p, maplibregl, lokasi);
           aturLokasi.current(tampilRef.current);
           p.addSource("radius", {
@@ -125,13 +127,17 @@ export function PetaTitik({
             label: string;
             aktif?: boolean;
           }[];
+          const terpasang: { lat: number; lng: number }[] = [{ lat, lng }];
           for (const t of daftar) {
+            // Titik yang nyaris sama (< 2 m) digeser beberapa piksel supaya tidak saling menutupi.
+            const tumpuk = terpasang.filter((x) => Math.hypot(x.lat - t.lat, x.lng - t.lng) * 111_320 < 2).length;
+            terpasang.push(t);
             const m = document.createElement("span");
             m.title = t.label;
             m.className = t.aktif
               ? "block h-4 w-4 rounded-full border-[3px] border-white bg-[#1D4ED8] shadow-[0_0_0_5px_rgb(29_78_216/0.3)]"
               : "block h-3 w-3 rounded-full border-2 border-white bg-[#1D4ED8] shadow-[0_1px_3px_rgb(0_0_0/0.3)]";
-            new maplibregl.Marker({ element: m })
+            new maplibregl.Marker({ element: m, offset: [tumpuk * 15, 0] })
               .setLngLat([t.lng, t.lat])
               .addTo(p);
           }
