@@ -1,25 +1,26 @@
 import { AturSorotLaporanku } from "@/components/warga/sorot-laporanku";
-import type { FaktorSkor } from "@/domain/prioritas";
 import { Suspense } from "react";
+import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Star } from "lucide-react";
 import { connection } from "next/server";
-import { asc, sql } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
-import { lokasiPenting } from "@/db/schema";
+import { tanggapan } from "@/db/schema";
 import { requireRole } from "@/server/auth";
-import type { LokasiPeta } from "@/server/dal/admin-kelola";
 import { getAduan, getAduanWargaByKode } from "@/server/dal/aduan";
 import { getTimelineAduan } from "@/server/dal/laporan";
 import { getAduanPublikTanpaCache } from "@/server/dal/publik";
-import { bacaPengaturan } from "@/server/dal/pengaturan";
-import { Skeleton } from "@/components/ui";
-import { gabungLokasiPentingWarga } from "@/components/warga/lapor-helper";
-import {
-  isUuid,
-  petakanDetailDariDb,
-  type DetailAduanData,
-} from "@/components/warga/detail-aduan-helper";
-import { DetailAduanClient } from "./detail-aduan-client";
+import { getDetailDitolakPelapor } from "@/server/dal/detail-ditolak";
+import { DetailAduanUmum } from "@/components/aduan/detail-umum";
+import { KartuAksi, KELAS_AKSI_UTAMA } from "@/components/aduan/kartu-aksi";
+import { rapikanJenisPetugas } from "@/components/petugas/jenis-label";
+import { muatLaporanPendukungUntukAduan } from "@/app/warga/laporanku/muat-pendukung";
+import { KerangkaDetail } from "@/components/aduan/kerangka-detail";
+import { muatLokasiPetaUmum } from "@/server/dal/lokasi-peta-umum";
+import { DukungAduan } from "./dukung-aduan";
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export const metadata = {
   title: "Detail Laporan — ADUHAI Warga",
@@ -43,102 +44,77 @@ async function KontenDetailAduan({
   const bersih = decodeURIComponent(id).trim();
   const dariSemua = sp.dari === "semua";
   const dariLapor = sp.dari === "lapor";
-  const [{ ambang }, barisLokasi] = await Promise.all([
-    bacaPengaturan(),
-    db
-      .select({
-        nama: lokasiPenting.nama,
-        jenis: lokasiPenting.jenis,
-        radiusM: lokasiPenting.radiusM,
-        lat: sql<number>`ST_Y(${lokasiPenting.lokasi})`,
-        lng: sql<number>`ST_X(${lokasiPenting.lokasi})`,
-      })
-      .from(lokasiPenting)
-      .orderBy(asc(lokasiPenting.nama))
-      .catch(() => []),
+  // Aduan milik warga ini (uuid atau kode ADH-/ADU-) dicari di DB lebih dulu; aduan warga lain hanya lewat data
+  // publik. Isi halaman selalu dari data publik (sama dengan tamu), kecuali aduan ditolak milik sendiri.
+  const milik = UUID.test(bersih) ? await getAduan(sesi, bersih) : await getAduanWargaByKode(sesi, bersih);
+  const kodeCari = milik?.kode ?? (UUID.test(bersih) ? null : bersih);
+  if (!kodeCari) notFound();
+  const [publik, timelineMilik, sudahMenilai, laporanGabungan, lokasiPeta] = await Promise.all([
+    getAduanPublikTanpaCache(kodeCari),
+    milik ? getTimelineAduan(sesi, milik.id) : Promise.resolve(null),
+    milik
+      ? db
+          .select({ id: tanggapan.id })
+          .from(tanggapan)
+          .where(and(eq(tanggapan.aduanId, milik.id), eq(tanggapan.wargaId, sesi.id)))
+          .limit(1)
+          .then((r) => r.length > 0)
+      : Promise.resolve(false),
+    milik && milik.status !== "ditolak" ? muatLaporanPendukungUntukAduan(milik.id, sesi.id) : Promise.resolve(null),
+    muatLokasiPetaUmum(),
   ]);
-  const lokasiPeta: LokasiPeta[] = gabungLokasiPentingWarga(
-    barisLokasi.map((b) => ({
-      nama: b.nama,
-      jenis: b.jenis,
-      radiusM: b.radiusM,
-      lat: Number(b.lat),
-      lng: Number(b.lng),
-    })),
-  );
-
-  // Aduan milik warga ini (uuid atau kode ADH-/ADU-) dicari langsung di DB bersama timeline-nya. Aduan warga lain
-  // yang terbuka di peta publik (tautan dari "Semua laporan") dimuat lewat `getAduanPublikTanpaCache`.
-  const milik = isUuid(bersih) ? await getAduan(sesi, bersih) : await getAduanWargaByKode(sesi, bersih);
-  let detail: DetailAduanData;
-  let sumberPublik: { faktorSkor: FaktorSkor | null; dianalisisAi: boolean; aduanAsal: { kode: string } | null } | null = null;
-  if (milik) {
-    const [timelineMilik, publikMilik] = await Promise.all([
-      getTimelineAduan(sesi, milik.id),
-      getAduanPublikTanpaCache(milik.kode).catch(() => null),
-    ]);
-    if (publikMilik) sumberPublik = publikMilik;
-    detail = petakanDetailDariDb(
-      {
-        ...milik,
-        keparahan: publikMilik?.keparahan,
-        jumlahPelapor: publikMilik?.jumlahPelapor,
-        deskripsi: publikMilik?.deskripsi,
-        titik: publikMilik?.titik,
-        opd: publikMilik?.opd,
-        fotoSebelumUrl: publikMilik?.fotoSebelumUrl,
-        fotoSesudahUrl: publikMilik?.fotoSesudahUrl,
-        skorAi: publikMilik?.skorAi,
-      },
-      timelineMilik ?? [],
-      ambang,
-    );
-  } else {
-    const publik = isUuid(bersih)
-      ? null
-      : await getAduanPublikTanpaCache(bersih).catch((e) => {
-        console.error("Gagal memuat aduan publik untuk detail", e);
-        return null;
-      });
-    if (!publik) notFound();
-    const timelinePublik = publik.timeline.map((t, idx) => ({
-      dari: idx > 0 ? publik.timeline[idx - 1].ke : null,
-      ke: t.ke,
-      catatan: null,
-      olehRole: null,
-      dibuatPada: t.dibuatPada,
-    }));
-    sumberPublik = publik;
-    detail = petakanDetailDariDb(publik, timelinePublik, ambang);
-  }
+  const detail = publik ?? (milik ? await getDetailDitolakPelapor(sesi, milik) : null);
+  if (!detail) notFound();
 
   const milikSaya = Boolean(milik);
   const dariLaporanku = milikSaya && !dariSemua && !dariLapor;
+  const jenis = rapikanJenisPetugas(detail.jenisKerusakan);
+  const selesai = detail.status === "selesai" || detail.status === "selesai_terverifikasi";
 
   return (
     <div className="flex flex-1 flex-col">
       <AturSorotLaporanku nilai={dariLaporanku} />
       <main className="flex-1 pb-12">
-        <DetailAduanClient
+        <DetailAduanUmum
+          peran="warga"
           detail={detail}
-          faktorSkor={sumberPublik?.faktorSkor ?? null}
-          dianalisisAi={sumberPublik?.dianalisisAi ?? false}
-          kodeAsal={sumberPublik?.aduanAsal?.kode ?? null}
-          milikSaya={milikSaya}
+          // Pelapor melihat pelaku dan catatan; aduan warga lain memakai timeline publik (status dan waktu saja).
+          timeline={timelineMilik ?? detail.timeline}
+          timelineRinci={Boolean(timelineMilik)}
           lokasiPenting={lokasiPeta}
-          kembaliHref={
+          milikSaya={milikSaya}
+          pendukungMilik={laporanGabungan?.filter((l) => l.peran === "pendukung")}
+          kembali={
             dariLapor
-              ? "/warga/lapor"
+              ? { href: "/warga/lapor", label: "Kembali ke Buat Laporan" }
               : dariLaporanku
-                ? "/warga/laporanku"
-                : "/warga/semua-laporan"
+                ? { href: "/warga/laporanku", label: "Kembali ke Laporanku" }
+                : { href: "/warga/semua-laporan", label: "Kembali ke Daftar Aduan" }
           }
-          kembaliLabel={
-            dariLapor
-              ? "Kembali ke Buat Laporan"
-              : dariLaporanku
-                ? "Kembali ke Laporanku"
-                : "Kembali ke Semua Aduan"
+          kartuAksi={
+            milikSaya ? (
+              detail.status === "selesai" && !sudahMenilai && (
+                <KartuAksi
+                  judul="Bagaimana hasil perbaikannya?"
+                  ket="Aduan Anda sudah selesai. Beri penilaian dalam 14 hari, atau laporkan lagi bila belum beres."
+                >
+                  <Link
+                    href={`/warga/laporanku?tab=nilai&kode=${encodeURIComponent(detail.kode)}`}
+                    className={KELAS_AKSI_UTAMA}
+                  >
+                    <Star className="h-4 w-4" aria-hidden="true" />
+                    Nilai perbaikan
+                  </Link>
+                </KartuAksi>
+              )
+            ) : selesai ? null : (
+              <DukungAduan
+                kode={detail.kode}
+                sebutan={jenis ?? detail.kategoriNama}
+                alamat={detail.alamat ?? "Kota Semarang"}
+                titik={detail.titik}
+              />
+            )
           }
         />
       </main>
@@ -154,19 +130,7 @@ export default function HalamanDetailAduanWarga({
   searchParams: Promise<{ dari?: string }>;
 }) {
   return (
-    <Suspense
-      fallback={
-        <div className="flex flex-1 flex-col">
-          <main className="wadah space-y-6 py-8">
-            <Skeleton className="h-10 w-72" />
-            <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-              <Skeleton className="h-96 rounded-xl lg:col-span-7" />
-              <Skeleton className="h-96 rounded-xl lg:col-span-5" />
-            </div>
-          </main>
-        </div>
-      }
-    >
+    <Suspense fallback={<KerangkaDetail />}>
       <KontenDetailAduan params={params} searchParams={searchParams} />
     </Suspense>
   );

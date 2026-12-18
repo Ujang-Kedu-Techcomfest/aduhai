@@ -10,6 +10,5 @@ export {
   IkonKategoriPublik,
   umurLaporanPublik,
 } from "./label-publik";
-export { FotoPublikKartu } from "./foto-publik-kartu";
 export { PetaDetailLokasi } from "./peta-detail-publik";
 export { BantuanPublikClient } from "./bantuan-publik-client";
