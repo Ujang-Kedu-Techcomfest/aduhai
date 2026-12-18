@@ -506,7 +506,9 @@ export async function getAduanPublikTanpaCache(kodeMentah: string): Promise<Deta
       dianalisis_ai: boolean | null;
       foto_relevan: boolean | null;
     }>(sql`
-      select l.dibuat_pada, l.deskripsi, l.keparahan, l.alamat, k.nama as kategori_nama,
+      select l.dibuat_pada, l.deskripsi, l.alamat, k.nama as kategori_nama,
+             coalesce(l.keparahan, case when l.hasil_ai ->> 'keparahan' ~ '^[1-5]$'
+               then (l.hasil_ai ->> 'keparahan')::int end) as keparahan,
              st_y(l.lokasi)::float8 as lat, st_x(l.lokasi)::float8 as lng,
              l.foto_path is not null as ada_foto,
              l.hasil_ai ? 'relevan' as dianalisis_ai, l.hasil_ai ->> 'relevan' = 'true' as foto_relevan,
