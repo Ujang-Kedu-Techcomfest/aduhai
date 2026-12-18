@@ -29,7 +29,7 @@ Isi `.env.local` dengan nilai dari `supabase status`:
 | `GEMINI_MODEL` | Model Gemini untuk analisis foto. Opsional, bawaan `gemini-3.5-flash` |
 | `GEMINI_MODEL_CADANGAN` | Model cadangan (dipisah koma), dicoba berurutan bila model utama sibuk/lambat. Opsional, bawaan `gemini-3.1-flash-lite,gemini-3.5-flash-lite,gemini-2.5-flash` |
 | `CRON_SECRET` | Rahasia untuk endpoint cron (header `Authorization: Bearer ...`). Opsional di lokal, wajib di produksi |
-| `DEMO_PASSWORD` | Password akun demo. Opsional di lokal (bawaan `aduhai-demo-2026`), wajib kuat untuk database cloud |
+| `DEMO_PASSWORD` | Password akun contoh. Opsional di lokal, wajib diisi nilai kuat untuk database cloud |
 | `NEXT_PUBLIC_SITE_URL` | URL situs tanpa `/` di akhir, mis. `http://localhost:3000`. Cadangan origin untuk redirect login Google bila header host tidak sah. Opsional di lokal |
 
 Lalu:
@@ -41,7 +41,7 @@ npm run dev               # http://localhost:3000
 
 Supabase Studio lokal ada di `http://127.0.0.1:54323`.
 
-`npm run seed` bisa dijalankan kapan saja dan idempoten (upsert berdasarkan nama/kode/email, tidak menghapus baris, karena `riwayat_status` append-only). Seed mengisi Kota Semarang (16 kecamatan, 8 kategori, 4 OPD), 5 lokasi penting, pengaturan bawaan, 6 akun demo, dan 13 aduan contoh. Integration test `auth` dan `seed` menjalankan seed sendiri, jadi tidak perlu `db:reset` dulu.
+`npm run seed` bisa dijalankan kapan saja dan idempoten (upsert berdasarkan nama/kode/email, tidak menghapus baris, karena `riwayat_status` append-only). Seed mengisi Kota Semarang (16 kecamatan, 8 kategori, 5 OPD), lokasi penting, pengaturan bawaan, akun contoh, dan aduan contoh. Integration test `auth` dan `seed` menjalankan seed sendiri, jadi tidak perlu `db:reset` dulu.
 
 ## Perintah
 
@@ -75,7 +75,7 @@ curl -H "Authorization: Bearer $CRON_SECRET" http://localhost:3000/api/cron/pros
 # {"laporan":{"diproses":2,"jadiAduan":1,"ditolak":1,"tertunda":0,"gagal":0},"bukti":{"diproses":1,"selesai":1,"perluTinjau":0,"tertunda":0,"gagal":0}}
 ```
 
-Bentuk respons berubah dari sub-rencana 04: ringkasan laporan kini di `laporan`, ringkasan bukti di `bukti`. Status HTTP `500` bila salah satu tahap melempar error (tahap itu `null`; tahap lain tetap berjalan). Untuk bukti, `kuota`/`tanpa_kunci` menghentikan batch tanpa menaikkan `percobaan_ai`; kegagalan `format`/`error` menaikkannya dan pada percobaan ke-3 bukti dikirim ke tinjauan admin (`perlu_tinjau_bukti`, sengketa `bukti_ragu`).
+Ringkasan laporan ada di `laporan`, ringkasan bukti di `bukti`. Status HTTP `500` bila salah satu tahap melempar error (tahap itu `null`; tahap lain tetap berjalan). Untuk bukti, `kuota`/`tanpa_kunci` menghentikan batch tanpa menaikkan `percobaan_ai`; kegagalan `format`/`error` menaikkannya dan pada percobaan ke-3 bukti dikirim ke tinjauan admin (`perlu_tinjau_bukti`, sengketa `bukti_ragu`).
 
 `gagal` menghitung laporan yang gagal dianalisis (`format`/`error` Gemini atau error tak terduga; lihat log server). Tiap kegagalan menambah `percobaan_ai`; di percobaan ke-3 laporan ditolak otomatis (dihitung `ditolak`). Laporan dengan foto hilang atau rusak ditolak otomatis dengan alasan "Foto laporan tidak dapat dibaca.", dihitung di `ditolak`.
 
@@ -137,18 +137,14 @@ Kerjakan berurutan. Urutan penting: migrasi cloud harus sudah diterapkan sebelum
 
 ### 1. Terapkan migrasi ke Supabase cloud (sebelum deploy kode)
 
-Buat project Supabase di region **Singapore**, lalu `npx supabase link` dan `npx supabase db push`. Jangan memakai `db reset` ke cloud. Daftar migrasi sejak `main` (sub-rencana 07B):
+Buat project Supabase di region **Singapore**, lalu `npx supabase link` dan `npx supabase db push`. Jangan memakai `db reset` ke cloud.
 
-| Migrasi | Isi |
-|---|---|
-| `20261205163043_cron_jadwal` | Ekstensi `pg_cron` dan `pg_net`, fungsi `internal.panggil_cron()`, job `aduhai-proses` tiap 10 menit |
-
-Semua migrasi yang sudah ada di `main` (termasuk 07A: publikasi Realtime `notifikasi`, kolom `notifikasi.kategori`/`kunci`, tabel `log_aktivitas`) ikut terpasang oleh `db push`; urutan sebelum deploy tetap wajib: kode membaca kolom, tabel, dan publikasi Realtime itu. Bila `db push` gagal pada `create extension`, aktifkan `pg_cron` dan `pg_net` dulu di Database -> Extensions, lalu ulangi. Cek hasilnya dengan `npx supabase migration list`. Setelah itu isi data awal bila perlu: set `DEMO_PASSWORD` yang kuat sebelum `npm run seed` ke cloud (password bawaan `aduhai-demo-2026` tercatat di repo; `scripts/seed.ts` menolak berjalan ke Supabase non-lokal bila kosong atau masih bawaan).
+Migrasi harus selesai sebelum deploy karena kode langsung membaca tabel dan kolomnya. Bila `db push` gagal pada `create extension`, aktifkan `pg_cron` dan `pg_net` dulu di Database -> Extensions, lalu ulangi. Cek hasilnya dengan `npx supabase migration list`. Setelah itu isi data awal bila perlu: set `DEMO_PASSWORD` yang kuat sebelum `npm run seed` ke cloud. `scripts/seed.ts` menolak berjalan ke Supabase non-lokal bila nilainya kosong atau bawaan.
 
 ### 2. Supabase Auth
 
 - Authentication -> Sign In / Providers -> Email: aktifkan **Secure email change**.
-- Ganti nomor HP wajib **OTP** (Phone). Tanpa dua pengaturan ini, pengguna bisa memanggil `auth.updateUser` dari browser dan mengubah email/HP sendiri, melewati kunci identitas profil.
+- Ganti nomor HP wajib **OTP** (Phone). Tanpa kedua pengaturan ini, pengguna bisa memanggil `auth.updateUser` dari browser dan mengubah email/HP sendiri, melewati kunci identitas profil.
 - Authentication -> URL Configuration: isi **Site URL** dan redirect URL dengan domain produksi (detail untuk login Google ada di [Login Google (warga)](#login-google-warga)).
 - **Confirm email:** harus tetap **aktif** (Email -> Confirm email). Daftar warga memakai OTP email dari templat "Confirm signup" (`{{ .Token }}`). Jangan dimatikan, juga untuk demo: tanpa konfirmasi, penyerang bisa mendaftarkan Gmail milik orang lain dengan kata sandinya sendiri, dan akses itu tetap ada setelah pemilik asli masuk dengan Google (identitas Google ditautkan ke akun yang sama). SMTP bawaan Supabase sangat terbatas (beberapa email per jam); pasang SMTP kustom bila kuota itu tidak cukup.
 
@@ -168,7 +164,7 @@ Hubungkan repo ke Vercel (root directory = root repo; region function `sin1` sud
 | `CRON_SECRET` | Wajib di produksi; sama dengan `aduhai_cron_secret` di Vault |
 | `VERCEL_ANALYTICS_TOKEN`, `VERCEL_PROJECT_ID` (`VERCEL_TEAM_ID` untuk project Team) | Statistik pengunjung, lihat bagian di bawah; opsional |
 | `NEXT_PUBLIC_SITE_URL` | `https://aduhai-tawny.vercel.app` (Production). Cadangan origin redirect login Google |
-| `DEMO_PASSWORD` | Tidak dibutuhkan lagi di Vercel (login cepat sudah dihapus); hanya dipakai seed. Jangan seed akun demo ke database produksi |
+| `DEMO_PASSWORD` | Password akun contoh, hanya dibaca `scripts/seed.ts`. Pakai nilai yang kuat |
 
 ### 5. Setelah deploy
 
@@ -184,14 +180,14 @@ Hubungkan repo ke Vercel (root directory = root repo; region function `sin1` sud
 
 ## Login Google (warga)
 
-Login Google hanya untuk warga (lihat [api.md](api.md#login-google-07c)). Konfigurasinya di luar kode, dikerjakan sekali di Google Cloud dan Supabase cloud. Project Supabase cloud: `otmuftcfxprhnoaxenkm`; domain produksi: `https://aduhai-tawny.vercel.app`.
+Login Google hanya untuk warga (lihat [api.md](api.md#login-google-warga)). Konfigurasinya di luar kode, dikerjakan sekali di Google Cloud dan Supabase cloud. Domain produksi: `https://aduhai-tawny.vercel.app`.
 
 ### 1. Google Cloud Console
 
-1. APIs & Services -> **OAuth consent screen**: tipe **External**. Isi nama aplikasi (ADUHAI), email dukungan, **Home page** `https://aduhai-tawny.vercel.app`, **Privacy policy** `https://aduhai-tawny.vercel.app/privasi`, **Terms of service** `https://aduhai-tawny.vercel.app/ketentuan`, dan **Authorized domains** `aduhai-tawny.vercel.app` serta `otmuftcfxprhnoaxenkm.supabase.co`. Scope cukup bawaan (`openid`, `email`, `profile`).
+1. APIs & Services -> **OAuth consent screen**: tipe **External**. Isi nama aplikasi (ADUHAI), email dukungan, **Home page** `https://aduhai-tawny.vercel.app`, **Privacy policy** `https://aduhai-tawny.vercel.app/privasi`, **Terms of service** `https://aduhai-tawny.vercel.app/ketentuan`, dan **Authorized domains** `aduhai-tawny.vercel.app` serta `<ref-project>.supabase.co`. Scope cukup bawaan (`openid`, `email`, `profile`).
 2. APIs & Services -> **Credentials** -> Create credentials -> **OAuth client ID**, tipe **Web application**:
    - **Authorized JavaScript origins:** `http://localhost:3000` dan `https://aduhai-tawny.vercel.app`.
-   - **Authorized redirect URIs:** `https://otmuftcfxprhnoaxenkm.supabase.co/auth/v1/callback` (callback milik Supabase, bukan `/auth/callback` aplikasi).
+   - **Authorized redirect URIs:** `https://<ref-project>.supabase.co/auth/v1/callback` (callback milik Supabase, bukan `/auth/callback` aplikasi).
    - Catat **Client ID** dan **Client secret**.
 3. Kembali ke OAuth consent screen lalu **Publish app** (status *In production*). Selama masih *Testing*, hanya akun yang terdaftar sebagai test user yang bisa masuk.
 
@@ -204,7 +200,7 @@ Login Google hanya untuk warga (lihat [api.md](api.md#login-google-07c)). Konfig
 
 ### 3. Vercel
 
-`NEXT_PUBLIC_SITE_URL=https://aduhai-tawny.vercel.app` di environment Production (sudah diisi). Nilai ini hanya cadangan: origin redirect diambil dari header host permintaan yang sudah divalidasi.
+`NEXT_PUBLIC_SITE_URL=https://aduhai-tawny.vercel.app` di environment Production (sudah diisi). Di Vercel, origin redirect hanya dipercaya bila host-nya sama dengan nilai ini atau domain bawaan Vercel milik project (`hostIzinDariEnv` di `src/domain/oauth.ts`). Selain itu, dipakai nilai ini.
 
 ### 4. Lokal dan pemeriksaan
 

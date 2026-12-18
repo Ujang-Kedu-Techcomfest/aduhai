@@ -25,7 +25,6 @@
 
 - Unit test di samping file (`status.ts` → `status.test.ts`). Jalankan `npm test`.
 - Integration test di `tests/integration/`, memakai Supabase lokal. Jalankan `npm run test:int`.
-- Test ditulis sebelum kode (gagal dulu, baru diimplementasi).
 - Setiap aturan hak akses dan transisi status punya test. Kalau test gagal, perbaiki kodenya, bukan melonggarkan test.
 
 ## Commit

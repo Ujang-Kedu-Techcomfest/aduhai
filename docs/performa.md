@@ -9,15 +9,15 @@ Target: halaman publik mulai tampil di bawah 1 detik dari Indonesia pada versi y
 3. **Halaman publik di-cache.** Fungsi DAL publik memakai `"use cache"` + `cacheTag`. Saat status aduan berubah, panggil `revalidateTag` dengan tag yang sama, supaya halaman tetap segar tanpa dirender ulang di setiap request.
 4. **Bagian yang lambat tidak menahan seluruh halaman.** Bungkus dengan `<Suspense>` dan tampilkan skeleton.
 5. **Library berat dimuat hanya di halaman yang memakainya.** Peta (MapLibre), kamera, dan chart diimpor secara dinamis.
-6. **Foto dikompres di browser sebelum diunggah.** Sisi terpanjang maksimal 1600 px, kualitas ±0,8, plus thumbnail untuk daftar.
-7. **Statistik dihitung langsung, lalu di-cache.** Kinerja OPD, titik rawan, statistik publik, dan dashboard admin tidak memakai tabel ringkasan maupun `pg_cron` (spec §17): satu query teragregasi per fungsi dengan indeks yang tepat, lalu `"use cache"` + tag `aduan-publik` + `cacheLife("minutes")`. Setiap aksi atau cron yang mengubah data tampil memanggil `revalidateTag("aduan-publik", "max")`. Query berat dengan `ST_DWithin(geography)` harus diberi prefilter `&&` + `ST_Expand` pada kolom geometry agar memakai indeks GiST (tanpa itu: pindai seluruh tabel per baris).
-8. **AI tidak menahan halaman.** Analisis Gemini berjalan setelah data disimpan. Hasilnya masuk lewat Realtime.
+6. **Foto dikompres di browser sebelum diunggah.** Sisi terpanjang maksimal 1600 px, sehingga unggahan tetap ringan di jaringan seluler. Halaman publik memakai versi WebP maksimal 1024 px.
+7. **Statistik dihitung langsung, lalu di-cache.** Kinerja OPD, titik rawan, statistik publik, dan dashboard admin tidak memakai tabel ringkasan: satu query teragregasi per fungsi dengan indeks yang tepat, lalu `"use cache"` + tag `aduan-publik` + `cacheLife("minutes")`. Setiap aksi atau cron yang mengubah data tampil memanggil `revalidateTag("aduan-publik", "max")`. Query berat dengan `ST_DWithin(geography)` harus diberi prefilter `&&` + `ST_Expand` pada kolom geometry agar memakai indeks GiST (tanpa itu: pindai seluruh tabel per baris).
+8. **AI tidak menahan pengguna.** Setiap percobaan model dibatasi 10 detik. Bila semua model gagal, warga mengisi laporan secara manual, dan bukti petugas diperiksa ulang oleh cron.
 
 ## Index database
 
 - GiST pada setiap kolom `lokasi`.
 - btree pada `aduan(status)`, `aduan(opd_id)`, `aduan(petugas_id)`, `laporan(pelapor_id)`, `aduan(dibuat_pada)`, `riwayat_status(ke, dibuat_pada)`, `riwayat_status(aduan_id)`.
-- Belum ada indeks `aduan(target_selesai)`: `lewatBatas` memindai `aduan` (sekitar 10 ms pada 20.000 aduan); tambahkan indeks parsial bila tabel jauh lebih besar.
+- Kolom `aduan(target_selesai)` tidak diindeks karena pemindaiannya sekitar 10 ms pada 20.000 aduan.
 
 Sebelum menambah query baru yang memfilter atau mengurutkan kolom lain, cek dulu dengan `explain analyze` di Supabase Studio.
 
@@ -33,11 +33,19 @@ Untuk LCP, gunakan Lighthouse di Chrome DevTools dengan profil mobile.
 
 ## Hasil pengukuran
 
-| Tanggal | Halaman | TTFB median | LCP | Catatan |
-|---|---|---|---|---|
-| - | - | - | - | Belum di-deploy: project Supabase cloud (Singapura) dan Vercel belum disiapkan, jadi TTFB belum diukur |
+TTFB produksi (<https://aduhai-tawny.vercel.app>), 18 Desember 2026, median 5 permintaan dari satu perangkat:
 
-## Pengukuran query lokal (sub-rencana 06)
+| Halaman | TTFB |
+|---|---|
+| Beranda `/` | 142 ms |
+| Daftar aduan `/aduan` | 143 ms |
+| Masuk `/masuk` | 152 ms |
+| Statistik `/statistik` | 161 ms |
+| Peta `/peta` | 199 ms |
+
+TTFB mengukur respons server, belum termasuk waktu render di perangkat.
+
+## Pengukuran query
 
 `explain (analyze, buffers)` pada 20.000 aduan sintetis (dengan riwayat, bukti, laporan, tanggapan; dibuat di dalam transaksi yang di-rollback, jadi data lokal tidak berubah). Waktu = satu panggilan fungsi tanpa cache pada database lokal (tanpa jarak jaringan):
 
@@ -53,6 +61,6 @@ Untuk LCP, gunakan Lighthouse di Chrome DevTools dengan profil mobile.
 | `bacaAduanCsv` 10.000 baris | 1 | 64 ms |
 | `bacaRiwayatPekerjaan` operator 10.000 baris | 2 | 46 ms |
 
-Temuan: deteksi laporan ganda (`kondisiDuplikat`, dipakai antrean laporan masuk dan dashboard) memakan 13,6 detik karena `ST_DWithin` pada cast geography tidak memakai indeks GiST; dengan prefilter `&&` + `ST_Expand` turun menjadi 79 ms. Statistik publik, peringkat, dan transparansi (180-400 ms) dipanggil lewat cache, jadi biayanya dibayar sekali per revalidasi. Tabel `aduan` dipindai penuh pada query ini; pada ratusan ribu aduan, pertimbangkan indeks tambahan atau memperpendek jendela. Keluaran rencana kueri lengkap dicatat di laporan Task 9.
+Temuan: deteksi laporan ganda (`kondisiDuplikat`, dipakai antrean laporan masuk dan dashboard) memakan 13,6 detik karena `ST_DWithin` pada cast geography tidak memakai indeks GiST; dengan prefilter `&&` + `ST_Expand` turun menjadi 79 ms. Statistik publik, peringkat, dan transparansi (180-400 ms) dipanggil lewat cache, jadi biayanya dibayar sekali per revalidasi. Tabel `aduan` dipindai penuh pada query ini; pada ratusan ribu aduan, pertimbangkan indeks tambahan atau memperpendek jendela.
 
-Catatan lanjutan: `kinerjaOpdBulanIni` (beranda operator) kini membatasi perhitungan kinerja ke satu OPD di SQL (parameter `opdId` pada `bacaKinerjaMentah`), jadi tidak lagi menghitung semua OPD; hasilnya identik dengan perhitungan penuh (diuji).
+Beranda operator membatasi perhitungan kinerja ke satu OPD di SQL, sehingga tidak menghitung seluruh OPD.

@@ -1,4 +1,4 @@
-# API Backend untuk Tim Frontend
+# Referensi Fungsi Backend
 
 Frontend dan backend ADUHAI ada di satu project Next.js, jadi tidak ada REST API, `fetch`, atau URL endpoint. Halaman memanggil fungsi backend langsung lewat `import`. Dokumen ini mencatat setiap fungsi yang tersedia: dipanggil dari mana, inputnya apa, hasilnya apa, dan error apa yang mungkin muncul.
 
@@ -16,36 +16,33 @@ Frontend dan backend ADUHAI ada di satu project Next.js, jadi tidak ada REST API
 10. [Laporan (DAL)](#laporan-dal)
 11. [Lapor (warga)](#lapor-warga)
 12. [Admin: Laporan Masuk & Detail](#admin-laporan-masuk--detail)
-13. [Admin: aksi verifikasi](#admin-aksi-verifikasi)
-14. [Operator OPD: tugas](#operator-opd-tugas)
-15. [Operator OPD: tim petugas](#operator-opd-tim-petugas)
-16. [Perpanjangan batas waktu](#perpanjangan-batas-waktu)
-17. [Verifikasi bukti (admin) dan tindak lanjut OPD](#verifikasi-bukti-admin-dan-tindak-lanjut-opd)
-18. [Verifikasi perbaikan (warga, baca)](#verifikasi-perbaikan-warga-baca)
-19. [Kirim penilaian perbaikan (warga)](#kirim-penilaian-perbaikan-warga)
-20. [Domain](#domain)
-21. [Daftar status aduan](#daftar-status-aduan)
-22. [Laporan tanpa foto (placeholder)](#laporan-tanpa-foto-placeholder)
-23. [Admin: kelola OPD](#admin-kelola-opd)
-24. [Petugas — beranda & daftar tugas](#petugas--beranda--daftar-tugas)
-25. [Petugas — detail tugas & mulai kerjakan](#petugas--detail-tugas--mulai-kerjakan)
-26. [Petugas — cek awal bukti](#petugas--cek-awal-bukti)
-27. [Petugas — kirim bukti dan keputusan otomatis](#petugas--kirim-bukti-dan-keputusan-otomatis)
-28. [Petugas — laporkan kendala](#petugas--laporkan-kendala)
-28a. [Operator dan petugas: beranda dan riwayat pekerjaan](#operator-dan-petugas-beranda-dan-riwayat-pekerjaan)
-29. [Statistik publik, titik rawan, dan peringkat wilayah](#statistik-publik-titik-rawan-dan-peringkat-wilayah)
-30. [Kinerja OPD dan papan transparansi](#kinerja-opd-dan-papan-transparansi)
-31. [Dashboard admin per periode](#dashboard-admin-per-periode)
-32. [Unduh CSV (route handler)](#unduh-csv-route-handler)
-33. [Catatan untuk frontend: sub-rencana 05 (verifikasi dan penilaian)](#catatan-untuk-frontend-sub-rencana-05-verifikasi-dan-penilaian)
-34. [Catatan untuk frontend: sub-rencana 06 (publik dan analitik)](#catatan-untuk-frontend-sub-rencana-06-publik-dan-analitik)
-34a. [Notifikasi (semua role)](#notifikasi-semua-role)
-34b. [Log Aktivitas (admin)](#log-aktivitas-admin)
-34c. [Catatan frontend: sub-rencana 07A](#catatan-frontend-sub-rencana-07a)
-35. [Pengaturan, prioritas, dan cron (sub-rencana 07B)](#pengaturan-prioritas-dan-cron-sub-rencana-07b)
-36. [Catatan frontend: sub-rencana 07B](#catatan-frontend-sub-rencana-07b)
-36a. [Login Google (07C)](#login-google-07c)
-37. [Belum tersedia](#belum-tersedia)
+13. [Admin: Daftar Aduan (per aduan, per laporan, peta)](#admin-daftar-aduan-per-aduan-per-laporan-peta)
+14. [Admin: aksi verifikasi](#admin-aksi-verifikasi)
+15. [Operator OPD: tugas](#operator-opd-tugas)
+16. [Operator OPD: tim petugas](#operator-opd-tim-petugas)
+17. [Perpanjangan batas waktu](#perpanjangan-batas-waktu)
+18. [Verifikasi bukti (admin) dan tindak lanjut OPD](#verifikasi-bukti-admin-dan-tindak-lanjut-opd)
+19. [Verifikasi perbaikan (warga, baca)](#verifikasi-perbaikan-warga-baca)
+20. [Kirim penilaian perbaikan (warga)](#kirim-penilaian-perbaikan-warga)
+21. [Domain](#domain)
+22. [Daftar status aduan](#daftar-status-aduan)
+23. [Laporan tanpa foto (placeholder)](#laporan-tanpa-foto-placeholder)
+24. [Admin: kelola OPD](#admin-kelola-opd)
+25. [Petugas — beranda & daftar tugas](#petugas--beranda--daftar-tugas)
+26. [Petugas — detail tugas & mulai kerjakan](#petugas--detail-tugas--mulai-kerjakan)
+27. [Petugas — cek awal bukti](#petugas--cek-awal-bukti)
+28. [Petugas — kirim bukti dan keputusan otomatis](#petugas--kirim-bukti-dan-keputusan-otomatis)
+29. [Petugas — laporkan kendala](#petugas--laporkan-kendala)
+30. [Statistik publik, titik rawan, dan peringkat wilayah](#statistik-publik-titik-rawan-dan-peringkat-wilayah)
+31. [Kinerja OPD dan papan transparansi](#kinerja-opd-dan-papan-transparansi)
+32. [Dashboard admin per periode](#dashboard-admin-per-periode)
+33. [Operator dan petugas: beranda dan riwayat pekerjaan](#operator-dan-petugas-beranda-dan-riwayat-pekerjaan)
+34. [Unduh CSV (route handler)](#unduh-csv-route-handler)
+35. [Notifikasi (semua role)](#notifikasi-semua-role)
+36. [Log Aktivitas (admin)](#log-aktivitas-admin)
+37. [Pengaturan, prioritas, dan cron](#pengaturan-prioritas-dan-cron)
+38. [Login Google (warga)](#login-google-warga)
+39. [Di luar cakupan versi ini](#di-luar-cakupan-versi-ini)
 
 ## Tiga jenis fungsi
 
@@ -61,7 +58,7 @@ Cara mengalirkan data ke komponen client: ambil data di Server Component, lalu k
 
 1. **Setiap halaman area login memanggil `requireRole` sendiri.** Layout tidak melindungi halaman, karena Next.js merender halaman terpisah dari layout. Lihat [pola halaman](#pola-halaman-per-role).
 2. **Komponen yang membaca sesi harus berada di dalam `<Suspense>`.** Project ini memakai Cache Components, dan build akan gagal kalau pembaca sesi atau cookie tidak dibungkus Suspense.
-3. **Jangan query database atau Supabase sendiri** dari komponen. Pengecualiannya Auth, Storage, dan Realtime lewat `src/lib/supabase/`. Kalau data yang dibutuhkan belum ada fungsinya, minta ke backend.
+3. **Jangan query database atau Supabase sendiri** dari komponen. Pengecualiannya Auth, Storage, dan Realtime lewat `src/lib/supabase/`. Kalau data yang dibutuhkan belum ada fungsinya, tambahkan di DAL.
 4. **Jangan memfilter hak akses di frontend.** Fungsi DAL sudah membatasi data sesuai role dari sesi yang dikirim. Frontend cukup meneruskan `sesi` dari `requireRole`.
 5. **Kesalahan yang perlu ditampilkan ke pengguna dikembalikan sebagai nilai**, dalam bentuk `{ ok: false, pesan }`. Exception hanya untuk kondisi yang tidak seharusnya terjadi. Server action baru wajib mengikuti pola ini.
 
@@ -116,11 +113,9 @@ Halaman beranda tiap role (`BERANDA_ROLE` dari `@/lib/role`): warga `/warga`, ad
 
 ## Auth
 
-Status: **Tersedia**.
-
 ### `masuk(state, formData)`: login email + password
 
-- **Lokasi:** `@/app/masuk/actions`, server action.
+- **Lokasi:** `@/app/(auth)/masuk/actions`, server action.
 - **Dipakai dengan:** `useActionState`.
 - **Input (field form):**
 
@@ -147,7 +142,7 @@ Status: **Tersedia**.
 ```tsx
 "use client";
 import { useActionState } from "react";
-import { masuk } from "@/app/masuk/actions";
+import { masuk } from "@/app/(auth)/masuk/actions";
 
 export function FormMasuk() {
   const [hasil, kirim, proses] = useActionState(masuk, null);
@@ -162,52 +157,62 @@ export function FormMasuk() {
 }
 ```
 
-### `periksaDataWargaAksi(input)` dan `daftar(input)`: pendaftaran warga lengkap
+### Pendaftaran warga dengan email + OTP
 
-Status: **Tersedia** (data warga). Pengiriman dan verifikasi OTP nomor HP **direncanakan** (dikerjakan terpisah, titik sambungnya ditandai `TODO(hamim)` di kode).
+- **Lokasi:** `@/app/(auth)/daftar/actions`, server action. Logika di `@/server/daftar-warga` dan `@/server/lapor/daftar`; aturan format di `validasiDataWarga` (`@/domain/data-warga`) dan `validasiKataSandi` (`@/domain/kata-sandi`), keduanya aman dipakai di komponen client.
+- **Dipakai dengan:** dipanggil langsung dengan objek biasa (bukan FormData). Halaman `/daftar` publik.
 
-- **Lokasi:** `@/app/daftar/actions`, server action. Logika di `periksaDataWarga` dan `daftarWarga` (`@/server/lapor/daftar`, dependensi disuntikkan lewat `DepsDaftar`), aturan format di `validasiDataWarga` (`@/domain/data-warga`, aman dipakai di komponen client).
-- **Dipakai dengan:** dipanggil langsung dengan **objek biasa** (bukan FormData/`useActionState`). Halaman `/daftar` publik.
-- **Alur halaman:** langkah 1 "Daftar & kirim kode OTP" memanggil `periksaDataWargaAksi`; bila `ok`, kirim OTP ke HP (`TODO(hamim)`) lalu tampilkan layar OTP. Langkah 2 "Selesaikan pendaftaran" memanggil `daftar`. **`TODO(hamim)`: `daftar` hanya boleh dipanggil setelah kode OTP terverifikasi.**
+| Langkah | Fungsi | Yang terjadi |
+|---|---|---|
+| 1 | `kirimOtpDaftarAksi(input, sandi, ulangSandi)` | Memeriksa format dan keunikan data, membuat akun yang belum terverifikasi, lalu mengirim kode 6 digit ke email |
+| 1b | `kirimUlangOtpDaftarAksi(email)` | Mengirim ulang kode |
+| 2 | `verifikasiDaftarAksi(input, kode)` | Mencocokkan kode, membuat profil role `warga`, dan langsung membuat sesi |
+
 - **Input (`InputDataWarga`):**
 
 | Field | Tipe | Aturan |
 |---|---|---|
 | `nama` | string | 2 sampai 80 karakter, spasi di awal dan akhir dibuang |
 | `nik` | string | 16 digit angka (spasi boleh, dibuang); bukan semua nol. Unik |
-| `noHp` | string | HP Indonesia: `812-3456-7890`, `0812…`, `+62 812…`. Disimpan sebagai `62` + nomor tanpa `+`. Unik (juga terhadap `auth.users.phone`) |
-| `email` | string | Format email valid, disimpan huruf kecil. Unik di `auth.users` |
+| `noHp` | string | HP Indonesia: `812-3456-7890`, `0812…`, `+62 812…`. Disimpan sebagai `62` + nomor tanpa `+`. Unik |
+| `email` | string | Format email valid, disimpan huruf kecil. Unik |
 | `kota` | string | Salah satu `KOTA_KABUPATEN` (saat ini hanya `"Kota Semarang"`) |
 | `kecamatan` | string | Salah satu `KECAMATAN_SEMARANG`, dan harus ada di kota tersebut di tabel `kecamatan` |
 | `kelurahan` | string | 2 sampai 80 karakter |
-| `setuju` | boolean | Wajib `true` (Ketentuan Layanan & Kebijakan Privasi) |
+| `setuju` | boolean | Wajib `true` (Ketentuan Layanan dan Kebijakan Privasi) |
 
-- **Hasil (`HasilDaftar`):** `{ ok: true }` atau `{ ok: false, pesan, field? }`. `field` (nama field input) dipakai frontend untuk menandai field yang salah.
+- **Kata sandi:** 8 sampai 72 karakter, memuat huruf dan angka, dan sama dengan konfirmasinya.
+- **Hasil (`HasilDaftar`):** `{ ok: true }` atau `{ ok: false, pesan, field? }`. `field` menandai field yang salah.
 
 | Kondisi | Hasil |
 |---|---|
-| Format tidak sah | `{ ok: false, field, pesan }` dari `validasiDataWarga`, mis. `"NIK harus 16 digit angka."`, `"Nomor HP tidak valid. Contoh: 812-3456-7890."`, `"Pilih kecamatan."` |
-| NIK sudah dipakai | `{ ok: false, field: "nik", pesan: "NIK sudah terdaftar. Silakan masuk dengan nomor HP Anda." }` |
-| Nomor HP sudah dipakai | `{ ok: false, field: "noHp", pesan: "Nomor HP sudah dipakai akun lain." }` |
-| Email sudah dipakai | `{ ok: false, field: "email", pesan: "Email sudah dipakai akun lain." }` |
-| Kecamatan tidak ada di kota itu (`daftar`) | `{ ok: false, field: "kecamatan", pesan: "Pilih kecamatan." }` |
-| User auth bentrok saat dibuat (balapan) | `{ ok: false, field: "email", pesan: "Email atau nomor HP sudah dipakai akun lain." }` |
-| Profil gagal dibuat | User auth yang baru dibuat dihapus lagi; `{ ok: false, pesan: "Pendaftaran gagal. Coba lagi." }` |
-| Error tak terduga | `periksaDataWargaAksi`: `"Data belum bisa diperiksa. Coba lagi."`; `daftar`: `"Pendaftaran gagal. Coba lagi."` |
+| Format tidak sah | `field` + pesan dari `validasiDataWarga`, mis. `"NIK harus 16 digit angka."` |
+| NIK, nomor HP, atau email sudah dipakai | `field` (`nik` / `noHp` / `email`) + pesan dari `PESAN_TERPAKAI` |
+| Email sudah terhubung dengan Google | `field: "email"`, `"Email ini sudah terhubung dengan Google. Lanjutkan dengan tombol Google."` |
+| Terlalu sering meminta kode | `"Terlalu sering meminta kode. Tunggu sebentar lalu coba lagi."` |
+| Kode salah atau kedaluwarsa | `"Kode salah atau sudah kedaluwarsa. Periksa email Anda atau kirim ulang kode."` |
+| 5 kode salah dalam 15 menit | Dikunci 15 menit, lihat batas percobaan pada [`masuk`](#masukstate-formdata-login-email--password) |
+| Kecamatan tidak ada di kota itu | `field: "kecamatan"`, `"Pilih kecamatan."` |
+| Profil gagal dibuat | Akun yang baru dibuat dihapus lagi; `"Pendaftaran gagal. Coba lagi."` |
 
-- **Yang dibuat `daftar`:** user Supabase Auth lewat admin client dengan `email`, `phone` (format `62…`), `user_metadata.nama`, **tanpa kata sandi** (warga masuk dengan OTP HP), lalu baris `profil` role `warga` berisi `nik`, `no_hp`, `kecamatan_id`, `kelurahan`. Tidak membuat sesi; halaman menampilkan "Pendaftaran berhasil" lalu tautan ke `/masuk`.
-- **DAL baru** (`@/server/dal/profil`, internal pendaftaran): `cariKecamatanId(namaKota, namaKecamatan)` → `string | null`; `cekDataWargaTerpakai({ nik, noHp, email })` → `"nik" | "noHp" | "email" | null`; `buatProfilWarga(id, nama, data?)` kini menerima data warga opsional.
-- **Migrasi:** `supabase/migrations/20261201014620_parallel_bruce_banner.sql` (kolom `nik`, `no_hp`, `kelurahan` + indeks unik). Harus diterapkan ke database (`npx supabase db push`) sebelum pendaftaran bisa dipakai.
+- **DAL pendukung** (`@/server/dal/profil`, internal): `cariKecamatanId(namaKota, namaKecamatan)`, `cekDataWargaTerpakai({ nik, noHp, email }, kecualiId?)`, `buatProfilWarga(id, nama, data?)`.
 
-### Masuk dengan nomor HP + OTP dan Google
+### Lupa sandi
 
-Status: OTP nomor HP **direncanakan** (`TODO(hamim)`). Login Google warga **tersedia**, lihat [Login Google (07C)](#login-google-07c). Sementara OTP belum ada: bila `DEMO_LOGIN_ENABLED=true`, tombol "Masuk" di layar OTP memakai `masukCepat("warga")`.
+- **Lokasi:** `@/app/(auth)/lupa-sandi/actions`, server action. Hasil setiap fungsi: `{ ok: true } | { ok: false, pesan }`.
+
+| Langkah | Fungsi | Yang terjadi |
+|---|---|---|
+| 1 | `kirimKodeAturUlangAksi(email)` | Mengirim kode ke email. Jawabannya sama untuk email yang terdaftar maupun tidak, sehingga tidak membocorkan akun |
+| 2 | `verifikasiKodeAturUlangAksi(email, kode)` | Mencocokkan kode 6 digit. Berhasil: sesi pemulihan dibuat dan berlaku 15 menit untuk langkah 3 |
+| 3 | `simpanSandiBaruAksi(sandi, ulangSandi)` | Menyimpan kata sandi baru lalu mengarahkan ke beranda role |
+| Batal | `batalPemulihanAksi()` | Mengakhiri sesi pemulihan |
 
 ### `getProfilSaya(sesi)`
 
 - **Lokasi:** `@/server/dal/profil`, fungsi DAL. Semua role. Hanya membaca baris `sesi.id`.
 - **Hasil:** `{ id, nama, email, role, opd: { id, nama, singkatan } | null, kecamatanNama: string | null, aktif }`. `email` dari `auth.users` (`null` bila tidak ada). `opd` dan `kecamatanNama` bernilai `null` bila profil tidak punya (warga, admin, atau petugas tanpa kecamatan). Melempar `Profil tidak ditemukan: {id}` bila baris profil hilang.
-- **NIP petugas** belum ada (ditunda). Nomor HP, NIK, dan kelurahan warga ada di tabel `profil` tetapi belum dikembalikan fungsi ini.
+- Nomor HP, NIK, dan kelurahan warga tidak dikembalikan fungsi ini; pakai `getProfilWarga`.
 
 ```ts
 await getProfilSaya(sesi);
@@ -226,25 +231,20 @@ await getProfilSaya(sesi);
 - **Lokasi:** DAL `@/server/dal/profil` (`perbaruiProfilWarga`) dan server action `@/app/warga/profil/actions` (`perbaruiProfilWargaAksi`, role `warga`).
 - **DAL:** `perbaruiProfilWarga(sesi, { nama, nik, noHp, email, kecamatanId, kelurahan })` → `{ ok: true } | { ok: false, pesan }`. Melempar `AksesDitolakError` bila `sesi.role` bukan `warga`. Berjalan dalam satu transaksi dengan baris profil dikunci `for update`.
 - **Yang bisa diubah:** `nama`, `kecamatanId`, `kelurahan`.
-- **Terkunci sementara OTP belum ada (keputusan 07 no. 10):** `email`, `noHp`, `nik`. Nilai kiriman dibandingkan dengan data tersimpan setelah dinormalkan (`normalisasiNik`, `normalisasiHp`, email huruf kecil + trim), jadi nilai sama dengan format berbeda (`+62 812-…`, spasi pada NIK) diterima. NIK atau HP yang tidak sah dijawab `{ ok: false, pesan: "NIK tidak valid." }` / `"Nomor HP tidak valid."` (dicek lebih dulu). Jika ada yang berbeda: `{ ok: false, pesan: "Email, nomor HP, dan NIK belum bisa diubah. Hubungi admin." }` dan tidak ada yang ditulis. Penegakan ada di DAL, jadi memanggil action langsung tidak bisa melewatinya. NIK/HP yang masih kosong di profil (akun lama) boleh diisi sekali.
+- **Terkunci:** `email`, `noHp`, `nik`. Nilai kiriman dibandingkan dengan data tersimpan setelah dinormalkan (`normalisasiNik`, `normalisasiHp`, email huruf kecil + trim), jadi nilai sama dengan format berbeda (`+62 812-…`, spasi pada NIK) diterima. NIK atau HP yang tidak sah dijawab `{ ok: false, pesan: "NIK tidak valid." }` / `"Nomor HP tidak valid."` (dicek lebih dulu). Jika ada yang berbeda: `{ ok: false, pesan: "Email, nomor HP, dan NIK belum bisa diubah. Hubungi admin." }` dan tidak ada yang ditulis. Penegakan ada di DAL, jadi memanggil action langsung tidak bisa melewatinya. NIK/HP yang masih kosong di profil (akun lama) boleh diisi sekali.
 - **Action:** memvalidasi input (`validasiPembaruanProfilWarga`), mencari `kecamatanId`, memanggil DAL, lalu menyinkronkan `user_metadata.nama` ke Supabase Auth bila berbeda dari metadata Auth saat ini (dibaca lewat `getUserById`, bukan dari nama profil lama, jadi sinkron yang pernah gagal ikut pulih). Email dan nomor HP **tidak pernah** dikirim ke Supabase Auth. Hasil: `{ ok: true, profil: ProfilWarga } | { ok: false, pesan, field? }`; pelanggaran unik NIK/HP (hanya mungkin saat mengisi kolom kosong) dipetakan ke pesan per field.
-- **Frontend:** field email, nomor HP, dan NIK sebaiknya tampil sebagai teks terkunci dengan catatan "Hubungi admin untuk mengubah".
+- **Tampilan:** email, nomor HP, dan NIK ditampilkan sebagai teks terkunci dengan catatan "Hubungi admin untuk mengubah".
 
 ### `buatProfilWarga(id, nama)`: internal
 
 - **Lokasi:** `@/server/dal/profil`. Dipanggil `daftarWarga` setelah signUp berhasil. Frontend tidak memanggilnya.
 - **Efek:** insert profil `role warga`, `aktif true`. Diabaikan jika profil sudah ada (`on conflict do nothing`).
 
-### `masukCepat(role)`: dihapus
-
-Login cepat akun demo dihapus (17 Des 2026, keputusan tim): semua akun wajib masuk dengan email dan sandi. Env `DEMO_LOGIN_ENABLED` tidak dibaca lagi. Daftar akun demo pindah ke `scripts/akun-demo.ts` dan hanya dipakai seed/tes lokal.
-
 ### `keluar()`: logout
 
-- **Lokasi:** `@/app/masuk/actions`, server action.
+- **Lokasi:** `@/app/(auth)/masuk/actions`, server action.
 - **Input:** tidak ada.
-- **Hasil:** sesi dihapus, lalu diarahkan ke `/`.
-- **Contoh:** `<form action={keluar}><button>Keluar</button></form>`
+- **Hasil:** sesi dihapus. Tidak ada redirect dari server: klien memuat ulang halaman penuh supaya cache rute dan state UI sesi lama ikut hilang.
 
 ### `requireRole(...roles)`: guard halaman
 
@@ -271,13 +271,13 @@ Login cepat akun demo dihapus (17 Des 2026, keputusan tim): semua akun wajib mas
 | Operator Dishub | `operator.dishub@demo.aduhai.id` | Aduan lampu, rambu, halte |
 | Petugas Dishub | `petugas.dishub@demo.aduhai.id` | Aduan Dishub yang ditugaskan kepadanya |
 
-Password diambil dari env `DEMO_PASSWORD`. Untuk database lokal, nilai bawaannya `aduhai-demo-2026`. Untuk database cloud, tanyakan ke backend.
+Akun dibuat oleh `scripts/seed.ts` dan masuk lewat form yang sama dengan pengguna lain (email + kata sandi). Kata sandinya diambil dari env `DEMO_PASSWORD`; seed menolak berjalan ke database non-lokal dengan nilai bawaan.
 
 ---
 
 ## Aduan
 
-Status: **Tersedia** sebagai fungsi DAL (`@/server/dal/aduan`). Belum ada server action untuk form atau tombol. Itu dibuat di sub-rencana 03–05.
+Fungsi DAL di `@/server/dal/aduan`.
 
 Bentuk data yang dikembalikan:
 
@@ -339,7 +339,7 @@ Contoh isi (data seed):
 
 `src/server/dal/laporan-ulang.ts`, internal (untuk sistem, dalam transaksi pemanggil). Mengembalikan id aduan sekategori berstatus `selesai`/`selesai_terverifikasi` dalam `pengaturan.radius_duplikat_m` (geography, inklusif di batas) yang `selesaiPadaSql` (riwayat `selesai` terakhir, jam DB) tidak lebih dari 180 hari lalu, atau `null`. Aduan tanpa riwayat `selesai` tidak pernah cocok. Beberapa kandidat: selesai terbaru, lalu terdekat, lalu id. Prefilter `&&` memakai indeks GiST `aduan_lokasi_gist`. Dipanggil `buatLaporanBaru` (jalur kirim langsung, `hasilAi` ada) dan `jadikanAduanDariLaporan` (cron AI); aduan baru lalu mendapat `aduan_asal_id` dan `jenis_ulang = 'otomatis'`. Tidak dipanggil oleh `catatTanggapan` (anak penilaian selalu `belum_beres`), `dukungAduan`, dan koreksi admin (koreksi kategori sesudahnya tidak menautkan ulang).
 
-Efek pada fitur sub-rencana 05: (1) `laporanUlang` di `getDetailAduan` dan `listVerifikasiPerbaikan` (penanda "Ada laporan ulang") kini juga memuat anak otomatis, dari warga mana pun, bukan hanya penilaian pelapor. (2) Penilaian "belum beres" yang menemukan anak aktif (otomatis maupun `belum_beres`) bergabung ke sana sebagai pendukung (`baru: false`); jenis anak tidak berubah. (3) Penutupan cron (`listAduanPenutupan`, `tutupAduanBilaMasaHabis`) hanya diblokir oleh tanggapan `belum_beres`; anak otomatis aktif tidak menghalangi. (4) Label petugas `laporan_ulang` (`aduan_asal_id` terisi) dan rantai foto sebelum (`pathFotoSebelumAduan`) juga berlaku untuk anak otomatis. (5) `gabungkanAduan` dan alat duplikat tetap bekerja pada anak otomatis. (6) Satu aduan asal bisa punya **dua anak aktif sekaligus**: satu otomatis (laporan biasa dekat aduan selesai) dan satu `belum_beres` (penilaian warga); penilaian bergabung ke anak aktif yang terbaru. Bagi warga (`listVerifikasiPerbaikan`) anak `ditolak` diabaikan, jadi `laporanUlang` menunjuk anak sah terbaru atau `null`. Prefilter kotak `cariAduanAsalOtomatis` memakai margin 1% (satu derajat lintang di ekuator hanya sekitar 110.574 m).
+Efek pada fitur lain: (1) `laporanUlang` di `getDetailAduan` dan `listVerifikasiPerbaikan` (penanda "Ada laporan ulang") kini juga memuat anak otomatis, dari warga mana pun, bukan hanya penilaian pelapor. (2) Penilaian "belum beres" yang menemukan anak aktif (otomatis maupun `belum_beres`) bergabung ke sana sebagai pendukung (`baru: false`); jenis anak tidak berubah. (3) Penutupan cron (`listAduanPenutupan`, `tutupAduanBilaMasaHabis`) hanya diblokir oleh tanggapan `belum_beres`; anak otomatis aktif tidak menghalangi. (4) Label petugas `laporan_ulang` (`aduan_asal_id` terisi) dan rantai foto sebelum (`pathFotoSebelumAduan`) juga berlaku untuk anak otomatis. (5) `gabungkanAduan` dan alat duplikat tetap bekerja pada anak otomatis. (6) Satu aduan asal bisa punya **dua anak aktif sekaligus**: satu otomatis (laporan biasa dekat aduan selesai) dan satu `belum_beres` (penilaian warga); penilaian bergabung ke anak aktif yang terbaru. Bagi warga (`listVerifikasiPerbaikan`) anak `ditolak` diabaikan, jadi `laporanUlang` menunjuk anak sah terbaru atau `null`. Prefilter kotak `cariAduanAsalOtomatis` memakai margin 1% (satu derajat lintang di ekuator hanya sekitar 110.574 m).
 
 ### `cariAduanDalamRadius(titik, radiusM, opsi?)`: cari aduan di sekitar titik
 
@@ -371,11 +371,11 @@ Efek pada fitur sub-rencana 05: (1) `laporanUlang` di `getDetailAduan` dan `list
 | `CatatanWajibError` | `@/server/dal/aduan` | Catatan wajib tapi kosong atau hanya spasi |
 | `Error` biasa | – | `set.opdId` / `set.petugasId` wajib tapi kosong (lihat di atas) |
 
-- **Catatan untuk frontend:** jangan panggil fungsi ini langsung dari halaman. Server action membungkusnya dengan `jalankanAksi` (lihat "Pola server action") dan memperbarui cache halaman publik.
+- **Catatan:** jangan panggil fungsi ini langsung dari halaman. Server action membungkusnya dengan `jalankanAksi` (lihat "Pola server action") dan memperbarui cache halaman publik.
 
 ### `ubahStatusAduanTx(tx, aktor, aduanId, ke, catatan?, set?, efek?)`: ubah status di transaksi pemanggil
 
-- **Lokasi:** `src/server/dal/aduan.ts`. Internal DAL; bukan untuk frontend.
+- **Lokasi:** `src/server/dal/aduan.ts`. Internal DAL; internal.
 - **Input:** `tx: Transaksi` (dari `db.transaction`) lalu parameter yang sama persis dengan `ubahStatusAduan`. `ubahStatusAduan` kini hanya membungkusnya: `db.transaction((tx) => ubahStatusAduanTx(tx, ...))`.
 - **Hasil:** tidak ada nilai kembalian; error (`TransisiTidakSahError`, `AksesDitolakError`, `AduanTidakDitemukanError`, `CatatanWajibError`) sama dengan `ubahStatusAduan`. Perubahan ikut transaksi pemanggil: bila pemanggil melempar error sesudahnya, status dan riwayat ikut dibatalkan.
 - **Urutan kunci:** baris aduan dikunci (`for update`) paling dulu. Pemanggil yang perlu mengunci baris lain (bukti, tanggapan, aduan lain) melakukannya setelah memanggil fungsi ini, atau di `efek`.
@@ -422,7 +422,7 @@ return hasil.ok ? { ok: true } : hasil;
 
 ## Data publik
 
-Status: **Tersedia** (`@/server/dal/publik`).
+Lokasi: `@/server/dal/publik`.
 
 ### Aturan umum data publik
 
@@ -515,9 +515,9 @@ const d = await getAduanPublik(kode);
 
 ## Foto
 
-Status: **Tersedia** (`@/server/foto`, hanya kode server).
+Lokasi: `@/server/foto`, hanya kode server.
 
-**Tugas frontend sebelum unggah:** kompres foto ke **2 MB atau kurang** (JPEG atau WebP) dan **buramkan wajah** di foto. Server hanya memvalidasi, tidak mengompres dan tidak memburamkan.
+Browser mengompres foto sebelum diunggah (`src/components/warga/kompres-foto.ts`: sisi terpanjang maks 1600 px). Batas unggah **2 MB**, JPEG atau WebP. Wajah dan pelat nomor tidak diburamkan otomatis; pengguna diminta memotret objek kerusakan saja.
 
 Batas body server action dinaikkan ke 3 MB di `next.config.ts` (`experimental.serverActions.bodySizeLimit`), karena bawaan Next.js hanya 1 MB. Batas foto 2 MB tetap ditegakkan oleh `validasiFoto`.
 
@@ -575,7 +575,7 @@ Dipakai oleh `kirimLaporan`, tidak dipanggil frontend.
 
 ## AI
 
-Status: **Tersedia** (`@/server/ai/analisis-laporan`). **Server-only**: modul ini memakai kunci API Gemini dan tidak boleh diimpor dari komponen client. Frontend memakainya lewat action `analisisFoto` (lihat [Lapor (warga)](#lapor-warga)), yang membungkus hasilnya.
+Lokasi: `@/server/ai/analisis-laporan`. **Server-only**: modul ini memakai kunci API Gemini dan tidak boleh diimpor dari komponen client. Frontend memakainya lewat action `analisisFoto` (lihat [Lapor (warga)](#lapor-warga)), yang membungkus hasilnya.
 
 ### `analisisFotoLaporan(foto)`: analisis foto untuk mengisi form laporan
 
@@ -695,7 +695,7 @@ Kunci Gemini memakai free tier yang kuotanya dibagi semua pengguna, jadi setiap 
 
 ## Laporan (DAL)
 
-Status: **Tersedia** (`@/server/dal/laporan`, `@/server/dal/pengaturan`). **Server-only.** Untuk Server Component (dipanggil frontend lewat `requireRole` + `<Suspense>`): `listLaporanSaya`, `getTimelineAduan`, `listAduanDekat`. Fungsi lain (`buatLaporanBaru`, `dukungAduan`, `hitungLaporanSejak`, `listLaporanMenungguAi`, `jadikanAduanDariLaporan`, `tolakLaporanMenungguAi`, `catatPercobaanAiGagal`, `denganKunciCronAi`) internal: dipanggil oleh action `kirimLaporan` (lewat `prosesKirimLaporan`) dan cron, yang juga memanggil `revalidateTag("aduan-publik", "max")` setelah aduan dibuat atau skornya berubah.
+Lokasi: `@/server/dal/laporan`, `@/server/dal/pengaturan`. **Server-only.** Untuk Server Component (dipanggil frontend lewat `requireRole` + `<Suspense>`): `listLaporanSaya`, `getTimelineAduan`, `listAduanDekat`. Fungsi lain (`buatLaporanBaru`, `dukungAduan`, `hitungLaporanSejak`, `listLaporanMenungguAi`, `jadikanAduanDariLaporan`, `tolakLaporanMenungguAi`, `catatPercobaanAiGagal`, `denganKunciCronAi`) internal: dipanggil oleh action `kirimLaporan` (lewat `prosesKirimLaporan`) dan cron, yang juga memanggil `revalidateTag("aduan-publik", "max")` setelah aduan dibuat atau skornya berubah.
 
 ### `buatLaporanBaru(sesi, input)`: buat laporan dan aduan (AI opsional)
 
@@ -754,7 +754,7 @@ const dekat = await listAduanDekat({ lat, lng }, radiusDuplikatM);
 
 Hanya laporan milik `sesi.id`, terbaru dulu, maksimal 100. Panggil dari Server Component setelah `const sesi = await requireRole("warga")`.
 
-- Hasil: `LaporanSaya[]`. `aduan` bernilai `null` untuk laporan `menunggu_ai` atau `ditolak`. **Catatan frontend:** `menunggu_ai` (dan `menungguAi: true` dari `kirimLaporan`) kini hanya muncul pada data lama; laporan baru selalu langsung punya aduan, jadi tidak perlu membuat alur UI baru untuk status itu. `alasanTolak` terisi hanya untuk `ditolak`. `statusLaporan`: `menunggu_ai`, `menunggu_verifikasi`, `digabung`, `jadi_aduan`, `ditolak`. `peran`: `utama` atau `pendukung`.
+- Hasil: `LaporanSaya[]`. `aduan` bernilai `null` untuk laporan `menunggu_ai` atau `ditolak`. **Catatan:** `menunggu_ai` (dan `menungguAi: true` dari `kirimLaporan`) kini hanya muncul pada data lama; laporan baru selalu langsung punya aduan, jadi tidak perlu membuat alur UI baru untuk status itu. `alasanTolak` terisi hanya untuk `ditolak`. `statusLaporan`: `menunggu_ai`, `menunggu_verifikasi`, `digabung`, `jadi_aduan`, `ditolak`. `peran`: `utama` atau `pendukung`.
 
 ```json
 [
@@ -771,7 +771,7 @@ Hanya laporan milik `sesi.id`, terbaru dulu, maksimal 100. Panggil dari Server C
 Panggil dari halaman detail aduan warga (`requireRole("warga")`). Cakupan memakai `getAduan`: hasil `null` jika aduan tidak ada atau bukan milik warga itu (tampilkan `notFound()`). Validasi `aduanId` sebagai uuid dulu.
 
 - Hasil: `LangkahTimeline[]` urut lama ke baru; langkah pertama `dari: null`. `olehRole` adalah role pelaku (`null` = sistem); id dan nama pelaku tidak pernah ikut.
-- **Catatan untuk warga disaring di server (allowlist `catatanTimelineWarga`, `src/domain/timeline-warga.ts`; sejak 07B).** Untuk `sesi.role = "warga"` hanya dua catatan yang dipertahankan: alasan penolakan oleh admin (`ke = ditolak`) dan penggabungan, yang dipotong menjadi "Digabung ke ADH-…" (catatan admin setelah kode dibuang). Semua yang lain menjadi `null` (antarmuka memakai teks bawaan): alasan operator mengembalikan disposisi, catatan disposisi/penugasan, catatan foto ulang admin, catatan petugas, dan catatan lain (bisa memuat nama atau nomor kontak orang dinas). Role lain (admin lewat `getDetailAduan`) menerima catatan utuh.
+- **Catatan untuk warga disaring di server (allowlist `catatanTimelineWarga`, `src/domain/timeline-warga.ts`).** Untuk `sesi.role = "warga"` hanya dua catatan yang dipertahankan: alasan penolakan oleh admin (`ke = ditolak`) dan penggabungan, yang dipotong menjadi "Digabung ke ADH-…" (catatan admin setelah kode dibuang). Semua yang lain menjadi `null` (antarmuka memakai teks bawaan): alasan operator mengembalikan disposisi, catatan disposisi/penugasan, catatan foto ulang admin, catatan petugas, dan catatan lain (bisa memuat nama atau nomor kontak orang dinas). Role lain (admin lewat `getDetailAduan`) menerima catatan utuh.
 
 ### `getAduanWargaByKode(sesi, kode)`: aduan milik warga menurut kode (`@/server/dal/aduan`)
 
@@ -786,7 +786,7 @@ Menggantikan memuat daftar publik 100 item untuk halaman `/warga/aduan/[kode]`. 
 
 ### `listLaporanMenungguAi(limit)` dan `jadikanAduanDariLaporan(laporanId, hasil)`: internal (cron)
 
-Bukan untuk frontend. Dipakai cron (`prosesLaporanMenungguAi`) untuk memproses laporan yang tersimpan saat AI tidak tersedia.
+Internal. Dipakai cron (`prosesLaporanMenungguAi`) untuk memproses laporan yang tersimpan saat AI tidak tersedia.
 
 - `listLaporanMenungguAi(limit)`: laporan `menunggu_ai`, urut `percobaan_ai` terkecil lalu terlama (laporan baru tidak kelaparan oleh yang berulang gagal), `{ id, kode, fotoPath, pelaporId, titik, alamat, deskripsi }`. `alamat` adalah alamat teks yang disimpan warga pada laporan.
 - `jadikanAduanDariLaporan(laporanId, hasil: HasilAi)`: satu transaksi, laporan dikunci `for update`.
@@ -846,7 +846,7 @@ if (hasil.aduan) revalidateTag("aduan-publik", "max");
 
 ### Deteksi laporan serupa (DAL, internal)
 
-Lokasi: `src/server/dal/duplikat.ts`. Dipanggil `cekDuplikat` dan `kirimLaporan`; bukan untuk frontend.
+Lokasi: `src/server/dal/duplikat.ts`. Dipanggil `cekDuplikat` dan `kirimLaporan`; internal.
 
 - `listKandidatSerupa(titik, kategoriKode, radiusM, limit = 3)`: aduan **aktif** (bukan `ditolak`/`selesai`/`selesai_terverifikasi`) dengan **kategori sama** dalam `radiusM`, urut jarak. Hasil `Array<{ aduanId, kode, status, alamat, jarakM, jumlahPelapor, fotoPath: string | null }>` (`jumlahPelapor` = jumlah pelapor berbeda); `fotoPath` = foto laporan utama. Tanpa identitas pelapor. (`listAduanDekat` di atas tetap ada, hanya berdasar lokasi, tanpa kategori.)
 - `simpanCekKemiripan(pelaporId, fotoSha256, hasil[], batchId?)`: simpan hasil AI per kandidat ke `cek_kemiripan`; satu panggilan AI = satu `batch_id` (bawaan uuid baru).
@@ -858,7 +858,7 @@ Penilaian AI tidak pernah datang dari klien: `kirimLaporan` tidak punya field se
 
 ## Lapor (warga)
 
-Status: **Tersedia**. Server action di `@/app/warga/lapor/actions` (`"use server"`), logika di `@/server/lapor/kirim` dan `@/server/lapor/proses-ai`. Semua action memanggil `requireRole("warga")` sendiri (bukan warga: redirect).
+Server action di `@/app/warga/lapor/actions` (`"use server"`), logika di `@/server/lapor/kirim` dan `@/server/lapor/proses-ai`. Semua action memanggil `requireRole("warga")` sendiri (bukan warga: redirect).
 
 **Urutan pemanggilan dari halaman lapor:**
 
@@ -981,8 +981,8 @@ Catatan: input file tidak bisa diisi ulang setelah action selesai; simpan `File`
 
 ### `prosesLaporanMenungguAi(limit, deps)` dan route cron: internal
 
-- **Lokasi:** `@/server/lapor/proses-ai` dan `GET /api/cron/proses-ai`. Bukan untuk frontend.
-- **Bentuk respons:** route menjalankan tiga tahap berurutan dan menjawab `{ tanggapan: { diproses, ditutup, gagal }, laporan: { diproses, jadiAduan, ditolak, tertunda, gagal }, bukti: { diproses, selesai, perluTinjau, tertunda, gagal } }`. Tahap `tanggapan` (sub-rencana 05) berjalan **pertama** (hanya DB, limit 100) agar tidak tersingkir tahap AI. Sub-rencana 04 menambah `bukti`; sebelumnya respons hanya ringkasan laporan di tingkat atas.
+- **Lokasi:** `@/server/lapor/proses-ai` dan `GET /api/cron/proses-ai`. Internal.
+- **Bentuk respons:** route menjalankan tiga tahap berurutan dan menjawab `{ tanggapan: { diproses, ditutup, gagal }, laporan: { diproses, jadiAduan, ditolak, tertunda, gagal }, bukti: { diproses, selesai, perluTinjau, tertunda, gagal } }`. Tahap `tanggapan` berjalan **pertama** (hanya DB, limit 100) agar tidak tersingkir tahap AI. Sub-rencana 04 menambah `bukti`; sebelumnya respons hanya ringkasan laporan di tingkat atas.
 - **`tutupMasaTanggapan(limit, deps?)`** (`@/server/tanggapan/tutup`): menutup aduan `selesai` yang masa tanggapannya habis (`now() > batasTanggapan`, kebalikan tepat aturan penilaian `now() <= batas`) dan tidak punya penilaian `belum_beres` menjadi `selesai_terverifikasi`, aktor sistem (riwayat `oleh = null`, catatan "Masa penilaian berakhir tanpa keberatan."). Terlama dulu. Aduan tanpa riwayat `selesai` tidak pernah ditutup. Tiap aduan satu transaksi: baris aduan dikunci `for update` (kunci yang sama dengan `catatTanggapan`), lalu status, masa, dan ketiadaan `belum_beres` dicek ulang; bila syarat berubah (mis. penilaian yang mulai di dalam masa dan menang kunci) aduan dilewati tanpa perubahan, sehingga tidak ada penilaian hilang maupun dua keputusan. Hasil `{ diproses, ditutup, gagal }`: `diproses` = aduan yang dicoba, `ditutup` = benar-benar ditutup, `gagal` = melempar error (dilog nama errornya saja). Item rusak tidak menghalangi sisanya: ia dikecualikan dari pengambilan berikutnya di run yang sama, dan jatah `limit` hanya dihitung untuk yang berhasil ditutup, jadi item rusak terlama tidak membuat batch kelaparan (ia tetap kandidat di run berikutnya; run berhenti bila `ditutup` atau `gagal` mencapai `limit`). `deps.aduanIds` (hanya test) membatasi kandidat ke id tertentu.
 - `prosesLaporanMenungguAi` hanya membersihkan laporan `menunggu_ai` **lama** (sisa data sebelum AI jadi opsional; laporan baru tidak pernah `menunggu_ai`). Urutan: unduh foto (`unduhFotoLaporan`), analisis, lalu `jadikanAduanDariLaporan` (terlama dulu). Berhenti di laporan pertama yang tertunda karena `kuota` atau `tanpa_kunci` (dihitung `tertunda`). `waktu_habis` (Gemini kena timeout atau abort) juga dihitung `tertunda`, tetapi loop **lanjut** ke laporan berikutnya dan `percobaan_ai` tidak naik, supaya foto yang selalu lambat tidak menahan antrean dan tidak ditolak karena lambat. `deps.masihSempat?: () => boolean` dicek di awal tiap iterasi (sebelum unduh) dan sekali lagi tepat sebelum analisis; bila `false` loop berhenti tanpa menghitung laporan itu. Kegagalan `format`/`error` dan error tak terduga dihitung `gagal`, loop lanjut ke laporan berikutnya, dan `percobaan_ai` bertambah; pada percobaan ke-3 laporan ditolak dengan alasan "Foto tidak dapat dianalisis otomatis. Silakan kirim ulang laporan dengan foto lain." (dihitung `diproses` dan `ditolak`). Mengembalikan `{ diproses, jadiAduan, ditolak, tertunda, gagal }`. Bila run lain sedang berjalan (kunci advisory), mengembalikan semua `0` tanpa memanggil AI.
 - Route: header `Authorization: Bearer ${CRON_SECRET}` wajib. Route mencatat waktu mulai dan memberi `masihSempat` ke tahap laporan dan bukti dengan tenggat `TENGGAT_AI_MS = 28000` (28 dtk, menyisakan waktu untuk satu analisis terburuk ~25 dtk; `maxDuration` tetap 60). Item yang belum sempat diproses diambil di run berikutnya.
@@ -1068,7 +1068,7 @@ if (!detail) notFound();
 
 ## Admin: Daftar Aduan (per aduan, per laporan, peta)
 
-Status: **Tersedia**. Lokasi: `src/server/dal/admin-daftar.ts`. Dipanggil dari Server Component `/admin/aduan` setelah `requireRole("admin")`. **Hanya admin**: role lain mendapat `AksesDitolakError`. Signed URL foto dibuat sekali per panggilan (600 detik); bila gagal, semua `fotoUrl` menjadi `null` dan halaman tetap tampil. `deps.urlFoto` hanya untuk uji.
+Lokasi: `src/server/dal/admin-daftar.ts`. Dipanggil dari Server Component `/admin/aduan` setelah `requireRole("admin")`. **Hanya admin**: role lain mendapat `AksesDitolakError`. Signed URL foto dibuat sekali per panggilan (600 detik); bila gagal, semua `fotoUrl` menjadi `null` dan halaman tetap tampil. `deps.urlFoto` hanya untuk uji.
 
 ### `listAduanAdmin(sesi, { limit? }, deps?)`
 
@@ -1385,7 +1385,7 @@ if (!d) notFound();
 
 ## Kirim penilaian perbaikan (warga)
 
-Status: **Tersedia**. Pelapor (utama atau pendukung) menilai satu kali per aduan selama masa tanggapan (aturan waktu di atas). Tanpa cek HP, GPS, atau AI.
+Pelapor (utama atau pendukung) menilai satu kali per aduan selama masa tanggapan (aturan waktu di atas). Tanpa cek HP, GPS, atau AI.
 
 ### `kirimTanggapanAksi(formData)`
 
@@ -1452,7 +1452,7 @@ const h = await catatTanggapan(sesiWarga, { aduanId, nilai: "beres", bintang: 5,
 
 ## Domain
 
-Status: **Tersedia** (`@/domain/*`). Semua fungsi di bagian ini murni, tanpa akses database, sehingga aman dipakai di komponen client.
+Lokasi: `@/domain/*`. Semua fungsi di bagian ini murni, tanpa akses database, sehingga aman dipakai di komponen client.
 
 | Fungsi | Input | Hasil | Dipakai untuk |
 |---|---|---|---|
@@ -1464,9 +1464,9 @@ Status: **Tersedia** (`@/domain/*`). Semua fungsi di bagian ini murni, tanpa aks
 | `rentangSkor(tingkat, ambang)` (`@/domain/unduh`) | `TingkatPrioritas`, `AmbangTingkat` | `{ min, max }` | Filter CSV |
 | `AMBANG_AI`, `ambangAiSah(n)`, `tingkatAmbangAi(n)`, `nilaiAmbangAi(kunci)`, `labelAmbangAi(n)` (`@/domain/ambang-ai`) | – | Ambang AI hanya 0,65 Sedang / 0,75 Tinggi / 0,85 Sangat tinggi. Nilai lama di luar himpunan dipetakan ke tingkat terdekat (seri: lebih ketat) hanya untuk tampilan; data tidak ditulis ulang | Formulir Pengaturan |
 | `memengaruhiTampilanPublik(kunci[])` (`@/domain/pengaturan-publik`) | kunci pengaturan yang berubah | `boolean` (ambang, bobot, jam berhenti) | Menentukan revalidate `aduan-publik` (papan transparansi publik, `getTransparansiPublik`, juga bertag `pengaturan` karena lewat batas mengikuti saklar jam berhenti) |
-| `hitungSkorPrioritas(input, bobot?)` | `{ keparahan: 1–5, faktorLokasi? (0–1), dekatLokasiPenting? (lama: true = 1), jumlahPelapor, umurHari }` | `number` 0–100 | Dipakai backend. Frontend cukup membaca `skorPrioritas` |
-| `formatKodeAduan(n)` | `number` | `"ADH-000123"` | Dipakai backend |
-| `formatKodeLaporan(tahun, n)` | `number, number` | `"ADU-2026-0391"` | Dipakai backend |
+| `hitungSkorPrioritas(input, bobot?)` | `{ keparahan: 1–5, faktorLokasi? (0–1), dekatLokasiPenting? (lama: true = 1), jumlahPelapor, umurHari }` | `number` 0–100 | Dipakai server. Frontend cukup membaca `skorPrioritas` |
+| `formatKodeAduan(n)` | `number` | `"ADH-000123"` | Dipakai server |
+| `formatKodeLaporan(tahun, n)` | `number, number` | `"ADU-2026-0391"` | Dipakai server |
 | `STATUS_ADUAN` | – | daftar semua status | Isi dropdown filter |
 | `KODE_KATEGORI` (`@/domain/kategori`) | – | tuple 8 kode: `jalan_jembatan`, `drainase`, `trotoar`, `lampu_penerangan`, `rambu_marka`, `pohon_taman`, `halte`, `taman_bermain` (tipe `KodeKategori`) | Validasi dan pilihan kategori |
 
@@ -1497,12 +1497,12 @@ Label di kolom kedua mengikuti istilah di Figma. Alur lengkapnya ada di [arsitek
 | `perlu_tinjau_bukti` | Bukti Perlu Ditinjau | AI ragu, admin yang memutuskan |
 | `foto_ulang` | Foto Ulang | Admin meminta petugas memotret ulang |
 | `selesai` | Selesai | Bukti lolos, warga punya waktu 14 hari untuk menilai |
-| `selesai_terverifikasi` | Selesai Terverifikasi | Pelapor utama menilai "beres", atau masa tanggapan lewat tanpa penilaian "belum beres" (spec §16) |
+| `selesai_terverifikasi` | Selesai Terverifikasi | Pelapor utama menilai "beres", atau masa tanggapan lewat tanpa penilaian "belum beres" |
 | `dibuka_kembali` | Dibuka Kembali | Hanya baris lama: tidak ada transisi baru ke status ini; petugas masih bisa menyelesaikannya lewat kirim bukti |
 
 ## Laporan tanpa foto (placeholder)
 
-`laporan.foto_path` boleh `null` (laporan ulang dari penilaian warga, sub-rencana 05). Aturan untuk semua fungsi DAL yang mengembalikan foto laporan:
+`laporan.foto_path` boleh `null` (laporan ulang dari penilaian warga). Aturan untuk semua fungsi DAL yang mengembalikan foto laporan:
 
 - DAL mengembalikan `fotoUrl: string | null`. `null` berarti tanpa foto **atau** signed URL gagal dibuat; path foto tidak pernah dikirim ke klien.
 - Frontend memakai `FOTO_PLACEHOLDER` dari `@/lib/foto-tampilan` (`"/placeholder-foto.svg"`, berkas `public/placeholder-foto.svg`): `src={fotoUrl ?? FOTO_PLACEHOLDER}`.
@@ -1775,7 +1775,7 @@ await putuskanBukti(buktiId, { tidakTersedia: true }); // { diputuskan: false, k
 
 ### `prosesBuktiMenungguAi(limit, deps)`: internal (cron)
 
-**Lokasi:** `src/server/bukti/proses-ai.ts`. Bukan untuk frontend. `deps = { bandingkan, unduhFotoBukti, unduhFotoSebelum }`. Memproses bukti tertunda AI (lihat `listBuktiMenungguAi`): unduh foto bukti dan foto laporan utama, `bandingkanBukti`, lalu `putuskanBukti`. Panggilan AI di luar transaksi DB; hanya kunci advisory yang ditahan satu transaksi (pola sama dengan laporan).
+**Lokasi:** `src/server/bukti/proses-ai.ts`. Internal. `deps = { bandingkan, unduhFotoBukti, unduhFotoSebelum }`. Memproses bukti tertunda AI (lihat `listBuktiMenungguAi`): unduh foto bukti dan foto laporan utama, `bandingkanBukti`, lalu `putuskanBukti`. Panggilan AI di luar transaksi DB; hanya kunci advisory yang ditahan satu transaksi (pola sama dengan laporan).
 
 | Kejadian | Efek |
 |---|---|
@@ -1853,7 +1853,7 @@ const h = await tindaklanjutiKendalaAksi({ kendalaId });
 
 ## Statistik publik, titik rawan, dan peringkat wilayah
 
-Status: **Tersedia** (`@/server/dal/statistik`, **server-only**, tanpa sesi: publik, tanpa login). Hitung langsung dengan satu query teragregasi per fungsi, lalu di-cache Next (`"use cache"`, tag `aduan-publik`, `cacheLife("minutes")`). Setiap fungsi punya varian `...TanpaCache` untuk test. Keluaran tidak pernah memuat id/nama/kontak pelapor, petugas, atau admin. Database kosong tidak menimbulkan pembagian nol: hitungan 0, persen dan rata-rata `null`, daftar `[]`.
+Lokasi: `@/server/dal/statistik`, **server-only**, tanpa sesi: publik, tanpa login. Hitung langsung dengan satu query teragregasi per fungsi, lalu di-cache Next (`"use cache"`, tag `aduan-publik`, `cacheLife("minutes")`). Setiap fungsi punya varian `...TanpaCache` untuk test. Keluaran tidak pernah memuat id/nama/kontak pelapor, petugas, atau admin. Database kosong tidak menimbulkan pembagian nol: hitungan 0, persen dan rata-rata `null`, daftar `[]`.
 
 ### `getStatistikPublik()`
 `{ totalLaporan, totalAduan, selesai, terverifikasi, persenTerverifikasi, laporanDigabung, responsJam, titikRawan }`
@@ -1873,7 +1873,7 @@ Status: **Tersedia** (`@/server/dal/statistik`, **server-only**, tanpa sesi: pub
 - Empat permintaan paralel (hari ini, bulan ini, tahun ini sejak awal Asia/Jakarta sampai sekarang, dan `total` tanpa `since` = sejak Web Analytics diaktifkan). Endpoint `count` hanya menghitung data **produksi**. Satu batas waktu 5 detik untuk semuanya; satu permintaan gagal (non-2xx, timeout, bukan JSON, bentuk salah) membuat semuanya `null` dengan satu `console.warn` tanpa token/ID.
 - Cache (tag `pengunjung`, tanpa argumen; membaca jam di luar cache membuat build halaman statis gagal, jadi "hari ini" tidak masuk kunci): berhasil = `revalidate` min(1 jam, sisa detik sampai tengah malam Jakarta, minimal 60 detik), `expire` 1 hari, sehingga `hariIni`/`bulanIni`/`tahunIni` tidak tertinggal melewati pergantian hari; setelah tengah malam satu permintaan pertama bisa masih melihat angka kemarin (stale-while-revalidate) lalu segar. `null` = `{ stale: 60, revalidate: 60, expire: 300 }` supaya pulih dalam sekitar 1 menit. Kedua profil sengaja `expire` >= 5 menit: di bawah itu Next menjadikannya lubang dinamis dan hasil build bergantung env. Diverifikasi dengan `npm run build` pada halaman statis, env kosong dan terisi: halaman tetap prerender statis. Fungsi ini tidak melempar, jadi galat tidak di-cache. Peringatan env kosong hanya satu kali per proses.
 - Env opsional: `VERCEL_ANALYTICS_TOKEN`, `VERCEL_PROJECT_ID`, `VERCEL_TEAM_ID`. Argumen `deps` (fetch, env, now, timeoutMs, warn) hanya untuk test dan melewati cache.
-- Catatan frontend: data hanya terkumpul bila `@vercel/analytics` (`<Analytics />`) dipasang di layout (tugas frontend/deploy, belum ditambahkan di sini). Sembunyikan blok bila `null`. Halaman yang memakainya tetap statis (tidak wajib `<Suspense>`), tetapi bila nanti profil cache diubah menjadi < 5 menit, bungkus dengan `<Suspense>`. Pada Hobby, reporting window 1 bulan: `tahunIni` dan `total` bisa tidak lengkap (tidak mencakup data lebih dari sebulan); tampilkan apa adanya atau sembunyikan bila perlu.
+- Data dikumpulkan oleh `<Analytics />` (`@vercel/analytics`) yang terpasang di `src/app/layout.tsx`.
 
 ### `listTitikRawan({ limit? })`
 `{ kategoriNama, kecamatanNama, pusat: { lat, lng }, jumlahAduan, jumlahUlang, aduanTerakhirPada }[]`. Aduan bukan `ditolak`, 12 bulan terakhir, dikelompokkan per kategori dengan `ST_ClusterDBSCAN` pada EPSG:32749 (meter), eps 50 m, minimal 3 aduan; titik noise tidak tampil. `pusat` = centroid anggota (kembali ke 4326). `kecamatanNama` = kecamatan non-null terbanyak (`null` bila tidak ada). `jumlahUlang` = anggota laporan ulang (`aduan_asal_id`) yang aduan asalnya bukan `ditolak`. Urut: `jumlahAduan` terbanyak, lalu terbaru. `limit` bawaan 50, rentang 1..10.000. Catatan: EPSG:32749 adalah UTM zona 49S (meridian 111 BT) dan akurat hanya di sekitar Jawa; jarak makin menyimpang di timur Indonesia (sekitar 1% pada 9 derajat dari meridian, lebih jauh lagi di Papua), cukup untuk radius 50 m tetapi bukan ukuran jarak yang tepat di sana.
@@ -1894,7 +1894,7 @@ Setiap action/cron yang mengubah data tampil memanggil `revalidateTag("aduan-pub
 
 ## Kinerja OPD dan papan transparansi
 
-Status: **Tersedia** (`@/server/dal/kinerja`, **server-only**). Admin, publik, dan peringkat OPD memakai satu perhitungan yang sama. `PeriodeBulan = 1 | 3 | 6 | 12`: bulan Jakarta berjalan dan N-1 bulan sebelumnya. Periode lain melempar `PeriodeTidakSahError` sebelum cache/database, jadi halaman wajib menyaring query string lebih dulu dengan `adalahPeriodeBulan(x)`.
+Lokasi: `@/server/dal/kinerja`, **server-only**. Admin, publik, dan peringkat OPD memakai satu perhitungan yang sama. `PeriodeBulan = 1 | 3 | 6 | 12`: bulan Jakarta berjalan dan N-1 bulan sebelumnya. Periode lain melempar `PeriodeTidakSahError` sebelum cache/database, jadi halaman wajib menyaring query string lebih dulu dengan `adalahPeriodeBulan(x)`.
 
 Definisi (aduan `ditolak` tidak pernah dihitung; tanpa data `null`, bukan 0):
 - `ditangani`: aduan OPD saat ini yang disposisi **terakhirnya** dalam periode. `selesai`: riwayat `ke='selesai'` terakhir dalam periode. `cukupData`: `selesai` >= 3.
@@ -1915,7 +1915,7 @@ Selain admin: `AksesDitolakError`. `{ baris, total, trenRespons, laporanUlang }`
 - `laporanUlang`: item seperti di bawah ditambah `opd` (asal); terbaru dulu, maksimal 200.
 
 ### `getKinerjaAdmin(sesi, periode, deps?)` (admin; `@/server/dal/kinerja-opd`)
-Adaptor tampilan halaman `/admin/kinerja`. **Tidak menghitung apa pun**: membungkus `getKinerjaSemuaOpd` dan hanya mengganti nama field (`responsHari` -> `rataRespons`, `lolosPertama` -> `persenLolos`), jadi angka dan peringkat admin = OPD = papan publik (dijaga `tests/integration/kinerja-opd.test.ts`). Rumus kedua lama (`src/domain/kinerja-opd.ts`, `listFaktaKinerja`, hitung di klien dari 5000 fakta) dihapus. Hasil: `{ periode, baris, kpi, tren, laporanUlang }`.
+Adaptor tampilan halaman `/admin/kinerja`. **Tidak menghitung apa pun**: membungkus `getKinerjaSemuaOpd` dan hanya mengganti nama field (`responsHari` -> `rataRespons`, `lolosPertama` -> `persenLolos`), jadi angka dan peringkat admin = OPD = papan publik (dijaga `tests/integration/kinerja-opd.test.ts`). Hasil: `{ periode, baris, kpi, tren, laporanUlang }`.
 - `baris`: urutan `getKinerjaSemuaOpd().baris` (peringkat dulu); tiap item `{ opdId, nama, singkatan, aktif, peringkat, cukupData, ditangani, selesai, rataRespons, persenLolos, kepuasan, laporanUlang, lewatBatas }`. OPD aktif tanpa data tetap tampil dengan `null`/0.
 - `kpi`: `{ rataRespons, persenLolos, laporanUlang, lewatBatas }` = `total` gabungan dari jumlah mentah. `tren`: `{ bulan, perOpd: { opdId, singkatan, titik }[] }` (6 bulan Jakarta). `laporanUlang`: item `ItemLaporanUlangOpd`, kini memuat `aduanId` (aduan laporan ulangnya, untuk tautan admin; dibuang di `getKinerjaOpd`).
 - Periode halaman = `PeriodeBulan` lewat `?periode=1|3|6|12` (bawaan 3; nilai lain jatuh ke 3). Menggantikan pilihan hari/rentang tanggal lama: "7/30/90 hari" dan rentang kustom tidak ada lagi karena rumus tunggal memakai bulan kalender Jakarta; pemetaan terdekat: 30 hari -> 1 bulan, 90 hari -> 3 bulan, semua waktu -> 12 bulan. Perubahan perilaku: peringkat (`#`) kini peringkat resmi (null = belum cukup data), bukan nomor baris; kartu laporan ulang memuat jenis `belum_beres` dan `otomatis`.
@@ -1990,33 +1990,11 @@ Operator: aduan OPD sendiri. Petugas: aduan yang bukti lolos TERAKHIR-nya milikn
 - Sel teks selalu dikutip; teks yang diawali `= + - @`, tab, CR (juga setelah spasi/kontrol di depan, dan varian lebar penuh) diberi awalan `'`. Angka tetap angka.
 - `/api/unduh/aduan` query (semua opsional, nilai kosong = semua): `status` (enum status aduan), `opd` (id OPD atau `belum`), `kategori` dan `kecamatan` (nama persis seperti pilihan di halaman), `prioritas` (`kritis` >= 80, `tinggi` 60..79, `sedang` 40..59, `rendah` < 40), `dari`/`sampai` (`YYYY-MM-DD` Jakarta, inklusif, pada waktu masuk) atau `hari` (1, 7, 30, atau 90; jendela bergulir N x 24 jam terakhir, sama dengan preset `pilih-periode.tsx`; tidak boleh bersama `dari`/`sampai`, kalau tidak 400; "Semua waktu" = tanpa parameter), `cari` (kode, kategori, atau alamat; maks 100 karakter). Kolom: No. aduan, Kategori, Alamat, Kecamatan, OPD, Status, Skor prioritas, Tingkat, Jumlah laporan, Masuk. Urut skor menurun lalu tertua; filter dan batas di SQL (`bacaAduanCsv`).
 - `/api/unduh/riwayat` query: `cari`, `hasil`, `dari`, `sampai` (sama dengan `listRiwayatPekerjaan`, cakupan operator/petugas sama; lewat `bacaRiwayatPekerjaan`). Kolom: No. aduan, Kategori, Alamat, Selesai, Pengerjaan (hari), Hasil, Penilaian beres, Penilaian belum beres, Rata-rata bintang, Petugas (kosong untuk petugas), Laporan ulang (hari).
-- Frontend: tombol "Unduh CSV" cukup tautan ke route ini dengan query filter yang sedang aktif. Tombol CSV lama di Daftar Aduan (di browser, tanpa neutralisasi rumus) sebaiknya diganti.
-
-## Catatan untuk frontend: sub-rencana 05 (verifikasi dan penilaian)
-
-- **Tidak ada buka kembali, keberatan warga, maupun banding OPD** (spec §16.1). Status `dibuka_kembali` serta jenis sengketa `keberatan_warga`/`banding_opd` hanya tersisa di enum; jangan membuat tombol atau layar untuk itu. Baris lama `dibuka_kembali` masih bisa diselesaikan petugas lewat kirim bukti.
-- **Tidak ada garansi.** Penilaian "belum beres" tidak memicu klaim garansi; ia membuat aduan baru (laporan ulang) atau menggabung ke yang sudah aktif, dan aduan lama tetap `selesai` dengan penanda "Ada laporan ulang" (`laporanUlang`).
-- Aduan `selesai` tanpa "belum beres" ditutup otomatis menjadi `selesai_terverifikasi` oleh cron setelah masa tanggapan (default 14 hari); penilaian "beres" utama menutupnya lebih cepat.
-- Sisa hari operator dibekukan seperti petugas (`menunggu_cek_bukti`, `perlu_tinjau_bukti`, `selesai`, `selesai_terverifikasi` selalu `sisaHari` `null` dan tidak dihitung `lewatBatas`).
-- Data contoh (seed): n=8 `dikerjakan`; n=9 `perlu_tinjau_bukti` dengan sengketa `bukti_ragu` terbuka; n=13 laporan ulang `didisposisikan` dari aduan `selesai` n=10 (yang sudah punya penilaian "belum beres" dalam masa tanggapannya); n=14 `selesai` sekitar 5 hari lalu, siap dinilai warga demo. Database yang sudah di-seed sebelumnya tetap memakai baris lama (seed hanya menambah baris baru), jadi data lokal/cloud lama tidak berubah bentuk tanpa reset.
-
-## Catatan untuk frontend: sub-rencana 06 (publik dan analitik)
-
-Semua fungsi di bagian "Statistik publik", "Kinerja OPD", "Dashboard admin", riwayat pekerjaan, dan "Unduh CSV" sudah tersedia; halaman tinggal memakainya.
-
-- **Dashboard admin**: ganti hitungan yang kini dibuat di `src/app/admin/page.tsx` (memuat semua aduan lalu `.filter`) dengan `getDashboardAdmin(sesi, periode)` di server component (periode awal `{ hari: 30 }` atau yang dipilih dari query string) dan `muatDashboardAksi(periode)` saat pemilih periode berubah. Bentuk `StatistikDashboardAdmin` lama tidak sama dengan `DashboardAdmin`; badge sidebar tetap dari `ambilBadgeAdmin`. KPI bukan partisi (lihat catatan di bagian dashboard). `perluTindakan.buktiPerluDitinjau` menghitung aduan berbeda.
-- **Beranda publik dan footer**: `getBerandaPublik()` memberi `tuntas`, `persenTerverifikasi`, `responsJam`, `titikRawan`, `terbaru`. Null berarti "Belum cukup data", bukan 0. `getStatistikPengunjung()` (hari ini, bulan ini, tahun ini, total; dihitung dari `visitors`) mengembalikan `null` bila belum diatur: sembunyikan seluruh blok "Statistik Pengunjung" di footer.
-- **Garansi**: tidak ada garansi (spec §16). Ganti "Garansi Mutu" dengan jumlah titik rawan yang dipantau (`titikRawan` dari `getBerandaPublik`/`getStatistikPublik`), tautkan ke daftar `listTitikRawan`.
-- **Peta**: `listPetaPublik` memuat paling banyak 2.000 titik; bila hasil penuh, beri tahu pengguna agar mempersempit filter. Aduan `menunggu_verifikasi` tampil dengan label "Belum terverifikasi"; `ditolak` tidak pernah tampil. Foto lewat `/api/foto-publik/[kode]/[jenis]` (WebP <= 1024 px); jangan menambahkan query string pada URL itu.
-- **Placeholder foto**: `fotoUrl`/`fotoSebelumUrl` bisa `null`; pakai `FOTO_PLACEHOLDER` (lihat "Laporan tanpa foto").
-- **Papan transparansi dan peringkat**: `getTransparansiPublik(periode)` (1/3/6/12 bulan, saring query string dengan `adalahPeriodeBulan`); OPD dengan `peringkat: null` tampil "Belum cukup data" (< 3 aduan selesai dalam periode).
-- **Unduh CSV**: tombol hanya tautan ke `/api/unduh/aduan` atau `/api/unduh/riwayat` dengan query filter aktif; ganti unduhan CSV di browser pada Daftar Aduan agar sel rumus dinetralkan di server.
-- **Vercel Web Analytics**: `<Analytics />` dari `@vercel/analytics/next` sudah terpasang di `src/app/layout.tsx`. Tinggal aktifkan Web Analytics di dashboard Vercel, dan isi `VERCEL_ANALYTICS_TOKEN`, `VERCEL_PROJECT_ID` (dan `VERCEL_TEAM_ID` bila project milik Team). Tanpa itu `getStatistikPengunjung()` tetap `null`.
-- **Sumber data dan cache**: tidak ada tabel ringkasan atau `pg_cron`; semuanya dihitung langsung dengan indeks, lalu di-cache Next (tag `aduan-publik`). Angka publik segar setelah `revalidateTag("aduan-publik", "max")` yang sudah dipanggil semua aksi yang mengubah data tampil.
+- Tombol "Unduh CSV" cukup berupa tautan ke route ini dengan query filter yang sedang aktif.
 
 ## Notifikasi (semua role)
 
-Sejak 07A semua notifikasi adalah baris `notifikasi` yang ditulis **saat kejadian** (di savepoint transaksi aksi; gagal = dicatat, aksi utama tetap sukses). Tidak ada lagi item sintetis dari status aduan atau antrean, tidak ada baris "dibaca" palsu, dan tidak ada dedupe regex. Event sebelum 07A tidak di-backfill: warga/operator hanya melihat baris yang dulu memang tersimpan. Badge lonceng **semua role** = `hitungBelumDibaca(sesi)`; angka antrean (Laporan Masuk, Verifikasi Bukti, Tugas Masuk, Tindak Lanjut) tetap angka sidebar sendiri dan tidak lagi ditambahkan ke lonceng.
+Semua notifikasi adalah baris `notifikasi` yang ditulis **saat kejadian** (di savepoint transaksi aksi; gagal = dicatat, aksi utama tetap sukses). Tidak ada lagi item sintetis dari status aduan atau antrean, tidak ada baris "dibaca" palsu, dan tidak ada dedupe regex. Badge lonceng **semua role** = `hitungBelumDibaca(sesi)`; angka antrean (Laporan Masuk, Verifikasi Bukti, Tugas Masuk, Tindak Lanjut) tetap angka sidebar sendiri dan tidak lagi ditambahkan ke lonceng.
 
 ### Aturan domain: `src/domain/notifikasi.ts` (boleh diimpor komponen client)
 
@@ -2033,14 +2011,14 @@ Format tersimpan tetap `profil.pref_notifikasi` = objek datar `{ kunci: boolean 
 
 ### Penulis (internal DAL): `src/server/dal/notifikasi.ts`
 
-`src/server/notifikasi.ts` kini hanya re-export. Setiap insert mengisi `kategori` per role penerima, memeriksa role penerima, dan menghormati preferensi (`kunci` opsional, `on conflict (penerima_id, kunci) do nothing`).
+Setiap insert mengisi `kategori` per role penerima, memeriksa role penerima, dan menghormati preferensi (`kunci` opsional, `on conflict (penerima_id, kunci) do nothing`).
 
 Semua notifikasi petugas yang terkait aduan (`tugas_baru`, `foto_ulang`, `bukti_ditinjau`, `aduan_selesai`, `tanggapan`, `tindak_lanjut_kendala`, `pengingat_batas`) bertautan ke detail tugas `/petugas/aduan/<id>`; notifikasi akun petugas ke `/petugas/profil`.
 
 | Fungsi | Kejadian → penerima (jenis, kategori) |
 |---|---|
 | `notifikasiAduanBaru(tx, aduanId)` | Aduan baru: admin (`laporan_baru`/`laporan_kritis`, laporan) + **pelapor (`laporan_diterima`, status; baru)** |
-| `notifikasiStatusAduan(tx, aduanId, dari, ke, catatan)` | Disposisi: operator OPD (`aduan_disposisi`, tugas, tautan `/opd/tugas-masuk`) + pelapor (`laporan_diteruskan`). Ditolak: pelapor. Dikembalikan operator (`didisposisikan` → `menunggu_verifikasi`): semua admin (`aduan_dikembalikan`, kategori laporan, `/admin/laporan-masuk?id=<id>`; isi memuat alasan OPD; warga tidak diberi tahu). Dikerjakan: petugas (`tugas_baru`) + pelapor (`aduan_dikerjakan`). Perlu tinjau bukti: admin (`bukti_ditinjau`, wajib). Foto ulang: petugas + **operator OPD (`foto_ulang`, keputusan_admin; baru)**. Selesai: pelapor (`aduan_selesai`, penilaian, tautan `/warga/verifikasi?kode=…`, bila `notifPelaporSelesai`) + operator + **petugas aduan itu (`aduan_selesai`, hasil_cek, `/petugas/aduan/<id>`; baru 07B)**. Dibuka kembali: operator |
+| `notifikasiStatusAduan(tx, aduanId, dari, ke, catatan)` | Disposisi: operator OPD (`aduan_disposisi`, tugas, tautan `/opd/tugas-masuk`) + pelapor (`laporan_diteruskan`). Ditolak: pelapor. Dikembalikan operator (`didisposisikan` → `menunggu_verifikasi`): semua admin (`aduan_dikembalikan`, kategori laporan, `/admin/laporan-masuk?id=<id>`; isi memuat alasan OPD; warga tidak diberi tahu). Dikerjakan: petugas (`tugas_baru`) + pelapor (`aduan_dikerjakan`). Perlu tinjau bukti: admin (`bukti_ditinjau`, wajib). Foto ulang: petugas + **operator OPD (`foto_ulang`, keputusan_admin; baru)**. Selesai: pelapor (`aduan_selesai`, penilaian, tautan `/warga/verifikasi?kode=…`, bila `notifPelaporSelesai`) + operator + **petugas aduan itu (`aduan_selesai`, hasil_cek, `/petugas/aduan/<id>`)**. Dibuka kembali: operator |
 | `notifikasiTugasPetugas(tx, aduanId, petugasId)` | **Baru**: `gantiPetugas` ke petugas lain → petugas baru (`tugas_baru`) |
 | `notifikasiPerpanjangan(tx, aduanId, hari, alasan)` | Admin (`perpanjangan`, persetujuan, wajib) |
 | `notifikasiKeputusanPerpanjangan(tx, aduanId, setujui, hari, catatan?)` | **Baru** (dipanggil `putuskanPerpanjangan`): operator OPD aduan (`keputusan_perpanjangan`, keputusan_admin, tautan `/opd/tugas/<id>`) |
@@ -2078,7 +2056,7 @@ Tabel `notifikasi` ada di publication `supabase_realtime`. Klien browser (`creat
 | `berlanggananNotifikasi(klien, userId, pendengar, onStatus?)` | Versi non-React (dipakai hook dan test); mengembalikan fungsi berhenti. Memasang INSERT dan UPDATE dengan filter `penerima_id=eq.<userId>`, mengabaikan payload yang `penerima_id`-nya bukan `userId`, dan menelan galat callback |
 | `BarisNotifikasiRealtime` | Baris mentah (nama kolom DB, `penerima_id`, `dibuat_pada`, ...) |
 
-Cara pasang di shell (frontend; komponen tidak diubah oleh 07A). `userId` = id sesi yang sudah dikenal shell, lalu **muat ulang angka dari server**, jangan menambah/mengurangi dari payload (badge harus sama dengan `hitungBelumDibaca`):
+Cara memasang di shell: `userId` = id sesi yang sudah dikenal shell, lalu **muat ulang angka dari server**, jangan menambah/mengurangi dari payload (badge harus sama dengan `hitungBelumDibaca`):
 
 ```tsx
 const router = useRouter();
@@ -2123,9 +2101,7 @@ Id milik orang lain, tidak ada, atau bukan uuid → `{ ok: false, pesan: "Notifi
 | `tandaiSatuDibacaWargaAksi(id)` | `src/app/warga/notifikasi/actions.ts` | `{ ok: true, data: { selesai: true } }` atau pesan generik |
 | `bacaPrefNotifWargaAksi()`, `simpanPrefNotifWargaAksi({ statusLaporan, penilaian })` | `src/app/warga/notifikasi/actions.ts` | baru |
 
-### Catatan untuk frontend
-
-Lihat [Catatan frontend: sub-rencana 07A](#catatan-frontend-sub-rencana-07a).
+### Penerima
 
 Penerima: jalur kejadian menulis ke pihak terkait aduan tanpa memeriksa `aktif` (warga yang ditangguhkan tetap menerimanya dan melihatnya setelah dipulihkan); jalur cron hanya ke akun aktif (admin, operator, petugas, warga). `notifikasiAkun` wajib: tidak ada preferensi yang bisa mematikannya.
 
@@ -2143,57 +2119,33 @@ Tiga sumber digabung di SQL oleh `listLogAktivitas`: `riwayat_status` (perubahan
 - Hasil `{ baris, total }`, filter dan paginasi di SQL, urutan stabil `dibuat_pada desc, sumber, id`. `BarisLog` bentuk lama tetap; tambahan: `objek { jenis, id, label }`, `sumber` (`status` | `pengaturan` | `aktivitas`). `aduan` kini `null` bila objek bukan aduan (komponen menampilkan `objek.label`).
 - CSV (`/admin/log/csv`, admin saja, maks 10.000 baris, awalan `= + - @` dinetralkan) memakai `listLogAktivitas` yang sama dan menerima parameter filter yang sama termasuk `dari` / `sampai`; kolom Objek = kode aduan atau label objek.
 
-## Catatan frontend: sub-rencana 07A
+## Pengaturan, prioritas, dan cron
 
-- **Halaman notifikasi petugas** `/petugas/notifikasi` (tautan sudah ada di `src/app/petugas/page.tsx`) belum dibuat. Pakai `muatNotifikasiPetugasAksi({ tab?, kategori?, halaman?, ukuran? })`, `tandaiDibacaPetugasAksi({ id })`, `tandaiSemuaDibacaPetugasAksi({ kategori? })`, `bacaPrefNotifPetugasAksi()`, `simpanPrefNotifPetugasAksi(...)` (`src/app/petugas/actions.ts`); tab = `KATEGORI_NOTIFIKASI.petugas`.
-- **Realtime:** pasang `useNotifikasiRealtime` sekali per shell (admin-shell, `navbar-warga`, shell OPD, shell petugas) dengan `userId` sesi; di callback muat ulang angka badge/daftar dari server (`router.refresh()` atau aksi muat), debounce 300-500 ms. Jangan menambah/mengurangi badge dari payload. Lihat bagian Realtime di atas.
-- **Profil warga:** email, nomor HP, dan NIK tampil sebagai teks terkunci ("Hubungi admin untuk mengubah"); hanya nama dan wilayah yang bisa diubah. Nilai tak sah dari DAL: "NIK tidak valid." / "Nomor HP tidak valid.".
-- **Komponen notifikasi admin:** `NotifikasiAdmin` masih memperlakukan item antrean (perpanjangan, bukti, laporan masuk) sebagai "belum dibaca" dan mengelompokkan `tersimpan` sebagai `lain`. Pisahkan: item antrean = daftar kerja (bukan notifikasi, tidak masuk badge); filter "Belum dibaca" dan angka badge memakai `tersimpan[].dibaca` dan `tersimpan[].kategori` agar sama dengan `hitungBadgeAdmin().belumDibaca`.
-- **Operator:** `kategori` dari kolom; tombol tandai satu = `tandaiDibacaOpdAksi`.
-- **Warga:** halaman `/warga/notifikasi` kini memakai `hitungNotifikasiBelumDibacaWarga` untuk badge dan tidak lagi jatuh ke data contoh bila DAL gagal (daftar kosong, galat dicatat). Detail aduan warga `/warga/aduan/[id]` tidak lagi menimpa data DB dengan data contoh: id uuid lewat `getAduan`, kode (`ADH-`/`ADU-`) lewat `getAduanWargaByKode` (sejak 07B; aduan warga lain yang terbuka di peta publik dimuat satu per kode lewat `getAduanPublikTanpaCache`, tanpa timeline); tidak ketemu = 404. Saklar WhatsApp/email di halaman notifikasi masih state lokal; preferensi in-app lewat `bacaPrefNotifWargaAksi`/`simpanPrefNotifWargaAksi`. Notifikasi lama berlink `aduan_selesai` dapat menunjuk ke halaman verifikasi lama.
-- **Petugas (shell):** badge lonceng petugas belum dipasang di shell. DAL sudah ada: `hitungBelumDibaca(sesi)` (juga `muatNotifikasiPetugas(...).belumDibaca`). Frontend perlu memanggilnya di layout/shell petugas dan memasang `useNotifikasiRealtime`.
-- **Warga:** daftar notifikasi warga sebaiknya dikelompokkan memakai field `kategori` (`status` | `penilaian`) dari DAL, bukan menurunkannya lagi dari `jenis` di klien.
-- **Log aktivitas:** UI filter admin perlu kolom tanggal `dari` / `sampai` (diteruskan ke `listLogAktivitas` dan ke URL `/admin/log/csv`).
-
-## Pengaturan, prioritas, dan cron (sub-rencana 07B)
-
-### Pengaturan: versi dan simpan aman (07B Task 1)
+### Pengaturan: versi dan simpan aman
 
 - `bacaPengaturanLengkap(sesi)` mengembalikan `PengaturanLengkap & { versi: string }`. `versi` = sha1 dari seluruh nilai tersimpan.
 - `simpanPengaturan(sesi, bagian, ubah, versiDibaca)` (admin): transaksi, baris `pengaturan` dikunci `for update`; bila `versiDibaca` beda dari versi terkini: `{ ok: false, pesan: "Pengaturan sudah diubah admin lain. Muat ulang." }` tanpa menyimpan apa pun. Sukses: `{ ok: true, kunciBerubah }` (kosong = tanpa perubahan, tidak ada riwayat). `ambangKeyakinanAi` hanya 0,65 / 0,75 / 0,85: nilai yang nyaris (toleransi float 1e-4) ditulis sebagai nilai tepatnya, dan dibandingkan dengan toleransi (kolom `real` membaca balik 0,65 dengan selisih kecil) sehingga menyimpan nilai yang sama bukan perubahan.
 - `simpanPengaturanAksi({ bagian, ubah, versi })`: `versi` wajib (formulir mengirim `pengaturan.versi` yang dimuat). Revalidate tag `pengaturan` bila ada kunci berubah, ditambah `aduan-publik` bila ambang, bobot, atau `jamBerhentiSaatCek` berubah. `tambahKategoriAksi`/`ubahKategoriAksi` sukses merevalidasi `pengaturan` dan `aduan-publik`.
 - `bacaAmbangTersimpan()` (server, ter-cache tag `pengaturan`) melempar saat DB galat (tidak menyimpan bawaan di cache); layout menangkapnya untuk render itu saja. Fungsi `"use cache"` di `publik.ts` (peta, detail) membaca ambang di dalam fungsi dan ber-tag `pengaturan` + `aduan-publik`.
 
-### Lokasi penting: skor dan validasi server (07B Task 2)
+### Lokasi penting: skor dan validasi server
 
 - `tambahLokasiPenting(sesi, daftar)`, `ubahLokasiPenting(sesi, id, v)`, `hapusLokasiPenting(sesi, id)` (admin) mengembalikan `{ ok: true, dihitungUlang }` atau `{ ok: false, pesan }`; skor aktif dihitung ulang di transaksi yang sama.
 - Validasi di server (`src/domain/lokasi-penting.ts`: `validasiLokasi`, `validasiDaftarLokasi`): nama 3–120 (awalan `=`, `+`, `-`, `@`, versi fullwidth ＝＋－＠, spasi, dan karakter tak terlihat seperti zero-width/BOM dibuang), jenis `sekolah|rumah_sakit|jalan_utama|lainnya`, lat −11…6, lng 95…141, radius bulat 10–2000 m, tambahan skor bulat 0–30. Impor maks. 500 baris, semua-atau-tidak; pesan `Baris N: ...` untuk baris pertama yang salah (`N` = field `baris` yang dikirim klien, nomor baris berkas, atau urutan 1..n); duplikat nama+koordinat dalam berkas ditolak (`Baris N: duplikat dengan Baris M`); duplikat terhadap lokasi yang sudah ada di DB tidak diperiksa (diterima).
 - `tambahLokasiAksi`/`ubahLokasiAksi`/`hapusLokasiAksi` sukses merevalidasi tag `aduan-publik`.
 
-### Batas waktu konsisten (07B Task 3)
+### Batas waktu konsisten
 
 - `statusTanpaSisa(jamBerhentiSaatCek)` (`@/domain/status`, murni) menggantikan `STATUS_TANPA_SISA` dan `statusTanpaLewatBatas`; `sqlStatusTanpaSisa(jam)` (`@/server/dal/batas-waktu`) membuatnya jadi daftar SQL untuk `status::text not in (...)`. Dipakai: dashboard admin (`getDashboardAdmin`, halaman `/admin`), `getKinerjaOpd`/`bacaKinerjaMentah` (admin, operator, papan publik), `getBerandaOperator`, `listPetugasOpd` (`lewatBatas`), `listTugasAktif`, `listTugasPetugas` (urutan dan `sisaHari`), `getDetailTugasPetugas`, `ringkasanBerandaPetugas` (tugas menunggu cek ikut dihitung bila saklar mati), `muatNotifikasiAdmin`, dan cron `kirimNotifikasiTerjadwal`. Setiap panggilan DAL membaca pengaturan sekali, paralel dengan bacaan lain bila tidak ada ketergantungan.
 - `hariBatasDisposisi(batasKategoriHari, skor, ambangKritis)` (`@/domain/batas-waktu`, murni): Kritis = `max(1, ceil(hari/2))`, selain itu `hari`.
 
-### Cron terjadwal dari database (07B Task 5)
+### Cron terjadwal dari database
 
 - `internal.panggil_cron()` (SQL, `security definer`, `search_path=''`, `execute` dicabut dari public/anon/authenticated/service_role; hanya `postgres`/pg_cron) membaca Vault `aduhai_cron_url` dan `aduhai_cron_secret`, lalu mengantre `net.http_get(url, Authorization: Bearer <secret>, timeout 60000 ms)` dan mengembalikan id permintaan pg_net (`bigint`). Rahasia kosong/belum ada, atau URL bukan `https://` (kecuali `http://localhost`/`127.0.0.1`): mengembalikan `null` tanpa galat, hanya `raise notice` tanpa nilai rahasia.
 - Job pg_cron `aduhai-proses` (`*/10 * * * *`, `select internal.panggil_cron()`), dibuat idempoten oleh migrasi `cron_jadwal` (`cron.schedule` dengan nama sama = upsert). pg_net asinkron: DB tidak menunggu respons route; hasil di `net._http_response`. Timeout 60 detik = `maxDuration` route `GET /api/cron/proses-ai`.
 
 
-## Catatan frontend: sub-rencana 07B
-
-- **Ambang prioritas lewat context.** `AmbangProvider` (`src/components/ambang-prioritas.tsx`, dipasang di `layout.tsx` dengan ambang dari server) menggantikan state modul `prioritas-klien`. Komponen client memakai `useTingkatPrioritas()` (fungsi `skor -> tingkat`) atau `useAmbangPrioritas()`; jangan mengimpor ambang bawaan langsung supaya SSR dan hidrasi sama dengan nilai tersimpan. Helper murni (`infoPrioritas`, `warnaPrioritas`, `warnaSkor`) menerima fungsi `tingkatDari` sebagai parameter.
-- **Kinerja admin.** `/admin/kinerja` memakai rumus tunggal `getKinerjaAdmin` (sama dengan papan publik dan `/opd/kinerja`). Pemilih periode berupa Select `?periode=1|3|6|12` bulan (bawaan 3, bulan kalender Jakarta). Pemilih lama (hari ini, 7/30/90 hari, semua, rentang tanggal) dihapus; padanan terdekat 30 hari = 1, 90 hari = 3, semua = 12. Komponen `src/components/admin/kinerja-opd.tsx` kini merender data teragregasi dari server, bukan menghitung ulang di klien.
-- **Halaman pengaturan.** Kirim `pengaturan.versi` (dari `bacaPengaturanLengkap`) bersama setiap simpan. Pesan konflik `"Pengaturan sudah diubah admin lain. Muat ulang."` ditampilkan apa adanya (bukan galat umum) dan tombol/aksi muat ulang disediakan; tidak ada yang tersimpan sebagian. Ambang AI hanya tiga pilihan: Sedang 0,65, Tinggi 0,75, Sangat tinggi 0,85. Saklar jam berhenti memengaruhi semua halaman (admin, OPD, petugas, kinerja) dengan aturan yang sama.
-- **Impor CSV lokasi penting.** Maksimal 500 baris, semua-atau-tidak. Bila ada baris rusak, galat server berisi pesan untuk baris pertama yang salah (`Baris N: ...`); tampilkan pesan itu apa adanya, perbaiki, lalu unggah ulang. Koordinat di luar Indonesia (lat -11..6, lng 95..141) dan nilai berawalan rumus (`=`, `+`, `-`, `@`) ditolak atau dinetralkan di server; validasi klien hanya kemudahan.
-- **Timeline warga.** Catatan pada timeline warga disaring di server (allowlist `catatanTimelineWarga`). Tampilkan `catatan` bila tidak `null`, selain itu teks bawaan per status. Jangan mengambil catatan dari sumber lain.
-- **Detail aduan warga menurut kode.** `/warga/aduan/[kode]` memakai `getAduanWargaByKode(sesi, kode)` (menerima `ADH-` atau `ADU-` milik sendiri), bukan memuat daftar publik 100 item. Bila `null`, coba `getAduanPublikTanpaCache(kode)` untuk aduan publik milik orang lain (tanpa timeline); bila tetap kosong, 404.
-- **Shell petugas.** Badge lonceng belum dipasang: panggil `hitungBelumDibaca(sesi)` di layout/shell petugas dan pasang `useNotifikasiRealtime`, lalu muat ulang angka dari server (tanpa menambah/mengurangi dari payload).
-- **Notifikasi warga.** Kelompokkan memakai field `kategori` (`status` | `penilaian`) dari DAL, bukan menurunkannya dari `jenis` di klien.
-- **Log aktivitas.** Filter tanggal `dari` / `sampai` diteruskan ke `listLogAktivitas` dan URL `/admin/log/csv`.
-
-## Login Google (07C)
+## Login Google (warga)
 
 Hanya untuk **warga**. Akun dinas (admin, operator, petugas) tetap masuk dengan email + kata sandi; bila akun dinas mencoba lewat Google, sesi dibuang dan diarahkan ke `/masuk?galat=google-dinas`. Google sudah membuktikan kepemilikan email, jadi warga Google tidak memakai kata sandi maupun OTP email.
 
@@ -2208,7 +2160,7 @@ Tombol Google (/masuk atau /daftar) → mulaiGoogleAksi → Google → GET /auth
 
 ### `mulaiGoogleAksi()`: mulai login Google
 
-- **Lokasi:** `@/app/masuk/actions`, server action. Dipakai tombol "Masuk dengan Google" (`/masuk`) dan "Daftar dengan Google" (`/daftar`); keduanya sama.
+- **Lokasi:** `@/app/(auth)/masuk/actions`, server action. Dipakai tombol "Masuk dengan Google" (`/masuk`) dan "Daftar dengan Google" (`/daftar`); keduanya sama.
 - **Input:** tidak ada. **Hasil:** tidak pernah kembali (`Promise<never>`): redirect ke halaman pilih akun Google (`prompt=select_account`), atau ke `/masuk?galat=google` bila URL OAuth gagal dibuat.
 - **Cara kerja:** `signInWithOAuth({ provider: "google" })` dengan PKCE; verifier ditulis ke cookie oleh client Supabase server. `redirectTo` = origin permintaan + `/auth/callback` (`bangunRedirectGoogle` di `@/domain/oauth`: host divalidasi, jatuh ke `NEXT_PUBLIC_SITE_URL` bila header host tidak sah). Tidak ada parameter `next`; tujuan akhir ditentukan server. Cookie `aduhai_sesi_singkat` (pilihan "ingat saya" mati dari login sandi sebelumnya) dihapus dulu, jadi sesi Google selalu bertahan seperti "ingat saya".
 - **Pemanggilan dari klien:** di dalam `startTransition` atau sebagai `<form action>`, supaya redirect ke URL luar (Google) dijalankan Next.js sebagai navigasi penuh.
@@ -2235,13 +2187,13 @@ const [proses, mulai] = React.useTransition();
 
 ### `bacaAkunGoogleTertunda()`: data awal layar "Lengkapi data"
 
-- **Lokasi:** `@/server/akun-google`, hanya di server. Dipanggil `src/app/daftar/page.tsx` saat `?mode=google`, di dalam `<Suspense>`.
+- **Lokasi:** `@/server/akun-google`, hanya di server. Dipanggil `src/app/(auth)/daftar/page.tsx` saat `?mode=google`, di dalam `<Suspense>`.
 - **Hasil:** `{ email, nama } | null`. `email` dari sesi (`auth.getUser()`); `nama` dari metadata Google (`full_name`, lalu `name`, kosong bila tidak ada).
 - **Redirect:** profil sudah ada → beranda role-nya (`BERANDA_ROLE`); profil nonaktif → `/masuk?galat=nonaktif`. Tidak ada user, atau user tanpa identitas Google (`punyaIdentitasGoogle` di `@/domain/oauth`, mis. akun email + kata sandi) → `null` (halaman lalu mengarahkan ke `/masuk?galat=google`).
 
 ### `lengkapiGoogleAksi(input)`: buat profil warga untuk akun Google
 
-- **Lokasi:** `@/app/daftar/actions`, server action. Logika di `lengkapiProfilGoogle(user, input)` (`@/server/daftar-google`).
+- **Lokasi:** `@/app/(auth)/daftar/actions`, server action. Logika di `lengkapiProfilGoogle(user, input)` (`@/server/daftar-google`).
 - **Input:** `InputDataWarga` (objek biasa, sama dengan daftar biasa): `nama`, `nik`, `noHp`, `email`, `kota`, `kecamatan`, `kelurahan`, `setuju`. **`email` dari input diabaikan**; server selalu memakai email sesi. Tanpa kata sandi dan OTP.
 - **Hasil (`HasilDaftar`):** `{ ok: true }` (profil `warga` aktif dibuat, sesi sudah ada; arahkan ke `/warga`) atau `{ ok: false, pesan, field? }`.
 
@@ -2278,22 +2230,16 @@ Dibaca `bacaGalatMasuk(searchParams.galat)` (`@/domain/oauth`); nilai lain diaba
 | `google-dinas` | "Akun dinas masuk dengan email dan kata sandi, bukan Google." |
 | `nonaktif` | "Akun tidak aktif. Hubungi admin." |
 
-### Catatan frontend: 07C
+### Perilaku layar
 
-- **`/masuk`:** `page.tsx` membaca `?galat=` di dalam `<Suspense>` (fallback: form tanpa galat) dan meneruskan `galatAwal` ke `FormMasuk`. Pesan tampil di `PesanGalat` yang sudah ada sampai form email dikirim.
-- **`/daftar`:** `?mode=google` merender `FormDaftar akunGoogle={{ email, nama }}`; tanpa sesi Google → `/masuk?galat=google`. Mode Google: email terisi dari sesi dan read-only (hanya tampilan), kata sandi disembunyikan, tombol kirim memanggil `lengkapiGoogleAksi` lalu layar "Pendaftaran berhasil" → `/warga`. Tanpa `?mode=google` form berjalan seperti biasa (kata sandi + OTP email).
-- **Persetujuan:** isi Kebijakan Privasi diekspor sebagai `IsiKebijakanPrivasi` (`@/components/auth/dokumen-legal`), dipakai dialog persetujuan dan halaman publik `/privasi`. `/privasi` juga dipakai sebagai URL Privacy policy di layar persetujuan OAuth Google. Isi Ketentuan Layanan diekspor sebagai `IsiKetentuanLayanan`, dipakai dialog yang sama dan halaman publik `/ketentuan` (URL Terms of service di Branding Google).
-- **Layar Lengkapi data (mode Google):** tanpa stepper, tanpa field email (email tampil sebagai teks di kotak "Terhubung dengan Google"), tanpa tombol ganti akun. Galat server untuk field `email` ditampilkan sebagai galat umum.
-- **Akun lama:** akun email + kata sandi yang emailnya sama dengan akun Google otomatis tertaut oleh Supabase; kata sandinya tetap berlaku.
+- Mode Google di `/daftar`: email terisi dari sesi dan tidak bisa diubah, tanpa kata sandi dan tanpa OTP.
+- Isi Kebijakan Privasi dan Ketentuan Layanan (`@/components/auth/dokumen-legal`) dipakai bersama oleh dialog persetujuan serta halaman publik `/privasi` dan `/ketentuan`.
+- Akun email + kata sandi yang emailnya sama dengan akun Google otomatis tertaut oleh Supabase; kata sandinya tetap berlaku.
 - Konfigurasi Google Cloud dan Supabase: [panduan-setup.md](panduan-setup.md#login-google-warga).
 
-## Belum tersedia
-
-Semua fungsi inti sudah ada. Yang tersisa hanya opsional dan di luar cakupan lomba:
+## Di luar cakupan versi ini
 
 | Fitur | Catatan |
 |---|---|
-| Notifikasi WhatsApp, email, dan push browser | Opsional; notifikasi dalam aplikasi (Realtime) sudah tersedia. Saklar WhatsApp/email di UI masih state lokal |
-| OTP (masuk dengan nomor HP, verifikasi ganti email/HP) | Menunggu penyedia SMS; sementara email, HP, dan NIK warga terkunci di profil |
-
-Pekerjaan deploy (migrasi cloud, rahasia Vault, env Vercel, Analytics) ada di [panduan-setup.md](panduan-setup.md#deploy).
+| Notifikasi WhatsApp, email, dan push browser | Notifikasi dalam aplikasi (Realtime) sudah tersedia |
+| OTP lewat SMS (masuk dengan nomor HP, ganti email/HP mandiri) | Membutuhkan penyedia SMS. Karena itu email, HP, dan NIK warga terkunci di profil |
