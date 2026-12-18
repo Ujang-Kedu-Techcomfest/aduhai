@@ -40,8 +40,19 @@ const PELAKU: Record<PeranTimeline, Record<string, string>> = {
   publik: { admin: "Admin Kota", operator: "Dinas", petugas: "Petugas lapangan", warga: "Warga pelapor" },
 };
 
-/** `diterima` = dikerjakan tetapi petugas belum mulai; `bukti_gagal` = kembali dikerjakan karena bukti tidak lolos. */
-type KunciArti = StatusAduan | "diterima" | "bukti_gagal";
+/**
+ * `diterima` = dikerjakan tetapi petugas belum mulai; `bukti_gagal` = kembali dikerjakan karena bukti tidak lolos;
+ * `dikembalikan` = kembali menunggu verifikasi karena OPD mengembalikan disposisi.
+ */
+type KunciArti = StatusAduan | "diterima" | "bukti_gagal" | "dikembalikan";
+
+/** Status yang sama bisa berarti lain tergantung langkah sebelumnya (data publik hanya memuat statusnya). */
+function kunciArti(r: LangkahTimelineAduan, sebelumnya: StatusAduan | undefined): KunciArti {
+  if (r.arti) return r.arti;
+  if (r.ke === "dikerjakan" && sebelumnya === "menunggu_cek_bukti") return "bukti_gagal";
+  if (r.ke === "menunggu_verifikasi" && sebelumnya === "didisposisikan") return "dikembalikan";
+  return r.ke;
+}
 
 const ARTI_PUBLIK: Partial<Record<KunciArti, string>> = {
   menunggu_verifikasi: "Admin Kota memeriksa kelengkapan laporan sebelum diteruskan ke dinas.",
@@ -54,6 +65,8 @@ const ARTI_PUBLIK: Partial<Record<KunciArti, string>> = {
   selesai_terverifikasi: "Hasil perbaikan dikonfirmasi warga atau melewati masa tanggapan 14 hari.",
   dibuka_kembali: "Warga menilai perbaikan belum beres, sehingga aduan dibuka kembali untuk ditangani.",
   ditolak: "Laporan tidak dapat diproses.",
+  bukti_gagal: "Foto bukti belum lolos pemeriksaan. Petugas diminta mengirim foto baru.",
+  dikembalikan: "Dinas mengembalikan laporan. Admin Kota menentukan dinas yang tepat.",
 };
 
 /** Arti langkah terkini menurut pembacanya: apa yang terjadi dan apa yang perlu dilakukan peran itu. */
@@ -62,6 +75,7 @@ const ARTI: Record<PeranTimeline, Partial<Record<KunciArti, string>>> = {
   warga: ARTI_PUBLIK,
   admin: {
     menunggu_verifikasi: "Perlu Anda verifikasi: periksa laporan, lalu teruskan ke OPD atau tolak.",
+    dikembalikan: "OPD mengembalikan disposisi. Teruskan ke OPD lain atau tolak laporannya.",
     didisposisikan: "Menunggu operator OPD menerima disposisi dan menugaskan petugas.",
     diterima: "OPD sudah menugaskan petugas; menunggu pengerjaan dimulai di lokasi.",
     dikerjakan: "Petugas sedang memperbaiki. Foto bukti menyusul setelah pekerjaan selesai.",
@@ -98,6 +112,51 @@ const ARTI: Record<PeranTimeline, Partial<Record<KunciArti, string>>> = {
     dibuka_kembali: "Warga menilai perbaikan belum beres. Tangani lagi, lalu kirim foto bukti baru.",
   },
 };
+/** Kalimat langkah yang sudah lewat (bentuk lampau). Peran lain menimpa yang perlu disesuaikan saja. */
+const LAMPAU_UMUM: Partial<Record<KunciArti, string>> = {
+  menunggu_verifikasi: "Laporan masuk dan diperiksa Admin Kota.",
+  dikembalikan: "Dinas mengembalikan laporan ke Admin Kota.",
+  didisposisikan: "Laporan diteruskan ke dinas terkait.",
+  dikerjakan: "Dinas menerima laporan dan menugaskan petugas.",
+  bukti_gagal: "Foto bukti belum lolos; petugas diminta mengirim foto baru.",
+  menunggu_cek_bukti: "Petugas mengirim foto bukti perbaikan untuk diperiksa.",
+  perlu_tinjau_bukti: "Foto bukti diteruskan ke Admin Kota untuk ditinjau.",
+  foto_ulang: "Admin Kota meminta foto bukti yang lebih jelas.",
+  selesai: "Foto bukti disetujui dan perbaikan dinyatakan selesai.",
+  dibuka_kembali: "Warga menilai perbaikan belum beres.",
+};
+
+const LAMPAU: Record<PeranTimeline, Partial<Record<KunciArti, string>>> = {
+  publik: LAMPAU_UMUM,
+  warga: LAMPAU_UMUM,
+  admin: {
+    ...LAMPAU_UMUM,
+    menunggu_verifikasi: "Laporan masuk ke antrean verifikasi admin.",
+    dikembalikan: "OPD mengembalikan disposisi ke admin.",
+    didisposisikan: "Admin meneruskan laporan ke OPD.",
+    diterima: "OPD menerima disposisi dan menugaskan petugas.",
+    perlu_tinjau_bukti: "AI belum yakin; bukti diteruskan ke admin.",
+    foto_ulang: "Admin meminta foto bukti yang lebih jelas.",
+  },
+  opd: {
+    ...LAMPAU_UMUM,
+    didisposisikan: "Admin Kota meneruskan laporan ke OPD Anda.",
+    diterima: "OPD Anda menerima disposisi dan menugaskan petugas.",
+    bukti_gagal: "Foto bukti belum lolos; petugas Anda diminta mengirim foto baru.",
+    menunggu_cek_bukti: "Petugas Anda mengirim foto bukti untuk diperiksa.",
+    foto_ulang: "Admin Kota meminta foto bukti baru dari petugas Anda.",
+  },
+  petugas: {
+    ...LAMPAU_UMUM,
+    didisposisikan: "Admin Kota meneruskan laporan ke dinas Anda.",
+    diterima: "Dinas Anda menerima tugas ini dan menugaskan petugas.",
+    bukti_gagal: "Foto bukti Anda belum lolos; Anda diminta mengirim foto baru.",
+    menunggu_cek_bukti: "Anda mengirim foto bukti untuk diperiksa.",
+    perlu_tinjau_bukti: "Foto bukti Anda diteruskan ke Admin Kota untuk ditinjau.",
+    foto_ulang: "Admin Kota meminta Anda mengambil foto bukti baru.",
+  },
+};
+
 const ARTI_ULANG = (kode: string) => `Warga menilai perbaikan belum beres; laporan ulang ${kode} sedang ditangani.`;
 const ARTI_MENUNGGU_AI = "Sistem sedang menganalisis foto dan memeriksa laporan serupa di sekitar lokasi.";
 
@@ -153,7 +212,10 @@ export function TimelineAduan({
         const judul = r.menungguAi ? "Menunggu Analisis AI" : ulang ? "Laporan Ulang Dibuka" : (r.label ?? (publik && terkini && r.ke === "menunggu_verifikasi" ? "Belum Terverifikasi" : st.label));
         // Data publik sengaja tanpa pelaku: jangan menebak "Sistem", tampilkan waktunya saja.
         const pelaku = r.oleh ?? (r.olehRole ? (PELAKU[peran][r.olehRole] ?? r.olehRole) : tanpaPelaku ? null : "Sistem");
-        const arti = terkini ? (r.menungguAi ? ARTI_MENUNGGU_AI : ulang ? (r.catatan ? undefined : ARTI_ULANG(r.laporanUlangKode!)) : ARTI[peran][r.arti ?? r.ke]) : undefined;
+        const kunci = kunciArti(r, daftar[i + 1]?.ke);
+        const arti = terkini ? (r.menungguAi ? ARTI_MENUNGGU_AI : ulang ? (r.catatan ? undefined : ARTI_ULANG(r.laporanUlangKode!)) : ARTI[peran][kunci]) : undefined;
+        // Langkah lampau: satu kalimat ringkas, kecuali sudah dijelaskan keterangan atau catatannya sendiri.
+        const lampau = terkini || ulang || r.tambahan || r.catatan ? undefined : LAMPAU[peran][kunci];
 
         return (
           <motion.li
@@ -218,7 +280,12 @@ export function TimelineAduan({
                 )}
                 {WAKTU.format(new Date(r.dibuatPada))} WIB
               </p>
-              {r.tambahan && <p className="mt-1 text-[13px] font-medium text-fg">{r.tambahan}</p>}
+              {r.tambahan && (
+                <p className={terkini ? "mt-1 text-[13px] font-medium text-fg" : "mt-0.5 text-[12.5px] leading-relaxed text-fg-muted"}>
+                  {r.tambahan}.
+                </p>
+              )}
+              {lampau && <p className="mt-0.5 text-[12.5px] leading-relaxed text-fg-muted">{lampau}</p>}
               {arti && <p className="mt-1 text-[13px] leading-relaxed text-fg-muted-strong">{arti}</p>}
               {r.catatan && !(r.menungguAi && arti) && (
                 <p className="mt-2 rounded-control border-l-2 border-border bg-page px-3 py-2 text-[13px] leading-relaxed text-fg-muted-strong">
