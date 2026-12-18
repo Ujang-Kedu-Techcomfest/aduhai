@@ -30,6 +30,7 @@ export const metadata: Metadata = {
   title: "ADUHAI: Aduan & Hasil Analisis Infrastruktur",
   description:
     "Laporkan kerusakan fasilitas umum, pantau perbaikannya, dan pastikan hasilnya benar-benar beres.",
+  manifest: "/manifest.webmanifest",
   appleWebApp: {
     capable: true,
     title: "ADUHAI",
@@ -46,6 +47,14 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
   const ambang = await bacaAmbangTersimpan().catch(() => AMBANG_BAWAAN);
   return (
     <html lang="id" className={`${inter.variable} h-full antialiased`}>
+      <head>
+        <script
+          dangerouslySetInnerHTML={{
+            __html:
+              'window.addEventListener("beforeinstallprompt",function(e){e.preventDefault();window.__aduhaiPwaPrompt=e;window.dispatchEvent(new Event("aduhai-pwa-ubah"))});window.addEventListener("appinstalled",function(){window.__aduhaiPwaPrompt=null;window.dispatchEvent(new Event("aduhai-pwa-ubah"))});',
+          }}
+        />
+      </head>
       <body className="min-h-full flex flex-col bg-page text-fg font-sans">
         <MotionConfig reducedMotion="user">
           <AmbangProvider ambang={ambang}>

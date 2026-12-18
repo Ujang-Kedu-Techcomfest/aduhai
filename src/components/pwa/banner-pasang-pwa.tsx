@@ -1,14 +1,14 @@
 "use client";
 
 import * as React from "react";
-import { Download, Smartphone, X } from "lucide-react";
+import { Download, Info, Laptop, Smartphone, X } from "lucide-react";
 import { Button, ResponsiveDialog, useToast } from "@/components/ui";
 import { cn } from "@/lib/cn";
 import { usePwa } from "./pwa-provider";
 
 export type PeranBannerPwa = "publik" | "warga" | "admin" | "opd" | "petugas";
+type PerangkatPwa = "android" | "ios" | "desktop";
 
-const KUNCI_TUTUP_SESI = "aduhai_pwa_tutup_sesi";
 
 const SALINAN_PERAN: Record<PeranBannerPwa, { judul: string; deskripsi: string }> = {
   publik: {
@@ -33,12 +33,56 @@ const SALINAN_PERAN: Record<PeranBannerPwa, { judul: string; deskripsi: string }
   },
 };
 
+const KETERANGAN_PERANGKAT: Record<
+  PerangkatPwa,
+  { label: string; judul: string; deskripsi: string }
+> = {
+  android: {
+    label: "HP Android",
+    judul: "Aplikasi Web untuk HP Android",
+    deskripsi:
+      "Pasang ADUHAI ke layar utama HP Android sehingga dapat dibuka langsung satu ketukan dengan tampilan layar penuh.",
+  },
+  ios: {
+    label: "iPhone / iPad",
+    judul: "Aplikasi Web untuk iPhone / iPad",
+    deskripsi:
+      "Tambahkan ADUHAI ke Layar Utama iPhone atau iPad lewat Safari agar mudah diakses kapan saja.",
+  },
+  desktop: {
+    label: "Laptop / PC",
+    judul: "Aplikasi Desktop untuk Laptop / PC",
+    deskripsi:
+      "Pasang ADUHAI sebagai aplikasi tersendiri di komputer Anda (Windows / macOS / Linux) tanpa membuka tab browser.",
+  },
+};
+
 const langgananKosong = () => () => {};
+
+function deteksiInfoBrowser(): { perangkat: PerangkatPwa; namaBrowser: string | null } {
+  if (typeof navigator === "undefined") return { perangkat: "desktop", namaBrowser: null };
+  const ua = navigator.userAgent;
+  const perangkat: PerangkatPwa = /iPhone|iPad|iPod/i.test(ua)
+    ? "ios"
+    : /Android/i.test(ua)
+      ? "android"
+      : "desktop";
+  const namaBrowser = /OPR|Opera/i.test(ua)
+    ? "Opera"
+    : /Firefox/i.test(ua)
+      ? "Firefox"
+      : /SamsungBrowser/i.test(ua)
+        ? "Samsung Internet"
+        : /Safari/i.test(ua) && !/Chrome|Chromium|Edg/i.test(ua)
+          ? "Safari"
+          : null;
+  return { perangkat, namaBrowser };
+}
 
 /**
  * Banner inline pemasangan aplikasi (PWA) untuk halaman Beranda seluruh peran.
- * Otomatis tersembunyi saat aplikasi sudah berjalan dalam mode terpasang (`standalone`),
- * serta dapat disembunyikan sementara untuk sesi browser saat ini.
+ * Klik "Pasang Aplikasi" membuka konfirmasi pilih perangkat + tombol "Unduh & Pasang"
+ * yang memicu instalasi aplikasi browser secara langsung.
  */
 export function BannerPasangPwa({
   peran,
@@ -48,45 +92,62 @@ export function BannerPasangPwa({
   className?: string;
 }) {
   const { tampilkanToast } = useToast();
-  const { sudahTerpasang, pasangLangsung } = usePwa();
-  const [ditutupSesiIni, setDitutupSesiIni] = React.useState(false);
-  const [bukaPanduan, setBukaPanduan] = React.useState(false);
+  const { bisaInstallLangsung, sudahTerpasang, pasangLangsung } = usePwa();
+  const [ditutup, setDitutup] = React.useState(false);
+  const [bukaModal, setBukaModal] = React.useState(false);
+  const [perangkatPilih, setPerangkatPilih] = React.useState<PerangkatPwa | null>(null);
   const [memasang, setMemasang] = React.useState(false);
+  const [pesanBrowser, setPesanBrowser] = React.useState<string | null>(null);
 
   const diBrowser = React.useSyncExternalStore(
     langgananKosong,
     () => true,
     () => false,
   );
-  const tertutupDiSesi = React.useSyncExternalStore(
-    langgananKosong,
-    () => {
-      try {
-        return window.sessionStorage.getItem(KUNCI_TUTUP_SESI) === "1";
-      } catch {
-        return false;
-      }
-    },
-    () => false,
-  );
 
-  if (!diBrowser || sudahTerpasang || ditutupSesiIni || tertutupDiSesi) {
+  if (!diBrowser || sudahTerpasang || ditutup) {
     return null;
   }
 
+  const infoBrowser = deteksiInfoBrowser();
+  const perangkatAktif = perangkatPilih ?? infoBrowser.perangkat;
+  const infoPerangkat = KETERANGAN_PERANGKAT[perangkatAktif];
   const salinan = SALINAN_PERAN[peran];
+  const siapLangsungDiSini = bisaInstallLangsung && perangkatAktif === infoBrowser.perangkat;
 
-  async function handlePasang() {
+  function bukaDialogPasang() {
+    setPerangkatPilih(null);
+    setPesanBrowser(null);
+    setBukaModal(true);
+  }
+
+  async function handleUnduhPasang() {
+    setPesanBrowser(null);
     setMemasang(true);
     try {
       const hasil = await pasangLangsung();
       if (hasil === "accepted") {
+        setBukaModal(false);
         tampilkanToast({
           jenis: "sukses",
           pesan: "ADUHAI berhasil dipasang di perangkat Anda.",
         });
-      } else if (hasil === "unsupported") {
-        setBukaPanduan(true);
+      } else if (hasil === "dismissed") {
+        setPesanBrowser("Pemasangan dibatalkan.");
+      } else {
+        if (perangkatAktif === "ios" || infoBrowser.namaBrowser === "Safari") {
+          setPesanBrowser(
+            "Safari tidak mengizinkan pemasangan otomatis lewat tombol. Ketuk ikon Bagikan lalu pilih Tambahkan ke Layar Utama.",
+          );
+        } else if (infoBrowser.namaBrowser === "Opera" || infoBrowser.namaBrowser === "Firefox") {
+          setPesanBrowser(
+            `Browser ${infoBrowser.namaBrowser} tidak mendukung pemasangan PWA otomatis. Buka di Google Chrome atau Microsoft Edge agar tombol ini langsung memasang aplikasi.`,
+          );
+        } else {
+          setPesanBrowser(
+            "Prompt pemasangan otomatis belum aktif di tab ini (mis. mode Samaran/Incognito atau aplikasi sudah terpasang). Klik ikon Instal di ujung kanan bilah alamat browser, atau muat ulang halaman di jendela normal.",
+          );
+        }
       }
     } finally {
       setMemasang(false);
@@ -94,12 +155,7 @@ export function BannerPasangPwa({
   }
 
   function handleSembunyikan() {
-    setDitutupSesiIni(true);
-    try {
-      window.sessionStorage.setItem(KUNCI_TUTUP_SESI, "1");
-    } catch {
-      // Abaikan bila sessionStorage dibatasi browser.
-    }
+    setDitutup(true);
   }
 
   return (
@@ -129,8 +185,7 @@ export function BannerPasangPwa({
           <Button
             type="button"
             size="sm"
-            loading={memasang}
-            onClick={handlePasang}
+            onClick={bukaDialogPasang}
             className="h-9 px-3.5 text-[13px]"
           >
             <Download className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
@@ -149,39 +204,91 @@ export function BannerPasangPwa({
       </section>
 
       <ResponsiveDialog
-        terbuka={bukaPanduan}
-        onTutup={() => setBukaPanduan(false)}
+        terbuka={bukaModal}
+        onTutup={() => setBukaModal(false)}
         judul="Pasang ADUHAI di Perangkat"
-        deskripsi="Tambahkan ADUHAI ke layar utama atau desktop agar dapat dibuka langsung seperti aplikasi."
+        deskripsi="Pilih jenis perangkat Anda lalu konfirmasi untuk mengunduh dan memasang aplikasi."
         ukuran="sm"
         footer={
-          <Button type="button" onClick={() => setBukaPanduan(false)} className="w-full sm:w-auto">
-            Mengerti
-          </Button>
+          <div className="flex w-full flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+            <Button
+              type="button"
+              variant="sekunder"
+              onClick={() => setBukaModal(false)}
+              disabled={memasang}
+              className="w-full sm:w-auto"
+            >
+              Batal
+            </Button>
+            <Button
+              type="button"
+              loading={memasang}
+              onClick={handleUnduhPasang}
+              className="w-full sm:w-auto"
+            >
+              <Download className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+              Unduh &amp; Pasang
+            </Button>
+          </div>
         }
       >
-        <div className="space-y-3 text-[13.5px] text-fg-muted-strong">
-          <div className="rounded-control border border-border bg-subtle/60 p-3.5">
-            <p className="font-semibold text-fg">Android (Chrome)</p>
-            <p className="mt-1 text-[13px] text-fg-muted">
-              Ketuk ikon menu tiga titik di kanan atas browser, lalu pilih{" "}
-              <strong>Tambahkan ke layar utama</strong> atau <strong>Instal aplikasi</strong>.
-            </p>
+        <div className="space-y-3.5 text-[13.5px]">
+          <div
+            role="tablist"
+            aria-label="Pilih perangkat"
+            className="grid grid-cols-3 gap-1.5 rounded-control bg-subtle p-1"
+          >
+            {(["android", "ios", "desktop"] as const).map((p) => {
+              const aktif = perangkatAktif === p;
+              return (
+                <button
+                  key={p}
+                  type="button"
+                  role="tab"
+                  aria-selected={aktif}
+                  onClick={() => {
+                    setPerangkatPilih(p);
+                    setPesanBrowser(null);
+                  }}
+                  className={cn(
+                    "inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-[7px] px-2 text-[12.5px] font-semibold transition-colors",
+                    aktif
+                      ? "bg-card text-brand shadow-2xs"
+                      : "text-fg-muted hover:text-fg",
+                  )}
+                >
+                  {p === "desktop" ? (
+                    <Laptop className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  ) : (
+                    <Smartphone className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  )}
+                  <span className="truncate">{KETERANGAN_PERANGKAT[p].label}</span>
+                </button>
+              );
+            })}
           </div>
-          <div className="rounded-control border border-border bg-subtle/60 p-3.5">
-            <p className="font-semibold text-fg">iPhone / iPad (Safari)</p>
-            <p className="mt-1 text-[13px] text-fg-muted">
-              Ketuk tombol <strong>Bagikan</strong> di bilah Safari, lalu pilih{" "}
-              <strong>Tambahkan ke Layar Utama</strong>.
+
+          <div className="rounded-control border border-border bg-subtle/60 p-4">
+            <p className="font-semibold text-fg">{infoPerangkat.judul}</p>
+            <p className="mt-1.5 text-[13px] leading-relaxed text-fg-muted-strong">
+              {infoPerangkat.deskripsi}
             </p>
+            {siapLangsungDiSini && (
+              <p className="mt-2.5 text-[12.5px] font-medium text-brand">
+                Siap dipasang langsung di perangkat ini — klik tombol Unduh &amp; Pasang di bawah.
+              </p>
+            )}
           </div>
-          <div className="rounded-control border border-border bg-subtle/60 p-3.5">
-            <p className="font-semibold text-fg">Laptop / PC (Chrome &amp; Edge)</p>
-            <p className="mt-1 text-[13px] text-fg-muted">
-              Klik ikon <strong>Instal</strong> di ujung kanan bilah alamat browser, atau buka menu browser →{" "}
-              <strong>Simpan dan bagikan → Instal ADUHAI</strong>.
-            </p>
-          </div>
+
+          {pesanBrowser && (
+            <div
+              role="status"
+              className="flex items-start gap-2.5 rounded-control border border-border bg-card px-3.5 py-2.5 text-[12.5px] leading-relaxed text-fg-muted-strong"
+            >
+              <Info className="mt-0.5 h-4 w-4 shrink-0 text-brand" strokeWidth={2} aria-hidden="true" />
+              <span>{pesanBrowser}</span>
+            </div>
+          )}
         </div>
       </ResponsiveDialog>
     </>

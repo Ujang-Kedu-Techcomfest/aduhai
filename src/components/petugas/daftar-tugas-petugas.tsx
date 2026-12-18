@@ -25,7 +25,6 @@ import { JudulAduan } from "@/components/publik/judul-aduan";
 
 type KolomUrut = "kode" | "skor" | "target" | "sisa";
 
-const KUNCI_BANNER_PWA = "aduhai_pwa_petugas_tutup";
 
 function unduhCsvTugas(baris: string[][], namaFile: string) {
   const esc = (s: string) => (/[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s);
@@ -62,18 +61,7 @@ export function DaftarTugasPetugasClient({
   const [ditutupSesiIni, setDitutupSesiIni] = React.useState(false);
   const [bukaPanduanPwa, setBukaPanduanPwa] = React.useState(false);
 
-  const sudahDisembunyikanLokal = React.useSyncExternalStore(
-    () => () => {},
-    () => {
-      try {
-        return window.localStorage.getItem(KUNCI_BANNER_PWA) === "1";
-      } catch {
-        return false;
-      }
-    },
-    () => false,
-  );
-  const sembunyiBanner = sudahTerpasang || ditutupSesiIni || sudahDisembunyikanLokal;
+  const sembunyiBanner = sudahTerpasang || ditutupSesiIni;
 
   async function pasangPwa() {
     const hasil = await pasangLangsung();
@@ -89,11 +77,6 @@ export function DaftarTugasPetugasClient({
 
   function tutupBannerPwa() {
     setDitutupSesiIni(true);
-    try {
-      window.localStorage.setItem(KUNCI_BANNER_PWA, "1");
-    } catch {
-      // Abaikan bila localStorage diblokir.
-    }
   }
 
   const q = cari.trim().toLowerCase();
