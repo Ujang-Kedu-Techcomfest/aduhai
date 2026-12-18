@@ -20,6 +20,8 @@ export type LangkahTimelineAduan = {
   /** Satu kalimat keterangan tambahan di bawah meta. */
   tambahan?: string;
   catatan?: string | null;
+  /** Arti yang lebih tepat daripada `ke` untuk penjelasan langkah terkini. */
+  arti?: "diterima" | "bukti_gagal";
   /** Penanda pra-aduan: laporan masih dianalisis AI. */
   menungguAi?: boolean;
   /** Aduan selesai yang dilaporkan ulang warga ("belum beres"): langkah tampil "Laporan Ulang Dibuka". */
@@ -38,18 +40,63 @@ const PELAKU: Record<PeranTimeline, Record<string, string>> = {
   publik: { admin: "Admin Kota", operator: "Dinas", petugas: "Petugas lapangan", warga: "Warga pelapor" },
 };
 
-/** Arti langkah terkini untuk warga & publik (selaras alur di halaman Tentang & Statistik). */
-const ARTI_STATUS: Partial<Record<StatusAduan, string>> = {
-  menunggu_verifikasi: "Admin Kota memeriksa kelengkapan bukti sebelum laporan diteruskan ke dinas.",
+/** `diterima` = dikerjakan tetapi petugas belum mulai; `bukti_gagal` = kembali dikerjakan karena bukti tidak lolos. */
+type KunciArti = StatusAduan | "diterima" | "bukti_gagal";
+
+const ARTI_PUBLIK: Partial<Record<KunciArti, string>> = {
+  menunggu_verifikasi: "Admin Kota memeriksa kelengkapan laporan sebelum diteruskan ke dinas.",
   didisposisikan: "Laporan sudah diteruskan ke dinas terkait untuk dijadwalkan penanganannya.",
   dikerjakan: "Petugas dinas sedang menangani perbaikan di lokasi.",
   menunggu_cek_bukti: "Perbaikan dilaporkan selesai; foto bukti sedang diperiksa sistem.",
   perlu_tinjau_bukti: "Foto bukti perbaikan sedang ditinjau Admin Kota.",
   foto_ulang: "Petugas diminta mengirim ulang foto bukti yang lebih jelas.",
-  selesai: "Perbaikan selesai dan bukti lolos pemeriksaan. Pelapor dapat menilai hasilnya dalam 14 hari.",
+  selesai: "Perbaikan selesai dan bukti disetujui. Pelapor dapat menilai hasilnya dalam 14 hari.",
   selesai_terverifikasi: "Hasil perbaikan dikonfirmasi warga atau melewati masa tanggapan 14 hari.",
   dibuka_kembali: "Warga menilai perbaikan belum beres, sehingga aduan dibuka kembali untuk ditangani.",
-  ditolak: "Laporan tidak dapat diproses. Lihat catatan penolakan di bawah.",
+  ditolak: "Laporan tidak dapat diproses.",
+};
+
+/** Arti langkah terkini menurut pembacanya: apa yang terjadi dan apa yang perlu dilakukan peran itu. */
+const ARTI: Record<PeranTimeline, Partial<Record<KunciArti, string>>> = {
+  publik: ARTI_PUBLIK,
+  warga: ARTI_PUBLIK,
+  admin: {
+    menunggu_verifikasi: "Perlu Anda verifikasi: periksa laporan, lalu teruskan ke OPD atau tolak.",
+    didisposisikan: "Menunggu operator OPD menerima disposisi dan menugaskan petugas.",
+    diterima: "OPD sudah menugaskan petugas; menunggu pengerjaan dimulai di lokasi.",
+    dikerjakan: "Petugas sedang memperbaiki. Foto bukti menyusul setelah pekerjaan selesai.",
+    bukti_gagal: "Foto bukti belum lolos pemeriksaan sistem. Petugas perlu mengirim foto baru.",
+    menunggu_cek_bukti: "Foto bukti sedang diperiksa sistem dan AI. Belum ada yang perlu Anda lakukan.",
+    perlu_tinjau_bukti: "Perlu keputusan Anda: sahkan bukti atau minta foto ulang di menu Verifikasi Bukti.",
+    foto_ulang: "Menunggu petugas mengirim foto bukti yang baru.",
+    selesai: "Bukti disetujui. Pelapor dapat menilai hasilnya dalam 14 hari.",
+    selesai_terverifikasi: "Aduan tuntas: dikonfirmasi warga atau melewati masa tanggapan 14 hari.",
+    dibuka_kembali: "Warga menilai perbaikan belum beres. Menunggu petugas menangani lagi.",
+    ditolak: "Laporan ditolak dan tidak diteruskan ke OPD.",
+  },
+  opd: {
+    didisposisikan: "Perlu tindakan Anda: terima dan tugaskan petugas, atau kembalikan bila bukan wewenang OPD ini.",
+    diterima: "Petugas sudah ditugaskan; menunggu pengerjaan dimulai di lokasi.",
+    dikerjakan: "Petugas Anda sedang memperbaiki. Foto bukti dikirim petugas lewat HP.",
+    bukti_gagal: "Foto bukti belum lolos pemeriksaan sistem. Petugas Anda perlu mengirim foto baru.",
+    menunggu_cek_bukti: "Foto bukti dari petugas Anda sedang diperiksa sistem dan AI.",
+    perlu_tinjau_bukti: "Foto bukti sedang ditinjau Admin Kota.",
+    foto_ulang: "Admin Kota meminta foto bukti baru dari petugas Anda.",
+    selesai: "Pekerjaan selesai dan bukti disetujui. Pelapor dapat menilai hasilnya dalam 14 hari.",
+    selesai_terverifikasi: "Pekerjaan tuntas: dikonfirmasi warga atau melewati masa tanggapan 14 hari.",
+    dibuka_kembali: "Warga menilai perbaikan belum beres. Petugas Anda perlu menanganinya lagi.",
+  },
+  petugas: {
+    diterima: "Datangi lokasi, lalu tekan Mulai Kerjakan saat tiba.",
+    dikerjakan: "Selesaikan perbaikan, lalu ambil foto bukti di lokasi lewat HP.",
+    bukti_gagal: "Foto bukti Anda belum lolos pemeriksaan. Ambil foto baru di lokasi.",
+    menunggu_cek_bukti: "Foto bukti Anda sedang diperiksa sistem dan AI.",
+    perlu_tinjau_bukti: "Foto bukti Anda sedang ditinjau Admin Kota.",
+    foto_ulang: "Admin Kota meminta Anda mengambil foto bukti baru di lokasi.",
+    selesai: "Pekerjaan Anda selesai dan bukti disetujui. Pelapor dapat menilai hasilnya dalam 14 hari.",
+    selesai_terverifikasi: "Pekerjaan Anda tuntas: dikonfirmasi warga atau melewati masa tanggapan 14 hari.",
+    dibuka_kembali: "Warga menilai perbaikan belum beres. Tangani lagi, lalu kirim foto bukti baru.",
+  },
 };
 const ARTI_ULANG = (kode: string) => `Warga menilai perbaikan belum beres; laporan ulang ${kode} sedang ditangani.`;
 const ARTI_MENUNGGU_AI = "Sistem sedang menganalisis foto dan memeriksa laporan serupa di sekitar lokasi.";
@@ -88,7 +135,6 @@ export function TimelineAduan({
   className?: string;
 }) {
   const publik = peran === "publik";
-  const ramah = peran === "warga" || peran === "publik";
   if (langkah.length === 0) {
     return <p className={cn("text-[13.5px] text-fg-muted", className)}>Belum ada riwayat perubahan status.</p>;
   }
@@ -107,7 +153,7 @@ export function TimelineAduan({
         const judul = r.menungguAi ? "Menunggu Analisis AI" : ulang ? "Laporan Ulang Dibuka" : (r.label ?? (publik && terkini && r.ke === "menunggu_verifikasi" ? "Belum Terverifikasi" : st.label));
         // Data publik sengaja tanpa pelaku: jangan menebak "Sistem", tampilkan waktunya saja.
         const pelaku = r.oleh ?? (r.olehRole ? (PELAKU[peran][r.olehRole] ?? r.olehRole) : tanpaPelaku ? null : "Sistem");
-        const arti = terkini && ramah ? (r.menungguAi ? ARTI_MENUNGGU_AI : ulang ? (r.catatan ? undefined : ARTI_ULANG(r.laporanUlangKode!)) : ARTI_STATUS[r.ke]) : undefined;
+        const arti = terkini ? (r.menungguAi ? ARTI_MENUNGGU_AI : ulang ? (r.catatan ? undefined : ARTI_ULANG(r.laporanUlangKode!)) : ARTI[peran][r.arti ?? r.ke]) : undefined;
 
         return (
           <motion.li
